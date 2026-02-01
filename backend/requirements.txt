@@ -8,3 +8,10 @@ instructor==0.4.0
 playwright==1.40.0
 python-dotenv==1.0.0
 httpx>=0.24.0,<0.25.0
+websockets==12.0
+aiohttp==3.9.1
+realtime==1.0.0
+postgrest==0.13.0
+gotrue==2.0.0
+storage3==0.6.0
+supafunc==0.3.0
