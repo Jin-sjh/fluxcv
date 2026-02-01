@@ -19,7 +19,7 @@ export default function Home() {
             <span className="font-bold text-xl text-slate-900">fluxCV</span>
           </div>
           <nav className="flex items-center gap-4">
-            <Link href="/chat">
+            <Link href="/onboarding">
               <Button variant="ghost">开始体验</Button>
             </Link>
           </nav>
@@ -42,7 +42,7 @@ export default function Home() {
             基于目标 JD 生成高度匹配的个性化简历
           </p>
           <div className="flex gap-4 justify-center">
-            <Link href="/chat">
+            <Link href="/onboarding">
               <Button size="lg" className="bg-blue-600 hover:bg-blue-700">
                 <MessageCircle className="w-5 h-5 mr-2" />
                 开始 AI 访谈
@@ -104,11 +104,12 @@ export default function Home() {
           </h2>
           <div className="space-y-8">
             {[
-              { step: "01", title: "选择意向岗位", desc: "产品、运营、开发，AI 会调整对应的面试官人设" },
-              { step: "02", title: "聊天式挖掘", desc: "像和朋友聊天一样，挖掘你的校园/实习经历" },
-              { step: "03", title: "建立元数据仓库", desc: "AI 自动将经历转化为 STAR 结构并标签化存储" },
-              { step: "04", title: "投喂目标 JD", desc: "粘贴你想投递的职位描述" },
-              { step: "05", title: "生成匹配简历", desc: "AI 根据 JD 关键词动态调整，生成高匹配度简历" },
+              { step: "01", title: "填写基本信息", desc: "录入你的教育背景、项目经历、荣誉奖项等基础信息" },
+              { step: "02", title: "选择意向岗位", desc: "产品、运营、开发，AI 会调整对应的面试官人设" },
+              { step: "03", title: "聊天式挖掘", desc: "像和朋友聊天一样，深度挖掘你的经历亮点" },
+              { step: "04", title: "建立元数据仓库", desc: "AI 自动将经历转化为 STAR 结构并标签化存储" },
+              { step: "05", title: "投喂目标 JD", desc: "粘贴你想投递的职位描述" },
+              { step: "06", title: "生成匹配简历", desc: "AI 根据 JD 关键词动态调整，生成高匹配度简历" },
             ].map((item, index) => (
               <div key={index} className="flex items-start gap-6">
                 <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0">

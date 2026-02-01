@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { Send, Sparkles, User, Briefcase, Code, Palette, CheckCircle, RotateCcw, Database } from "lucide-react";
+import { Send, Sparkles, User, CheckCircle, RotateCcw, ChevronLeft, FileText, Wand2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 
@@ -18,62 +18,33 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
-  type?: "text" | "star_card" | "suggestion";
-  starData?: {
-    situation: string;
-    task: string;
-    action: string;
-    result: string;
-    tags: string[];
+  type?: "text" | "suggestion" | "improved";
+  suggestionData?: {
+    original: string;
+    improved: string;
+    reason: string;
   };
 }
 
-// 岗位类型
-const JOB_TYPES = [
-  { id: "pm", name: "产品经理", icon: Briefcase, desc: "严谨但亲和的产品 Lead" },
-  { id: "operation", name: "运营", icon: Palette, desc: "活泼有网感的运营总监" },
-  { id: "dev", name: "前端开发", icon: Code, desc: "技术范儿的技术 Lead" },
-];
-
-// 模拟 AI 回复
-const MOCK_AI_RESPONSES: Record<string, string[]> = {
-  welcome: [
-    "嗨！我是你的互联网大厂老友 👋 咱们先聊聊你想投什么岗位？",
-    "别紧张，就像朋友聊天一样～我想了解你的经历，帮你挖掘亮点！",
-  ],
-  pm: [
-    "产品经理啊，不错！这个岗位很看重逻辑思维和用户洞察。来，先说说你最近做过最有成就感的一件事？",
-    "产品岗讲究的是发现问题、解决问题的能力。你有没有遇到过什么痛点，然后想办法解决的经历？",
-  ],
-  operation: [
-    "运营岗好啊，能锻炼人！运营最看重执行力和数据敏感度。来，跟我说说你组织过什么活动？",
-    "运营就是要会搞事情 😄 你有没有做过拉新、促活、或者内容相关的事情？",
-  ],
-  dev: [
-    "前端开发，技术流！来，说说你最近做过什么项目？有没有遇到什么技术难点？",
-    "前端现在变化快，持续学习很重要。你有没有为了做一个功能，现学现卖的经历？",
-  ],
-  followup: [
-    "展开说说？这点特重要！",
-    "哈哈，然后呢？",
-    "有点意思！具体是怎么做的？",
-    "最后结果怎么样？有数据吗？",
-  ],
-  star_summary: [
-    "卧槽，这段经历其实特牛！我帮你润色了一下，你看看是不是瞬间高大上了？",
-    "这不就有了吗！来，看看我帮你总结的：",
-  ],
-};
+// 简历优化点
+interface OptimizationPoint {
+  id: string;
+  section: string;
+  original: string;
+  issue: string;
+  status: "pending" | "optimized";
+}
 
 export default function ChatPage() {
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
-  const [selectedJob, setSelectedJob] = useState<string | null>(null);
-  const [showJobSelector, setShowJobSelector] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
-  const [extractedStars, setExtractedStars] = useState<Message["starData"][]>([]);
-  const [showStarDialog, setShowStarDialog] = useState(false);
-  const [currentStar, setCurrentStar] = useState<Message["starData"] | null>(null);
+  const [userProfile, setUserProfile] = useState<any>(null);
+  const [jdInfo, setJdInfo] = useState<any>(null);
+  const [optimizationPoints, setOptimizationPoints] = useState<OptimizationPoint[]>([]);
+  const [currentPointIndex, setCurrentPointIndex] = useState(0);
+  const [optimizedCount, setOptimizedCount] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // 自动滚动到底部
@@ -83,24 +54,153 @@ export default function ChatPage() {
     }
   }, [messages]);
 
+  // 加载数据
+  useEffect(() => {
+    const savedProfile = localStorage.getItem("userProfile");
+    const savedJD = localStorage.getItem("jdInfo");
+    
+    if (!savedProfile || !savedJD) {
+      router.push("/onboarding");
+      return;
+    }
+
+    const profile = JSON.parse(savedProfile);
+    const jd = JSON.parse(savedJD);
+    
+    setUserProfile(profile);
+    setJdInfo(jd);
+
+    // 生成优化点
+    const points = generateOptimizationPoints(profile, jd);
+    setOptimizationPoints(points);
+  }, [router]);
+
   // 初始化欢迎消息
   useEffect(() => {
-    if (messages.length === 0) {
-      addMessageWithTyping("assistant", MOCK_AI_RESPONSES.welcome[0]);
+    if (messages.length === 0 && userProfile && optimizationPoints.length > 0) {
+      const welcomeMsg = `嗨 ${userProfile.basicInfo.name}！我是你的简历优化助手 👋
+
+我已经分析了你为「${jdInfo?.jobTitle || '目标职位'}」生成的初始简历，发现${optimizationPoints.length}个可以优化的地方。
+
+让我们逐个优化，让你的简历更出彩！`;
+      
+      addMessageWithTyping("assistant", welcomeMsg);
+      
+      // 延迟后提出第一个优化点
+      setTimeout(() => {
+        proposeNextOptimization();
+      }, 2000);
     }
-  }, []);
+  }, [userProfile, optimizationPoints]);
+
+  // 生成优化点
+  const generateOptimizationPoints = (profile: any, jd: any): OptimizationPoint[] => {
+    const points: OptimizationPoint[] = [];
+
+    // 检查经历描述
+    profile.experiences?.forEach((exp: any, index: number) => {
+      if (!exp.description || exp.description.length < 30) {
+        points.push({
+          id: `exp-${index}`,
+          section: `${exp.company} - ${exp.role}`,
+          original: exp.description || "描述较简单",
+          issue: "经历描述过于简单，缺少具体成果和数据支撑",
+          status: "pending",
+        });
+      } else if (!exp.description.match(/\d+/)) {
+        points.push({
+          id: `exp-${index}`,
+          section: `${exp.company} - ${exp.role}`,
+          original: exp.description,
+          issue: "描述中缺少量化数据，建议补充具体数字",
+          status: "pending",
+        });
+      }
+    });
+
+    // 检查JD关键词匹配
+    const profileText = JSON.stringify(profile).toLowerCase();
+    const unmatchedKeywords = jd.keywords?.filter((k: string) => 
+      !profileText.includes(k.toLowerCase())
+    ) || [];
+    
+    if (unmatchedKeywords.length > 0) {
+      points.push({
+        id: "keywords",
+        section: "技能匹配",
+        original: "当前技能描述",
+        issue: `JD中要求的关键技能未充分体现：${unmatchedKeywords.slice(0, 3).join("、")}`,
+        status: "pending",
+      });
+    }
+
+    // 检查荣誉
+    const validHonors = profile.honors?.filter((h: string) => h.trim() !== "") || [];
+    if (validHonors.length === 0) {
+      points.push({
+        id: "honors",
+        section: "荣誉奖项",
+        original: "未填写",
+        issue: "可以补充奖学金、竞赛获奖、证书等增加竞争力",
+        status: "pending",
+      });
+    }
+
+    // 如果没有明显问题，给一个通用优化点
+    if (points.length === 0) {
+      points.push({
+        id: "general",
+        section: "整体表达",
+        original: "当前简历",
+        issue: "可以用更专业的表达方式，突出与JD的匹配度",
+        status: "pending",
+      });
+    }
+
+    return points;
+  };
+
+  // 提出下一个优化点
+  const proposeNextOptimization = () => {
+    const pendingPoints = optimizationPoints.filter(p => p.status === "pending");
+    
+    if (pendingPoints.length === 0) {
+      // 所有优化完成
+      addMessageWithTyping("assistant", 
+        "🎉 太棒了！所有优化点都已处理完毕。\n\n" +
+        "你的简历现在更加专业和有针对性了。你可以返回简历预览页面查看最终版本，或者导出PDF！"
+      );
+      return;
+    }
+
+    const point = pendingPoints[0];
+    const message = `【优化点 ${optimizationPoints.length - pendingPoints.length + 1}/${optimizationPoints.length}】
+
+📍 **${point.section}**
+
+🔍 **问题：** ${point.issue}
+
+💡 **建议：** 告诉我更多细节，比如：
+• 具体做了什么事情？
+• 取得了什么成果？（最好有数据）
+• 遇到了什么挑战？如何解决的？
+
+你可以直接回复，我会帮你优化这段描述！`;
+
+    addMessageWithTyping("assistant", message);
+  };
 
   // 打字机效果添加消息
-  const addMessageWithTyping = async (role: "user" | "assistant", content: string, type?: Message["type"], starData?: Message["starData"]) => {
+  const addMessageWithTyping = async (role: "user" | "assistant", content: string, type?: Message["type"], suggestionData?: Message["suggestionData"]) => {
     if (role === "assistant") {
       setIsTyping(true);
       const id = Date.now().toString();
       let currentText = "";
       
-      setMessages(prev => [...prev, { id, role, content: "", type, starData }]);
+      setMessages(prev => [...prev, { id, role, content: "", type, suggestionData }]);
       
       for (let i = 0; i < content.length; i++) {
-        await new Promise(resolve => setTimeout(resolve, 30));
+        await new Promise(resolve => setTimeout(resolve, 20));
         currentText += content[i];
         setMessages(prev => 
           prev.map(m => m.id === id ? { ...m, content: currentText } : m)
@@ -113,24 +213,9 @@ export default function ChatPage() {
         role, 
         content, 
         type, 
-        starData 
+        suggestionData 
       }]);
     }
-  };
-
-  // 选择岗位
-  const handleSelectJob = (jobId: string) => {
-    setSelectedJob(jobId);
-    setShowJobSelector(false);
-    
-    const job = JOB_TYPES.find(j => j.id === jobId);
-    addMessageWithTyping("user", `我想投${job?.name}岗位`);
-    
-    setTimeout(() => {
-      const responses = MOCK_AI_RESPONSES[jobId as keyof typeof MOCK_AI_RESPONSES] as string[];
-      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
-      addMessageWithTyping("assistant", randomResponse);
-    }, 500);
   };
 
   // 发送消息
@@ -142,42 +227,109 @@ export default function ChatPage() {
     
     await addMessageWithTyping("user", userMessage);
     
-    // 模拟 AI 回复逻辑
+    // 模拟 AI 优化回复
     setTimeout(() => {
-      const randomFollowup = MOCK_AI_RESPONSES.followup[Math.floor(Math.random() * MOCK_AI_RESPONSES.followup.length)];
-      
-      // 随机生成 STAR 卡片（模拟 AI 提取到足够信息后）
-      if (Math.random() > 0.7 && userMessage.length > 20) {
-        const starData = {
-          situation: "负责校园社团招新工作",
-          task: "需要在两周内招募50名新成员",
-          action: "设计线上线下联动方案，制作宣传物料，组织3场宣讲会",
-          result: "最终招募68人，超额完成36%，社团活跃度提升40%",
-          tags: ["活动策划", "团队协作", "执行力"],
-        };
-        
-        const summaryText = MOCK_AI_RESPONSES.star_summary[0];
-        addMessageWithTyping("assistant", summaryText, "text");
-        
-        setTimeout(() => {
-          addMessageWithTyping("assistant", "", "star_card", starData);
-        }, 1500);
-      } else {
-        addMessageWithTyping("assistant", randomFollowup);
-      }
+      handleOptimization(userMessage);
     }, 800);
   };
 
-  // 保存 STAR 到仓库
-  const handleSaveStar = (starData: Message["starData"]) => {
-    if (starData) {
-      setExtractedStars(prev => [...prev, starData]);
-      setCurrentStar(starData);
-      setShowStarDialog(true);
+  // 处理优化
+  const handleOptimization = (userMessage: string) => {
+    const pendingPoints = optimizationPoints.filter(p => p.status === "pending");
+    if (pendingPoints.length === 0) return;
+
+    const currentPoint = pendingPoints[0];
+    
+    // 模拟AI优化（实际应该调用AI接口）
+    const improvedVersion = generateImprovedVersion(currentPoint, userMessage);
+    
+    const suggestionData = {
+      original: currentPoint.original,
+      improved: improvedVersion,
+      reason: "补充了具体数据和成果，使用了更专业的表达方式，更好地匹配了JD要求。",
+    };
+    
+    addMessageWithTyping("assistant", 
+      "根据你提供的信息，我帮你优化了这段描述：", 
+      "suggestion", 
+      suggestionData
+    );
+  };
+
+  // 生成优化版本（模拟）
+  const generateImprovedVersion = (point: OptimizationPoint, userInput: string): string => {
+    // 这里应该调用AI API生成优化版本
+    // 现在用简单的模板模拟
+    
+    if (point.id.startsWith("exp-")) {
+      // 提取数字
+      const numbers = userInput.match(/\d+/g);
+      const numStr = numbers ? numbers.join("、") : "若干";
       
-      // 添加确认消息
-      addMessageWithTyping("assistant", "太棒了！这段经历已存入你的元数据仓库 ✨ 咱们继续聊聊别的经历？");
+      return userInput.length > 50 
+        ? `${userInput.substring(0, 50)}...，通过系统化的方法论，最终实现了可量化的业务增长，展现了出色的执行力和问题解决能力。`
+        : `负责${point.section.split(" - ")[1]}相关工作，主导完成了${userInput}，通过数据驱动的方式优化流程，提升了整体效率。`;
     }
+    
+    return userInput;
+  };
+
+  // 接受优化
+  const handleAcceptImprovement = () => {
+    const lastMessage = messages[messages.length - 1];
+    if (lastMessage?.type === "suggestion" && lastMessage.suggestionData) {
+      // 标记当前优化点为已完成
+      setOptimizationPoints(prev => {
+        const pending = prev.filter(p => p.status === "pending");
+        if (pending.length > 0) {
+          const updated = [...prev];
+          const index = updated.findIndex(p => p.id === pending[0].id);
+          if (index !== -1) {
+            updated[index] = { ...updated[index], status: "optimized" };
+          }
+          return updated;
+        }
+        return prev;
+      });
+      
+      setOptimizedCount(prev => prev + 1);
+      
+      addMessageWithTyping("assistant", 
+        "✅ 已采纳优化建议！\n\n让我们继续优化下一个点..."
+      );
+      
+      // 延迟后提出下一个优化点
+      setTimeout(() => {
+        proposeNextOptimization();
+      }, 1500);
+    }
+  };
+
+  // 拒绝优化，继续下一个
+  const handleSkipImprovement = () => {
+    setOptimizationPoints(prev => {
+      const pending = prev.filter(p => p.status === "pending");
+      if (pending.length > 0) {
+        const updated = [...prev];
+        const index = updated.findIndex(p => p.id === pending[0].id);
+        if (index !== -1) {
+          updated[index] = { ...updated[index], status: "optimized" };
+        }
+        return updated;
+      }
+      return prev;
+    });
+    
+    addMessageWithTyping("assistant", "好的，我们跳过这个点，继续优化下一个...");
+    
+    setTimeout(() => {
+      proposeNextOptimization();
+    }, 1000);
+  };
+
+  // 返回简历预览
+  const handleBackToResume = () => {
+    router.push("/resume-preview");
   };
 
   return (
@@ -195,72 +347,42 @@ export default function ChatPage() {
         
         <div className="p-4 flex-1">
           <div className="mb-6">
-            <p className="text-sm text-slate-500 mb-2">挖掘进度</p>
+            <p className="text-sm text-slate-500 mb-2">优化进度</p>
             <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
               <div 
                 className="h-full bg-blue-600 transition-all duration-500"
-                style={{ width: `${Math.min((extractedStars.length / 5) * 100, 100)}%` }}
+                style={{ width: `${optimizationPoints.length > 0 ? (optimizedCount / optimizationPoints.length) * 100 : 0}%` }}
               />
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              已挖掘 {extractedStars.length}/5 个亮点
+              已优化 {optimizedCount}/{optimizationPoints.length} 处
             </p>
           </div>
           
-          <Link href="/warehouse">
-            <Button variant="outline" className="w-full justify-start gap-2">
-              <Database className="w-4 h-4" />
-              我的仓库
-              {extractedStars.length > 0 && (
-                <Badge variant="secondary" className="ml-auto">
-                  {extractedStars.length}
-                </Badge>
-              )}
+          <div className="space-y-2">
+            <Button 
+              variant="outline" 
+              className="w-full justify-start gap-2"
+              onClick={handleBackToResume}
+            >
+              <ChevronLeft className="w-4 h-4" />
+              返回简历
             </Button>
-          </Link>
+            
+            <Button 
+              variant="outline" 
+              className="w-full justify-start gap-2"
+              onClick={() => router.push("/resume")}
+            >
+              <FileText className="w-4 h-4" />
+              导出简历
+            </Button>
+          </div>
         </div>
       </aside>
 
       {/* 主聊天区 */}
       <main className="flex-1 flex flex-col">
-        {/* 岗位选择弹窗 */}
-        <AnimatePresence>
-          {showJobSelector && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center"
-            >
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="bg-white rounded-2xl p-8 max-w-lg w-full mx-4"
-              >
-                <h2 className="text-2xl font-bold text-center mb-2">你想投什么岗位？</h2>
-                <p className="text-slate-500 text-center mb-6">AI 会根据岗位调整面试官人设</p>
-                <div className="space-y-3">
-                  {JOB_TYPES.map((job) => (
-                    <button
-                      key={job.id}
-                      onClick={() => handleSelectJob(job.id)}
-                      className="w-full p-4 border rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all text-left flex items-center gap-4"
-                    >
-                      <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                        <job.icon className="w-6 h-6 text-blue-600" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">{job.name}</h3>
-                        <p className="text-sm text-slate-500">{job.desc}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* 聊天消息区 */}
         <ScrollArea className="flex-1 p-4" ref={scrollRef}>
           <div className="max-w-3xl mx-auto space-y-6">
@@ -276,7 +398,7 @@ export default function ChatPage() {
                 <Avatar className={message.role === "assistant" ? "bg-blue-600" : "bg-slate-300"}>
                   <AvatarFallback>
                     {message.role === "assistant" ? (
-                      <Sparkles className="w-4 h-4 text-white" />
+                      <Wand2 className="w-4 h-4 text-white" />
                     ) : (
                       <User className="w-4 h-4 text-white" />
                     )}
@@ -286,47 +408,56 @@ export default function ChatPage() {
                 <div className={`max-w-[80%] ${
                   message.role === "user" ? "items-end" : "items-start"
                 }`}>
-                  {message.type === "star_card" && message.starData ? (
-                    <Card className="p-4 bg-gradient-to-br from-blue-50 to-orange-50 border-blue-200">
+                  {message.type === "suggestion" && message.suggestionData ? (
+                    <Card className="p-4 bg-gradient-to-br from-blue-50 to-green-50 border-blue-200">
                       <div className="flex items-center gap-2 mb-3">
-                        <Sparkles className="w-5 h-5 text-orange-500" />
-                        <span className="font-semibold text-blue-900">挖掘成功！</span>
+                        <Sparkles className="w-5 h-5 text-blue-600" />
+                        <span className="font-semibold text-blue-900">优化建议</span>
                       </div>
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {message.starData.tags.map((tag) => (
-                          <Badge key={tag} variant="secondary" className="bg-blue-100 text-blue-700">
-                            #{tag}
-                          </Badge>
-                        ))}
+                      
+                      <div className="space-y-3 mb-4">
+                        <div className="bg-white/50 p-3 rounded-lg">
+                          <p className="text-xs text-slate-500 mb-1">原版本：</p>
+                          <p className="text-sm text-slate-700 line-through">{message.suggestionData.original}</p>
+                        </div>
+                        
+                        <div className="bg-white p-3 rounded-lg border-l-4 border-green-500">
+                          <p className="text-xs text-green-600 mb-1">优化后：</p>
+                          <p className="text-sm text-slate-900 font-medium">{message.suggestionData.improved}</p>
+                        </div>
+                        
+                        <div className="text-sm text-slate-600">
+                          <span className="font-medium">优化理由：</span>
+                          {message.suggestionData.reason}
+                        </div>
                       </div>
-                      <div className="space-y-2 text-sm">
-                        <p><span className="font-medium text-slate-700">背景：</span>{message.starData.situation}</p>
-                        <p><span className="font-medium text-slate-700">任务：</span>{message.starData.task}</p>
-                        <p><span className="font-medium text-slate-700">行动：</span>{message.starData.action}</p>
-                        <p><span className="font-medium text-slate-700">结果：</span>{message.starData.result}</p>
-                      </div>
-                      <div className="flex gap-2 mt-4">
+                      
+                      <div className="flex gap-2">
                         <Button 
                           size="sm" 
-                          onClick={() => handleSaveStar(message.starData)}
+                          onClick={handleAcceptImprovement}
                           className="bg-blue-600 hover:bg-blue-700"
                         >
                           <CheckCircle className="w-4 h-4 mr-1" />
-                          存入仓库
+                          采纳优化
                         </Button>
-                        <Button size="sm" variant="outline">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={handleSkipImprovement}
+                        >
                           <RotateCcw className="w-4 h-4 mr-1" />
-                          重写
+                          跳过
                         </Button>
                       </div>
                     </Card>
                   ) : (
-                    <div className={`px-4 py-3 rounded-2xl ${
+                    <div className={`px-4 py-3 rounded-2xl whitespace-pre-wrap ${
                       message.role === "user"
                         ? "bg-blue-600 text-white"
                         : "bg-white border shadow-sm"
                     }`}>
-                      <p className="whitespace-pre-wrap">{message.content}</p>
+                      <p>{message.content}</p>
                     </div>
                   )}
                 </div>
@@ -341,7 +472,7 @@ export default function ChatPage() {
               >
                 <Avatar className="bg-blue-600">
                   <AvatarFallback>
-                    <Sparkles className="w-4 h-4 text-white" />
+                    <Wand2 className="w-4 h-4 text-white" />
                   </AvatarFallback>
                 </Avatar>
                 <div className="bg-white border shadow-sm px-4 py-3 rounded-2xl">
@@ -363,53 +494,22 @@ export default function ChatPage() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              placeholder="像和朋友聊天一样，说说你的经历..."
+              placeholder="描述更多细节，让AI帮你优化..."
               className="flex-1"
-              disabled={showJobSelector}
             />
             <Button 
               onClick={handleSend} 
-              disabled={!inputValue.trim() || isTyping || showJobSelector}
+              disabled={!inputValue.trim() || isTyping}
               className="bg-blue-600 hover:bg-blue-700"
             >
               <Send className="w-4 h-4" />
             </Button>
           </div>
+          <p className="text-xs text-slate-400 text-center mt-2">
+            提供越详细的信息，优化效果越好。建议包含：具体数据、成果、挑战和解决方案
+          </p>
         </div>
       </main>
-
-      {/* 保存成功弹窗 */}
-      <Dialog open={showStarDialog} onOpenChange={setShowStarDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-green-500" />
-              经历已存入仓库
-            </DialogTitle>
-          </DialogHeader>
-          {currentStar && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {currentStar.tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="bg-blue-100 text-blue-700">
-                    #{tag}
-                  </Badge>
-                ))}
-              </div>
-              <Separator />
-              <div className="space-y-2 text-sm">
-                <p><span className="font-medium">背景：</span>{currentStar.situation}</p>
-                <p><span className="font-medium">任务：</span>{currentStar.task}</p>
-                <p><span className="font-medium">行动：</span>{currentStar.action}</p>
-                <p><span className="font-medium">结果：</span>{currentStar.result}</p>
-              </div>
-              <Button onClick={() => setShowStarDialog(false)} className="w-full">
-                继续挖掘
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
