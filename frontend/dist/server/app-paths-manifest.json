@@ -1,7 +1,6 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
   "/page": "app/page.js",
-  "/chat/page": "app/chat/page.js",
-  "/warehouse/page": "app/warehouse/page.js",
-  "/resume/page": "app/resume/page.js"
+  "/onboarding/page": "app/onboarding/page.js",
+  "/jd-input/page": "app/jd-input/page.js"
 }
