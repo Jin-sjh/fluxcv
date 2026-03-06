@@ -1,0 +1,117 @@
+"""
+Custom Exceptions Module
+Defines application-specific exceptions for consistent error handling
+"""
+
+from typing import Optional, Dict, Any
+
+
+class FluxCVException(Exception):
+    """Base exception for fluxCV application"""
+    
+    def __init__(
+        self,
+        message: str,
+        code: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None
+    ):
+        self.message = message
+        self.code = code or "INTERNAL_ERROR"
+        self.details = details or {}
+        super().__init__(self.message)
+    
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert exception to dictionary for API response"""
+        return {
+            "status": "error",
+            "code": self.code,
+            "message": self.message,
+            "details": self.details
+        }
+
+
+class ProfileNotFoundException(FluxCVException):
+    """Raised when user profile is not found"""
+    
+    def __init__(self, user_id: str):
+        super().__init__(
+            message=f"User profile not found: {user_id}",
+            code="PROFILE_NOT_FOUND",
+            details={"user_id": user_id}
+        )
+
+
+class ExperienceNotFoundException(FluxCVException):
+    """Raised when experience is not found"""
+    
+    def __init__(self, experience_id: str):
+        super().__init__(
+            message=f"Experience not found: {experience_id}",
+            code="EXPERIENCE_NOT_FOUND",
+            details={"experience_id": experience_id}
+        )
+
+
+class LLMException(FluxCVException):
+    """Raised when LLM API call fails"""
+    
+    def __init__(self, message: str, original_error: Optional[str] = None):
+        super().__init__(
+            message=message,
+            code="LLM_ERROR",
+            details={"original_error": original_error} if original_error else {}
+        )
+
+
+class ConfigurationException(FluxCVException):
+    """Raised when configuration is invalid or missing"""
+    
+    def __init__(self, message: str, config_key: Optional[str] = None):
+        super().__init__(
+            message=message,
+            code="CONFIGURATION_ERROR",
+            details={"config_key": config_key} if config_key else {}
+        )
+
+
+class ValidationException(FluxCVException):
+    """Raised when input validation fails"""
+    
+    def __init__(self, message: str, field: Optional[str] = None):
+        super().__init__(
+            message=message,
+            code="VALIDATION_ERROR",
+            details={"field": field} if field else {}
+        )
+
+
+class DatabaseException(FluxCVException):
+    """Raised when database operation fails"""
+    
+    def __init__(self, message: str, operation: Optional[str] = None):
+        super().__init__(
+            message=message,
+            code="DATABASE_ERROR",
+            details={"operation": operation} if operation else {}
+        )
+
+
+class AuthenticationException(FluxCVException):
+    """Raised when authentication fails"""
+    
+    def __init__(self, message: str = "Authentication failed"):
+        super().__init__(
+            message=message,
+            code="AUTHENTICATION_ERROR"
+        )
+
+
+class RateLimitException(FluxCVException):
+    """Raised when rate limit is exceeded"""
+    
+    def __init__(self, retry_after: Optional[int] = None):
+        super().__init__(
+            message="Rate limit exceeded",
+            code="RATE_LIMIT_EXCEEDED",
+            details={"retry_after": retry_after} if retry_after else {}
+        )

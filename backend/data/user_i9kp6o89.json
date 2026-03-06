@@ -1,0 +1,65 @@
+{
+  "user_id": "user_i9kp6o89",
+  "user_profile": {
+    "user_id": "user_i9kp6o89",
+    "basic_info": {
+      "name": "刘洋",
+      "phone": "13400134006",
+      "email": "liuyang@example.com"
+    },
+    "education": [
+      {
+        "school": "武汉大学",
+        "major": "信息管理",
+        "degree": "本科",
+        "time": "2022.09-2026.06",
+        "gpa": "3.5/4.0"
+      }
+    ],
+    "experiences": [
+      {
+        "id": "exp_0",
+        "type": "internship",
+        "company": "字节跳动",
+        "role": "产品运营实习生",
+        "time": "2024.07-2024.11",
+        "raw_input": "参与产品运营和用户增长工作\n\n主要工作：\n1. 负责用户增长活动策划与执行，提升用户活跃度\n2. 分析用户行为数据，输出运营策略优化建议\n3. 协助产品功能上线推广，撰写用户引导文案\n4. 维护用户社群，收集用户反馈",
+        "description": "产品运营和用户增长，活动策划执行，数据分析",
+        "star": {
+          "situation": "产品需要提升用户活跃度和用户增长",
+          "task": "活动策划、数据分析、产品推广、社群运营",
+          "action": "策划增长活动、分析用户数据、撰写推广文案、维护社群",
+          "result": "用户活跃度提升，输出多份运营策略报告"
+        },
+        "tags": [
+          "产品运营",
+          "用户增长",
+          "数据分析",
+          "社群运营"
+        ]
+      },
+      {
+        "id": "",
+        "type": "internship",
+        "company": "字节跳动",
+        "role": "产品运营实习生",
+        "time": "2024.07-2024.11",
+        "raw_input": "",
+        "description": "产品运营和用户增长，活动策划执行，数据分析",
+        "tags": []
+      },
+      {
+        "id": "",
+        "type": "internship",
+        "company": "字节跳动",
+        "role": "产品运营实习生",
+        "time": "2024.07-2024.11",
+        "raw_input": "",
+        "description": "产品运营和用户增长，活动策划执行，数据分析",
+        "tags": []
+      }
+    ],
+    "honors": [],
+    "skills": []
+  }
+}
