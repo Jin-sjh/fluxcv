@@ -1,0 +1,22 @@
+{
+  "user_profile": {
+    "user_id": "user_g3tg9tva",
+    "basic_info": {
+      "name": "",
+      "phone": "",
+      "email": ""
+    },
+    "education": [
+      {
+        "school": "",
+        "major": "",
+        "degree": "本科",
+        "time": "",
+        "gpa": null
+      }
+    ],
+    "skills": [],
+    "honors": []
+  },
+  "user_id": "user_g3tg9tva"
+}

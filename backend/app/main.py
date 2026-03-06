@@ -1,0 +1,107 @@
+"""
+fluxCV Backend - Main Application Entry Point
+AI-powered resume assistant backend
+"""
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from contextlib import asynccontextmanager
+
+from app.config import settings
+from app.utils import setup_logging, get_logger
+from app.exceptions import FluxCVException
+from app.routes import api_router
+
+setup_logging(level=settings.LOG_LEVEL)
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events"""
+    logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+    logger.info(f"API Key configured: {settings.has_api_key}")
+    logger.info(f"Supabase configured: {settings.has_supabase}")
+    
+    yield
+    
+    logger.info("Shutting down application")
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="AI-powered resume assistant backend - 千面千变，让每一份投递都精准命中招聘需求",
+    version=settings.APP_VERSION,
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(FluxCVException)
+async def fluxcv_exception_handler(request: Request, exc: FluxCVException):
+    """Handle custom exceptions"""
+    logger.error(f"FluxCVException: {exc.message}")
+    return JSONResponse(
+        status_code=400,
+        content=exc.to_dict()
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Handle HTTP exceptions"""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "status": "error",
+            "code": "HTTP_ERROR",
+            "message": exc.detail,
+        }
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    """Handle unexpected exceptions"""
+    logger.error(f"Unexpected error: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "code": "INTERNAL_ERROR",
+            "message": "An unexpected error occurred",
+        }
+    )
+
+
+app.include_router(api_router)
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for monitoring"""
+    return {
+        "name": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "status": "healthy",
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+    )
