@@ -1,3 +1,33 @@
+<<<<<<< HEAD
+# fluxCV Backend Dependencies
+
+# Web Framework
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+
+# Data Validation
+pydantic>=2.5.0,<3.0.0
+pydantic-settings>=2.1.0
+
+# Database
+supabase>=2.3.0,<3.0.0
+
+# AI/LLM
+openai>=1.3.0
+
+# HTTP & Networking
+python-multipart>=0.0.6
+httpx>=0.24.0
+websockets>=12.0
+aiohttp>=3.9.1
+
+# Utilities
+python-dotenv>=1.0.0
+numpy>=1.24.0
+
+# Optional: Browser automation for PDF generation
+playwright>=1.40.0
+=======
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
 pydantic==2.5.0
@@ -15,3 +45,4 @@ postgrest==0.13.0
 gotrue==2.0.0
 storage3==0.6.0
 supafunc==0.3.0
+>>>>>>> df4f1e6acdb38c220312d80701c674b64060b7b7

@@ -1,0 +1,32 @@
+{
+  "user_id": "user_6deb47a7",
+  "user_profile": {
+    "basic_info": {
+      "name": "",
+      "phone": "",
+      "email": ""
+    },
+    "education": [],
+    "experiences": [],
+    "honors": [],
+    "skills": [],
+    "user_id": "user_6deb47a7",
+    "created_at": "2026-02-14T15:24:55.193103",
+    "updated_at": "2026-02-14T15:24:55.193103"
+  },
+  "jd_info": {
+    "job_type": "",
+    "job_title": "",
+    "company": "",
+    "location": "",
+    "jd_text": "",
+    "keywords": [],
+    "analysis": null
+  },
+  "jd_list": [],
+  "chat_messages": [],
+  "chat_history": [],
+  "resume_data": null,
+  "optimization_points": [],
+  "_last_saved": "2026-02-10T11:22:26.451601"
+}

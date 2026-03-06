@@ -1,3 +1,14 @@
+<<<<<<< HEAD
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+# dist/  # IMPORTANT: Commented out to allow frontend/dist for ModelScope deployment
+=======
 # ============================================
 # Python (Backend)
 # ============================================
@@ -15,6 +26,7 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+>>>>>>> df4f1e6acdb38c220312d80701c674b64060b7b7
 downloads/
 eggs/
 .eggs/
@@ -24,6 +36,23 @@ parts/
 sdist/
 var/
 wheels/
+<<<<<<< HEAD
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+=======
 pip-wheel-metadata/
 share/python-wheels/
 *.egg-info/
@@ -144,11 +173,28 @@ node_modules/
 
 # Testing
 coverage/
+>>>>>>> df4f1e6acdb38c220312d80701c674b64060b7b7
 
 # Next.js
 .next/
 out/
 
+<<<<<<< HEAD
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+=======
 # Production
 build/
 
@@ -166,11 +212,19 @@ yarn-error.log*
 
 # Vercel
 .vercel
+>>>>>>> df4f1e6acdb38c220312d80701c674b64060b7b7
 
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
 
+<<<<<<< HEAD
+# Backup files
+*.backup
+
+# Cache
+.cache/
+=======
 # ============================================
 # IDE / Editor
 # ============================================
@@ -278,3 +332,4 @@ docs/
 *.bak
 *.backup
 *~
+>>>>>>> df4f1e6acdb38c220312d80701c674b64060b7b7

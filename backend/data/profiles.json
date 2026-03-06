@@ -1,0 +1,172 @@
+{
+  "user_4b59c446": {
+    "user_id": "user_4b59c446",
+    "name": "赵六",
+    "phone": "13600136004",
+    "email": "zhaoliu@example.com",
+    "education": [
+      {
+        "school": "浙江大学",
+        "major": "计算机科学与技术",
+        "degree": "本科",
+        "time": "2020.09-2024.06",
+        "gpa": "3.7/4.0"
+      }
+    ],
+    "skills": [
+      "产品设计",
+      "数据分析",
+      "Axure",
+      "Figma",
+      "SQL",
+      "Excel"
+    ],
+    "honors": [
+      "优秀学生",
+      "互联网+大赛银奖"
+    ]
+  },
+  "user_demo_001": {
+    "user_id": "user_demo_001",
+    "name": "张明",
+    "phone": "13800138001",
+    "email": "zhangming@pku.edu.cn",
+    "education": [
+      {
+        "school": "北京大学",
+        "major": "计算机科学与技术",
+        "degree": "硕士",
+        "time": "2021.09-2024.06",
+        "gpa": "3.9/4.0"
+      },
+      {
+        "school": "清华大学",
+        "major": "计算机科学与技术",
+        "degree": "本科",
+        "time": "2017.09-2021.06",
+        "gpa": "3.8/4.0"
+      }
+    ],
+    "skills": [
+      "Python",
+      "PyTorch",
+      "TensorFlow",
+      "机器学习",
+      "深度学习",
+      "推荐系统",
+      "自然语言处理",
+      "SQL"
+    ],
+    "honors": [
+      "国家奖学金",
+      "ACM程序设计竞赛银牌",
+      "SCI论文1篇",
+      "EI论文2篇"
+    ]
+  },
+  "user_demo_002": {
+    "user_id": "user_demo_002",
+    "name": "李婷",
+    "phone": "13900139002",
+    "email": "liting@sjtu.edu.cn",
+    "education": [
+      {
+        "school": "上海交通大学",
+        "major": "金融学",
+        "degree": "硕士",
+        "time": "2022.09-2025.06",
+        "gpa": "3.8/4.0"
+      },
+      {
+        "school": "复旦大学",
+        "major": "金融学",
+        "degree": "本科",
+        "time": "2018.09-2022.06",
+        "gpa": "3.7/4.0"
+      }
+    ],
+    "skills": [
+      "财务分析",
+      "尽职调查",
+      "Excel",
+      "PPT",
+      "数据分析",
+      "用户调研"
+    ],
+    "honors": [
+      "优秀毕业生",
+      "学生会优秀干部"
+    ]
+  },
+  "user_demo_003": {
+    "user_id": "user_demo_003",
+    "name": "王芳",
+    "phone": "13700137003",
+    "email": "wangfang@xmedia.com",
+    "education": [
+      {
+        "school": "中国人民大学",
+        "major": "新闻学",
+        "degree": "本科",
+        "time": "2017.09-2021.06",
+        "gpa": "3.6/4.0"
+      }
+    ],
+    "skills": [
+      "内容运营",
+      "新媒体运营",
+      "公众号运营",
+      "小红书运营",
+      "抖音运营",
+      "文案写作",
+      "视频剪辑"
+    ],
+    "honors": [
+      "新媒体运营大赛一等奖",
+      "优秀内容创作者"
+    ]
+  },
+  "user_foauujth": {
+    "user_id": "user_foauujth",
+    "name": "陈浩",
+    "phone": "13500135005",
+    "email": "chenhao@example.com",
+    "education": [
+      {
+        "school": "华中科技大学",
+        "major": "人工智能",
+        "degree": "硕士",
+        "time": "2023.09-2026.06",
+        "gpa": "3.8/4.0"
+      }
+    ],
+    "skills": [
+      "AI产品",
+      "产品运营",
+      "数据分析",
+      "Python"
+    ],
+    "honors": []
+  },
+  "user_i9kp6o89": {
+    "user_id": "user_i9kp6o89",
+    "name": "刘洋",
+    "phone": "13400134006",
+    "email": "liuyang@example.com",
+    "education": [
+      {
+        "school": "武汉大学",
+        "major": "信息管理",
+        "degree": "本科",
+        "time": "2022.09-2026.06",
+        "gpa": "3.5/4.0"
+      }
+    ],
+    "skills": [
+      "产品运营",
+      "数据分析",
+      "用户研究"
+    ],
+    "honors": []
+  }
+}

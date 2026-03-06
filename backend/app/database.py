@@ -1,0 +1,279 @@
+"""
+Database Module
+Supports both in-memory storage (development) and Supabase (production)
+Also supports file-based persistence for local development
+"""
+
+import os
+import json
+from typing import Optional, List, Dict, Any
+from pathlib import Path
+
+from app.config import settings
+from app.utils import get_logger
+
+logger = get_logger(__name__)
+
+supabase = None
+
+if settings.has_supabase:
+    try:
+        from supabase import create_client, Client
+        supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_KEY)
+        logger.info("Supabase client initialized")
+    except ImportError as e:
+        logger.warning(f"Failed to initialize Supabase (import error): {e}")
+        logger.warning("Using file-based storage instead")
+        supabase = None
+    except Exception as e:
+        logger.warning(f"Failed to initialize Supabase: {e}")
+        supabase = None
+else:
+    logger.info("Supabase credentials not found, using file-based storage")
+
+DATA_DIR = settings.DATA_DIR
+DATA_DIR.mkdir(exist_ok=True)
+
+_memory_storage: Dict[str, Any] = {
+    "profiles": {},
+    "experiences": {},
+    "chat_sessions": {}
+}
+
+
+def _load_from_file(filename: str) -> dict:
+    """Load data from JSON file"""
+    filepath = DATA_DIR / filename
+    if filepath.exists():
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception as e:
+            logger.error(f"Error loading {filename}: {e}")
+    return {}
+
+
+def _save_to_file(filename: str, data: dict):
+    """Save data to JSON file"""
+    if not isinstance(data, dict):
+        logger.warning(f"_save_to_file called with non-dict data for {filename}: {type(data)}")
+        return
+    filepath = DATA_DIR / filename
+    try:
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.error(f"Error saving {filename}: {e}")
+
+
+def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict = None):
+    """Save user data to user_*.json file"""
+    if user_id.startswith("user_"):
+        filename = f"{user_id}.json"
+    else:
+        filename = f"user_{user_id}.json"
+    filepath = DATA_DIR / filename
+    
+    existing_data = {}
+    if filepath.exists():
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                existing_data = json.load(f)
+        except Exception as e:
+            logger.error(f"Error loading existing user data: {e}")
+    
+    if profile_data and isinstance(profile_data, dict):
+        if "user_profile" not in existing_data:
+            existing_data["user_profile"] = {}
+        existing_data["user_id"] = user_id
+        existing_data["user_profile"]["user_id"] = user_id
+        existing_data["user_profile"]["basic_info"] = {
+            "name": profile_data.get("name", ""),
+            "phone": profile_data.get("phone", ""),
+            "email": profile_data.get("email", "")
+        }
+        existing_data["user_profile"]["education"] = profile_data.get("education", [])
+        existing_data["user_profile"]["skills"] = profile_data.get("skills", [])
+        existing_data["user_profile"]["honors"] = profile_data.get("honors", [])
+    
+    if experiences is not None and isinstance(experiences, dict):
+        if "user_profile" not in existing_data:
+            existing_data["user_profile"] = {}
+        existing_data["user_profile"]["experiences"] = list(experiences.values())
+    
+    try:
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(existing_data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.error(f"Error saving user data: {e}")
+
+
+def _load_all_data():
+    """Load all data from files into memory"""
+    global _memory_storage
+    
+    profiles = {}
+    experiences = {}
+    
+    for json_file in DATA_DIR.glob("user_*.json"):
+        try:
+            with open(json_file, 'r', encoding='utf-8') as f:
+                user_data = json.load(f)
+                user_id = user_data.get("user_id")
+                if user_id:
+                    user_profile = user_data.get("user_profile", {})
+                    basic_info = user_profile.get("basic_info", {})
+                    
+                    profiles[user_id] = {
+                        "user_id": user_id,
+                        "name": basic_info.get("name"),
+                        "phone": basic_info.get("phone"),
+                        "email": basic_info.get("email"),
+                        "education": user_profile.get("education", []),
+                        "skills": user_profile.get("skills", []),
+                        "honors": user_profile.get("honors", [])
+                    }
+                    
+                    user_experiences = user_profile.get("experiences", [])
+                    if user_experiences:
+                        experiences[user_id] = {}
+                        for idx, exp in enumerate(user_experiences):
+                            exp_id = exp.get("id") or f"exp_{idx}"
+                            experiences[user_id][exp_id] = exp
+        except Exception as e:
+            logger.error(f"Error loading {json_file}: {e}")
+    
+    _memory_storage["profiles"] = profiles
+    _memory_storage["experiences"] = experiences
+    
+    chat_sessions = _load_from_file("chat_sessions.json")
+    if isinstance(chat_sessions, dict):
+        _memory_storage["chat_sessions"] = chat_sessions
+    else:
+        _memory_storage["chat_sessions"] = {}
+    
+    logger.info(f"Loaded {len(profiles)} profiles from data files")
+
+
+_load_all_data()
+
+
+class Database:
+    """Database abstraction layer"""
+    
+    @staticmethod
+    async def get_profile(user_id: str) -> Optional[dict]:
+        """Get user profile"""
+        if not isinstance(_memory_storage.get("profiles"), dict):
+            _memory_storage["profiles"] = {}
+        if user_id in _memory_storage["profiles"]:
+            return _memory_storage["profiles"][user_id]
+        return None
+    
+    @staticmethod
+    async def create_or_update_profile(user_id: str, profile_data: dict) -> bool:
+        """Create or update user profile"""
+        if not isinstance(_memory_storage.get("profiles"), dict):
+            _memory_storage["profiles"] = {}
+        _memory_storage["profiles"][user_id] = {
+            "user_id": user_id,
+            **profile_data
+        }
+        _save_user_data(user_id, profile_data)
+        return True
+    
+    @staticmethod
+    async def get_experiences(user_id: str) -> List[dict]:
+        """Get user experiences"""
+        if not isinstance(_memory_storage.get("experiences"), dict):
+            _memory_storage["experiences"] = {}
+        if user_id in _memory_storage["experiences"]:
+            return list(_memory_storage["experiences"][user_id].values())
+        return []
+    
+    @staticmethod
+    async def add_experience(user_id: str, experience_id: str, experience_data: dict) -> bool:
+        """Add experience to user profile"""
+        if not isinstance(_memory_storage.get("experiences"), dict):
+            _memory_storage["experiences"] = {}
+        if user_id not in _memory_storage["experiences"]:
+            _memory_storage["experiences"][user_id] = {}
+        
+        _memory_storage["experiences"][user_id][experience_id] = {
+            "id": experience_id,
+            **experience_data
+        }
+        
+        _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
+        return True
+    
+    @staticmethod
+    async def delete_experience(user_id: str, experience_id: str) -> bool:
+        """Delete experience from user profile"""
+        if not isinstance(_memory_storage.get("experiences"), dict):
+            _memory_storage["experiences"] = {}
+        if user_id in _memory_storage["experiences"]:
+            if experience_id in _memory_storage["experiences"][user_id]:
+                del _memory_storage["experiences"][user_id][experience_id]
+                _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
+                return True
+        return False
+    
+    @staticmethod
+    async def delete_user(user_id: str) -> bool:
+        """Delete user and all associated data"""
+        import traceback
+        logger.info(f"delete_user called for {user_id}")
+        
+        # Check and fix profiles
+        profiles = _memory_storage.get("profiles")
+        logger.info(f"profiles type: {type(profiles)}")
+        if not isinstance(profiles, dict):
+            logger.warning(f"profiles is not dict, resetting: {profiles}")
+            _memory_storage["profiles"] = {}
+        
+        # Check and fix experiences
+        experiences = _memory_storage.get("experiences")
+        logger.info(f"experiences type: {type(experiences)}")
+        if not isinstance(experiences, dict):
+            logger.warning(f"experiences is not dict, resetting: {experiences}")
+            _memory_storage["experiences"] = {}
+        
+        try:
+            if user_id in _memory_storage["profiles"]:
+                del _memory_storage["profiles"][user_id]
+            
+            if user_id in _memory_storage["experiences"]:
+                del _memory_storage["experiences"][user_id]
+        except Exception as e:
+            logger.error(f"Error during deletion: {e}")
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            raise
+        
+        filename = f"user_{user_id}.json" if not user_id.startswith("user_") else f"{user_id}.json"
+        filepath = DATA_DIR / filename
+        if filepath.exists():
+            try:
+                filepath.unlink()
+            except Exception as e:
+                logger.error(f"Error deleting user file: {e}")
+        
+        return True
+    
+    @staticmethod
+    async def get_chat_session(session_id: str) -> Optional[dict]:
+        """Get chat session"""
+        if not isinstance(_memory_storage.get("chat_sessions"), dict):
+            _memory_storage["chat_sessions"] = {}
+        if session_id in _memory_storage["chat_sessions"]:
+            return _memory_storage["chat_sessions"][session_id]
+        return None
+    
+    @staticmethod
+    async def save_chat_session(session_id: str, session_data: dict) -> bool:
+        """Save chat session"""
+        if not isinstance(_memory_storage.get("chat_sessions"), dict):
+            _memory_storage["chat_sessions"] = {}
+        _memory_storage["chat_sessions"][session_id] = session_data
+        _save_to_file("chat_sessions.json", _memory_storage["chat_sessions"])
+        return True
