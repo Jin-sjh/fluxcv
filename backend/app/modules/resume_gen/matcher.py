@@ -1,7 +1,7 @@
 """
 Matcher
 模块二：双匹配算法
-负责经历匹配和技能匹配
+负责经历匹配和技能匹配（支持增强模式）
 """
 
 from typing import List, Tuple
@@ -23,12 +23,21 @@ class Matcher:
     @staticmethod
     def match_experiences(
         profile: UserProfile,
-        jd_analysis: JDAnalysisResult
+        jd_analysis: JDAnalysisResult,
+        use_enhanced: bool = True
     ) -> List[Tuple[Experience, float]]:
         """
         阶段一：经历匹配
         从仓库中找出最相关的经历
         """
+        if use_enhanced:
+            try:
+                from app.modules.resume_gen.enhanced_matcher import EnhancedMatcher
+                enhanced_results = EnhancedMatcher.match_experiences(profile, jd_analysis, use_semantic=True)
+                return [(exp, score.weighted_score) for exp, score in enhanced_results]
+            except Exception as e:
+                print(f"[WARN] Enhanced matching failed, falling back to basic: {e}")
+        
         jd_keywords = set(jd_analysis.keywords + jd_analysis.hard_skills + jd_analysis.soft_skills)
         scored_experiences = []
         

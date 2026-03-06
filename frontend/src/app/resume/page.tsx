@@ -36,13 +36,17 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { UserSelector } from "@/components/user-selector";
+import ProfilePanel from "@/components/profile-panel";
 import { apiClient } from "@/lib/api-client";
 import type { 
   JDAnalysisResponse, 
   ResumeContent, 
   ResumeEvaluation,
   OptimizationTask,
-  ResumeOptimizationSession 
+  ResumeOptimizationSession,
+  BasicInfo,
+  Education,
+  Experience,
 } from "@/types";
 import {
   loadUserData,
@@ -682,9 +686,59 @@ export default function ResumePage() {
       <main className="max-w-7xl mx-auto p-6">
         {!generatedResume ? (
           /* 步骤1: JD输入和分析 */
-          <div className="grid lg:grid-cols-2 gap-8">
-            {/* 左侧：JD 输入 */}
-            <div>
+          <div className="space-y-6">
+            {/* 个人信息库面板 */}
+            <ProfilePanel
+              basicInfo={userData?.user_profile?.basic_info || { name: "", phone: "", email: "" }}
+              education={userData?.user_profile?.education || []}
+              experiences={userData?.user_profile?.experiences || []}
+              honors={userData?.user_profile?.honors || []}
+              skills={userData?.user_profile?.skills || []}
+              onUpdateBasicInfo={(info) => {
+                if (userData) {
+                  setUserData({
+                    ...userData,
+                    user_profile: { ...userData.user_profile!, basic_info: info }
+                  });
+                }
+              }}
+              onUpdateEducation={(edu) => {
+                if (userData) {
+                  setUserData({
+                    ...userData,
+                    user_profile: { ...userData.user_profile!, education: edu }
+                  });
+                }
+              }}
+              onUpdateExperiences={(exp) => {
+                if (userData) {
+                  setUserData({
+                    ...userData,
+                    user_profile: { ...userData.user_profile!, experiences: exp }
+                  });
+                }
+              }}
+              onUpdateHonors={(honors) => {
+                if (userData) {
+                  setUserData({
+                    ...userData,
+                    user_profile: { ...userData.user_profile!, honors }
+                  });
+                }
+              }}
+              onUpdateSkills={(skills) => {
+                if (userData) {
+                  setUserData({
+                    ...userData,
+                    user_profile: { ...userData.user_profile!, skills }
+                  });
+                }
+              }}
+            />
+
+            <div className="grid lg:grid-cols-2 gap-8">
+              {/* 左侧：JD 输入 */}
+              <div>
               <div className="flex items-center justify-between mb-2">
                 <h1 className="text-2xl font-bold">简历生成器</h1>
                 {userData?.user_profile?.basic_info?.name && (
@@ -859,7 +913,8 @@ export default function ResumePage() {
               </Card>
             </div>
           </div>
-        ) : (
+        </div>
+          ) : (
           /* 步骤2: 简历预览和评价 */
           <div className="space-y-6">
             {/* 顶部操作栏 */}
