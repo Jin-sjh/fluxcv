@@ -1,4 +1,4 @@
-// File: D:\迅雷云盘\Flux流变CV\frontend\src\app\page.tsx
+// File: D:\迅雷云盘\Flux流变CV\fluxCV\frontend\src\app\page.tsx
 import * as entry from '../../../src/app/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

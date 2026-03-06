@@ -16,20 +16,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/onboarding/page.js"
     ],
-    "/jd-input/page": [
+    "/resume/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/jd-input/page.js"
-    ],
-    "/resume-preview/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/resume-preview/page.js"
-    ],
-    "/chat/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/chat/page.js"
+      "static/chunks/app/resume/page.js"
     ],
     "/_not-found/page": [
       "static/chunks/webpack.js",
