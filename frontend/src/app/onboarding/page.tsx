@@ -12,16 +12,11 @@ import {
   User,
   Phone,
   Mail,
-  GraduationCap,
-  Briefcase,
-  Award,
-  ChevronRight,
-  ChevronLeft,
   Plus,
   X,
   CheckCircle,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { UserSelector } from "@/components/user-selector";
 import {
@@ -31,43 +26,29 @@ import {
   createNewUser,
   UserData,
 } from "@/lib/storage";
-import { apiClient, UserProfile } from "@/lib/api-client";
+import { apiClient, UserProfile, APIError } from "@/lib/api-client";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 
-// 步骤定义
-const STEPS = [
-  { id: "basic", title: "基本信息", icon: User },
-  { id: "education", title: "教育背景", icon: GraduationCap },
-  { id: "experience", title: "项目/实习经历", icon: Briefcase },
-  { id: "honors", title: "荣誉奖项", icon: Award },
-];
-
-// 学历选项
 const DEGREES = ["高中", "大专", "本科", "硕士", "博士"];
-
-// 经历类型
 const EXP_TYPES = ["实习", "项目", "兼职", "社团", "科研"];
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [userId, setUserId] = useState<string>("");
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncErrors, setSyncErrors] = useState<string[]>([]);
 
-  // 基本信息
   const [basicInfo, setBasicInfo] = useState({
     name: "",
     phone: "",
     email: "",
   });
 
-  // 教育背景
   const [education, setEducation] = useState([
     { school: "", major: "", degree: "本科", time: "" },
   ]);
 
-  // 项目/实习经历
   const [experiences, setExperiences] = useState([
     {
       type: "实习",
@@ -78,10 +59,8 @@ export default function OnboardingPage() {
     },
   ]);
 
-  // 荣誉奖项
   const [honors, setHonors] = useState([""]);
 
-  // 初始化加载
   useEffect(() => {
     const init = async () => {
       let uid = getCurrentUserId();
@@ -94,7 +73,6 @@ export default function OnboardingPage() {
     init();
   }, []);
 
-  // 从存储加载数据
   const loadUserDataFromStorage = async (uid: string) => {
     const data = await loadUserData(uid);
     if (data.user_profile) {
@@ -133,100 +111,12 @@ export default function OnboardingPage() {
     }
   };
 
-  // 从后端同步数据
-  const syncFromBackend = async (uid: string) => {
-    setIsSyncing(true);
-    try {
-      const response = await apiClient.getProfile(uid);
-      if ("error" in response) {
-        console.log("从后端获取数据失败:", response.error);
-        return;
-      }
-
-      // 检查是否有有效数据
-      const basicInfoData = response.basic_info || {};
-      const hasData =
-        basicInfoData.name ||
-        basicInfoData.phone ||
-        basicInfoData.email ||
-        (response.experiences && response.experiences.length > 0);
-
-      if (!hasData) {
-        console.log("后端没有用户数据，使用本地数据");
-        return;
-      }
-
-      // 更新本地状态
-      const newBasicInfo = {
-        name: basicInfoData.name || basicInfo.name,
-        phone: basicInfoData.phone || basicInfo.phone,
-        email: basicInfoData.email || basicInfo.email,
-      };
-      setBasicInfo(newBasicInfo);
-
-      if (response.education) {
-        setEducation(response.education);
-      }
-
-      if (response.experiences) {
-        const mappedExperiences = response.experiences.map((exp) => ({
-          type: exp.type || "实习",
-          company: exp.company || "",
-          role: exp.role || "",
-          time: exp.time || "",
-          description: exp.raw_input || "",
-        }));
-        setExperiences(mappedExperiences);
-      }
-
-      // 保存到本地存储（使用新格式）
-      const profile: UserProfile = {
-        user_id: uid,
-        basic_info: newBasicInfo,
-        education: response.education || education,
-        experiences:
-          response.experiences?.map((exp, idx) => ({
-            id: exp.id || `exp_${uid}_${idx}`,
-            type: exp.type || "other",
-            company: exp.company || "",
-            role: exp.role || "",
-            time: exp.time || "",
-            raw_input: exp.raw_input || exp.description || "",
-            description: exp.description || exp.raw_input || "",
-            star: exp.star,
-            tags: exp.tags || [],
-          })) || experiences.map((exp, idx) => ({
-            id: `exp_${uid}_${idx}`,
-            type: exp.type || "other",
-            company: exp.company || "",
-            role: exp.role || "",
-            time: exp.time || "",
-            raw_input: exp.description || "",
-            description: exp.description || "",
-            tags: [],
-          })),
-        honors: honors.filter((h) => h.trim() !== ""),
-        skills: response.skills || [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      saveUserData(uid, {
-        user_profile: profile,
-      });
-
-      console.log("成功从后端同步数据到本地");
-    } catch (error) {
-      console.error("同步后端数据出错:", error);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // 同步到后端
   const syncToBackend = async () => {
     if (!userId) return;
 
+    setIsSyncing(true);
+    const errors: string[] = [];
+    
     try {
       const profile: UserProfile = {
         user_id: userId,
@@ -246,27 +136,52 @@ export default function OnboardingPage() {
         skills: [],
       };
 
-      // 更新基本信息
-      await apiClient.updateProfile(userId, profile);
-
-      // 同步经历数据
-      for (const exp of experiences) {
-        await apiClient.addExperience(userId, {
-          type: exp.type,
-          company: exp.company,
-          role: exp.role,
-          time: exp.time,
-          description: exp.description,
-        });
+      try {
+        await apiClient.updateProfile(userId, profile);
+      } catch (error) {
+        if (error instanceof APIError) {
+          errors.push(`更新档案失败: ${error.message}`);
+        } else {
+          errors.push(`更新档案失败: ${error instanceof Error ? error.message : '未知错误'}`);
+        }
       }
 
-      console.log("成功同步数据到后端");
+      for (let i = 0; i < experiences.length; i++) {
+        const exp = experiences[i];
+        if (!exp.company?.trim() && !exp.role?.trim()) continue;
+        
+        try {
+          await apiClient.addExperience(userId, {
+            type: exp.type,
+            company: exp.company,
+            role: exp.role,
+            time: exp.time,
+            description: exp.description,
+          });
+        } catch (error) {
+          if (error instanceof APIError) {
+            errors.push(`添加经历 #${i + 1} 失败: ${error.message}`);
+          } else {
+            errors.push(`添加经历 #${i + 1} 失败`);
+          }
+        }
+      }
+
+      if (errors.length > 0) {
+        console.warn("同步部分失败:", errors);
+      } else {
+        console.log("成功同步数据到后端");
+      }
     } catch (error) {
       console.error("同步到后端出错:", error);
+      errors.push(error instanceof Error ? error.message : '同步失败');
+    } finally {
+      setIsSyncing(false);
     }
+    
+    return errors;
   };
 
-  // 保存到后端
   const saveToBackend = async () => {
     if (!userId) return;
 
@@ -295,7 +210,6 @@ export default function OnboardingPage() {
     });
   };
 
-  // 自动保存（当数据变化时）
   useEffect(() => {
     const doSave = async () => {
       await saveToBackend();
@@ -303,7 +217,6 @@ export default function OnboardingPage() {
     doSave();
   }, [basicInfo, education, experiences, honors, userId]);
 
-  // 添加教育经历
   const addEducation = () => {
     setEducation([
       ...education,
@@ -311,19 +224,16 @@ export default function OnboardingPage() {
     ]);
   };
 
-  // 删除教育经历
   const removeEducation = (index: number) => {
     setEducation(education.filter((_, i) => i !== index));
   };
 
-  // 更新教育经历
   const updateEducation = (index: number, field: string, value: string) => {
     const newEducation = [...education];
     newEducation[index] = { ...newEducation[index], [field]: value };
     setEducation(newEducation);
   };
 
-  // 添加经历
   const addExperience = () => {
     setExperiences([
       ...experiences,
@@ -337,87 +247,41 @@ export default function OnboardingPage() {
     ]);
   };
 
-  // 删除经历
   const removeExperience = (index: number) => {
     setExperiences(experiences.filter((_, i) => i !== index));
   };
 
-  // 更新经历
   const updateExperience = (index: number, field: string, value: string) => {
     const newExperiences = [...experiences];
     newExperiences[index] = { ...newExperiences[index], [field]: value };
     setExperiences(newExperiences);
   };
 
-  // 添加荣誉
   const addHonor = () => {
     setHonors([...honors, ""]);
   };
 
-  // 删除荣誉
   const removeHonor = (index: number) => {
     setHonors(honors.filter((_, i) => i !== index));
   };
 
-  // 更新荣誉
   const updateHonor = (index: number, value: string) => {
     const newHonors = [...honors];
     newHonors[index] = value;
     setHonors(newHonors);
   };
 
-  // 下一步
-  const handleNext = async () => {
-    if (currentStep < STEPS.length - 1) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      // 完成，同步到后端并跳转
-      setIsCompleted(true);
-      await syncToBackend();
-      setTimeout(() => {
-        router.push("/resume");
-      }, 1500);
+  const handleSubmit = async () => {
+    setIsCompleted(true);
+    const errors = await syncToBackend();
+    if (errors && errors.length > 0) {
+      setSyncErrors(errors);
     }
+    setTimeout(() => {
+      router.push("/warehouse");
+    }, 1500);
   };
 
-  // 上一步
-  const handlePrev = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
-  // 检查当前步骤是否可以继续
-  const canProceed = () => {
-    switch (currentStep) {
-      case 0: // 基本信息
-        return (
-          basicInfo.name.trim() !== "" &&
-          basicInfo.phone.trim() !== "" &&
-          basicInfo.email.trim() !== ""
-        );
-      case 1: // 教育背景
-        return education.every(
-          (edu) =>
-            edu.school.trim() !== "" &&
-            edu.major.trim() !== "" &&
-            edu.time.trim() !== ""
-        );
-      case 2: // 项目/实习经历
-        return experiences.every(
-          (exp) =>
-            exp.company.trim() !== "" &&
-            exp.role.trim() !== "" &&
-            exp.time.trim() !== ""
-        );
-      case 3: // 荣誉奖项
-        return true; // 荣誉可选
-      default:
-        return false;
-    }
-  };
-
-  // 处理用户切换
   const handleUserChange = (newUserId: string, userData: UserData) => {
     setUserId(newUserId);
     if (userData.user_profile) {
@@ -454,398 +318,42 @@ export default function OnboardingPage() {
           : [""]
       );
     }
-    setCurrentStep(0);
   };
 
-  // 渲染步骤指示器
-  const renderStepIndicator = () => (
-    <div className="flex items-center justify-center mb-8">
-      {STEPS.map((step, index) => {
-        const Icon = step.icon;
-        const isActive = index === currentStep;
-        const isCompleted = index < currentStep;
-
-        return (
-          <div key={step.id} className="flex items-center">
-            <div
-              className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all ${
-                isActive
-                  ? "bg-blue-600 text-white"
-                  : isCompleted
-                  ? "bg-green-100 text-green-700"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span className="text-sm font-medium hidden sm:inline">
-                {step.title}
-              </span>
-            </div>
-            {index < STEPS.length - 1 && (
-              <div
-                className={`w-8 h-0.5 mx-2 ${
-                  isCompleted ? "bg-green-400" : "bg-slate-200"
-                }`}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-
-  // 渲染基本信息步骤
-  const renderBasicStep = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">
-          让我们先认识一下
-        </h2>
-        <p className="text-slate-600">
-          请填写你的基本信息，方便我们为你生成简历
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">
-            <User className="w-4 h-4 inline mr-1" />
-            姓名 *
-          </label>
-          <Input
-            placeholder="请输入你的姓名"
-            value={basicInfo.name}
-            onChange={(e) =>
-              setBasicInfo({ ...basicInfo, name: e.target.value })
-            }
-            className="h-12"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">
-            <Phone className="w-4 h-4 inline mr-1" />
-            电话 *
-          </label>
-          <Input
-            placeholder="请输入你的手机号码"
-            value={basicInfo.phone}
-            onChange={(e) =>
-              setBasicInfo({ ...basicInfo, phone: e.target.value })
-            }
-            className="h-12"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">
-            <Mail className="w-4 h-4 inline mr-1" />
-            邮箱 *
-          </label>
-          <Input
-            placeholder="请输入你的邮箱地址"
-            type="email"
-            value={basicInfo.email}
-            onChange={(e) =>
-              setBasicInfo({ ...basicInfo, email: e.target.value })
-            }
-            className="h-12"
-          />
-        </div>
-      </div>
-
-      {!canProceed() && (
-        <div className="bg-blue-50 p-4 rounded-lg">
-          <p className="text-sm text-blue-700">
-            请填写所有必填字段后才能继续
-          </p>
-        </div>
-      )}
-    </div>
-  );
-
-  // 渲染教育背景步骤
-  const renderEducationStep = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">
-          你的教育背景
-        </h2>
-        <p className="text-slate-600">
-          填写你的学历信息，支持多段教育经历
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {education.map((edu, index) => (
-          <Card key={index} className="p-4 relative">
-            {education.length > 1 && (
-              <button
-                onClick={() => removeEducation(index)}
-                className="absolute top-2 right-2 p-1 hover:bg-slate-100 rounded-full"
-              >
-                <X className="w-4 h-4 text-slate-400" />
-              </button>
-            )}
-            <div className="grid gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  学校名称 *
-                </label>
-                <Input
-                  placeholder="例如：北京大学"
-                  value={edu.school}
-                  onChange={(e) =>
-                    updateEducation(index, "school", e.target.value)
-                  }
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    专业 *
-                  </label>
-                  <Input
-                    placeholder="例如：计算机科学"
-                    value={edu.major}
-                    onChange={(e) =>
-                      updateEducation(index, "major", e.target.value)
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    学历
-                  </label>
-                  <select
-                    value={edu.degree}
-                    onChange={(e) =>
-                      updateEducation(index, "degree", e.target.value)
-                    }
-                    className="w-full h-10 px-3 rounded-md border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {DEGREES.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  时间段 *
-                </label>
-                <DateRangePicker
-                  value={edu.time}
-                  onChange={(value) => updateEducation(index, "time", value)}
-                  placeholder="例如：2020.09 - 2024.06"
-                />
-              </div>
-            </div>
-          </Card>
-        ))}
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={addEducation}
-          className="w-full"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          添加教育经历
-        </Button>
-      </div>
-    </div>
-  );
-
-  // 渲染项目/实习经历步骤
-  const renderExperienceStep = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">
-          项目与实习经历
-        </h2>
-        <p className="text-slate-600">填写你的实践经历，AI会帮你深度挖掘亮点</p>
-      </div>
-
-      <div className="space-y-4">
-        {experiences.map((exp, index) => (
-          <Card key={index} className="p-4 relative">
-            {experiences.length > 1 && (
-              <button
-                onClick={() => removeExperience(index)}
-                className="absolute top-2 right-2 p-1 hover:bg-slate-100 rounded-full"
-              >
-                <X className="w-4 h-4 text-slate-400" />
-              </button>
-            )}
-            <div className="grid gap-4">
-              <div className="flex gap-4">
-                <div className="w-1/3">
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    类型
-                  </label>
-                  <select
-                    value={exp.type}
-                    onChange={(e) =>
-                      updateExperience(index, "type", e.target.value)
-                    }
-                    className="w-full h-10 px-3 rounded-md border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {EXP_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex-1">
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    {exp.type === "实习" ? "公司/组织 *" : "项目名称 *"}
-                  </label>
-                  <Input
-                    placeholder={
-                      exp.type === "实习" ? "例如：字节跳动" : "例如：校园二手交易平台"
-                    }
-                    value={exp.company}
-                    onChange={(e) =>
-                      updateExperience(index, "company", e.target.value)
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    职位/角色 *
-                  </label>
-                  <Input
-                    placeholder="例如：产品运营实习生"
-                    value={exp.role}
-                    onChange={(e) =>
-                      updateExperience(index, "role", e.target.value)
-                    }
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    时间段 *
-                  </label>
-                  <DateRangePicker
-                    value={exp.time}
-                    onChange={(value) => updateExperience(index, "time", value)}
-                    placeholder="例如：2024.06 - 2024.09"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  经历描述{" "}
-                  <span className="text-slate-400 font-normal">
-                    （选填，AI会帮你优化）
-                  </span>
-                </label>
-                <Textarea
-                  placeholder="简单描述你做了什么，取得了什么成果..."
-                  value={exp.description}
-                  onChange={(e) =>
-                    updateExperience(index, "description", e.target.value)
-                  }
-                  rows={3}
-                />
-              </div>
-            </div>
-          </Card>
-        ))}
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={addExperience}
-          className="w-full"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          添加经历
-        </Button>
-      </div>
-    </div>
-  );
-
-  // 渲染荣誉奖项步骤
-  const renderHonorsStep = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">荣誉与奖项</h2>
-        <p className="text-slate-600">
-          填写你获得的荣誉、奖项、证书等（选填）
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {honors.map((honor, index) => (
-          <div key={index} className="flex gap-2">
-            <Input
-              placeholder="例如：国家奖学金、挑战杯金奖、CFA证书..."
-              value={honor}
-              onChange={(e) => updateHonor(index, e.target.value)}
-            />
-            {honors.length > 1 && (
-              <button
-                onClick={() => removeHonor(index)}
-                className="p-2 hover:bg-slate-100 rounded-md"
-              >
-                <X className="w-4 h-4 text-slate-400" />
-              </button>
-            )}
-          </div>
-        ))}
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={addHonor}
-          className="w-full"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          添加荣誉
-        </Button>
-      </div>
-
-      <div className="bg-blue-50 p-4 rounded-lg">
-        <p className="text-sm text-blue-700">
-          <Sparkles className="w-4 h-4 inline mr-1" />
-          提示：填写完这些信息后，AI会根据你的经历进行深度访谈，挖掘更多亮点！
-        </p>
-      </div>
-    </div>
-  );
-
-  // 渲染完成状态
   const renderCompleted = () => (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       className="text-center py-12"
     >
-      <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-        <CheckCircle className="w-10 h-10 text-green-600" />
+      <div className={`w-20 h-20 ${syncErrors.length > 0 ? 'bg-yellow-100' : 'bg-green-100'} rounded-full flex items-center justify-center mx-auto mb-6`}>
+        <CheckCircle className={`w-10 h-10 ${syncErrors.length > 0 ? 'text-yellow-600' : 'text-green-600'}`} />
       </div>
       <h2 className="text-2xl font-bold text-slate-900 mb-2">
-        信息收集完成！
+        {syncErrors.length > 0 ? '信息已保存' : '信息录入完成！'}
       </h2>
-      <p className="text-slate-600 mb-6">正在为你准备简历生成...</p>
+      <p className="text-slate-600 mb-6">正在跳转到数据仓库...</p>
       {isSyncing && (
         <p className="text-sm text-slate-500">正在同步数据到服务器...</p>
+      )}
+      {syncErrors.length > 0 && (
+        <div className="mt-4 p-4 bg-yellow-50 rounded-lg text-left max-w-md mx-auto">
+          <p className="text-sm font-medium text-yellow-800 mb-2">部分数据同步失败：</p>
+          <ul className="text-sm text-yellow-700 space-y-1">
+            {syncErrors.map((err, idx) => (
+              <li key={idx}>• {err}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-yellow-600 mt-2">数据已保存到本地，可稍后重试同步</p>
+        </div>
       )}
     </motion.div>
   );
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
       <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
@@ -857,73 +365,317 @@ export default function OnboardingPage() {
               currentUserId={userId}
               onUserChange={handleUserChange}
             />
-            <Badge variant="secondary">第一部分 · 信息录入</Badge>
+            <Badge variant="secondary">信息录入</Badge>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="py-8 px-4">
-        <div className="max-w-2xl mx-auto">
-          {!isCompleted && renderStepIndicator()}
+      <main className="py-6 px-4">
+        <div className="max-w-3xl mx-auto">
+          {isCompleted ? (
+            renderCompleted()
+          ) : (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              <div className="text-center mb-6">
+                <h1 className="text-2xl font-bold text-slate-900 mb-2">
+                  填写你的简历信息
+                </h1>
+                <p className="text-sm text-slate-600">
+                  完成以下信息，AI将帮你生成专业简历
+                </p>
+              </div>
 
-          <AnimatePresence mode="wait">
-            {isCompleted ? (
-              <motion.div
-                key="completed"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                {renderCompleted()}
-              </motion.div>
-            ) : (
-              <motion.div
-                key={currentStep}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.3 }}
-              >
-                <Card className="p-6 md:p-8">
-                  {currentStep === 0 && renderBasicStep()}
-                  {currentStep === 1 && renderEducationStep()}
-                  {currentStep === 2 && renderExperienceStep()}
-                  {currentStep === 3 && renderHonorsStep()}
+              <div className="space-y-6">
+                {/* 基本信息 */}
+                <Card className="p-4">
+                  <h2 className="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                    <User className="w-4 h-4 text-blue-600" />
+                    基本信息
+                  </h2>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">
+                        姓名 *
+                      </label>
+                      <Input
+                        placeholder="请输入姓名"
+                        value={basicInfo.name}
+                        onChange={(e) =>
+                          setBasicInfo({ ...basicInfo, name: e.target.value })
+                        }
+                        className="h-9"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">
+                        <Phone className="w-3 h-3 inline mr-1" />
+                        电话 *
+                      </label>
+                      <Input
+                        placeholder="手机号码"
+                        value={basicInfo.phone}
+                        onChange={(e) =>
+                          setBasicInfo({ ...basicInfo, phone: e.target.value })
+                        }
+                        className="h-9"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">
+                        <Mail className="w-3 h-3 inline mr-1" />
+                        邮箱 *
+                      </label>
+                      <Input
+                        placeholder="邮箱地址"
+                        type="email"
+                        value={basicInfo.email}
+                        onChange={(e) =>
+                          setBasicInfo({ ...basicInfo, email: e.target.value })
+                        }
+                        className="h-9"
+                      />
+                    </div>
+                  </div>
+                </Card>
 
-                  {/* Navigation Buttons */}
-                  <div className="flex justify-between mt-8 pt-6 border-t">
+                {/* 教育背景 */}
+                <Card className="p-4">
+                  <h2 className="text-base font-semibold text-slate-900 mb-4">
+                    教育背景
+                  </h2>
+                  <div className="space-y-3">
+                    {education.map((edu, index) => (
+                      <div key={index} className="relative border rounded-lg p-3">
+                        {education.length > 1 && (
+                          <button
+                            onClick={() => removeEducation(index)}
+                            className="absolute top-2 right-2 p-1 hover:bg-slate-100 rounded"
+                          >
+                            <X className="w-3 h-3 text-slate-400" />
+                          </button>
+                        )}
+                        <div className="grid grid-cols-4 gap-3">
+                          <div className="col-span-2">
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              学校 *
+                            </label>
+                            <Input
+                              placeholder="例如：北京大学"
+                              value={edu.school}
+                              onChange={(e) =>
+                                updateEducation(index, "school", e.target.value)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              专业 *
+                            </label>
+                            <Input
+                              placeholder="计算机科学"
+                              value={edu.major}
+                              onChange={(e) =>
+                                updateEducation(index, "major", e.target.value)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              学历
+                            </label>
+                            <select
+                              value={edu.degree}
+                              onChange={(e) =>
+                                updateEducation(index, "degree", e.target.value)
+                              }
+                              className="w-full h-9 px-2 rounded-md border border-slate-200 text-sm"
+                            >
+                              {DEGREES.map((d) => (
+                                <option key={d} value={d}>{d}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="mt-2">
+                          <label className="block text-xs font-medium text-slate-600 mb-1">
+                            时间段 *
+                          </label>
+                          <DateRangePicker
+                            value={edu.time}
+                            onChange={(value) => updateEducation(index, "time", value)}
+                            placeholder="2020.09 - 2024.06"
+                          />
+                        </div>
+                      </div>
+                    ))}
                     <Button
+                      type="button"
                       variant="outline"
-                      onClick={handlePrev}
-                      disabled={currentStep === 0}
+                      size="sm"
+                      onClick={addEducation}
+                      className="w-full h-8"
                     >
-                      <ChevronLeft className="w-4 h-4 mr-2" />
-                      上一步
-                    </Button>
-
-                    <Button
-                      onClick={handleNext}
-                      disabled={!canProceed()}
-                      className="bg-blue-600 hover:bg-blue-700"
-                    >
-                      {currentStep === STEPS.length - 1 ? (
-                        <>
-                          完成，开始AI访谈
-                          <Sparkles className="w-4 h-4 ml-2" />
-                        </>
-                      ) : (
-                        <>
-                          下一步
-                          <ChevronRight className="w-4 h-4 ml-2" />
-                        </>
-                      )}
+                      <Plus className="w-3 h-3 mr-1" />
+                      添加教育经历
                     </Button>
                   </div>
                 </Card>
-              </motion.div>
-            )}
-          </AnimatePresence>
+
+                {/* 项目/实习经历 */}
+                <Card className="p-4">
+                  <h2 className="text-base font-semibold text-slate-900 mb-4">
+                    项目/实习经历
+                  </h2>
+                  <div className="space-y-3">
+                    {experiences.map((exp, index) => (
+                      <div key={index} className="relative border rounded-lg p-3">
+                        {experiences.length > 1 && (
+                          <button
+                            onClick={() => removeExperience(index)}
+                            className="absolute top-2 right-2 p-1 hover:bg-slate-100 rounded"
+                          >
+                            <X className="w-3 h-3 text-slate-400" />
+                          </button>
+                        )}
+                        <div className="grid grid-cols-4 gap-3 mb-2">
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              类型
+                            </label>
+                            <select
+                              value={exp.type}
+                              onChange={(e) =>
+                                updateExperience(index, "type", e.target.value)
+                              }
+                              className="w-full h-9 px-2 rounded-md border border-slate-200 text-sm"
+                            >
+                              {EXP_TYPES.map((t) => (
+                                <option key={t} value={t}>{t}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="col-span-2">
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              {exp.type === "实习" ? "公司/组织 *" : "项目名称 *"}
+                            </label>
+                            <Input
+                              placeholder={exp.type === "实习" ? "例如：字节跳动" : "例如：校园二手交易平台"}
+                              value={exp.company}
+                              onChange={(e) =>
+                                updateExperience(index, "company", e.target.value)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              职位/角色 *
+                            </label>
+                            <Input
+                              placeholder="例如：产品运营"
+                              value={exp.role}
+                              onChange={(e) =>
+                                updateExperience(index, "role", e.target.value)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              时间段 *
+                            </label>
+                            <DateRangePicker
+                              value={exp.time}
+                              onChange={(value) => updateExperience(index, "time", value)}
+                              placeholder="2024.06 - 2024.09"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-slate-600 mb-1">
+                              经历描述 <span className="text-slate-400">(选填)</span>
+                            </label>
+                            <Input
+                              placeholder="简单描述做了什么..."
+                              value={exp.description}
+                              onChange={(e) =>
+                                updateExperience(index, "description", e.target.value)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addExperience}
+                      className="w-full h-8"
+                    >
+                      <Plus className="w-3 h-3 mr-1" />
+                      添加经历
+                    </Button>
+                  </div>
+                </Card>
+
+                {/* 荣誉奖项 */}
+                <Card className="p-4">
+                  <h2 className="text-base font-semibold text-slate-900 mb-4">
+                    荣誉奖项 <span className="text-slate-400 font-normal text-sm">(选填)</span>
+                  </h2>
+                  <div className="space-y-2">
+                    {honors.map((honor, index) => (
+                      <div key={index} className="flex gap-2">
+                        <Input
+                          placeholder="例如：国家奖学金、挑战杯金奖..."
+                          value={honor}
+                          onChange={(e) => updateHonor(index, e.target.value)}
+                          className="h-9"
+                        />
+                        {honors.length > 1 && (
+                          <button
+                            onClick={() => removeHonor(index)}
+                            className="p-2 hover:bg-slate-100 rounded"
+                          >
+                            <X className="w-4 h-4 text-slate-400" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addHonor}
+                      className="w-full h-8"
+                    >
+                      <Plus className="w-3 h-3 mr-1" />
+                      添加荣誉
+                    </Button>
+                  </div>
+                </Card>
+
+                {/* 提交按钮 */}
+                <div className="flex justify-center pt-4">
+                  <Button
+                    onClick={handleSubmit}
+                    className="bg-blue-600 hover:bg-blue-700 px-8 h-10"
+                  >
+                    完成填写，录入数据仓库
+                    <Sparkles className="w-4 h-4 ml-2" />
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          )}
         </div>
       </main>
     </div>

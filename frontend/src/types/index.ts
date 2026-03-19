@@ -33,7 +33,6 @@ export interface Experience {
   time: string;
   raw_input: string;
   description: string;
-  refined_content?: StarExperience;
   star?: StarExperience;
   tags: string[];
 }
@@ -148,7 +147,7 @@ export interface JDAnalysisResponse {
   keyword_score: number;
   semantic_score: number;
   match_details: SkillMatchDetail[];
-  detailed_suggestions: OptimizationSuggestion[];
+  detailed_tasks: OptimizationTask[];
   llm_match_result?: JDComparisonResult;
   extracted_skills?: SkillExtractionResult;
 }
@@ -171,18 +170,13 @@ export interface ResumeBasicInfo {
 
 export interface ResumeContent {
   basic_info?: ResumeBasicInfo;
-  name?: string;
-  contact?: {
-    phone: string;
-    email: string;
-  };
-  education: Record<string, unknown>[];
+  education: Education[];
   experiences: ResumeExperience[];
-  honors?: string[];
+  honors: string[];
   skills: string[];
-  match_score?: number;
-  highlights?: string[];
-  generated_at?: string;
+  match_score: number;
+  highlights: string[];
+  generated_at: string;
 }
 
 export interface ResumeGenerateRequest {
@@ -268,10 +262,10 @@ export interface JDCustomizationGap {
   jd_requirement: string;
   current_status: string;
   gap_level: string;
-  suggestion_id: string;
+  task_id: string;
 }
 
-export interface OptimizationSuggestion {
+export interface OptimizationTask {
   id: string;
   category: string;
   priority: string;
@@ -282,6 +276,10 @@ export interface OptimizationSuggestion {
   keywords: string[];
   example?: string;
   follow_up_questions: FollowUpQuestion[];
+  status: string;
+  user_input?: string;
+  ai_response?: string;
+  completed_at?: string;
 }
 
 export interface StarContent {
@@ -293,7 +291,7 @@ export interface StarContent {
 }
 
 export interface OptimizedContent {
-  suggestion_id: string;
+  task_id: string;
   target_section: string;
   user_input: string;
   optimized_text: string;
@@ -304,7 +302,7 @@ export interface OptimizedContent {
 export interface ChatSession {
   session_id: string;
   user_id: string;
-  suggestion_id: string;
+  task_id: string;
   messages: ChatMessage[];
   collected_info: Record<string, unknown>;
   star_content?: StarContent;
@@ -316,11 +314,11 @@ export interface OptimizationSession {
   session_id: string;
   user_id: string;
   jd_text: string;
-  suggestions: OptimizationSuggestion[];
+  tasks: OptimizationTask[];
   optimized_contents: OptimizedContent[];
   chat_sessions: Record<string, ChatSession>;
-  completed_suggestions: string[];
-  skipped_suggestions: string[];
+  completed_tasks: string[];
+  skipped_tasks: string[];
   evaluation_summary?: EvaluationSummary;
   created_at: string;
   updated_at: string;
@@ -336,14 +334,14 @@ export interface OptimizationStartResponse {
   success: boolean;
   session_id: string;
   evaluation_summary?: EvaluationSummary;
-  suggestions: OptimizationSuggestion[];
+  tasks: OptimizationTask[];
   jd_customization_gaps: JDCustomizationGap[];
   message: string;
 }
 
 export interface OptimizationChatRequest {
   session_id: string;
-  suggestion_id: string;
+  task_id: string;
   user_message: string;
 }
 
@@ -418,7 +416,7 @@ export interface ResumeEvaluation {
   overall_score: number;                    // 综合评分 (0-100)
   dimensions: ResumeEvaluationDimensions;   // 各维度得分
   summary: string;                          // 评价总结
-  suggestions: OptimizationTask[];          // 优化建议列表
+  tasks: OptimizationTask[];                // 优化任务列表
   evaluated_at: string;                     // 评价时间
 }
 
@@ -444,24 +442,6 @@ export type OptimizationTaskCategory =
  * 优化任务优先级
  */
 export type OptimizationTaskPriority = 'high' | 'medium' | 'low';
-
-/**
- * 优化任务（单条建议）
- */
-export interface OptimizationTask {
-  id: string;                              // 任务ID
-  category: OptimizationTaskCategory;      // 任务类别
-  priority: OptimizationTaskPriority;      // 优先级
-  issue: string;                           // 问题描述
-  suggestion: string;                      // 改进建议
-  example?: string;                        // 参考示例
-  target_section?: string;                 // 目标段落/经历
-  related_jd_keywords?: string[];          // 相关JD关键词
-  status: OptimizationTaskStatus;          // 任务状态
-  user_input?: string;                     // 用户补充的信息
-  ai_response?: string;                    // AI的反馈
-  completed_at?: string;                   // 完成时间
-}
 
 /**
  * 对话消息（扩展版）
@@ -571,3 +551,5 @@ export interface CompleteOptimizationSessionResponse {
   improvements: string[];                  // 关键改进点
   error?: string;
 }
+
+export type OptimizationSuggestion = OptimizationTask;

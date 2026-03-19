@@ -16,8 +16,8 @@ class TaggingService:
         """从经历中提取标签"""
         tags = set(experience.tags) if experience.tags else set()
         
-        if experience.refined_content:
-            tags.update(experience.refined_content.tags)
+        if experience.star:
+            tags.update(experience.star.tags)
         
         if experience.raw_input:
             common_skills = [

@@ -1,0 +1,137 @@
+{
+  "user_id": "user_fullstack_001",
+  "user_profile": {
+    "experiences": [
+      {
+        "id": "exp_0",
+        "type": "internship",
+        "company": "字节跳动",
+        "role": "全栈开发实习生",
+        "time": "2024.06-2024.09",
+        "raw_input": "参与开放平台核心功能开发，使用AI Coding工具提升开发效率\n\n主要工作：\n1. 使用Cursor和GitHub Copilot辅助开发，完成开放平台API网关模块的前后端开发，开发效率提升40%\n2. 负责前端React组件开发，实现API文档在线调试功能，日活开发者使用量达500+\n3. 后端使用Node.js开发API限流和鉴权模块，支持百万级QPS\n4. 与产品经理紧密协作，快速响应需求变更，确保项目按时高质量交付",
+        "description": "开放平台API网关开发，AI Coding工具应用，前后端全栈开发",
+        "star": {
+          "situation": "开放平台需要快速迭代上线API网关等核心功能",
+          "task": "全栈开发、AI Coding工具应用、前后端功能实现",
+          "action": "使用Cursor和Copilot辅助开发、完成API网关前后端、实现API调试功能、开发限流鉴权模块",
+          "result": "开发效率提升40%，日活开发者500+，支持百万级QPS",
+          "tags": [
+            "全栈开发",
+            "AI Coding工具",
+            "开放平台",
+            "React",
+            "Node.js",
+            "API设计"
+          ]
+        },
+        "tags": [
+          "全栈开发",
+          "AI Coding工具",
+          "开放平台",
+          "React",
+          "Node.js"
+        ]
+      },
+      {
+        "id": "exp_1",
+        "type": "project",
+        "company": "北京航空航天大学",
+        "role": "项目负责人",
+        "time": "2023.09-2024.06",
+        "raw_input": "主导开发AI代码助手开源项目\n\n主要工作：\n1. 设计并实现基于大模型的代码补全和智能问答功能，支持Python、JavaScript等主流语言\n2. 前端使用Vue3+TypeScript开发VSCode插件，后端使用Python FastAPI搭建服务\n3. 项目在GitHub获得2000+ Star，被收录为开源之星项目\n4. 负责需求分析、技术选型、团队协作，带领3人团队完成项目",
+        "description": "AI代码助手开源项目开发，VSCode插件开发，大模型应用",
+        "star": {
+          "situation": "希望探索AI Coding工具的开发实践，提升开发者效率",
+          "task": "AI代码助手开发、技术方案设计、团队协作",
+          "action": "设计代码补全和问答功能、开发VSCode插件和后端服务、带领团队完成项目",
+          "result": "GitHub 2000+ Star，开源之星项目，支持多语言",
+          "tags": [
+            "AI Coding工具开发",
+            "Vue",
+            "Python",
+            "TypeScript",
+            "开源项目",
+            "团队协作"
+          ]
+        },
+        "tags": [
+          "AI Coding工具开发",
+          "Vue",
+          "Python",
+          "开源项目"
+        ]
+      },
+      {
+        "id": "exp_2",
+        "type": "internship",
+        "company": "美团",
+        "role": "前端开发实习生",
+        "time": "2023.06-2023.09",
+        "raw_input": "参与商家管理后台前端开发\n\n主要工作：\n1. 使用React开发商家数据分析看板，实现多维度数据可视化\n2. 封装通用组件库，提升团队开发效率\n3. 参与代码评审和技术分享，推动团队技术规范建设\n4. 快速学习并应用新技术，适应项目需求变化",
+        "description": "商家管理后台前端开发，数据可视化，组件库开发",
+        "star": {
+          "situation": "商家管理后台需要优化数据分析功能，提升用户体验",
+          "task": "前端开发、组件封装、技术规范建设",
+          "action": "开发数据看板、封装组件库、参与代码评审、推动技术规范",
+          "result": "完成数据看板开发，提升团队开发效率",
+          "tags": [
+            "前端开发",
+            "React",
+            "组件开发",
+            "数据可视化",
+            "团队协作"
+          ]
+        },
+        "tags": [
+          "前端开发",
+          "React",
+          "组件开发",
+          "数据可视化"
+        ]
+      }
+    ],
+    "basic_info": {
+      "name": "周杰",
+      "phone": "15800158001",
+      "email": "zhoujie@buaa.edu.cn"
+    },
+    "education": [
+      {
+        "school": "北京航空航天大学",
+        "major": "计算机科学与技术",
+        "degree": "硕士",
+        "time": "2023.09-2026.06",
+        "gpa": "3.8/4.0"
+      },
+      {
+        "school": "北京航空航天大学",
+        "major": "软件工程",
+        "degree": "本科",
+        "time": "2019.09-2023.06",
+        "gpa": "3.7/4.0"
+      }
+    ],
+    "honors": [
+      "国家奖学金",
+      "ACM程序设计竞赛区域赛银牌",
+      "开源之星贡献者",
+      "优秀毕业设计"
+    ],
+    "skills": [
+      "全栈开发",
+      "React",
+      "Vue",
+      "Node.js",
+      "Python",
+      "TypeScript",
+      "MySQL",
+      "MongoDB",
+      "AI Coding工具",
+      "Cursor",
+      "GitHub Copilot",
+      "开放平台开发",
+      "API设计",
+      "Git"
+    ]
+  }
+}

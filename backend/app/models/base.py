@@ -5,6 +5,16 @@ Base Data Models
 
 from pydantic import BaseModel, Field
 from typing import List, Optional
+from datetime import datetime
+from enum import Enum
+
+
+class ExperienceType(str, Enum):
+    """经历类型枚举"""
+    INTERNSHIP = "internship"
+    PROJECT = "project"
+    CAMPUS = "campus"
+    OTHER = "other"
 
 
 class StarExperience(BaseModel):
@@ -41,10 +51,8 @@ class Experience(BaseModel):
     time: str = Field(default="", description="时间")
     raw_input: str = Field(default="", description="用户原始输入")
     description: str = Field(default="", description="简化描述（前端兼容）")
-    refined_content: Optional[StarExperience] = Field(default=None, description="STAR结构化内容", alias="star")
+    star: Optional[StarExperience] = Field(default=None, description="STAR结构化内容")
     tags: List[str] = Field(default_factory=list, description="技能标签")
-    
-    model_config = {"populate_by_name": True}
 
 
 class UserProfile(BaseModel):

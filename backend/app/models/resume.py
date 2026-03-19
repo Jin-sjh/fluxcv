@@ -4,8 +4,9 @@ Resume Generation Models
 """
 
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict
+from typing import List, Optional
 from datetime import datetime
+from app.models.base import Education, UserProfile
 
 
 class ResumeExperience(BaseModel):
@@ -29,33 +30,27 @@ class ResumeBasicInfo(BaseModel):
 class ResumeContent(BaseModel):
     """Generated resume content"""
     basic_info: Optional[ResumeBasicInfo] = None
-    name: Optional[str] = ""
-    contact: Optional[dict] = None
-    education: List[dict] = Field(default_factory=list)
+    education: List[Education] = Field(default_factory=list)
     experiences: List[ResumeExperience] = Field(default_factory=list)
-    honors: Optional[List[str]] = Field(default_factory=list)
+    honors: List[str] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)
-    match_score: Optional[int] = 0
-    highlights: Optional[List[str]] = Field(default_factory=list)
-    generated_at: Optional[str] = None
-    
+    match_score: int = Field(default=0, ge=0, le=100)
+    highlights: List[str] = Field(default_factory=list)
+    generated_at: str = Field(default_factory=lambda: datetime.now().isoformat())
+
     def get_name(self) -> str:
         if self.basic_info:
             return self.basic_info.name
-        return self.name or ""
-    
+        return ""
+
     def get_phone(self) -> str:
         if self.basic_info:
             return self.basic_info.phone
-        if self.contact:
-            return self.contact.get("phone", "")
         return ""
-    
+
     def get_email(self) -> str:
         if self.basic_info:
             return self.basic_info.email
-        if self.contact:
-            return self.contact.get("email", "")
         return ""
 
 
@@ -63,6 +58,7 @@ class ResumeGenerateRequest(BaseModel):
     """Resume generation request"""
     user_id: str
     jd_text: str
+    profile: Optional[UserProfile] = None  # 允许前端直接传递profile
     template: Optional[str] = "standard"
 
 

@@ -22,7 +22,8 @@ import {
   AlertCircle,
   CheckCircle,
   Clock,
-  Tag
+  Tag,
+  FileText
 } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -230,6 +231,12 @@ export default function WarehousePage() {
             <span className="font-bold text-lg">fluxCV</span>
           </Link>
           <div className="flex items-center gap-4">
+            <Link href="/resume">
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <FileText className="w-4 h-4 mr-2" />
+                创建简历
+              </Button>
+            </Link>
             <UserSelector onUserChange={handleUserChange} currentUserId={userId} />
             <Link href="/onboarding">
               <Button variant="ghost">编辑资料</Button>

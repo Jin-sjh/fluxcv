@@ -26,7 +26,7 @@ class OptimizationStartRequest(BaseModel):
 
 class OptimizationChatRequest(BaseModel):
     session_id: str
-    suggestion_id: str
+    task_id: str
     user_input: str
 
 class GenerateOptimizedResumeRequest(BaseModel):
@@ -84,7 +84,7 @@ class ResumeEvaluation(BaseModel):
     overall_score: int
     dimensions: ResumeEvaluationDimensions
     summary: str
-    suggestions: List[OptimizationTask]
+    tasks: List[OptimizationTask]
     evaluated_at: str
 
 class ResumeEvaluateResponse(BaseModel):
@@ -319,7 +319,7 @@ async def evaluate_resume(request: ResumeEvaluateRequest):
                 experience_depth=dimensions_data.get("experience_depth", 70)
             ),
             summary=result.get("summary", "简历评估完成"),
-            suggestions=suggestions,
+            tasks=suggestions,
             evaluated_at=datetime.now().isoformat()
         )
         
@@ -340,7 +340,7 @@ async def evaluate_resume(request: ResumeEvaluateRequest):
                 experience_depth=70
             ),
             summary=f"评估过程中出现错误: {str(e)}",
-            suggestions=[],
+            tasks=[],
             evaluated_at=datetime.now().isoformat()
         )
         return ResumeEvaluateResponse(
@@ -362,7 +362,7 @@ async def create_optimization_session(request: CreateOptimizationSessionRequest)
         
         # 初始化任务状态
         tasks = []
-        for task in request.evaluation.suggestions:
+        for task in request.evaluation.tasks:
             task.status = "pending"
             tasks.append(task)
         
