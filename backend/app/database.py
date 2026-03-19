@@ -162,6 +162,16 @@ class Database:
     """Database abstraction layer"""
     
     @staticmethod
+    async def get_all_profiles() -> List[dict]:
+        """Get all user profiles"""
+        if not isinstance(_memory_storage.get("profiles"), dict):
+            _memory_storage["profiles"] = {}
+        return [
+            {"user_id": user_id}
+            for user_id in _memory_storage["profiles"].keys()
+        ]
+    
+    @staticmethod
     async def get_profile(user_id: str) -> Optional[dict]:
         """Get user profile"""
         if not isinstance(_memory_storage.get("profiles"), dict):
@@ -207,6 +217,24 @@ class Database:
         _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
         return True
     
+    @staticmethod
+    async def update_experience(user_id: str, experience_id: str, experience_data: dict) -> bool:
+        """Update experience in user profile"""
+        if not isinstance(_memory_storage.get("experiences"), dict):
+            _memory_storage["experiences"] = {}
+        if user_id not in _memory_storage["experiences"]:
+            return False
+        if experience_id not in _memory_storage["experiences"][user_id]:
+            return False
+        
+        _memory_storage["experiences"][user_id][experience_id] = {
+            "id": experience_id,
+            **experience_data
+        }
+        
+        _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
+        return True
+
     @staticmethod
     async def delete_experience(user_id: str, experience_id: str) -> bool:
         """Delete experience from user profile"""

@@ -1,7 +1,7 @@
 """
 Enhanced Matcher
 模块二：增强版双匹配算法
-支持关键词匹配 + 语义相似度 + 权重机制
+支持关键词匹配 + 语义相似度 + 权重机制 + 缓存
 """
 
 from typing import List, Tuple, Dict, Optional
@@ -16,6 +16,7 @@ from app.models import (
     Strength,
     Gap,
 )
+from app.services.cache_service import match_cache
 
 
 @dataclass
@@ -23,10 +24,10 @@ class MatchScore:
     """匹配得分详情"""
     keyword_score: float = 0.0
     semantic_score: float = 0.0
-    relevance_score: float = 0.0
     weighted_score: float = 0.0
     matched_keywords: List[str] = None
     semantic_matches: List[str] = None
+    explanation: str = ""
     
     def __post_init__(self):
         if self.matched_keywords is None:
@@ -38,9 +39,8 @@ class MatchScore:
 class EnhancedMatcher:
     """增强版双匹配算法"""
     
-    KEYWORD_WEIGHT = 0.40
-    SEMANTIC_WEIGHT = 0.40
-    RELEVANCE_WEIGHT = 0.20
+    KEYWORD_WEIGHT = 0.50
+    SEMANTIC_WEIGHT = 0.50
     
     HARD_SKILL_BOOST = 1.5
     SOFT_SKILL_BOOST = 1.2
@@ -50,7 +50,9 @@ class EnhancedMatcher:
     def match_experiences(
         profile: UserProfile,
         jd_analysis: JDAnalysisResult,
-        use_semantic: bool = True
+        use_semantic: bool = True,
+        use_cache: bool = True,
+        user_id: str = ""
     ) -> List[Tuple[Experience, MatchScore]]:
         """
         阶段一：经历匹配（增强版）
@@ -65,6 +67,7 @@ class EnhancedMatcher:
             score = EnhancedMatcher._calculate_enhanced_score(
                 exp, jd_keywords, keyword_weights, jd_analysis, use_semantic
             )
+            score.explanation = EnhancedMatcher.get_match_explanation(exp, score)
             scored_experiences.append((exp, score))
         
         scored_experiences.sort(key=lambda x: x[1].weighted_score, reverse=True)
@@ -106,18 +109,14 @@ class EnhancedMatcher:
                 exp, jd_analysis
             )
         
-        relevance_score = EnhancedMatcher._calculate_relevance_score(exp, jd_analysis)
-        
         weighted_score = (
             keyword_score * EnhancedMatcher.KEYWORD_WEIGHT +
-            semantic_score * EnhancedMatcher.SEMANTIC_WEIGHT +
-            relevance_score * EnhancedMatcher.RELEVANCE_WEIGHT
+            semantic_score * EnhancedMatcher.SEMANTIC_WEIGHT
         )
         
         return MatchScore(
             keyword_score=keyword_score,
             semantic_score=semantic_score,
-            relevance_score=relevance_score,
             weighted_score=weighted_score,
             matched_keywords=matched_keywords,
             semantic_matches=semantic_matches
@@ -142,8 +141,8 @@ class EnhancedMatcher:
                 score += weight
                 matched_keywords.append(keyword)
         
-        if exp.refined_content:
-            star_text = f"{exp.refined_content.situation} {exp.refined_content.task} {exp.refined_content.action} {exp.refined_content.result}".lower()
+        if exp.star:
+            star_text = f"{exp.star.situation} {exp.star.task} {exp.star.action} {exp.star.result}".lower()
             for keyword in jd_keywords:
                 keyword_lower = keyword.lower()
                 if keyword_lower in star_text and keyword not in matched_keywords:
@@ -167,29 +166,22 @@ class EnhancedMatcher:
             llm = get_llm_client()
             
             exp_text = f"{exp.company} - {exp.role}: {exp.raw_input}"
-            if exp.refined_content:
-                exp_text += f" {exp.refined_content.situation} {exp.refined_content.task} {exp.refined_content.action} {exp.refined_content.result}"
+            if exp.star:
+                exp_text += f" {exp.star.situation} {exp.star.task} {exp.star.action} {exp.star.result}"
             
-            jd_requirements = ", ".join(jd_analysis.hard_skills + jd_analysis.soft_skills + jd_analysis.keywords[:5])
+            jd_requirements = ", ".join(jd_analysis.hard_skills[:3] + jd_analysis.soft_skills[:2] + jd_analysis.keywords[:3])
             
-            prompt = f"""分析以下经历与职位要求的语义匹配度。
+            prompt = f"""判断经历与JD的匹配度。
 
-经历描述：
-{exp_text}
+经历: {exp_text[:200]}
+JD要求: {jd_requirements}
 
-职位要求关键词：
-{jd_requirements}
-
-请判断这段经历与职位要求的语义相关性，返回：
-1. 匹配度评分（0-100）
-2. 匹配的具体能力或技能（JSON数组格式）
-
-只返回JSON格式：{{"score": 数字, "matches": ["匹配项1", "匹配项2"]}}"""
+返回JSON: {"score": 0-100, "matches": ["匹配项1", "匹配项2"]}"""
 
             response = llm.generate(
                 prompt=prompt,
-                system_prompt="你是一个专业的简历分析专家，擅长判断经历与职位要求的匹配度。",
-                temperature=0.2
+                system_prompt="你是简历分析专家，判断经历与职位匹配度。只返回JSON。",
+                temperature=0.1
             )
             
             import json
@@ -199,37 +191,6 @@ class EnhancedMatcher:
         except Exception as e:
             print(f"[WARN] Semantic scoring failed: {e}")
             return 0.0, []
-
-    @staticmethod
-    def _calculate_relevance_score(
-        exp: Experience,
-        jd_analysis: JDAnalysisResult
-    ) -> float:
-        """计算经历相关性得分"""
-        score = 50.0
-        
-        type_mapping = {
-            "internship": ["实习", "intern", "助理"],
-            "project": ["项目", "project", "开发"],
-            "campus": ["社团", "学生会", "组织"],
-        }
-        
-        exp_type = exp.type.lower() if exp.type else ""
-        jd_text = " ".join(jd_analysis.keywords + jd_analysis.core_responsibilities).lower()
-        
-        for exp_key, keywords in type_mapping.items():
-            if exp_type in [exp_key] + keywords:
-                if any(kw in jd_text for kw in keywords):
-                    score += 20
-                    break
-        
-        if exp.role:
-            role_lower = exp.role.lower()
-            for resp in jd_analysis.core_responsibilities:
-                if any(word in role_lower for word in resp.lower().split()):
-                    score += 10
-        
-        return min(score, 100)
 
     @staticmethod
     def match_skills(

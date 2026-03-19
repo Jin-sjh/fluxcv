@@ -6,12 +6,14 @@ Resume Generation Module
 
 from .jd_parser import JDParser
 from .matcher import Matcher
+from .enhanced_matcher import EnhancedMatcher
 from .generator import ResumeGenerator
 from .gap_filler import GapFiller
 
 __all__ = [
     "JDParser",
     "Matcher",
+    "EnhancedMatcher",
     "ResumeGenerator",
     "GapFiller",
 ]

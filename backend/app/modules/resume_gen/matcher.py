@@ -58,8 +58,8 @@ class Matcher:
             if keyword.lower() in exp_text.lower():
                 score += 1.0
         
-        if exp.refined_content:
-            star_text = f"{exp.refined_content.situation} {exp.refined_content.task} {exp.refined_content.action} {exp.refined_content.result}"
+        if exp.star:
+            star_text = f"{exp.star.situation} {exp.star.task} {exp.star.action} {exp.star.result}"
             for keyword in jd_keywords:
                 if keyword.lower() in star_text.lower():
                     score += 0.5

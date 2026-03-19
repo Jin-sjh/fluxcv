@@ -106,6 +106,6 @@ class JDAnalysisResponse(BaseModel):
     keyword_score: int = Field(default=0, ge=0, le=100, description="关键词匹配分数")
     semantic_score: int = Field(default=0, ge=0, le=100, description="语义匹配分数")
     match_details: List[SkillMatchDetail] = Field(default=[], description="详细匹配信息")
-    detailed_suggestions: List[OptimizationSuggestion] = Field(default_factory=list, description="详细优化建议")
+    detailed_tasks: List[OptimizationSuggestion] = Field(default_factory=list, description="详细优化任务")
     llm_match_result: Optional[JDComparisonResult] = Field(default=None, description="大模型匹配结果")
     extracted_skills: Optional[SkillExtractionResult] = Field(default=None, description="提取的技能")

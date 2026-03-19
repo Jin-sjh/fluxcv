@@ -6,8 +6,15 @@ Data Entry API Routes
 from fastapi import APIRouter
 from .profile import router as profile_router
 from .experience import router as experience_router
+from app.database import Database
 
 data_entry_router = APIRouter()
+
+@data_entry_router.get("/profiles")
+async def get_all_profiles():
+    """获取所有用户列表"""
+    users = await Database.get_all_profiles()
+    return {"users": users}
 
 data_entry_router.include_router(profile_router, prefix="/profile", tags=["data-entry-profile"])
 data_entry_router.include_router(experience_router, prefix="/experience", tags=["data-entry-experience"])

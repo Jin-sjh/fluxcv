@@ -8,6 +8,7 @@ from typing import List, Optional
 from app.models import Experience, StarExperience
 from app.database import Database
 import uuid
+from datetime import datetime
 
 def generate_uuid():
     return str(uuid.uuid4())
@@ -20,7 +21,12 @@ class ExperienceService:
     async def get_experiences(user_id: str) -> List[Experience]:
         """获取用户所有经历"""
         exp_data_list = await Database.get_experiences(user_id)
-        return [Experience(**exp) for exp in exp_data_list]
+        experiences = []
+        for exp in exp_data_list:
+            if "refined_content" in exp and exp["refined_content"]:
+                exp["star"] = exp.pop("refined_content")
+            experiences.append(Experience(**exp))
+        return experiences
 
     @staticmethod
     async def add_experience(user_id: str, experience: Experience) -> str:
@@ -29,17 +35,36 @@ class ExperienceService:
             experience.id = generate_uuid()
         
         exp_data = {
+            "id": experience.id,
             "type": experience.type,
             "company": experience.company,
             "role": experience.role,
             "time": experience.time,
             "raw_input": experience.raw_input,
-            "refined_content": experience.refined_content.model_dump() if experience.refined_content else None,
+            "description": experience.description,
+            "star": experience.star.model_dump() if experience.star else None,
             "tags": experience.tags,
         }
         
         await Database.add_experience(user_id, experience.id, exp_data)
         return experience.id
+
+    @staticmethod
+    async def update_experience(user_id: str, experience: Experience) -> bool:
+        """更新经历"""
+        exp_data = {
+            "id": experience.id,
+            "type": experience.type,
+            "company": experience.company,
+            "role": experience.role,
+            "time": experience.time,
+            "raw_input": experience.raw_input,
+            "description": experience.description,
+            "star": experience.star.model_dump() if experience.star else None,
+            "tags": experience.tags,
+        }
+        
+        return await Database.update_experience(user_id, experience.id, exp_data)
 
     @staticmethod
     async def delete_experience(user_id: str, experience_id: str) -> bool:
