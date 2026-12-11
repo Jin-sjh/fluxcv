@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：S2（前置阶段）
+- 活跃执行段：无（S2 前置阶段已结束）
 - 分支：main
-- 当前阶段与步骤：前置阶段收尾（S2-收尾）
+- 当前阶段与步骤：前置阶段完成，任务流程未开始
 - 当前需求及其目录：无
 - 本任务起点提交与最近一次提交：起点 4dfd882；最近一次提交 0416738（接入提交）
 - 阻塞与所需输入：无
 - 下一动作：与用户确认依赖安装方式，然后跑构建和检查
-- 最后更新时间：2026-12-11 21:57
+- 最后更新时间：2026-12-11 21:59
 
 ## 安装结果
 
@@ -71,7 +71,7 @@
 - 关联需求或任务编号、需求目录：无
 - 任务等级（L0–L4）：不适用
 - 开始时间：2026-12-11 21:17
-- 结束时间：
+- 结束时间：2026-12-11 21:59
 
 ### 步骤表
 
@@ -80,7 +80,7 @@
 | S2-1 | 1. 代码库扫描 | 产出 overview.md；能定位核心功能、讲清主链路、给出构建和测试命令，已验证与未知分开 | 主执行者直接做；反方检查（`vr-doubt-driven-development` 的做法，交给全新上下文的子 agent）；范围外问题 `vr-issue-capture` | 已完成 | `.viberigor/artifacts/project/context/overview.md`；`.viberigor/issues.md` I-001～I-008；f-string 缺陷用 Python 3.12 复现；dist 性质、lib 缺失、语义打分三项反方检查均成立；构建和检查命令未运行（无依赖，留到阶段 3） | — |
 | S2-2 | 2. 架构还原 | architecture.md、domain-model.md、可确认的 ADR；后续修改都能找到模块边界和契约 | 主执行者直接做；领域建模 `vr-domain-modeling`（按文件路径读其格式说明）；接口设计 `vr-api-and-interface-design`（按其原则核对）；决策记录 `vr-documentation-and-adrs` | 已完成 | `.viberigor/artifacts/project/architecture/architecture.md`（模块、数据流、实体、接口契约及与接口设计原则不一致之处、6 个待确认问题）；`domain-model.md`（17 个术语）；无 ADR（找不到写明备选和取舍理由的历史决策） | — |
 | S2-3 | 3. 测试基线 | baseline.md；以后的任何失败都能判断是新增还是历史遗留 | 主执行者直接做（特征测试、构建与检查） | 已完成 | `.viberigor/artifacts/project/context/baseline.md`；`backend/tests/`（11 个特征测试，全部通过）；前端构建失败（I-001）、tsc 90/75 错误、Lint 36 错误 3 警告、npm audit 5 个漏洞，均记为已知失败；`frontend/dist` 运行前备份、运行后核对未变 | — |
-| S2-收尾 | 收尾 | 回头更新规则、流程命令表、索引；核对哈希、更新、登记、提交 | vr-onboard（更新已有受管文件的做法） | 进行中 | | 核对哈希 |
+| S2-收尾 | 收尾 | 回头更新规则、流程命令表、索引；核对哈希、更新、登记、提交 | vr-onboard（更新已有受管文件的做法） | 已完成 | 更新前 `manifest.mjs verify` 全部 ok；更新 rules/project.md、scopes/backend.md、scopes/frontend.md、workflow/engineering.md、README.md 并重新登记 | — |
 
 ### 事件历史
 
@@ -96,3 +96,4 @@
 - `2026-12-11 21:56` `S2-3`：依赖安装完成（`backend/venv`；`frontend` 的 `npm ci`，`unrs-resolver` 的 postinstall 被 npm 拦截，未影响检查）。新增 `backend/tests/` 特征测试 11 个，首次运行时 1 个对 JD 分析降级行为的假设错误，按实际行为（返回 200、空分析）修正后全部通过。写出 baseline.md，状态改为待确认。
 - `2026-12-11 21:57` `S2-3`：用户确认阶段 3 小结，提交阶段 3 产物。
 - `2026-12-11 21:57` `S2-收尾`：用户同意收尾，开始。
+- `2026-12-11 21:59` `S2-收尾`：修订前端目录规则（dist 为 dev 输出、`NEXT_PUBLIC_API_URL`、dist 备份要求、lib 被忽略），后端规则补测试约定，全局规则补架构约束与验证矩阵，命令表和索引列入前置阶段产物。哈希重新登记，验收通过，提交。前置阶段结束。

@@ -2,22 +2,24 @@
 
 ## 项目命令与文档位置
 
-项目类型：历史项目（前端 Next.js 14 静态导出，后端 FastAPI）。下表的命令取自配置文件，尚未实际运行验证；前置阶段的测试基线确认后更新本节。
+项目类型：历史项目（前端 Next.js 14，后端 FastAPI）。下表的命令在前置阶段测试基线中实际运行过，结果和已知失败见 `.viberigor/artifacts/project/context/baseline.md`。
 
 | 用途 | 命令或路径 |
 |---|---|
-| 前端安装依赖 | `cd frontend && npm install` |
-| 前端构建（静态导出到 `frontend/dist`） | `cd frontend && npm run build`（`next.config.mjs` 设了构建时忽略 ESLint 和类型错误，构建通过不代表检查通过） |
-| 前端 Lint | `cd frontend && npm run lint` |
-| 前端类型检查 | `cd frontend && npx tsc --noEmit` |
-| 后端安装依赖 | `cd backend && pip install -r requirements.txt` |
-| 后端启动 | `cd backend && python -m app.main`（待前置阶段确定） |
-| 后端 Lint 与类型检查 | 未配置，待前置阶段确定 |
-| 测试 | 项目暂无测试，待前置阶段确定 |
+| 前端安装依赖 | `cd frontend && npm ci` |
+| 前端构建 | `cd frontend && npm run build`（会改写已入库的 `frontend/dist`，先备份；构建时忽略 ESLint 和类型错误） |
+| 前端 Lint | `cd frontend && npm run lint`（有已知失败） |
+| 前端类型检查 | `cd frontend && npx tsc --noEmit`（有已知失败） |
+| 后端安装依赖 | `cd backend && python -m venv venv && ./venv/Scripts/python -m pip install -r requirements.txt pytest` |
+| 后端启动 | `cd backend && ./venv/Scripts/python -m app.main`（8000 端口；未在基线中运行） |
+| 后端测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` |
+| 后端 Lint 与类型检查 | 未配置 |
 | 提交信息检查 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` |
-| 项目概况 | `.viberigor/artifacts/project/context/overview.md`（待前置阶段产出） |
-| 架构 | `.viberigor/artifacts/project/architecture/architecture.md`（待前置阶段产出） |
-| 测试基线 | `.viberigor/artifacts/project/context/baseline.md`（待前置阶段产出） |
+| 项目概况 | `.viberigor/artifacts/project/context/overview.md` |
+| 架构 | `.viberigor/artifacts/project/architecture/architecture.md` |
+| 术语表 | `.viberigor/artifacts/project/architecture/domain-model.md` |
+| 测试基线 | `.viberigor/artifacts/project/context/baseline.md` |
+| 范围外问题清单 | `.viberigor/issues.md` |
 | 规则正文 | `.viberigor/rules/project.md` |
 | PR 模板 | `.viberigor/workflow/templates/pr-template.md`（项目没有自己的 PR 模板） |
 

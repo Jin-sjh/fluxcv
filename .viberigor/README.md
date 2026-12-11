@@ -17,7 +17,10 @@
 | 流程模板 | `.viberigor/workflow/templates/` |
 | 目录规则 | `.viberigor/rules/scopes/` |
 | 规则专题 | `.viberigor/rules/topics/` |
-| 跨需求的项目资料 | `.viberigor/artifacts/project/`（前置阶段产出后补进本索引） |
+| 项目概况 | `.viberigor/artifacts/project/context/overview.md` |
+| 架构 | `.viberigor/artifacts/project/architecture/architecture.md` |
+| 术语表 | `.viberigor/artifacts/project/architecture/domain-model.md` |
+| 测试基线 | `.viberigor/artifacts/project/context/baseline.md` |
+| 范围外问题清单 | `.viberigor/issues.md` |
 | 需求目录 | `.viberigor/changes/<需求名>/`，第一个需求建立时创建 |
 | 正式规格 | `.viberigor/specs/<能力>/spec.md`，第一次规格同步时创建 |
-| 范围外问题清单 | `.viberigor/issues.md`，第一次记录时创建 |

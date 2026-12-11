@@ -18,8 +18,8 @@
   },
   "files": {
     "CLAUDE.md#viberigor": "sha256:d9738ac870e32674d16163db04074e0a71a0279dc849fb35ffa8510f36aea712",
-    ".viberigor/README.md": "sha256:f36d5bf85168e27d6b90b099340b54be98c707913e5c4f3ec0fdbb775cf4ab8c",
-    ".viberigor/workflow/engineering.md": "sha256:923a85088452d0868b49fd8b24954367e312564266089c8251a282b63dd5f57a",
+    ".viberigor/README.md": "sha256:2ca1b0532c61a0d649e55fd1f9f437226bae5957d8d9bf0a82f45e19209ad67e",
+    ".viberigor/workflow/engineering.md": "sha256:347b0374312a2ac6fc11991b22a0246225cf3a9ca12bf7a22ba2b83c04851ceb",
     ".viberigor/workflow/engine.md": "sha256:03c3acf7536fb6bdc4525bb6ff58023816ceba32c99744af3690acc0685befe7",
     ".viberigor/workflow/templates/verification-template.md": "sha256:8a1785dc892412b0c344bba1bcc868f0965dd473ca20f078c0a27f293bb9514b",
     ".viberigor/workflow/templates/knowledge-template.md": "sha256:b0b6191ce9b14d3d883abed0ea5a6dbfafb3ad0b730c8adb83d78ea990964624",
@@ -27,9 +27,9 @@
     ".viberigor/workflow/templates/baseline-template.md": "sha256:21ef43da9e56f870676ac5800ad1dee91ac53472d4f974d425f4b52e39465417",
     ".viberigor/workflow/templates/pr-template.md": "sha256:1c65887f184ed0b75ffec550f98a5bfd3c0a8b8c6dfcdc5b1985db9760175cae",
     ".viberigor/workflow/templates/overview-template.md": "sha256:34e713ae2ae2e557c67f131cac5ab0bf29119a16c4dc3ffe6fea38c62e794185",
-    ".viberigor/rules/project.md": "sha256:6402e886dadf08c8ac8bb771705dd410fe8b19c501c51f43f038c0def4e80a43",
-    ".viberigor/rules/scopes/backend.md": "sha256:d6562293144cf07bb6e586855178859d492fec214ffa9032b427e9a11e58c9a3",
-    ".viberigor/rules/scopes/frontend.md": "sha256:3a680a9dc2ef5c330fe7d8d647484197d445b92f9e15c9006333f0f8ff6a4769",
+    ".viberigor/rules/project.md": "sha256:08005bc8fcd9ae7e8d8cc76e8c7473b49dce7bf880f37b4e558a4079f8b01357",
+    ".viberigor/rules/scopes/backend.md": "sha256:0d2de4779dd8b8804810f5e0b3cd98f9b44368d87e365ed137abfd5dd00f82e3",
+    ".viberigor/rules/scopes/frontend.md": "sha256:c6e8e519d7c776291662597b1192b548d6c35f1121534a0390591f9451713a2b",
     ".viberigor/rules/topics/git-workflow.md": "sha256:9859daff3039c1ef55dad5feaae50ccec88a85101eeec773bba441db0a91a2b2",
     ".claude/rules/backend.md": "sha256:0fbe429afece8508aaf326c1695bf8edeb01c8f38d1c2de7cce4835afce2fcb7",
     ".claude/rules/frontend.md": "sha256:b03e2b03ba35d59e7bfda561d8016194a1bb799c72f0ba64064a89caf5250461"
