@@ -7,12 +7,12 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：S2（前置阶段）
 - 分支：main
-- 当前阶段与步骤：前置阶段 2 架构还原（S2-2）
+- 当前阶段与步骤：前置阶段 3 测试基线（S2-3）
 - 当前需求及其目录：无
 - 本任务起点提交与最近一次提交：起点 4dfd882；最近一次提交 0416738（接入提交）
 - 阻塞与所需输入：无
-- 下一动作：写 architecture.md 和 domain-model.md
-- 最后更新时间：2026-12-11 21:34
+- 下一动作：与用户确认依赖安装方式，然后跑构建和检查
+- 最后更新时间：2026-12-11 21:41
 
 ## 安装结果
 
@@ -78,8 +78,8 @@
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S2-1 | 1. 代码库扫描 | 产出 overview.md；能定位核心功能、讲清主链路、给出构建和测试命令，已验证与未知分开 | 主执行者直接做；反方检查（`vr-doubt-driven-development` 的做法，交给全新上下文的子 agent）；范围外问题 `vr-issue-capture` | 已完成 | `.viberigor/artifacts/project/context/overview.md`；`.viberigor/issues.md` I-001～I-008；f-string 缺陷用 Python 3.12 复现；dist 性质、lib 缺失、语义打分三项反方检查均成立；构建和检查命令未运行（无依赖，留到阶段 3） | — |
-| S2-2 | 2. 架构还原 | architecture.md、domain-model.md、可确认的 ADR；后续修改都能找到模块边界和契约 | 主执行者直接做；领域建模 `vr-domain-modeling`；接口设计 `vr-api-and-interface-design`；决策记录 `vr-documentation-and-adrs` | 进行中 | | 写架构文档 |
-| S2-3 | 3. 测试基线 | baseline.md | | 待执行 | | |
+| S2-2 | 2. 架构还原 | architecture.md、domain-model.md、可确认的 ADR；后续修改都能找到模块边界和契约 | 主执行者直接做；领域建模 `vr-domain-modeling`（按文件路径读其格式说明）；接口设计 `vr-api-and-interface-design`（按其原则核对）；决策记录 `vr-documentation-and-adrs` | 已完成 | `.viberigor/artifacts/project/architecture/architecture.md`（模块、数据流、实体、接口契约及与接口设计原则不一致之处、6 个待确认问题）；`domain-model.md`（17 个术语）；无 ADR（找不到写明备选和取舍理由的历史决策） | — |
+| S2-3 | 3. 测试基线 | baseline.md；以后的任何失败都能判断是新增还是历史遗留 | 主执行者直接做；按风险选用安全加固、浏览器测试 | 进行中 | | 确认依赖安装方式 |
 | S2-收尾 | 收尾 | 回头更新规则、流程命令表、索引 | | 待执行 | | |
 
 ### 事件历史
@@ -90,3 +90,6 @@
 - `2026-12-11 21:28` `S2-1`：反方检查（全新上下文子 agent）复核 dist 性质、lib 缺失、语义打分缺陷三项推断，均成立；据此修订 overview.md 和 I-001。产物齐全，状态改为待确认。
 - `2026-12-11 21:34` `S2-1`：用户确认阶段 1 小结（待确认的三个问题未回答，在架构文档里继续标为待确认），提交阶段 1 产物。
 - `2026-12-11 21:34` `S2-2`：开始架构还原。
+- `2026-12-11 21:37` `S2-2`：写出 architecture.md、domain-model.md；发现 `backend/API.md` 已过时、`routes/optimization.py` 自带一套模型、档案在存储/文件/接口三种形状间转换。不写 ADR。状态改为待确认。
+- `2026-12-11 21:41` `S2-2`：用户确认阶段 2 小结（待确认问题未回答，保留在 architecture.md），提交阶段 2 产物。
+- `2026-12-11 21:41` `S2-3`：开始测试基线。
