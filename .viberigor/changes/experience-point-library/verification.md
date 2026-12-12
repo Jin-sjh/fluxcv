@@ -16,4 +16,5 @@
 | 2.1 | `pytest -q tests/test_point_api.py`；全量 `pytest -q tests` | 通过；全量 81 passed | 14 个接口测试先全部失败（路由不存在）后再实现；覆盖验收 2–6、9 及各错误码 |
 | 2.2 | `pytest -q tests/test_point_api.py -k delete_user`；全量 `pytest -q tests`；`git diff --exit-code 3110cc7 -- tests/test_characterization.py tests/conftest.py` | 通过；全量 84 passed；特征测试未改 | 连带删除测试先失败后实现；非法 id 测试属于“不得发生”约束，实现前已通过，未看到它失败 |
 | 3.1 | `pytest -q tests/test_point_migration.py -k split`；全量 `pytest -q tests` | 通过；全量 99 passed | 先建返回空值的函数，15 个测试失败后再实现；类型不在四种取值内时记为 other（设计未写，按模型约束补）；序号后紧跟数字不视为序号（1.5 倍） |
-| 3.2 | `pytest -q tests/test_point_migration.py`；全量 `pytest -q tests` | 通过；全量 105 passed | 6 个迁移测试中 5 个先失败（接口不存在）后实现；无档案的用户返回 0 的测试，因路由缺失也失败过；迁移前后用户文件 sha256 相同 |
+| 3.2 | `pytest -q tests/test_point_migration.py`；全量 `pytest -q tests` | 通过；全量 105 passed | 6 个迁移测试中 5 个先失败（接口不存在）后实现；`test_migrate_leaves_old_data_untouched` 属于“不得改动”约束，实现前已通过，未看到它失败；迁移前后用户文件 sha256 相同 |
+| 3.3 | `git check-ignore -v backend/data/point_library/x.json`；`git check-ignore -q backend/data/user_demo_001.json` | 命中新规则；演示数据仍不被忽略（退出码 1） | No test needed：只改忽略规则 |
