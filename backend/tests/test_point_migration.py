@@ -23,7 +23,14 @@ def test_split_spec_scenario():
     )
     project, lines, tags = split_experience(exp)
     assert project.name == "某科技"
-    assert lines == ["召回率提升15%", "清洗用户数据", "优化召回模型"]
+    assert lines == ["清洗用户数据", "优化召回模型"]
+
+
+def test_split_uses_star_without_raw_input():
+    exp = _exp(company="X公司", star={"action": "搭建数据看板", "result": "周报耗时减少一半"}, description="看板")
+    assert split_experience(exp)[1] == ["搭建数据看板", "周报耗时减少一半"]
+    title_only = _exp(company="X公司", raw_input="X公司\n主要工作：", star={"action": "搭建数据看板"})
+    assert split_experience(title_only)[1] == ["搭建数据看板"]
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -64,10 +71,10 @@ def test_split_keeps_short_real_lines():
 def test_split_dedupes_ignoring_whitespace_and_markers():
     exp = _exp(
         company="X公司",
-        raw_input="1. 清洗 用户数据\n2. 召回率提升 15%",
-        star={"action": "清洗用户数据", "result": "召回率提升15%"},
+        raw_input="1. 清洗 用户数据\n2. 清洗用户数据\n3. 召回率提升15%",
+        star={"action": "不应出现", "result": "不应出现"},
     )
-    assert split_experience(exp)[1] == ["清洗用户数据", "召回率提升15%"]
+    assert split_experience(exp)[1] == ["清洗 用户数据", "召回率提升15%"]
 
 
 def test_split_falls_back_to_description():
@@ -125,12 +132,10 @@ DEMO_EXPERIENCES = [
         "tags": [],
     },
 ]
-# exp_0: action 1 + result 1 + raw_input 4 (title line kept: it neither contains nor is contained in
-# company or role; "主要工作：" dropped) = 6; exp_1: description fallback = 1.
+# exp_0: raw_input only, 4 lines (title line kept: it neither contains nor is contained in company or
+# role; "主要工作：" dropped; STAR ignored because raw_input has lines); exp_1: description fallback = 1.
 EXPECTED_LINES = {
     "exp_0": [
-        "清洗千万数据、优化深度学习召回模型、撰写技术文档",
-        "召回率提升15%，获得团队认可",
         "推荐系统算法优化项目",
         "负责用户行为数据的清洗与特征工程，处理日均千万级数据",
         "参与召回模型优化，使用深度学习模型提升召回率15%",
@@ -176,7 +181,7 @@ def test_migrate_creates_projects_and_points(client):
     uid, _ = _seed_user()
     response = client.post(f"/api/points/{uid}/migrate")
     assert response.status_code == 200, response.text
-    assert response.json() == {"projects_created": 2, "points_created": 7, "skipped_experiences": 0}
+    assert response.json() == {"projects_created": 2, "points_created": 5, "skipped_experiences": 0}
     assert _lines_by_experience(client, uid) == EXPECTED_LINES
     projects = {p["source_experience_id"]: p for p in client.get(f"/api/points/{uid}/projects").json()}
     assert (projects["exp_0"]["name"], projects["exp_0"]["role"], projects["exp_0"]["type"]) == (
@@ -185,7 +190,7 @@ def test_migrate_creates_projects_and_points(client):
     points = client.get(f"/api/points/{uid}").json()
     assert {(p["status"], p["source"], p["version"], p["updated_by"]) for p in points} == {
         ("confirmed", "human", 1, "human")}
-    first = next(p for p in points if p["line"] == "召回率提升15%，获得团队认可")
+    first = next(p for p in points if p["line"] == "撰写技术文档与实验报告")
     assert first["tags"] == ["机器学习", "推荐系统", "Python"]
     history = client.get(f"/api/points/{uid}/{first['id']}/history").json()
     assert [(h["version"], h["action"]) for h in history] == [(1, "migrate")]

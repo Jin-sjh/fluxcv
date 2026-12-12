@@ -59,14 +59,14 @@ def split_experience(exp: Experience) -> Tuple[ProjectCreate, List[str], List[st
         type=exp.type if exp.type in _PROJECT_TYPES else "other",
     )
 
+    # One source per experience, in priority order: raw_input, then STAR action/result, then description.
+    # The STAR fields restate raw_input in compressed form, so using both yields near-duplicate points.
     star = exp.star
-    candidates: List[str] = []
-    if star:
-        candidates += _lines(star.action) + _lines(star.result)
-    raw_lines = _lines(exp.raw_input)
-    if raw_lines and _is_title(raw_lines[0], [exp.company.strip(), exp.role.strip(), name]):
-        raw_lines = raw_lines[1:]
-    candidates += raw_lines
+    candidates = _lines(exp.raw_input)
+    if candidates and _is_title(candidates[0], [exp.company.strip(), exp.role.strip(), name]):
+        candidates = candidates[1:]
+    if not candidates and star:
+        candidates = _lines(star.action) + _lines(star.result)
 
     lines = _dedupe(candidates, key=lambda v: _WHITESPACE.sub("", v))
     if not lines and (exp.description or "").strip():
