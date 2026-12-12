@@ -5,7 +5,7 @@
 
 ## I-001 前端源码：`src/lib` 下的 api-client、storage、crypto 被根 `.gitignore` 忽略，仓库里缺失
 
-- 状态：待提交
+- 状态：已修复（2026-12-12 任务 S3：从 `frontend/dist` 内联 source map 恢复三个文件并入库，`.gitignore` 加 `!frontend/src/lib/`；恢复出的是旧版本，见 I-009）
 - 严重程度：高
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`.gitignore:13`（`lib/`）；引用处 `frontend/src/hooks/useModelConfig.ts:4-5`、`frontend/src/app/onboarding/page.tsx:28-29` 等
@@ -98,3 +98,15 @@
 - 复现：未核实（前端无法构建）；依据 `ls frontend/src/app`。
 - 影响：在仓库页点这两个链接会到 404。
 - 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-009 前端 `src/lib`：恢复出的 storage.ts、api-client.ts 比页面使用的版本旧，接口对不上
+
+- 状态：待提交
+- 严重程度：高
+- 发现于：2026-12-12，任务 S3（恢复 src/lib，L1），提交 e955033 加工作区改动
+- 位置：`frontend/src/lib/storage.ts`、`frontend/src/lib/api-client.ts`；调用方 `frontend/src/app/chat/page.tsx`、`onboarding/page.tsx`、`resume/page.tsx`、`warehouse/page.tsx`、`frontend/src/components/user-selector.tsx`、`profile-panel.tsx`
+- 现象：三个文件取自 `frontend/dist` 开发构建的 source map，各份副本一致，但比页面代码旧。页面读写的 `UserData.jd_list`、`optimization_session`、`match_result`、`generated_resume`、`resume_evaluation`、`jd_info`，用户摘要的 `user_id`、`has_data`、`exp_count`、`edu_count`，以及 16 处两参数调用，在恢复的 `storage.ts` 里都不存在（恢复的摘要字段是 `userId`、`experienceCount`）；`getAllProfiles` 的返回类型是 `{profiles}`，页面读 `.users`。排除三个残留文件后 `tsc` 语义错误 243 个（恢复前 75 个），其中 TS2339 88、TS18047 56、TS2554 16。
+- 预期：`src/lib` 与页面是同一版本，类型检查只剩与此无关的错误。
+- 复现：`cd frontend && npx tsc --noEmit -p <排除 profile-panel-old/backup/test 的临时 tsconfig>`。运行时表现未核实（未在浏览器中运行）。
+- 影响：`npm run build` 因忽略类型错误能通过，但用户切换、仓库页、优化会话等读写本地用户数据的功能在运行时很可能取到 `undefined`。
+- 范围外的原因：S3 只负责把现存源码入库；按页面用法重建接口是另一个任务。用户 2026-12-12 决定原样入库，PRD 重构会重做前端存储。
