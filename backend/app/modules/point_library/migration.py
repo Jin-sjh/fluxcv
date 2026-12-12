@@ -62,9 +62,12 @@ def split_experience(exp: Experience) -> Tuple[ProjectCreate, List[str], List[st
     # One source per experience, in priority order: raw_input, then STAR action/result, then description.
     # The STAR fields restate raw_input in compressed form, so using both yields near-duplicate points.
     star = exp.star
-    candidates = _lines(exp.raw_input)
-    if candidates and _is_title(candidates[0], [exp.company.strip(), exp.role.strip(), name]):
-        candidates = candidates[1:]
+    # The title check looks only at raw_input's first non-empty line, before headings are dropped,
+    # so a leading heading never makes the first real line look like a title.
+    raw_lines = [line for line in (_clean(raw) for raw in (exp.raw_input or "").splitlines()) if line]
+    if raw_lines and _is_title(raw_lines[0], [exp.company.strip(), exp.role.strip(), name]):
+        raw_lines = raw_lines[1:]
+    candidates = [line for line in raw_lines if not _is_heading(line)]
     if not candidates and star:
         candidates = _lines(star.action) + _lines(star.result)
 

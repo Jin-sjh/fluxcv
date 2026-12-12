@@ -227,3 +227,36 @@ def test_delete_user_invalid_id_touches_no_point_library(client):
     for bad in bad_ids:
         assert asyncio.run(Database.delete_user(bad)) is True
     assert keep.exists() and decoy.exists()
+
+
+# ---------------------------------------------------------------- code review fixes
+
+def test_api_empty_patch_is_not_a_write(client, uid):
+    """Review item 2: a PATCH that changes nothing must not bump the version or claim the point for a human."""
+    project = _project(client, uid)
+    point = _point(client, uid, project["id"], actor="ai")
+    for body in ({}, {"line": None, "tags": None, "project_id": None}):
+        same = _ok(client.patch(f"{BASE}/{uid}/{point['id']}", json=body))
+        assert (same["version"], same["source"]) == (1, "ai")
+    assert len(_ok(client.get(f"{BASE}/{uid}/{point['id']}/history"))) == 1
+
+
+def test_api_tag_filter_ignores_surrounding_spaces(client, uid):
+    """Review item 3."""
+    project = _project(client, uid)
+    point = _point(client, uid, project["id"], tags=["数据分析"])
+    assert [p["id"] for p in _ok(client.get(f"{BASE}/{uid}", params={"tag": " 数据分析 "}))] == [point["id"]]
+    assert len(_ok(client.get(f"{BASE}/{uid}", params={"tag": "  "}))) == 1
+
+
+def test_delete_user_survives_locked_point_library_file(client, uid, monkeypatch):
+    """Review item 6: a point library file that cannot be removed must not turn the delete into a 500."""
+    from app.database import Database
+
+    _project(client, uid)
+
+    def locked(user_id):
+        raise PermissionError("file in use")
+
+    monkeypatch.setattr(Database, "delete_point_library", staticmethod(locked))
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}

@@ -132,6 +132,9 @@
     - `GET /{user_id}/{point_id}/history`、`POST /{user_id}/{point_id}/rollback`：`{version, actor}`
     - `POST /{user_id}/migrate`：返回 `{projects_created, points_created, skipped_experiences}`
 
+    - 例外：请求体或查询参数校验失败时（如描述为空、`status` 取值不对）返回 FastAPI 默认的 422 `{"detail": [...]}`，不是统一错误格式。改成统一格式要加全局 `RequestValidationError` 处理器，会改变所有旧接口的 422 响应，不在本次范围。（代码审查第 4 条）
+    - 修改请求里不传的字段、以及传 null 的 `line`、`tags`、`project_id` 都视为不改；`metric` 传 null 表示清空。没有任何字段要改时不写入、不加版本。（代码审查第 2 条）
+
     响应直接返回模型或模型列表，与现有的 `GET /api/experience` 风格一致。错误统一用上面的错误格式。用户不存在时，查询接口返回空列表，与现有 profile 接口“未知用户返回空档案”一致。
 11. **迁移的按行规则**（`migration.py`，纯函数加一个写入入口）：
     - **项目**：每条 `migrated_experience_ids` 里没有的旧经历生成一个 Project。
@@ -198,6 +201,9 @@
    - 停下前：全部测试通过，再提交，然后进入阶段 5。
 
 ## Risks / Trade-offs
+
+- **[Windows 文件系统不区分大小写，`Alice` 和 `alice` 落到同一个点库文件]** → 现有的 `user_*.json` 也有同样的问题；前端生成的 id 是小写。没有收紧 id 规则（会改变已确认的规格），留给认证变更统一处理用户标识。（代码审查第 5 条）
+- **[标题判断是“互相包含”，role 很短时（如“开发”）会把以它为子串的首行当标题跳过]** → 只影响 raw_input 的第一行，符合已确认的 spec；试跑中没有出现。如需更严格，以后改为名称至少 3 个字才参与判断。（代码审查第 1 条附带的风险）
 
 - **[`actor` 由调用方自报，任何人都能以 human 身份覆盖]** → 项目本来就没有登录（`architecture.md` 待确认问题 3）。本次的规则只防止系统内的 AI 流程误覆盖，不防恶意调用。在 Non-Goals 和接口说明里写明；鉴权留给后续的认证变更。
 - **[每次写入都整份重写用户的点库文件，历史会越来越大]** → 演示和 MVP 规模下可以接受。换 Supabase 时历史改成独立表。

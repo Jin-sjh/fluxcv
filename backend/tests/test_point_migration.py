@@ -240,3 +240,11 @@ def test_migrate_user_without_profile(client):
     assert response.status_code == 200
     assert response.json() == {"projects_created": 0, "points_created": 0, "skipped_experiences": 0}
     assert client.post("/api/points/bad.id/migrate").status_code == 400
+
+
+def test_split_title_check_only_applies_to_first_raw_line():
+    """Review item 1: a heading first must not make the first real line look like a title."""
+    exp = _exp(company="某科技", raw_input="主要工作：\n负责某科技APP推荐模块开发\n优化召回")
+    assert split_experience(exp)[1] == ["负责某科技APP推荐模块开发", "优化召回"]
+    numbered_title = _exp(company="某科技", raw_input="1. 某科技\n2. 优化召回")
+    assert split_experience(numbered_title)[1] == ["优化召回"]

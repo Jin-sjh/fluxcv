@@ -60,4 +60,14 @@ No critical issues：2 warnings、2 suggestions。处理情况见下方“审查
 | W2 写入中断场景无测试 | 规格一致性 | 已修复：新增 `test_storage_failed_write_keeps_previous_file`；它暴露失败时残留 `.tmp`，`_atomic_write_json` 失败时删除临时文件。去掉该修复时测试失败、加上后通过；全量 107 passed |
 | S1 迁移调用服务私有方法 | 规格一致性 | 不改：同包内调用，记为可选重构 |
 | S2 去序号规则多于 design 列表 | 规格一致性 | 已修复：design 决策 11 补全列表 |
+| 1（Important）标题判断作用在去掉小标题后的第一行，“主要工作：”在前时会把真实内容当标题丢掉 | 代码审查（全新上下文子 agent，范围 3110cc7..e2032af） | 已修复：只对 raw_input 第一个非空行（去序号后、去小标题前）做判断；新增 `test_split_title_check_only_applies_to_first_raw_line`，修复前失败 |
+| 1 附带：role 很短时互相包含会误判 | 代码审查 | 不改：符合已确认 spec，记入 design 风险 |
+| 2 空 PATCH 也加版本并把 AI 点变成人工来源 | 代码审查 | 已修复：没有改动时直接返回当前点；`tags: null` 视为不改；spec 新增场景“没有改动的修改不算写入”，design 写明；新增 `test_api_empty_patch_is_not_a_write`，修复前失败 |
+| 3 标签过滤不去空白 | 代码审查 | 已修复：查询前 strip，空串视为不过滤；新增 `test_api_tag_filter_ignores_surrounding_spaces`，修复前失败 |
+| 4 422 不是统一错误格式 | 代码审查 | 不改：加全局处理器会改变旧接口的 422 响应；design 写明为例外 |
+| 5 Windows 下 user id 大小写不敏感 | 代码审查 | 不改：会改变已确认的 id 规则；旧存储同样如此；记入 design 风险 |
+| 6 点库文件被占用时 delete_user 返回 500 | 代码审查 | 已修复：同时捕获 `OSError` 并记日志；新增 `test_delete_user_survives_locked_point_library_file`，修复前失败 |
+| 7 原子写入没有 fsync | 代码审查 | 已修复：`os.replace` 前 `flush` + `fsync`（未做断电测试） |
+| 8 迁移调用服务私有方法 | 代码审查 | 不改：同规格一致性 S1 |
+| QA 脚本期望历史 4 个版本，实际 5 个 | QA | 脚本写错：迁移本身是第 1 版，迁移→改→回滚→归档→恢复共 5 版，行为正确；改脚本后重跑 |
 
