@@ -110,7 +110,6 @@
     - 实现上述逻辑。
   - Verify: `pytest -q tests/test_point_migration.py -k split` 通过
   - Depends on: 1.2
-
 - [x] 3.2 迁移服务和迁移接口
   - Files: `migration.py`、`backend/app/routes/point_library.py`、`backend/tests/test_point_migration.py`
   - Steps:
@@ -134,10 +133,17 @@
   - Verify: `git check-ignore backend/data/point_library/x.json` 能命中
   - No test needed: 只改忽略规则，不改行为
   - Depends on: 3.2
+- [x] 3.4 来源优先级：有原始输入时不用 STAR（CP3 试跑后新增）
+  - Files: `backend/app/modules/point_library/migration.py`、`backend/tests/test_point_migration.py`
+  - Steps:
+    - 先改测试：spec“首次迁移”的期望改为 2 个点；新增“没有原始输入时用 STAR”场景；集成测试的期望点数按新规则重算。
+    - `split_experience` 改为：raw_input 有行就只用它，否则 action+result，否则 description。
+  - Verify: `pytest -q tests/test_point_migration.py` 通过；全量测试通过
+  - Depends on: 3.2
 
 ## 4. 集成检查
 
-- [ ] 4.1 用演示数据的副本试跑迁移
+- [x] 4.1 用演示数据的副本试跑迁移
   - Files: 无改动；副本放在 scratchpad
   - Steps:
     - 把 `backend/data` 复制到 scratchpad；
