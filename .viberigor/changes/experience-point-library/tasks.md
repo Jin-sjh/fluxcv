@@ -44,7 +44,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k storage` 通过
   - Depends on: 1.1
 
-- [ ] 1.4 点库服务：项目和点的增删改查，以及人工优先规则
+- [x] 1.4 点库服务：项目和点的增删改查，以及人工优先规则
   - Files: `backend/app/modules/point_library/__init__.py`、`service.py`（新建）、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试，覆盖 spec 的这些需求：“项目管理”、“新建经历点”、“查询经历点”、“人工优先的内容修改”、“删除仅限人工”。
