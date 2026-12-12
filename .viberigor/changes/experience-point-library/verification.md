@@ -15,3 +15,4 @@
 | 1.5 | `pytest -q tests/test_point_library.py`；全量 `pytest -q tests`；`git diff --exit-code 3110cc7 -- tests/test_characterization.py tests/conftest.py` | 通过；全量 67 passed；特征测试与 conftest 未改 | 26 个新测试先因方法缺失失败后再实现；含状态转换表 10 行、5 组非法转换、重载一致 |
 | 2.1 | `pytest -q tests/test_point_api.py`；全量 `pytest -q tests` | 通过；全量 81 passed | 14 个接口测试先全部失败（路由不存在）后再实现；覆盖验收 2–6、9 及各错误码 |
 | 2.2 | `pytest -q tests/test_point_api.py -k delete_user`；全量 `pytest -q tests`；`git diff --exit-code 3110cc7 -- tests/test_characterization.py tests/conftest.py` | 通过；全量 84 passed；特征测试未改 | 连带删除测试先失败后实现；非法 id 测试属于“不得发生”约束，实现前已通过，未看到它失败 |
+| 3.1 | `pytest -q tests/test_point_migration.py -k split`；全量 `pytest -q tests` | 通过；全量 99 passed | 先建返回空值的函数，15 个测试失败后再实现；类型不在四种取值内时记为 other（设计未写，按模型约束补）；序号后紧跟数字不视为序号（1.5 倍） |

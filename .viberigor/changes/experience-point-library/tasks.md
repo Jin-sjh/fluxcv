@@ -95,7 +95,7 @@
 
 ## 3. 旧经历迁移（检查点 CP3）
 
-- [ ] 3.1 按行拆点的纯函数
+- [x] 3.1 按行拆点的纯函数
   - Files: `backend/app/modules/point_library/migration.py`（新建）、`backend/tests/test_point_migration.py`（新建）
   - Steps:
     - 先写测试，对一条 `Experience` 模型检查 `split_experience(exp)` 的结果：
