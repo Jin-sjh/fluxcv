@@ -10,3 +10,4 @@
 |---|---|---|---|
 | 1.1 | `pytest -q tests/test_point_library.py`；全量 `pytest -q tests` | 通过；全量 13 passed | 先建空子类，测试以断言失败（400≠409）后再实现 |
 | 1.2 | `pytest -q tests/test_point_library.py -k model`；全量 `pytest -q tests` | 通过；全量 17 passed | 先建空模型，4 个模型测试以断言失败后再实现 |
+| 1.3 | `pytest -q tests/test_point_library.py -k storage`；全量 `pytest -q tests` | 通过；全量 27 passed | 先建空函数，9 个存储测试以断言失败后再实现；含 7 种非法 id |

@@ -5,11 +5,13 @@ Also supports file-based persistence for local development
 """
 
 import os
+import re
 import json
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 
 from app.config import settings
+from app.exceptions import PointLibraryException
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -158,8 +160,63 @@ def _load_all_data():
 _load_all_data()
 
 
+_USER_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+POINT_LIBRARY_DIR_NAME = "point_library"
+
+
+def validate_user_id(user_id: str) -> str:
+    """Only safe characters may become part of a point library file name."""
+    if not isinstance(user_id, str) or not _USER_ID_PATTERN.fullmatch(user_id):
+        raise PointLibraryException(
+            message="Invalid user id",
+            code="INVALID_USER_ID",
+            status_code=400,
+            details={"user_id": user_id},
+        )
+    return user_id
+
+
+def _point_library_path(user_id: str) -> Path:
+    return DATA_DIR / POINT_LIBRARY_DIR_NAME / f"{validate_user_id(user_id)}.json"
+
+
+def _atomic_write_json(filepath: Path, data: dict) -> None:
+    """Write to a temp file in the same folder, then replace, so a crash never leaves a half-written file."""
+    filepath.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = filepath.with_name(filepath.name + ".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, filepath)
+
+
 class Database:
     """Database abstraction layer"""
+
+    # Point library: one file per user under DATA_DIR/point_library/.
+    # These are synchronous on purpose: callers do read-modify-write with no await in between.
+
+    @staticmethod
+    def load_point_library(user_id: str) -> Optional[dict]:
+        """Load a user's point library, or None if the user has none yet"""
+        filepath = _point_library_path(user_id)
+        if not filepath.exists():
+            return None
+        with open(filepath, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    @staticmethod
+    def save_point_library(user_id: str, data: dict) -> None:
+        """Atomically replace a user's point library file"""
+        _atomic_write_json(_point_library_path(user_id), data)
+
+    @staticmethod
+    def delete_point_library(user_id: str) -> bool:
+        """Delete a user's point library file; False if there was none"""
+        filepath = _point_library_path(user_id)
+        if filepath.exists():
+            filepath.unlink()
+            return True
+        return False
     
     @staticmethod
     async def get_all_profiles() -> List[dict]:
