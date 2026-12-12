@@ -128,7 +128,7 @@
   - Verify: `pytest -q tests/test_point_migration.py` 通过
   - Depends on: 3.1, 2.1
 
-- [ ] 3.3 忽略本地生成的点库数据
+- [x] 3.3 忽略本地生成的点库数据
   - Files: `.gitignore`
   - Steps: 加一行 `backend/data/point_library/`
   - Verify: `git check-ignore backend/data/point_library/x.json` 能命中
