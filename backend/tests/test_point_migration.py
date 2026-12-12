@@ -84,3 +84,154 @@ def test_split_project_fields_and_tags():
     assert tags == ["SQL", "Python", "A/B Test"]
     assert split_experience(_exp(role="助教", type=""))[0].name == "助教"
     assert split_experience(_exp(role="助教", type=""))[0].type == "other"
+
+
+# ---------------------------------------------------------------- 3.2 migration service and endpoint
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import uuid  # noqa: E402
+
+from app import database  # noqa: E402
+
+# Shaped like backend/data/user_demo_001.json; tests must not read backend/data itself.
+DEMO_EXPERIENCES = [
+    {
+        "id": "exp_0",
+        "type": "internship",
+        "company": "某某巴巴",
+        "role": "算法实习生",
+        "time": "2023.06-2023.09",
+        "raw_input": "推荐系统算法优化项目\n\n主要工作：\n1. 负责用户行为数据的清洗与特征工程，处理日均千万级数据\n"
+                     "2. 参与召回模型优化，使用深度学习模型提升召回率15%\n3. 撰写技术文档与实验报告",
+        "description": "推荐系统算法优化",
+        "star": {
+            "situation": "推荐系统需要提升召回效果",
+            "task": "负责数据清洗、召回模型优化",
+            "action": "清洗千万数据、优化深度学习召回模型、撰写技术文档",
+            "result": "召回率提升15%，获得团队认可",
+        },
+        "tags": ["机器学习", "推荐系统", "Python"],
+    },
+    {
+        "id": "exp_1",
+        "type": "project",
+        "company": "",
+        "role": "课程项目负责人",
+        "time": "2022.09-2022.12",
+        "raw_input": "",
+        "description": "搭建校园二手交易小程序",
+        "star": None,
+        "tags": [],
+    },
+]
+# exp_0: action 1 + result 1 + raw_input 4 (title line kept: it neither contains nor is contained in
+# company or role; "主要工作：" dropped) = 6; exp_1: description fallback = 1.
+EXPECTED_LINES = {
+    "exp_0": [
+        "清洗千万数据、优化深度学习召回模型、撰写技术文档",
+        "召回率提升15%，获得团队认可",
+        "推荐系统算法优化项目",
+        "负责用户行为数据的清洗与特征工程，处理日均千万级数据",
+        "参与召回模型优化，使用深度学习模型提升召回率15%",
+        "撰写技术文档与实验报告",
+    ],
+    "exp_1": ["搭建校园二手交易小程序"],
+}
+
+
+def _seed_user():
+    uid = f"user_mig_{uuid.uuid4().hex[:10]}"
+    path = database.DATA_DIR / f"{uid}.json"
+    payload = {
+        "user_id": uid,
+        "user_profile": {
+            "user_id": uid,
+            "basic_info": {"name": "迁移测试", "phone": "", "email": ""},
+            "education": [],
+            "experiences": DEMO_EXPERIENCES,
+            "honors": [],
+            "skills": [],
+        },
+    }
+    database.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    database._load_all_data()
+    return uid, path
+
+
+def _sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _lines_by_experience(client, uid):
+    projects = {p["id"]: p["source_experience_id"] for p in client.get(f"/api/points/{uid}/projects").json()}
+    result = {}
+    for point in client.get(f"/api/points/{uid}").json():
+        result.setdefault(projects[point["project_id"]], []).append(point["line"])
+    return result
+
+
+def test_migrate_creates_projects_and_points(client):
+    uid, _ = _seed_user()
+    response = client.post(f"/api/points/{uid}/migrate")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"projects_created": 2, "points_created": 7, "skipped_experiences": 0}
+    assert _lines_by_experience(client, uid) == EXPECTED_LINES
+    projects = {p["source_experience_id"]: p for p in client.get(f"/api/points/{uid}/projects").json()}
+    assert (projects["exp_0"]["name"], projects["exp_0"]["role"], projects["exp_0"]["type"]) == (
+        "某某巴巴", "算法实习生", "internship")
+    assert projects["exp_1"]["name"] == "课程项目负责人"
+    points = client.get(f"/api/points/{uid}").json()
+    assert {(p["status"], p["source"], p["version"], p["updated_by"]) for p in points} == {
+        ("confirmed", "human", 1, "human")}
+    first = next(p for p in points if p["line"] == "召回率提升15%，获得团队认可")
+    assert first["tags"] == ["机器学习", "推荐系统", "Python"]
+    history = client.get(f"/api/points/{uid}/{first['id']}/history").json()
+    assert [(h["version"], h["action"]) for h in history] == [(1, "migrate")]
+
+
+def test_migrate_is_idempotent(client):
+    uid, _ = _seed_user()
+    client.post(f"/api/points/{uid}/migrate")
+    before = database.Database.load_point_library(uid)
+    again = client.post(f"/api/points/{uid}/migrate").json()
+    assert again == {"projects_created": 0, "points_created": 0, "skipped_experiences": 2}
+    assert database.Database.load_point_library(uid) == before
+
+
+def test_migrate_leaves_old_data_untouched(client):
+    uid, path = _seed_user()
+    file_hash = _sha(path)
+    profile_before = client.get(f"/api/profile/{uid}").json()
+    experiences_before = client.get(f"/api/experience/{uid}").json()
+    client.post(f"/api/points/{uid}/migrate")
+    assert _sha(path) == file_hash
+    assert client.get(f"/api/profile/{uid}").json() == profile_before
+    assert client.get(f"/api/experience/{uid}").json() == experiences_before
+
+
+def test_migrate_after_profile_read_matches_direct_migration(client):
+    direct, _ = _seed_user()
+    client.post(f"/api/points/{direct}/migrate")
+    read_first, _ = _seed_user()
+    client.get(f"/api/profile/{read_first}")
+    response = client.post(f"/api/points/{read_first}/migrate")
+    assert response.status_code == 200
+    assert _lines_by_experience(client, read_first) == _lines_by_experience(client, direct)
+
+
+def test_migrate_picks_up_new_experiences(client):
+    uid, _ = _seed_user()
+    client.post(f"/api/points/{uid}/migrate")
+    client.post(f"/api/experience/{uid}", json={"company": "新公司", "raw_input": "新公司\n负责增长实验"})
+    result = client.post(f"/api/points/{uid}/migrate").json()
+    assert result == {"projects_created": 1, "points_created": 1, "skipped_experiences": 2}
+
+
+def test_migrate_user_without_profile(client):
+    uid = f"u_{uuid.uuid4().hex[:12]}"
+    response = client.post(f"/api/points/{uid}/migrate")
+    assert response.status_code == 200
+    assert response.json() == {"projects_created": 0, "points_created": 0, "skipped_experiences": 0}
+    assert client.post("/api/points/bad.id/migrate").status_code == 400

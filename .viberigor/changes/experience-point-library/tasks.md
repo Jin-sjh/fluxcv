@@ -111,7 +111,7 @@
   - Verify: `pytest -q tests/test_point_migration.py -k split` 通过
   - Depends on: 1.2
 
-- [ ] 3.2 迁移服务和迁移接口
+- [x] 3.2 迁移服务和迁移接口
   - Files: `migration.py`、`backend/app/routes/point_library.py`、`backend/tests/test_point_migration.py`
   - Steps:
     - 先写测试：

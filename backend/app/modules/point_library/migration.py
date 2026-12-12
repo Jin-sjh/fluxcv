@@ -4,9 +4,12 @@ Experience Migration
 """
 
 import re
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
-from app.models import Experience, ProjectCreate
+from app.database import validate_user_id
+from app.models import Experience, MigrationResult, PointCreate, ProjectCreate
+from app.modules.data_entry import ProfileService
+from app.modules.point_library.service import PointLibraryService
 
 UNNAMED_PROJECT = "未命名项目"
 _PROJECT_TYPES = {"internship", "project", "campus", "other"}
@@ -71,3 +74,39 @@ def split_experience(exp: Experience) -> Tuple[ProjectCreate, List[str], List[st
 
     tags = _dedupe([t.strip() for t in list(exp.tags) + list(star.tags if star else []) if t.strip()])
     return project, lines, tags
+
+
+async def migrate_experiences(user_id: str, service: Optional[PointLibraryService] = None) -> MigrationResult:
+    """Copy the user's not-yet-migrated old experiences into the point library.
+
+    Reads old experiences through ProfileService (which normalizes every stored shape) and never
+    writes them. The point library is then read, changed and saved in one synchronous step.
+    """
+    service = service or PointLibraryService()
+    validate_user_id(user_id)
+    profile = await ProfileService.get_profile(user_id)
+    experiences = profile.experiences if profile else []
+
+    data = service._load(user_id)
+    migrated = data.setdefault("migrated_experience_ids", [])
+    projects_created = points_created = skipped = 0
+    for exp in experiences:
+        if exp.id in migrated:
+            skipped += 1
+            continue
+        project_request, lines, tags = split_experience(exp)
+        project = service._add_project(data, project_request, source_experience_id=exp.id)
+        projects_created += 1
+        for line in lines:
+            request = PointCreate(project_id=project.id, line=line, tags=tags, status="confirmed", actor="human")
+            service._add_point(data, request, action="migrate")
+            points_created += 1
+        migrated.append(exp.id)
+
+    if projects_created:
+        service._save(user_id, data)
+    return MigrationResult(
+        projects_created=projects_created,
+        points_created=points_created,
+        skipped_experiences=skipped,
+    )
