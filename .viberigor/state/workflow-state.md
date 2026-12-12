@@ -10,9 +10,9 @@
 - 当前阶段与步骤：阶段 3 规格与任务（S4-3）
 - 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
 - 本任务起点提交与最近一次提交：起点 bc7a1ff；最近一次提交 bc7a1ff
-- 阻塞与所需输入：无
-- 下一动作：写 spec.md 和 tasks.md
-- 最后更新时间：2026-12-12 21:27
+- 阻塞与所需输入：等用户确认规格和任务清单
+- 下一动作：用户确认后提交规格与任务，进入阶段 4 开发（先建 verification.md，从任务 1.1 开始，CP1 停下）
+- 最后更新时间：2026-12-12 21:31
 
 ## 安装结果
 
@@ -144,7 +144,7 @@
 |---|---|---|---|---|---|---|
 | S4-1 | 1 需求与分级 | 保存 PRD、列缺口与冲突、追问、写 proposal.md；用户确认范围和验收 | vr-spec-propose | 已完成 | `source/` 存 PRD（md5 a9971871…，与原件一致）；`change.yaml`；`proposal.md` | — |
 | S4-2 | 2 方案设计 | 写 design.md（含检查点），工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | `design.md`；评审 2 必须 + 5 建议已全部修订；proposal 的分级理由、需保留行为、Impact 按“独立点库文件”回写；I-010 入 issues | — |
-| S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md | vr-spec-propose | 进行中 | | 写 spec |
+| S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md，过门禁 | vr-spec-propose | 已完成 | `specs/experience-point-library/spec.md`（11 条需求）；`specs/user-profile/spec.md`（删除用户，补记现状并加连带删除）；`tasks.md`（4 组 11 个任务，对应 CP1–CP3 和集成检查）；proposal 的 Capabilities 加 user-profile；门禁自查通过 | — |
 
 ### 事件历史
 
@@ -152,3 +152,5 @@
 - `2026-12-12 19:11` `S4-1`：用户确认提案的范围和验收条件，提交；进入 S4-2。
 - `2026-12-12 19:18` `S4-2`：写 design.md（决策：独立点库文件 `DATA_DIR/point_library/<user_id>.json`、actor 字段、规则表、版本与回滚、按行迁移、3 个检查点）。全新上下文子 agent 做工程评审：必须解决 2 项（迁移读到被 `ProfileService.get_profile` 就地改写的经历会 500 → 改为经 get_profile 取模型；delete_user 连带删除有路径穿越 → 校验 id），建议解决 5 项（proposal 与独立文件不一致、不加锁前提、回滚恢复 source 破坏人工优先、缺状态转换表、测试数据与加载方式），均已修订；15 字标题规则去掉。可以不管 5 项未改。旧接口的 id 校验问题记为 I-010。
 - `2026-12-12 21:27` `S4-2`：用户确认设计、独立点库文件、delete_user 扩展和迁移细则；验收 7 已按细则回写。提交；进入 S4-3。
+- `2026-12-12 21:31` `S4-3`：写规格增量和 tasks.md。`DELETE /api/profile` 被改到，按流程在新能力 `user-profile` 下补记它的现有行为（以代码为准：总是返回 200 和 `{success, user_id}`）。门禁自查：每个任务都有 Files/Verify，依赖都在前，design 没有会改实现的未决问题。
+- `2026-12-12 21:51` `S4-3`：用户确认规格与任务清单，提交；进入阶段 4。
