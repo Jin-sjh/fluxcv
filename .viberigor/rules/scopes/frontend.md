@@ -6,10 +6,10 @@
 
 - `next.config.mjs` 配置了静态导出：`output: 'export'`，产物目录 `frontend/dist`。不要引入需要 Node 服务端运行时的特性（API Routes、服务端动态渲染、`next/image` 优化等）。
 - `frontend/dist` 被提交进仓库（`.gitignore` 注释称供 ModelScope 部署），但现有内容是 `next dev` 的输出，不是可部署的静态导出；实际部署方式待确认（`architecture.md` 待确认问题 2）。
-- `npm run build` 和 `npm run dev` 都会改写 `frontend/dist`。在 `src/lib` 恢复（I-001）之前，dist 里有缺失源码的唯一副本：运行这两条命令前先备份 `frontend/dist`，运行后用 `git status frontend/dist` 核对，非有意的改动用备份还原。
+- `npm run build` 和 `npm run dev` 都会改写已入库的 `frontend/dist`（build 会把它换成真正的静态导出）。部署方式确认之前，不要提交这些改动：运行后用 `git restore --source=HEAD --staged --worktree -- frontend/dist` 和 `git clean -fd -- frontend/dist` 还原。
 - 提交构建产物时单独一次提交，类型用 `build`，如 `build(frontend): 更新 Next.js 构建产物`。
 - `next.config.mjs` 设了构建时忽略 ESLint 和 TypeScript 错误，`npm run build` 成功不代表代码无错，另跑 Lint 和类型检查。
-- 根 `.gitignore` 的 `lib/` 规则会忽略 `frontend/src/lib/` 下的新文件（I-001）。在 `.gitignore` 修正之前，新增或修改 `src/lib` 下的文件后用 `git status` 确认它们被跟踪，必要时 `git add -f`。
+- `frontend/src/lib/` 的 `storage.ts`、`api-client.ts` 是从旧构建恢复的旧版本，与页面的用法对不上（I-009）。不要以它们的现有接口为准设计新功能。
 
 ## 后端地址
 
@@ -26,4 +26,4 @@
 | 改了 | 跑 | 判定 |
 |---|---|---|
 | `frontend/` 下的源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit` | 两者目前都有已知失败（见 `baseline.md`）。不得新增错误：比较改动前后的错误数，并确认改动的文件没有新出现的错误 |
-| 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`（先按上文备份 `frontend/dist`） | I-001 修复前构建必然失败，失败原因只能是缺少 `@/lib/*` |
+| 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，之后按上文还原 `frontend/dist` | 应当通过；它不检查类型和 Lint |
