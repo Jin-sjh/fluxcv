@@ -115,3 +115,158 @@ def test_storage_folder_is_not_loaded_as_user_files():
     Database.save_point_library("user_storage_ghost", {"user_id": "user_storage_ghost", "user_profile": {}})
     database._load_all_data()
     assert "user_storage_ghost" not in database._memory_storage["profiles"]
+
+
+# ---------------------------------------------------------------- 1.4 service: CRUD and human-first rules
+
+import uuid  # noqa: E402
+
+from app.models import ProjectUpdate  # noqa: E402
+from app.modules.point_library import PointLibraryService  # noqa: E402
+
+
+@pytest.fixture
+def svc():
+    return PointLibraryService()
+
+
+@pytest.fixture
+def uid():
+    return f"u_{uuid.uuid4().hex[:12]}"
+
+
+def _project(svc, uid, name="校园二手平台"):
+    return svc.create_project(uid, ProjectCreate(name=name, organization="某大学", type="campus"))
+
+
+def _point(svc, uid, project_id, line="搭建交易撮合流程", **kw):
+    return svc.create_point(uid, PointCreate(project_id=project_id, line=line, **kw))
+
+
+def _error(fn, *args):
+    with pytest.raises(PointLibraryException) as info:
+        fn(*args)
+    return info.value
+
+
+def test_service_unknown_user_is_empty(svc, uid):
+    assert svc.list_projects(uid) == []
+    assert svc.list_points(uid) == []
+
+
+def test_service_project_crud(svc, uid):
+    project = _project(svc, uid)
+    assert [p.id for p in svc.list_projects(uid)] == [project.id]
+    updated = svc.update_project(uid, project.id, ProjectUpdate(role="负责人"))
+    assert updated.role == "负责人" and updated.name == "校园二手平台"
+    svc.delete_project(uid, project.id)
+    assert svc.list_projects(uid) == []
+    assert _error(svc.delete_project, uid, project.id).code == "PROJECT_NOT_FOUND"
+    assert _error(svc.update_project, uid, "nope", ProjectUpdate(name="x")).status_code == 404
+
+
+def test_service_project_with_points_cannot_be_deleted(svc, uid):
+    project = _project(svc, uid)
+    _point(svc, uid, project.id)
+    err = _error(svc.delete_project, uid, project.id)
+    assert (err.status_code, err.code) == (409, "PROJECT_NOT_EMPTY")
+    assert len(svc.list_projects(uid)) == 1
+
+
+def test_service_human_create_defaults(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, tags=["统筹"], metric="DAU 800+")
+    assert (point.status, point.source, point.version, point.updated_by) == ("confirmed", "human", 1, "human")
+    assert point.tags == ["统筹"] and point.metric == "DAU 800+"
+    assert _point(svc, uid, project.id, line="b", status="draft").status == "draft"
+    assert svc.get_point(uid, point.id) == point
+
+
+def test_service_ai_create_is_suggested(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, status="confirmed", actor="ai")
+    assert (point.status, point.source, point.updated_by) == ("suggested", "ai", "ai")
+
+
+def test_service_create_requires_project(svc, uid):
+    err = _error(_point, svc, uid, "missing")
+    assert (err.status_code, err.code) == (404, "PROJECT_NOT_FOUND")
+    assert svc.list_points(uid) == []
+
+
+def test_service_list_filters(svc, uid):
+    a, b = _project(svc, uid, "A"), _project(svc, uid, "B")
+    p1 = _point(svc, uid, a.id, line="一", tags=["数据分析"])
+    p2 = _point(svc, uid, b.id, line="二", status="draft")
+    assert {p.id for p in svc.list_points(uid)} == {p1.id, p2.id}
+    assert [p.id for p in svc.list_points(uid, project_id=a.id)] == [p1.id]
+    assert [p.id for p in svc.list_points(uid, status="draft")] == [p2.id]
+    assert [p.id for p in svc.list_points(uid, tag="数据分析")] == [p1.id]
+
+
+def test_service_missing_point(svc, uid):
+    for fn, args in [
+        (svc.get_point, (uid, "nope")),
+        (svc.update_point, (uid, "nope", PointUpdate(line="x"))),
+        (svc.delete_point, (uid, "nope", "human")),
+    ]:
+        err = _error(fn, *args)
+        assert (err.status_code, err.code) == (404, "POINT_NOT_FOUND")
+
+
+def test_service_human_edits_ai_point(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor="ai")
+    updated = svc.update_point(uid, point.id, PointUpdate(line="负责门店排班与补货协调"))
+    assert updated.line == "负责门店排班与补货协调"
+    assert (updated.source, updated.version, updated.updated_by) == ("ai_edited_by_human", 2, "human")
+
+
+def test_service_human_edit_keeps_human_source_and_clears_metric(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, metric="DAU 800+")
+    updated = svc.update_point(uid, point.id, PointUpdate(metric=None, tags=["新"]))
+    assert updated.source == "human" and updated.metric is None and updated.tags == ["新"]
+    assert updated.line == point.line
+
+
+def test_service_update_to_missing_project(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id)
+    err = _error(svc.update_point, uid, point.id, PointUpdate(project_id="missing"))
+    assert err.code == "PROJECT_NOT_FOUND"
+
+
+@pytest.mark.parametrize("source_actor, status, reason", [
+    ("human", None, "human_source"),
+    ("ai", "locked", "locked"),
+])
+def test_service_ai_cannot_overwrite_protected(svc, uid, source_actor, status, reason):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor=source_actor)
+    if status == "locked":
+        data = svc._load(uid)
+        data["points"][point.id]["status"] = "locked"
+        svc._save(uid, data)
+    err = _error(svc.update_point, uid, point.id, PointUpdate(line="AI 改写", actor="ai"))
+    assert (err.status_code, err.code, err.details["reason"]) == (409, "POINT_PROTECTED", reason)
+    after = svc.get_point(uid, point.id)
+    assert after.line == point.line and after.version == point.version
+
+
+def test_service_ai_edits_own_suggestion(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor="ai")
+    updated = svc.update_point(uid, point.id, PointUpdate(line="润色后", actor="ai"))
+    assert (updated.line, updated.source, updated.version, updated.updated_by) == ("润色后", "ai", 2, "ai")
+
+
+def test_service_delete_only_by_human(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor="ai")
+    err = _error(svc.delete_point, uid, point.id, "ai")
+    assert (err.status_code, err.code, err.details["reason"]) == (409, "POINT_PROTECTED", "ai_not_allowed")
+    assert svc.get_point(uid, point.id).id == point.id
+    svc.delete_point(uid, point.id, "human")
+    assert _error(svc.get_point, uid, point.id).code == "POINT_NOT_FOUND"
+    assert point.id not in svc._load(uid)["history"]
