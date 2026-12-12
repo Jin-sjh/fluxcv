@@ -15,7 +15,7 @@
     - 处理函数改用 `getattr(exc, "status_code", 400)`。
   - Verify: `pytest -q tests/test_point_library.py -k status_code` 通过；全量测试通过
 
-- [ ] 1.2 定义项目和经历点的模型
+- [x] 1.2 定义项目和经历点的模型
   - Files: `backend/app/models/point.py`（新建）、`backend/app/models/__init__.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：
