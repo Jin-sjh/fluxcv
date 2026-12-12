@@ -7,12 +7,12 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：4
 - 分支：main
-- 当前阶段与步骤：阶段 4 开发（S4-4），CP2 已完成，等确认
+- 当前阶段与步骤：阶段 4 开发（S4-4），CP3 试跑完成，等确认
 - 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
 - 本任务起点提交与最近一次提交：起点 bc7a1ff；阶段 4 起点 3110cc7；最近一次提交 3110cc7
-- 阻塞与所需输入：CP2 检查点，等用户确认
-- 下一动作：用户确认 CP2 后做 CP3（3.1 拆点函数、3.2 迁移服务与接口、3.3 .gitignore、4.1 演示数据副本试跑）
-- 最后更新时间：2026-12-12 22:19
+- 阻塞与所需输入：CP3 检查点：用户决定是否保留 STAR action/result 拆出的近似重复点
+- 下一动作：按用户决定处理拆点规则（改规则需回阶段 3 更新 spec 与验收 7），然后勾 4.1、提交，进入阶段 5
+- 最后更新时间：2026-12-12 22:44
 
 ## 安装结果
 
@@ -145,7 +145,7 @@
 | S4-1 | 1 需求与分级 | 保存 PRD、列缺口与冲突、追问、写 proposal.md；用户确认范围和验收 | vr-spec-propose | 已完成 | `source/` 存 PRD（md5 a9971871…，与原件一致）；`change.yaml`；`proposal.md` | — |
 | S4-2 | 2 方案设计 | 写 design.md（含检查点），工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | `design.md`；评审 2 必须 + 5 建议已全部修订；proposal 的分级理由、需保留行为、Impact 按“独立点库文件”回写；I-010 入 issues | — |
 | S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md，过门禁 | vr-spec-propose | 已完成 | `specs/experience-point-library/spec.md`（11 条需求）；`specs/user-profile/spec.md`（删除用户，补记现状并加连带删除）；`tasks.md`（4 组 11 个任务，对应 CP1–CP3 和集成检查）；proposal 的 Capabilities 加 user-profile；门禁自查通过 | — |
-| S4-4 | 4 开发 | 按 tasks.md 逐个 TDD；CP1/CP2/CP3 停下确认 | vr-test-driven-development、vr-incremental-implementation | 进行中 | CP1 完成（至 cf12161）；CP2 完成：2.1 453fa3e、2.2 本次提交；全量 84 passed；特征测试未改 | CP2 等用户确认，之后任务 3.1 |
+| S4-4 | 4 开发 | 按 tasks.md 逐个 TDD；CP1/CP2/CP3 停下确认 | vr-test-driven-development、vr-incremental-implementation | 进行中 | CP1（至 cf12161）、CP2（至 590b1cb）完成；CP3：3.1 130675d、3.2 f0dcce8、3.3 6544851；全量 105 passed；4.1 试跑通过机械检查 | CP3 等用户确认拆点结果（STAR 摘要行与原文近似重复） |
 
 ### 事件历史
 
@@ -157,3 +157,4 @@
 - `2026-12-12 21:51` `S4-3`：用户确认规格与任务清单，提交；进入阶段 4。
 - `2026-12-12 22:13` `S4-4`：CP1 完成。任务 1.1–1.5 逐个先写失败测试再实现，各自提交。新增测试 56 个，全量 67 passed。代码检查点即 1.5 的提交，回到 CP1 用 `git reset --hard <该提交>`（仅代码，无数据状态）。
 - `2026-12-12 22:19` `S4-4`：CP2 完成。2.1 新增 `/api/points` 路由（全部 async def，项目路由先注册），14 个接口测试；2.2 `delete_user` 删除用户文件后连带删除点库，非法 id 跳过只记日志，3 个测试。全量 84 passed。
+- `2026-12-12 22:44` `S4-4`：3.1–3.3 完成并提交。4.1 在 `backend/data` 副本上试跑：10 个项目、69 个点，重复迁移新增 0，用户文件哈希不变，仓库数据无改动。发现：STAR 的 action/result 是 raw_input 的压缩复述，每个项目多出约 2 个近似重复的点（如“发表SCI论文1篇、EI论文2篇，指导学生2人”与“发表SCI论文1篇，EI论文2篇”），另有“参与××项目”式的项目概述行。按检查点停下请用户确认。

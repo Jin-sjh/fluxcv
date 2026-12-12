@@ -18,3 +18,4 @@
 | 3.1 | `pytest -q tests/test_point_migration.py -k split`；全量 `pytest -q tests` | 通过；全量 99 passed | 先建返回空值的函数，15 个测试失败后再实现；类型不在四种取值内时记为 other（设计未写，按模型约束补）；序号后紧跟数字不视为序号（1.5 倍） |
 | 3.2 | `pytest -q tests/test_point_migration.py`；全量 `pytest -q tests` | 通过；全量 105 passed | 6 个迁移测试中 5 个先失败（接口不存在）后实现；`test_migrate_leaves_old_data_untouched` 属于“不得改动”约束，实现前已通过，未看到它失败；迁移前后用户文件 sha256 相同 |
 | 3.3 | `git check-ignore -v backend/data/point_library/x.json`；`git check-ignore -q backend/data/user_demo_001.json` | 命中新规则；演示数据仍不被忽略（退出码 1） | No test needed：只改忽略规则 |
+| 4.1 | scratchpad 复制 `backend/data` 后运行 `trial_migrate.py`（DATA_DIR 指向副本），5 个演示用户各迁移两次；`git status --short backend/data` | 第一次共 10 个项目、69 个点；第二次全部新增 0；副本里 `user_*.json` 前后 sha256 相同；`backend/data` 无改动 | 拆点结果待用户确认（CP3）：每个项目 7 个点左右，其中 STAR 的 action、result 两行是 raw_input 各行的压缩复述，与原行近似重复；精确去重识别不了，暂未打勾 |
