@@ -13,3 +13,4 @@
 | 1.3 | `pytest -q tests/test_point_library.py -k storage`；全量 `pytest -q tests` | 通过；全量 27 passed | 先建空函数，9 个存储测试以断言失败后再实现；含 7 种非法 id |
 | 1.4 | `pytest -q tests/test_point_library.py -k service`；全量 `pytest -q tests` | 通过；全量 42 passed | 先建空服务类，15 个服务测试失败后再实现 |
 | 1.5 | `pytest -q tests/test_point_library.py`；全量 `pytest -q tests`；`git diff --exit-code 3110cc7 -- tests/test_characterization.py tests/conftest.py` | 通过；全量 67 passed；特征测试与 conftest 未改 | 26 个新测试先因方法缺失失败后再实现；含状态转换表 10 行、5 组非法转换、重载一致 |
+| 2.1 | `pytest -q tests/test_point_api.py`；全量 `pytest -q tests` | 通过；全量 81 passed | 14 个接口测试先全部失败（路由不存在）后再实现；覆盖验收 2–6、9 及各错误码 |
