@@ -28,7 +28,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k model` 通过
   - Depends on: 1.1
 
-- [ ] 1.3 点库文件的读、写、删，以及用户 id 校验
+- [x] 1.3 点库文件的读、写、删，以及用户 id 校验
   - Files: `backend/app/database.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：

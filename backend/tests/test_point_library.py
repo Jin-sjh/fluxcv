@@ -74,3 +74,44 @@ def test_model_project_name_required():
     with pytest.raises(ValidationError):
         ProjectCreate(name=" ")
     assert ProjectCreate(name="平台").type == "project"
+
+
+# ---------------------------------------------------------------- 1.3 storage
+
+from app import database  # noqa: E402
+from app.database import Database, validate_user_id  # noqa: E402
+
+
+@pytest.mark.parametrize("bad", ["bad.id", r"..\x", "../x", "a/b", "", "x" * 65, "中文"])
+def test_storage_rejects_invalid_user_id(bad):
+    with pytest.raises(PointLibraryException) as info:
+        validate_user_id(bad)
+    assert info.value.status_code == 400
+    assert info.value.code == "INVALID_USER_ID"
+    with pytest.raises(PointLibraryException):
+        Database.load_point_library(bad)
+
+
+def test_storage_roundtrip_and_location():
+    uid = "u_storage_rt"
+    assert Database.load_point_library(uid) is None
+    data = {"schema_version": 1, "user_id": uid, "projects": {}, "points": {"p": {"line": "清洗数据"}}}
+    Database.save_point_library(uid, data)
+    folder = database.DATA_DIR / "point_library"
+    assert (folder / f"{uid}.json").exists()
+    assert not list(folder.glob("*.tmp"))
+    assert Database.load_point_library(uid) == data
+
+
+def test_storage_delete():
+    uid = "u_storage_del"
+    Database.save_point_library(uid, {"schema_version": 1})
+    assert Database.delete_point_library(uid) is True
+    assert Database.load_point_library(uid) is None
+    assert Database.delete_point_library(uid) is False
+
+
+def test_storage_folder_is_not_loaded_as_user_files():
+    Database.save_point_library("user_storage_ghost", {"user_id": "user_storage_ghost", "user_profile": {}})
+    database._load_all_data()
+    assert "user_storage_ghost" not in database._memory_storage["profiles"]
