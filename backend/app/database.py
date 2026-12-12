@@ -187,6 +187,8 @@ def _atomic_write_json(filepath: Path, data: dict) -> None:
     try:
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp_path, filepath)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
@@ -352,6 +354,8 @@ class Database:
             Database.delete_point_library(user_id)
         except PointLibraryException:
             logger.warning(f"Skipped point library deletion for invalid user id: {user_id!r}")
+        except OSError as e:
+            logger.error(f"Error deleting point library for {user_id}: {e}")
 
         return True
     

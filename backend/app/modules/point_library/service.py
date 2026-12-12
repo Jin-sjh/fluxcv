@@ -147,7 +147,8 @@ class PointLibraryService:
             points = [p for p in points if p.status == status]
         if project_id is not None:
             points = [p for p in points if p.project_id == project_id]
-        if tag is not None:
+        tag = (tag or "").strip()
+        if tag:
             points = [p for p in points if tag in p.tags]
         return points
 
@@ -239,7 +240,10 @@ class PointLibraryService:
         if changes.get("line", "") is None:
             del changes["line"]
         if "tags" in changes and changes["tags"] is None:
-            changes["tags"] = []
+            del changes["tags"]
+        if not changes:
+            # Nothing to change: not a write, so no new version and no change of source.
+            return point
         source = self._source_after_human_write(point) if request.actor == "human" else point.source
         updated = point.model_copy(update={
             **changes,
