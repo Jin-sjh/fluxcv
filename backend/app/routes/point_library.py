@@ -1,0 +1,112 @@
+"""
+Point Library API Routes
+经历点库 API：项目、经历点、状态、历史、回滚
+
+All handlers are `async def` on purpose: the service does synchronous read-modify-write per call,
+and running on the event loop (not FastAPI's thread pool) keeps one user's writes from interleaving.
+Project routes are registered before `/{user_id}/{point_id}` so "projects" is never read as a point id.
+"""
+
+from typing import List, Optional
+
+from fastapi import APIRouter
+
+from app.models import (
+    ExperiencePoint,
+    PointCreate,
+    PointUpdate,
+    PointVersion,
+    Project,
+    ProjectCreate,
+    ProjectUpdate,
+    RollbackRequest,
+    StatusChange,
+)
+from app.models.point import Actor, PointStatus
+from app.modules.point_library import PointLibraryService
+
+router = APIRouter()
+service = PointLibraryService()
+
+
+# ---------------------------------------------------------------- projects
+
+@router.get("/{user_id}/projects", response_model=List[Project])
+async def list_projects(user_id: str):
+    """列出用户的项目"""
+    return service.list_projects(user_id)
+
+
+@router.post("/{user_id}/projects", response_model=Project)
+async def create_project(user_id: str, request: ProjectCreate):
+    """新建项目"""
+    return service.create_project(user_id, request)
+
+
+@router.patch("/{user_id}/projects/{project_id}", response_model=Project)
+async def update_project(user_id: str, project_id: str, request: ProjectUpdate):
+    """修改项目"""
+    return service.update_project(user_id, project_id, request)
+
+
+@router.delete("/{user_id}/projects/{project_id}")
+async def delete_project(user_id: str, project_id: str):
+    """删除项目；项目下还有点时返回 409"""
+    service.delete_project(user_id, project_id)
+    return {"success": True}
+
+
+# ---------------------------------------------------------------- points
+
+@router.get("/{user_id}", response_model=List[ExperiencePoint])
+async def list_points(
+    user_id: str,
+    project_id: Optional[str] = None,
+    status: Optional[PointStatus] = None,
+    tag: Optional[str] = None,
+):
+    """列出经历点；不带 status 时不含已归档的点"""
+    return service.list_points(user_id, project_id=project_id, status=status, tag=tag)
+
+
+@router.post("/{user_id}", response_model=ExperiencePoint)
+async def create_point(user_id: str, request: PointCreate):
+    """新建经历点"""
+    return service.create_point(user_id, request)
+
+
+@router.get("/{user_id}/{point_id}", response_model=ExperiencePoint)
+async def get_point(user_id: str, point_id: str):
+    """获取单个经历点"""
+    return service.get_point(user_id, point_id)
+
+
+@router.patch("/{user_id}/{point_id}", response_model=ExperiencePoint)
+async def update_point(user_id: str, point_id: str, request: PointUpdate):
+    """修改经历点内容"""
+    return service.update_point(user_id, point_id, request)
+
+
+@router.delete("/{user_id}/{point_id}")
+async def delete_point(user_id: str, point_id: str, actor: Actor = "human"):
+    """删除经历点及其历史（仅限人工）"""
+    service.delete_point(user_id, point_id, actor)
+    return {"success": True}
+
+
+@router.post("/{user_id}/{point_id}/status", response_model=ExperiencePoint)
+async def change_status(user_id: str, point_id: str, request: StatusChange):
+    """状态变更：confirm / lock / unlock / archive / restore"""
+    return service.change_status(user_id, point_id, request)
+
+
+@router.get("/{user_id}/{point_id}/history", response_model=List[PointVersion])
+async def get_history(user_id: str, point_id: str):
+    """经历点的历史版本"""
+    return service.get_history(user_id, point_id)
+
+
+@router.post("/{user_id}/{point_id}/rollback", response_model=ExperiencePoint)
+async def rollback(user_id: str, point_id: str, request: RollbackRequest):
+    """回滚到指定历史版本"""
+    return service.rollback(user_id, point_id, request)

@@ -68,7 +68,7 @@
 
 ## 2. 点库接口（检查点 CP2）
 
-- [ ] 2.1 点库路由，挂载到 `/api/points`
+- [x] 2.1 点库路由，挂载到 `/api/points`
   - Files: `backend/app/routes/point_library.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_point_api.py`（新建）
   - Steps:
     - 先写 TestClient 测试，覆盖验收 2–6、9：
