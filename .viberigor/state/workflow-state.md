@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：4
 - 分支：main
-- 当前阶段与步骤：阶段 3 规格与任务（S4-3）
+- 当前阶段与步骤：阶段 4 开发（S4-4），CP1 进行中
 - 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
-- 本任务起点提交与最近一次提交：起点 bc7a1ff；最近一次提交 bc7a1ff
-- 阻塞与所需输入：等用户确认规格和任务清单
-- 下一动作：用户确认后提交规格与任务，进入阶段 4 开发（先建 verification.md，从任务 1.1 开始，CP1 停下）
+- 本任务起点提交与最近一次提交：起点 bc7a1ff；阶段 4 起点 3110cc7；最近一次提交 3110cc7
+- 阻塞与所需输入：无
+- 下一动作：任务 1.1–1.5，完成后 CP1 停下确认
 - 最后更新时间：2026-12-12 21:31
 
 ## 安装结果
@@ -145,6 +145,7 @@
 | S4-1 | 1 需求与分级 | 保存 PRD、列缺口与冲突、追问、写 proposal.md；用户确认范围和验收 | vr-spec-propose | 已完成 | `source/` 存 PRD（md5 a9971871…，与原件一致）；`change.yaml`；`proposal.md` | — |
 | S4-2 | 2 方案设计 | 写 design.md（含检查点），工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | `design.md`；评审 2 必须 + 5 建议已全部修订；proposal 的分级理由、需保留行为、Impact 按“独立点库文件”回写；I-010 入 issues | — |
 | S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md，过门禁 | vr-spec-propose | 已完成 | `specs/experience-point-library/spec.md`（11 条需求）；`specs/user-profile/spec.md`（删除用户，补记现状并加连带删除）；`tasks.md`（4 组 11 个任务，对应 CP1–CP3 和集成检查）；proposal 的 Capabilities 加 user-profile；门禁自查通过 | — |
+| S4-4 | 4 开发 | 按 tasks.md 逐个 TDD；CP1/CP2/CP3 停下确认 | vr-test-driven-development、vr-incremental-implementation | 进行中 | | 任务 1.1 |
 
 ### 事件历史
 

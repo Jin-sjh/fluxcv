@@ -1,0 +1,11 @@
+# 验证记录：experience-point-library
+
+任务起点提交：3110cc7
+
+## 任务验证
+
+每个任务完成时追加一行。只有这里有通过记录的任务才能在 `tasks.md` 里打勾。
+
+| 任务 | 运行的命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 1.1 | `pytest -q tests/test_point_library.py`；全量 `pytest -q tests` | 通过；全量 13 passed | 先建空子类，测试以断言失败（400≠409）后再实现 |
