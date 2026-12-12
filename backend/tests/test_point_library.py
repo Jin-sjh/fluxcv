@@ -111,6 +111,24 @@ def test_storage_delete():
     assert Database.delete_point_library(uid) is False
 
 
+def test_storage_failed_write_keeps_previous_file(monkeypatch):
+    uid = "u_storage_crash"
+    Database.save_point_library(uid, {"schema_version": 1, "points": {"a": 1}})
+    path = database.DATA_DIR / "point_library" / f"{uid}.json"
+    before = path.read_bytes()
+
+    def crash(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(database.json, "dump", crash)
+    with pytest.raises(OSError):
+        Database.save_point_library(uid, {"schema_version": 1, "points": {"b": 2}})
+    monkeypatch.undo()
+    assert path.read_bytes() == before
+    assert not list(path.parent.glob("*.tmp"))
+    assert Database.load_point_library(uid) == {"schema_version": 1, "points": {"a": 1}}
+
+
 def test_storage_folder_is_not_loaded_as_user_files():
     Database.save_point_library("user_storage_ghost", {"user_id": "user_storage_ghost", "user_profile": {}})
     database._load_all_data()
