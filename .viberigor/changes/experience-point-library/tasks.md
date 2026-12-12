@@ -52,7 +52,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k service` 通过
   - Depends on: 1.2, 1.3
 
-- [ ] 1.5 点库服务：状态转换、版本、历史、回滚
+- [x] 1.5 点库服务：状态转换、版本、历史、回滚
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：

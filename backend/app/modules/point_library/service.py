@@ -20,6 +20,8 @@ from app.models import (
     Project,
     ProjectCreate,
     ProjectUpdate,
+    RollbackRequest,
+    StatusChange,
 )
 
 SCHEMA_VERSION = 1
@@ -258,3 +260,80 @@ class PointLibraryService:
         del data["points"][point_id]
         data["history"].pop(point_id, None)
         self._save(user_id, data)
+
+    # ------------------------------------------------------------ status, history, rollback
+
+    # action -> (allowed start statuses, resulting status); restore uses archived_from instead
+    _TRANSITIONS = {
+        "confirm": ({"draft", "suggested"}, "confirmed"),
+        "lock": ({"draft", "suggested", "confirmed"}, "locked"),
+        "unlock": ({"locked"}, "confirmed"),
+        "archive": ({"draft", "suggested", "confirmed", "locked"}, "archived"),
+        "restore": ({"archived"}, None),
+    }
+
+    def change_status(self, user_id: str, point_id: str, request: StatusChange) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if request.actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        self._check_version(point, request.expected_version)
+        allowed, target = self._TRANSITIONS[request.action]
+        if point.status not in allowed:
+            raise PointLibraryException(
+                message=f"Cannot {request.action} a point in status {point.status}",
+                code="INVALID_STATUS_TRANSITION",
+                status_code=409,
+                details={"point_id": point.id, "status": point.status, "action": request.action},
+            )
+        changes = {"status": target, "archived_from": None}
+        if request.action == "archive":
+            changes["archived_from"] = point.status
+        elif request.action == "restore":
+            changes["status"] = point.archived_from or "confirmed"
+        updated = point.model_copy(update={
+            **changes,
+            "version": point.version + 1,
+            "updated_by": "human",
+            "updated_at": _now(),
+        })
+        self._record(data, updated, "human", request.action)
+        self._save(user_id, data)
+        return updated
+
+    def get_history(self, user_id: str, point_id: str) -> List[PointVersion]:
+        data = self._load(user_id)
+        self._get(data, point_id)
+        return [PointVersion(**h) for h in data["history"].get(point_id, [])]
+
+    def rollback(self, user_id: str, point_id: str, request: RollbackRequest) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if request.actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        self._check_version(point, request.expected_version)
+        if point.status == "archived":
+            raise _protected(point.id, "archived")
+        target = next(
+            (PointVersion(**h) for h in data["history"].get(point_id, []) if h["version"] == request.version),
+            None,
+        )
+        if target is None:
+            raise PointLibraryException(
+                message=f"Point {point_id} has no version {request.version}",
+                code="VERSION_NOT_FOUND",
+                status_code=404,
+                details={"point_id": point_id, "version": request.version},
+            )
+        self._require_project(data, target.snapshot.project_id)
+        content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
+        updated = point.model_copy(update={
+            **content,
+            "source": self._source_after_human_write(point),
+            "version": point.version + 1,
+            "updated_by": "human",
+            "updated_at": _now(),
+        })
+        self._record(data, updated, "human", "rollback")
+        self._save(user_id, data)
+        return updated
