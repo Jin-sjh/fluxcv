@@ -21,3 +21,43 @@
 | 4.1 | scratchpad 复制 `backend/data` 后运行 `trial_migrate.py`（DATA_DIR 指向副本），5 个演示用户各迁移两次；`git status --short backend/data` | 第一次共 10 个项目、69 个点；第二次全部新增 0；副本里 `user_*.json` 前后 sha256 相同；`backend/data` 无改动 | 拆点结果待用户确认（CP3）：每个项目 7 个点左右，其中 STAR 的 action、result 两行是 raw_input 各行的压缩复述，与原行近似重复；精确去重识别不了，暂未打勾 |
 | 3.4 | `pytest -q tests/test_point_migration.py`；全量 `pytest -q tests` | 通过；全量 106 passed | CP3 试跑后用户决定改规则：先回阶段 3 改 spec（来源优先级、新场景）、验收 7、design 决策 11、tasks 加 3.4；改测试后 3 个失败，再实现 |
 | 4.1 | 新规则下重跑：重新复制 `backend/data` 到 scratchpad，`trial_migrate.py` 对 5 个演示用户各迁移两次；`git status --short backend/data` | 第一次 10 个项目、49 个点（旧规则 69 个），近似重复的 STAR 摘要点消失；第二次全部新增 0；副本 `user_*.json` sha256 不变；`backend/data` 无改动 | 用户已在 CP3 确认规则；剩余杂项是“参与××项目”式概述行，保留由用户在点库中处理 |
+
+## 规格一致性
+
+`vr-spec-verify`，提交 ce2f84d，只读代码和测试，不运行测试。
+
+| Dimension | Status |
+|---|---|
+| Completeness | 12/12 tasks；12 条 ADDED 需求（experience-point-library 11、user-profile 1），无 MODIFIED/REMOVED/RENAMED |
+| Correctness | 12/12 需求找到实现；33 个场景均有对应测试 |
+| Coherence | 设计决策 1–12 均已遵循；2 处 WARNING、2 处 SUGGESTION |
+
+需求到代码的对应：用户 id 校验 `database.py` `validate_user_id`；项目管理、新建、查询、人工优先、删除 `modules/point_library/service.py` 83–270；状态转换、版本、回滚 `service.py` 275–355；持久化 `database.py` `_atomic_write_json`、`load/save/delete_point_library`；迁移 `migration.py`；删除用户 `database.py` `delete_user`。
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+- W1 实现与 spec 字面有出入：迁移时旧经历的 `type` 不是四种取值之一（含空字符串）时项目类型记为 `other`（`backend/app/modules/point_library/migration.py:56-62`），spec“从旧经历迁移”写的是“类型照搬”。行为是有意的（Project 模型只接受四种取值），建议修订 spec 措辞。
+- W2 场景覆盖不足：“持久化”需求要求写入中断不留下损坏文件，实现用临时文件 + `os.replace`（`backend/app/database.py` `_atomic_write_json`），但没有测试模拟写入中途失败。建议在 `tests/test_point_library.py` 补一个让 `json.dump` 抛错、确认原文件内容不变的测试。
+
+### SUGGESTION
+
+- S1 `migration.py` 直接调用服务的私有方法 `_load`、`_add_project`、`_add_point`、`_save`（`migration.py:91-108`）。同包内可以接受；若以后还有别的批量写入，可在服务上提供公开的批量写入入口。
+- S2 去序号规则比 design 列出的多了 `1)` 和 `·`（`migration.py:17`），建议 design 决策 11 的列表同步补上。
+
+### Assessment
+
+No critical issues：2 warnings、2 suggestions。处理情况见下方“审查”表。
+
+## 审查
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+| W1 迁移项目类型非法时记为 other，spec 写“照搬” | 规格一致性 | 已修复：spec 措辞补上“不在四种取值内时记为 other”，代码不变 |
+| W2 写入中断场景无测试 | 规格一致性 | 已修复：新增 `test_storage_failed_write_keeps_previous_file`；它暴露失败时残留 `.tmp`，`_atomic_write_json` 失败时删除临时文件。去掉该修复时测试失败、加上后通过；全量 107 passed |
+| S1 迁移调用服务私有方法 | 规格一致性 | 不改：同包内调用，记为可选重构 |
+| S2 去序号规则多于 design 列表 | 规格一致性 | 已修复：design 决策 11 补全列表 |
+

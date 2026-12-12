@@ -184,9 +184,13 @@ def _atomic_write_json(filepath: Path, data: dict) -> None:
     """Write to a temp file in the same folder, then replace, so a crash never leaves a half-written file."""
     filepath.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = filepath.with_name(filepath.name + ".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, filepath)
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, filepath)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 class Database:
