@@ -110,3 +110,16 @@
 - 复现：`cd frontend && npx tsc --noEmit -p <排除 profile-panel-old/backup/test 的临时 tsconfig>`。运行时表现未核实（未在浏览器中运行）。
 - 影响：`npm run build` 因忽略类型错误能通过，但用户切换、仓库页、优化会话等读写本地用户数据的功能在运行时很可能取到 `undefined`。
 - 范围外的原因：S3 只负责把现存源码入库；按页面用法重建接口是另一个任务。用户 2026-12-12 决定原样入库，PRD 重构会重做前端存储。
+
+## I-010 后端存储：用户数据文件名直接由 URL 里的 user_id 拼成，未校验，可路径穿越
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-12，变更 experience-point-library 阶段 2 设计评审，提交 424a7b9
+- 位置：`backend/app/database.py` 的 `_save_user_data`、`Database.delete_user`（`user_{user_id}.json` 拼接）；调用方 `/api/profile/{user_id}`、`/api/experience/{user_id}`
+- 现象：user_id 不做字符校验就拼进 `DATA_DIR` 下的文件名，含 `..` 或路径分隔符时可能读写或删除 `DATA_DIR` 外的 `.json` 文件（未实测）。
+- 预期：user_id 只接受安全字符，不合法时返回 400。
+- 复现：未实测；按代码推断。
+- 影响：无登录的情况下，任何能访问后端的人都可能删除或覆盖服务器上的 json 文件。
+- 范围外的原因：本变更只新增点库，不改旧接口；新代码已按设计做校验。
+
