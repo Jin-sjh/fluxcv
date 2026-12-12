@@ -342,7 +342,13 @@ class Database:
                 filepath.unlink()
             except Exception as e:
                 logger.error(f"Error deleting user file: {e}")
-        
+
+        # Also delete the user's point library, but only for an id that is safe in a file name.
+        try:
+            Database.delete_point_library(user_id)
+        except PointLibraryException:
+            logger.warning(f"Skipped point library deletion for invalid user id: {user_id!r}")
+
         return True
     
     @staticmethod

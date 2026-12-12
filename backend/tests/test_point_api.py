@@ -190,3 +190,40 @@ def test_api_data_survives_reload(client, uid):
     assert fresh.get_point(uid, point["id"]).line == "v2"
     assert [h.version for h in fresh.get_history(uid, point["id"])] == [1, 2]
     assert [p.id for p in fresh.list_projects(uid)] == [project["id"]]
+
+
+# ---------------------------------------------------------------- 2.2 delete_user also deletes the point library
+
+def test_delete_user_removes_point_library(client, uid):
+    from app import database
+
+    assert _ok(client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "删"}}))
+    project = _project(client, uid)
+    _point(client, uid, project["id"])
+    assert (database.DATA_DIR / "point_library" / f"{uid}.json").exists()
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+    assert not (database.DATA_DIR / "point_library" / f"{uid}.json").exists()
+    assert _ok(client.get(f"{BASE}/{uid}")) == []
+    assert _ok(client.get(f"{BASE}/{uid}/projects")) == []
+
+
+def test_delete_user_unknown_user_unchanged(client, uid):
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+
+
+def test_delete_user_invalid_id_touches_no_point_library(client):
+    import asyncio
+
+    from app import database
+    from app.database import Database
+
+    folder = database.DATA_DIR / "point_library"
+    folder.mkdir(parents=True, exist_ok=True)
+    keep = folder / "keep_me.json"
+    keep.write_text("{}", encoding="utf-8")
+    decoy = database.DATA_DIR / "x.json"
+    decoy.write_text("{}", encoding="utf-8")
+    bad_ids = [r"..\x", "../x", "bad.id"]
+    for bad in bad_ids:
+        assert asyncio.run(Database.delete_user(bad)) is True
+    assert keep.exists() and decoy.exists()

@@ -82,7 +82,7 @@
   - Verify: `pytest -q tests/test_point_api.py` 通过
   - Depends on: 1.5
 
-- [ ] 2.2 删除用户时一并删除点库
+- [x] 2.2 删除用户时一并删除点库
   - Files: `backend/app/database.py`（`delete_user`）、`backend/tests/test_point_api.py`
   - Steps:
     - 先写测试，覆盖 `user-profile` spec 的三个场景：
