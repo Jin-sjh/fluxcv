@@ -245,9 +245,7 @@ def test_service_ai_cannot_overwrite_protected(svc, uid, source_actor, status, r
     project = _project(svc, uid)
     point = _point(svc, uid, project.id, actor=source_actor)
     if status == "locked":
-        data = svc._load(uid)
-        data["points"][point.id]["status"] = "locked"
-        svc._save(uid, data)
+        point = svc.change_status(uid, point.id, StatusChange(action="lock"))
     err = _error(svc.update_point, uid, point.id, PointUpdate(line="AI 改写", actor="ai"))
     assert (err.status_code, err.code, err.details["reason"]) == (409, "POINT_PROTECTED", reason)
     after = svc.get_point(uid, point.id)
@@ -270,3 +268,165 @@ def test_service_delete_only_by_human(svc, uid):
     svc.delete_point(uid, point.id, "human")
     assert _error(svc.get_point, uid, point.id).code == "POINT_NOT_FOUND"
     assert point.id not in svc._load(uid)["history"]
+
+
+# ---------------------------------------------------------------- 1.5 service: status, versions, rollback
+
+from app.models import RollbackRequest  # noqa: E402
+
+
+def _status(svc, uid, point_id, action, actor="human", expected_version=None):
+    request = StatusChange(action=action, actor=actor, expected_version=expected_version)
+    return svc.change_status(uid, point_id, request)
+
+
+@pytest.mark.parametrize("start, action, end", [
+    ("draft", "confirm", "confirmed"),
+    ("suggested", "confirm", "confirmed"),
+    ("draft", "lock", "locked"),
+    ("suggested", "lock", "locked"),
+    ("confirmed", "lock", "locked"),
+    ("locked", "unlock", "confirmed"),
+    ("draft", "archive", "archived"),
+    ("suggested", "archive", "archived"),
+    ("confirmed", "archive", "archived"),
+    ("locked", "archive", "archived"),
+])
+def test_service_status_transitions(svc, uid, start, action, end):
+    project = _project(svc, uid)
+    if start == "suggested":
+        point = _point(svc, uid, project.id, actor="ai")
+    else:
+        point = _point(svc, uid, project.id, status=start)
+    assert point.status == start
+    changed = _status(svc, uid, point.id, action)
+    assert changed.status == end and changed.version == point.version + 1
+    if end == "archived":
+        assert changed.archived_from == start
+        restored = _status(svc, uid, point.id, "restore")
+        assert restored.status == start and restored.archived_from is None
+        assert restored.line == point.line
+
+
+@pytest.mark.parametrize("start, action", [
+    ("confirmed", "confirm"),
+    ("locked", "confirm"),
+    ("locked", "lock"),
+    ("confirmed", "unlock"),
+    ("draft", "restore"),
+])
+def test_service_invalid_transitions(svc, uid, start, action):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, status=start)
+    err = _error(_status, svc, uid, point.id, action)
+    assert (err.status_code, err.code) == (409, "INVALID_STATUS_TRANSITION")
+    assert svc.get_point(uid, point.id).status == start
+
+
+def test_service_archived_point_transitions_and_edits(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id)
+    _status(svc, uid, point.id, "archive")
+    for action in ("confirm", "lock", "unlock", "archive"):
+        assert _error(_status, svc, uid, point.id, action).code == "INVALID_STATUS_TRANSITION"
+    err = _error(svc.update_point, uid, point.id, PointUpdate(line="x"))
+    assert (err.code, err.details["reason"]) == ("POINT_PROTECTED", "archived")
+    assert _error(svc.rollback, uid, point.id, RollbackRequest(version=1)).code == "POINT_PROTECTED"
+
+
+def test_service_archived_hidden_by_default(svc, uid):
+    project = _project(svc, uid)
+    keep = [_point(svc, uid, project.id, line=f"点{i}") for i in range(2)]
+    gone = _point(svc, uid, project.id, line="归档")
+    _status(svc, uid, gone.id, "archive")
+    assert {p.id for p in svc.list_points(uid)} == {p.id for p in keep}
+    assert [p.id for p in svc.list_points(uid, status="archived")] == [gone.id]
+
+
+def test_service_ai_cannot_change_status(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor="ai")
+    for action in ("confirm", "lock", "archive"):
+        err = _error(_status, svc, uid, point.id, action, "ai")
+        assert (err.code, err.details["reason"]) == ("POINT_PROTECTED", "ai_not_allowed")
+    assert svc.get_point(uid, point.id).status == "suggested"
+
+
+def test_service_every_write_adds_history(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, line="v1")
+    svc.update_point(uid, point.id, PointUpdate(line="v2"))
+    svc.update_point(uid, point.id, PointUpdate(line="v3"))
+    history = svc.get_history(uid, point.id)
+    assert [h.version for h in history] == [1, 2, 3]
+    assert [h.snapshot.line for h in history] == ["v1", "v2", "v3"]
+    assert [h.action for h in history] == ["create", "update", "update"]
+    assert all(h.actor == "human" and h.at for h in history)
+    assert _error(svc.get_history, uid, "nope").code == "POINT_NOT_FOUND"
+
+
+def test_service_version_conflict(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id)
+    svc.update_point(uid, point.id, PointUpdate(line="v2"))
+    svc.update_point(uid, point.id, PointUpdate(line="v3", expected_version=2))
+    calls = (
+        lambda: svc.update_point(uid, point.id, PointUpdate(line="x", expected_version=2)),
+        lambda: _status(svc, uid, point.id, "lock", expected_version=2),
+        lambda: svc.rollback(uid, point.id, RollbackRequest(version=1, expected_version=2)),
+    )
+    for call in calls:
+        err = _error(call)
+        assert (err.status_code, err.code, err.details["current_version"]) == (409, "VERSION_CONFLICT", 3)
+    assert svc.get_point(uid, point.id).version == 3
+
+
+def test_service_rollback_restores_content(svc, uid):
+    a, b = _project(svc, uid, "A"), _project(svc, uid, "B")
+    point = _point(svc, uid, a.id, line="v1", tags=["t1"], metric="m1")
+    svc.update_point(uid, point.id, PointUpdate(line="v2", tags=["t2"], metric=None, project_id=b.id))
+    _status(svc, uid, point.id, "lock")
+    rolled = svc.rollback(uid, point.id, RollbackRequest(version=1))
+    assert (rolled.line, rolled.tags, rolled.metric, rolled.project_id) == ("v1", ["t1"], "m1", a.id)
+    assert rolled.status == "locked" and rolled.version == 4
+    history = svc.get_history(uid, point.id)
+    assert [h.version for h in history] == [1, 2, 3, 4] and history[-1].action == "rollback"
+    err = _error(svc.rollback, uid, point.id, RollbackRequest(version=9))
+    assert (err.status_code, err.code) == (404, "VERSION_NOT_FOUND")
+
+
+def test_service_rollback_keeps_human_protection(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, line="AI 写的", actor="ai")
+    svc.update_point(uid, point.id, PointUpdate(line="人工改的"))
+    rolled = svc.rollback(uid, point.id, RollbackRequest(version=1))
+    assert rolled.line == "AI 写的" and rolled.source == "ai_edited_by_human"
+    err = _error(svc.update_point, uid, point.id, PointUpdate(line="AI 再改", actor="ai"))
+    assert err.code == "POINT_PROTECTED"
+
+
+def test_service_ai_cannot_rollback(svc, uid):
+    project = _project(svc, uid)
+    point = _point(svc, uid, project.id, actor="ai")
+    svc.update_point(uid, point.id, PointUpdate(line="v2", actor="ai"))
+    err = _error(svc.rollback, uid, point.id, RollbackRequest(version=1, actor="ai"))
+    assert (err.code, err.details["reason"]) == ("POINT_PROTECTED", "ai_not_allowed")
+
+
+def test_service_rollback_to_deleted_project(svc, uid):
+    a, b = _project(svc, uid, "A"), _project(svc, uid, "B")
+    point = _point(svc, uid, a.id)
+    svc.update_point(uid, point.id, PointUpdate(project_id=b.id))
+    svc.delete_project(uid, a.id)
+    assert _error(svc.rollback, uid, point.id, RollbackRequest(version=1)).code == "PROJECT_NOT_FOUND"
+
+
+def test_service_survives_reload(uid):
+    first = PointLibraryService()
+    project = _project(first, uid)
+    point = _point(first, uid, project.id)
+    first.update_point(uid, point.id, PointUpdate(line="v2"))
+    second = PointLibraryService()
+    assert second.list_projects(uid) == first.list_projects(uid)
+    assert second.get_point(uid, point.id) == first.get_point(uid, point.id)
+    assert second.get_history(uid, point.id) == first.get_history(uid, point.id)
