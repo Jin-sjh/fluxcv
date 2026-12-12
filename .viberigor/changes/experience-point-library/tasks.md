@@ -4,7 +4,7 @@
 
 ## 1. 模型、存储与规则服务（检查点 CP1）
 
-- [ ] 1.1 让异常带 HTTP 状态码，旧异常保持 400
+- [x] 1.1 让异常带 HTTP 状态码，旧异常保持 400
   - Files: `backend/app/exceptions.py`、`backend/app/main.py`、`backend/tests/test_point_library.py`（新建）
   - Steps:
     - 先写测试：
