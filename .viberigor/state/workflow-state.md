@@ -148,7 +148,7 @@
 | S4-4 | 4 开发 | 按 tasks.md 逐个 TDD；CP1/CP2/CP3 停下确认 | vr-test-driven-development、vr-incremental-implementation | 已完成 | tasks.md 12 个任务全部打勾；CP1 至 cf12161、CP2 至 590b1cb、CP3 至本次提交；全量 106 passed；verification.md 每个任务有通过记录 | — |
 | S4-5 | 5 回归与审查 | 规格一致性、回归、审查、验收逐条取证 | vr-spec-verify、vr-requesting-code-review（全新上下文子 agent）、vr-verification-before-completion | 已完成 | 规格一致性 0 CRITICAL / 2 WARNING（已修）/ 2 SUGGESTION；代码审查 0 Critical / 1 Important / 7 Minor，修 6 条、3 条记为不改；全量 111 passed；特征测试未改；提交信息 14 条合格；真实 uvicorn QA 16/16；10 条验收逐条有证据 | 等用户确认进入阶段 6 |
 | S4-6 | 6 交付 | 同步正式规格、PR 描述、推送与开 PR（需用户同意） | vr-spec-sync、vr-git-workflow-and-versioning | 已完成 | 正式规格已同步；PR #1、#2、#3 已合并，点库已进 origin/main（2ffabed）；问题清单全部暂缓 | — |
-| S4-7 | 7 沉淀与归档 | knowledge.md、更新基线、归档需求目录 | vr-spec-archive | 已完成 | knowledge.md 已写；基线后端测试改为 111 个；需求目录已归档到 .viberigor/changes/archive/2026-12-13-experience-point-library（规格已同步） | 叠放 PR 的预防措施待用户决定是否写进项目规则 |
+| S4-7 | 7 沉淀与归档 | knowledge.md、更新基线、归档需求目录 | vr-spec-archive | 已完成 | knowledge.md 已写；基线后端测试改为 111 个；需求目录已归档到 .viberigor/changes/archive/2026-12-13-experience-point-library（规格已同步） | 叠放 PR 的预防措施已经用户审核，写进 git-workflow 专题 |
 
 ### 事件历史
 
@@ -167,3 +167,4 @@
 - `2026-12-13 19:31` `S4-6`：用户选择分两个叠放的 PR。`git push origin 3110cc7:refs/heads/chore/viberigor-onboarding main:refs/heads/feat/experience-point-library` 成功，`ls-remote` 核对两个分支分别指向 3110cc7、f1e217c。本机没有 gh CLI（Git Bash 和 PowerShell 都找不到），PR 改由用户在网页创建，两份描述放在 scratchpad。之前向用户报的提交数（11+14）有误，实际是 9+16，分界点 3110cc7 不变。
 - `2026-12-13 19:58` `S4-6`：用户说两个 PR 都已合并。核对：#1 已进 `origin/main`（8108637）；#2 合入的是 `chore/viberigor-onboarding`（efcb72b），f1e217c 不在 `origin/main` 上。与用户的说法不一致，停下询问，用户选择再开一个 PR 合入 main；补合并 PR 的描述已写好，它的 diff 与 #2 相同。
 - `2026-12-13 20:01` `S4-6`/`S4-7`：#3 合并后核对 f1e217c 已进 origin/main，本地 main 合入 origin/main（c03ff57，内容无差异）。问题清单 I-002～I-010 用户选择全部暂缓。写 knowledge.md，基线后端测试改为 111 个；用 vr-spec-archive 归档（两个能力报告已同步，12/12 任务完成）。执行段 4 关闭。
+- `S4-7`：用户同意把叠放 PR 的做法写进规则，落在 L3 专题 `rules/topics/git-workflow.md` 新增的“PR 与合并”一节，验证命令是 `git merge-base --is-ancestor`。

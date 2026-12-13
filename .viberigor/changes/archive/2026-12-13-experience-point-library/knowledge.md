@@ -41,4 +41,4 @@ problem_type: 流程
 ## 预防
 
 - 改动现有数据结构的迁移规则，先在 `backend/data` 的副本上试跑，看过结果再定规则。不要只凭字段定义推断。
-- 用叠放 PR 时，合并第一个 PR 前先把第二个 PR 的 base 改成 `main`，或者合并时勾选删除分支。每次合并后都用 `git merge-base --is-ancestor <最后一个提交> origin/main` 确认提交进了主干。适用于整个项目，已提请用户审核是否写进项目规则。
+- 用叠放 PR 时，合并第一个 PR 前先把第二个 PR 的 base 改成 `main`，或者合并时勾选删除分支。每次合并后都用 `git merge-base --is-ancestor <最后一个提交> origin/main` 确认提交进了主干。适用于整个项目，2026-12-13 经用户审核，已写进 `.viberigor/rules/topics/git-workflow.md` 的“PR 与合并”一节。
