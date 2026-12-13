@@ -52,7 +52,7 @@ async def fluxcv_exception_handler(request: Request, exc: FluxCVException):
     """Handle custom exceptions"""
     logger.error(f"FluxCVException: {exc.message}")
     return JSONResponse(
-        status_code=400,
+        status_code=getattr(exc, "status_code", 400),
         content=exc.to_dict()
     )
 
