@@ -1,0 +1,108 @@
+# fluxCV 工程规则
+
+## 编码准则
+
+这四条准则针对 AI 编码时最常见的问题：没弄清就动手、做得比要求的多、顺手改了不相干的代码、没验证就说完成。它们偏向稳妥而不是速度，改一个错别字这类小事按常识处理即可。
+
+### 1. 先弄清，再动手
+
+- 把你的假设说出来。拿不准的地方直接问，不要自己选一个默默往下做。
+- 需求有多种理解时，把几种理解都列出来，让用户选。
+- 发现有更简单的做法，或者觉得要求本身有问题，说出来。
+- 看不懂的地方先停下，指出具体哪里不明白。
+
+### 2. 只做需要的
+
+- 只实现被要求的功能，不加没人要的功能、配置项和扩展点。
+- 只用一次的代码不抽象。
+- 不为不可能发生的情况写错误处理。
+- 写完回头看：如果能用明显更少的代码做到同样的事，就改短。判断标准是一位资深工程师会不会觉得它绕。
+
+### 3. 改动要小而准
+
+- 只碰完成任务必须改的地方。旁边的代码、注释和格式即使不合你的习惯也不动。
+- 沿用文件里现有的写法。
+- 没坏的东西不重构。看到无关的死代码，告诉用户，不要顺手删。
+- 自己的改动造成的多余导入、变量和函数要清理干净；改动之前就存在的不清理，除非用户要求。
+- 检查方法：每一行改动都能说出它对应需求里的哪一点。
+
+### 4. 用可验证的目标驱动
+
+- 动手前把任务换成能验证的目标：“加校验”换成“先写非法输入的测试，再让它们通过”；“修 Bug”换成“先写能复现的测试，再让它通过”；“重构”换成“改动前后测试都通过”。
+- 多步任务先列出每一步和它的验证方式，再逐步执行。
+- 验证通过了才算完成。目标写得含糊（“让它能用”）时，先把它问清楚。
+
+这些准则起作用的表现是：改动里不相干的内容变少，因为做复杂了而返工的次数变少，问题在动手前被问出来而不是出错后才暴露。
+
+---
+
+## fluxCV 全局约束
+
+- 仓库是前后端两部分：`frontend/`（Next.js 14 + TypeScript + Tailwind + shadcn/ui，配置为静态导出）和 `backend/`（Python + FastAPI + Pydantic）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`。
+- 项目现状、架构、术语和测试基线在 `.viberigor/artifacts/project/` 下：`context/overview.md`、`architecture/architecture.md`、`architecture/domain-model.md`、`context/baseline.md`。设计和审查以它们为准；术语按 `domain-model.md`，不用其中列为 _Avoid_ 的叫法。
+- 没有登录和鉴权，用户靠前端传来的 `user_id` 区分；LLM Key 由后端从 `backend/.env` 读取，也可经 `POST /api/config` 改写（I-003）。新增接口不得扩大这一暴露面，涉及 Key、`.env` 或用户数据的接口先按安全加固检查。
+- 已知缺陷集中记录在 `.viberigor/issues.md`。做任务时遇到其中的条目，按编号引用，不重复记录。
+- 前后端的数据结构分别定义在 `backend/app/models/` 和 `frontend/src/types/`，没有共享或生成机制，改一边时核对另一边和 api-client。
+- 根目录的 `README.md`、`项目说明文档.md`、`PROJECT_AUDIT_REPORT.md`、`.trae/documents/` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
+
+## 工程流程与恢复入口
+
+开始工作前先读执行记录 `.viberigor/state/workflow-state.md`，核对未完成步骤的实际状态，再从那里继续。
+
+- 工程流程：`.viberigor/workflow/engineering.md`
+- 项目版 Engine：`.viberigor/workflow/engine.md`
+- 执行记录：`.viberigor/state/workflow-state.md`
+
+## 规则维护
+
+- 沉淀新规则时，AI 提出内容、适用范围、三层落位与验证方式，经人审核确认后写入。
+- 反复违反的 L3 规则评估提升到 L2 或 L1，L2 中能机械判定的评估提升到 L1。提升、迁移及原条目调整均提交审核。
+- 一条规范只保留一份权威正文。其他位置以索引或链接引用。
+- L2、L3 规则尽量配上验证方式，完成任务时报告实际执行的命令与结果。
+- 每季度回顾规则，关注无人违反、已失效、重复或已被工具覆盖的条目。AI 提出保留、修订、提升或删除建议及依据，所有变动均经人审核确认后执行。
+
+## 目录索引
+
+| 适用路径 | 规则文件 | 加载方式 |
+|---|---|---|
+| `backend/**` | `.viberigor/rules/scopes/backend.md` | Claude Code 按路径自动加载（`.claude/rules/backend.md`） |
+| `frontend/**` | `.viberigor/rules/scopes/frontend.md` | Claude Code 按路径自动加载（`.claude/rules/frontend.md`） |
+
+自动加载没有生效时：分析、设计、修改或审查代码前，按计划涉及的文件路径匹配上表，读取全部命中的规则；新增文件按计划落点匹配，移动文件按源和目标两个路径匹配；任务范围扩大时先补读，再继续。
+
+## 专题索引
+
+| 任务条件 | 专题文件 | 对应的 Skill | 读取时机 |
+|---|---|---|---|
+| 提交、分支、PR、合并、版本与发布 | `.viberigor/rules/topics/git-workflow.md` | `vr-git-workflow-and-versioning` | 提交、分支、PR、合并、版本与发布之前 |
+| 代码任务的设计 | 无专题文件，按 Skill 执行 | `vr-code-simplification` | 代码任务的设计阶段 |
+| 修改界面、组件、交互、状态或布局 | 无专题文件，按 Skill 执行；项目约定见前端目录规则 | `vr-frontend-ui-engineering` | 界面相关的设计与修改之前 |
+| 新增或修改 `/api` 接口、前后端数据结构 | 无专题文件，按 Skill 执行；项目约定见后端目录规则 | `vr-api-and-interface-design` | 接口、契约和系统边界的设计与修改之前 |
+
+## 验证
+
+| 改了 | 跑 | 检查状态（已接入必经入口／只能手工运行／待接入） |
+|---|---|---|
+| `frontend/` 源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`；两者都有已知失败，判定方法见前端目录规则 | 只能手工运行 |
+| `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，运行前备份 `frontend/dist`（见前端目录规则） | 只能手工运行 |
+| `backend/` | `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过 | 只能手工运行 |
+| 任何提交 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` | 部分覆盖：本地 commit-msg hook 已接入，项目没有 CI |
+
+- 提交信息检查的启用命令（每个克隆执行一次）：`git config core.hooksPath tools/git-hooks`。
+
+- 已知失败和覆盖缺口见 `.viberigor/artifacts/project/context/baseline.md`：其中列出的失败属于历史遗留，新出现的失败才算本任务造成。
+- 首次在新克隆上工作时：`cd backend && python -m venv venv && ./venv/Scripts/python -m pip install -r requirements.txt pytest`；`cd frontend && npm ci`。
+- 说「做完」前报实际跑过的命令和结果；没跑或跑不了要说明原因。
+
+
+## 安全与授权
+
+- 不提交 `.env`、`.env.local` 和任何真实 API Key；新环境变量只在 `backend/.env.example` 或 `frontend/.env.example` 里写占位值。
+- `backend/data/` 会进仓库，只放演示数据。
+- 提交 `frontend/dist` 前确认构建产物里没有打进密钥（`NEXT_PUBLIC_` 开头的变量会进入前端产物）。
+
+推送、开 PR、合并、部署、改线上数据：每次都要发起人在当前会话里明确同意。
+
+## 审查
+
+对照需求查正确性，跳过风格；按影响排序；不要为了过审查加抽象。

@@ -1,0 +1,156 @@
+# 工程工作流执行记录
+
+每次开始工作先读本文件。每步开始前把状态改为“进行中”，结束后立即写结果。新的执行段追加在后面，保留以前的记录。
+
+## 当前摘要
+
+- 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
+- 活跃执行段：4
+- 分支：main
+- 当前阶段与步骤：阶段 3 规格与任务（S4-3）
+- 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
+- 本任务起点提交与最近一次提交：起点 bc7a1ff；最近一次提交 bc7a1ff
+- 阻塞与所需输入：等用户确认规格和任务清单
+- 下一动作：用户确认后提交规格与任务，进入阶段 4 开发（先建 verification.md，从任务 1.1 开始，CP1 停下）
+- 最后更新时间：2026-12-12 21:31
+
+## 安装结果
+
+安装方式：Skills CLI 复制安装到 `.claude/skills/`（`skills-lock.json` 来源 Jin-sjh/VibeRigor），装着的 `vr-onboard` 版本 0.6.0。
+
+| Skill | 结果（已安装／缺失） | 是否已实测（Agent 在会话里按名称加载过并照它执行过） | 备注 |
+|---|---|---|---|
+| vr-onboard | 已安装 | 已实测 | 本次接入按名称调用；但会话加载的是用户级 0.5.0 副本，正文与项目副本只在 Engine 一行和升级说明上不同，接入按项目副本 0.6.0 执行 |
+| vr-issue-capture | 已安装 | 已实测 | 2026-12-11 S2-1 按名称加载并照做（加载的是用户级副本，与项目副本内容相同） |
+| vr-workflow-setup | 已安装 | 待验证 | 接入时按文件路径读取，不算实测 |
+| vr-rule-system | 已安装 | 待验证 | 接入时按文件路径读取，不算实测 |
+| Engine 能力对照表中其余 34 个 Skill | 已安装 | 待验证 | 目录名与 `SKILL.md` 的 `name` 一致；`vr-spec-propose`、`vr-workflow-setup` 子目录完整 |
+
+其他发现：
+
+- 用户级目录 `~/.claude/skills/` 里有与本体系全部同名的 `vr-*` Skill（旧版 0.5.0），可能让 Agent 加载到旧版。建议用户停用或卸载用户级副本，由用户决定。
+- 目标 Agent 有浏览器工具（Claude 桌面版内置浏览器），浏览器测试可用；`vr-browser-testing-with-devtools` 依赖的 chrome-devtools MCP 是否配置待验证。
+
+## 执行段 1
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：接入
+- 目标与范围：完整接入 VibeRigor（工作流 + 三层规则 + 入口），目标 Agent Claude Code
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-11 20:55
+- 结束时间：2026-12-11 21:15
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S1-1 | 确定范围 | 目标项目、范围、Agent、项目类型明确 | vr-onboard | 已完成 | 用户确认：仅 Claude Code；带着未提交的安装产物继续，最后一起提交 | — |
+| S1-2 | 读协议和现状 | 文件清单列出，冲突问清 | vr-onboard | 已完成 | 项目未初始化，无已有入口；用户确认提交格式（默认六类 + build）和 backend/frontend 两份目录规则 | — |
+| S1-3 | 按范围执行 | 安装核对、配置工作流、建设规则 | vr-onboard、vr-workflow-setup、vr-rule-system | 已完成 | 37 个 Engine Skill 全部装上；写入流程、Engine、模板、索引、规则、L1 检查；提交信息检查实测：不合格首行退出码 1，合格 0，hook 拒绝了不合格的空提交 | — |
+| S1-4 | 写入口并验收 | 入口区块、manifest 登记、验收 | vr-onboard | 已完成 | `manifest.mjs verify` 全部 ok，`version` 的 step 为 none | 用户决定是否提交 |
+
+### 事件历史
+
+- `2026-12-11 20:55` `S1-1`：开始接入，用户选择仅 Claude Code，带着未提交的 `.claude/`、`skills-lock.json` 继续。
+- `2026-12-11 21:00` `S1-2`：发现用户级 `vr-*` Skill 为 0.5.0，项目内为 0.6.0，以项目内版本为准。用户确认提交格式与目录规则划分。
+- `2026-12-11 21:08` `S1-3`：安装核对通过。`npx skills add --help` 在本环境未返回输出（超时），未用于核对，安装结果以目录核对为准。
+- `2026-12-11 21:10` `S1-3`：执行 `git config core.hooksPath tools/git-hooks`；`--range` 检查唯一历史提交 4dfd882 通过。
+- `2026-12-11 21:12` `S1-4`：入口、manifest 登记完成，验收通过。
+- `2026-12-11 21:15` `S1-4`：用户同意后本地提交 0416738 `chore: 接入 VibeRigor 工程体系`，commit-msg hook 放行。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S1-3、S1-4。
+- 剩余事项：L2 加载入口 `.claude/rules/*.md` 是否被 Claude Code 自动加载待新会话实测；后端验证命令、测试待前置阶段补齐；项目没有 CI，提交信息检查只有本地 hook。
+- 下次从哪里开始：历史项目前置阶段 1（代码库扫描），等用户提出。
+
+## 执行段 2
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：前置阶段
+- 目标与范围：历史项目前置阶段，本次从阶段 1 代码库扫描开始；不改业务代码
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-11 21:17
+- 结束时间：2026-12-11 21:59
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S2-1 | 1. 代码库扫描 | 产出 overview.md；能定位核心功能、讲清主链路、给出构建和测试命令，已验证与未知分开 | 主执行者直接做；反方检查（`vr-doubt-driven-development` 的做法，交给全新上下文的子 agent）；范围外问题 `vr-issue-capture` | 已完成 | `.viberigor/artifacts/project/context/overview.md`；`.viberigor/issues.md` I-001～I-008；f-string 缺陷用 Python 3.12 复现；dist 性质、lib 缺失、语义打分三项反方检查均成立；构建和检查命令未运行（无依赖，留到阶段 3） | — |
+| S2-2 | 2. 架构还原 | architecture.md、domain-model.md、可确认的 ADR；后续修改都能找到模块边界和契约 | 主执行者直接做；领域建模 `vr-domain-modeling`（按文件路径读其格式说明）；接口设计 `vr-api-and-interface-design`（按其原则核对）；决策记录 `vr-documentation-and-adrs` | 已完成 | `.viberigor/artifacts/project/architecture/architecture.md`（模块、数据流、实体、接口契约及与接口设计原则不一致之处、6 个待确认问题）；`domain-model.md`（17 个术语）；无 ADR（找不到写明备选和取舍理由的历史决策） | — |
+| S2-3 | 3. 测试基线 | baseline.md；以后的任何失败都能判断是新增还是历史遗留 | 主执行者直接做（特征测试、构建与检查） | 已完成 | `.viberigor/artifacts/project/context/baseline.md`；`backend/tests/`（11 个特征测试，全部通过）；前端构建失败（I-001）、tsc 90/75 错误、Lint 36 错误 3 警告、npm audit 5 个漏洞，均记为已知失败；`frontend/dist` 运行前备份、运行后核对未变 | — |
+| S2-收尾 | 收尾 | 回头更新规则、流程命令表、索引；核对哈希、更新、登记、提交 | vr-onboard（更新已有受管文件的做法） | 已完成 | 更新前 `manifest.mjs verify` 全部 ok；更新 rules/project.md、scopes/backend.md、scopes/frontend.md、workflow/engineering.md、README.md 并重新登记 | — |
+
+### 事件历史
+
+- `2026-12-11 21:17` `S2-1`：用户要求开始前置阶段代码库扫描。
+- `2026-12-11 21:28` `S2-1`：读 `backend/` 文件时 Claude Code 自动注入了 `.claude/rules/backend.md`，后端目录规则的按路径加载已实测生效（前端规则未实测）。
+- `2026-12-11 21:28` `S2-1`：发现前端 `src/lib` 三个文件未入库、`frontend/dist` 为 `next dev` 输出、api-client 读的是 `NEXT_PUBLIC_API_URL`，与接入时写的前端目录规则不符，留到前置阶段收尾修订规则。记录范围外问题 I-001～I-008，其中 I-001、I-003 为高。
+- `2026-12-11 21:28` `S2-1`：反方检查（全新上下文子 agent）复核 dist 性质、lib 缺失、语义打分缺陷三项推断，均成立；据此修订 overview.md 和 I-001。产物齐全，状态改为待确认。
+- `2026-12-11 21:34` `S2-1`：用户确认阶段 1 小结（待确认的三个问题未回答，在架构文档里继续标为待确认），提交阶段 1 产物。
+- `2026-12-11 21:34` `S2-2`：开始架构还原。
+- `2026-12-11 21:37` `S2-2`：写出 architecture.md、domain-model.md；发现 `backend/API.md` 已过时、`routes/optimization.py` 自带一套模型、档案在存储/文件/接口三种形状间转换。不写 ADR。状态改为待确认。
+- `2026-12-11 21:41` `S2-2`：用户确认阶段 2 小结（待确认问题未回答，保留在 architecture.md），提交阶段 2 产物。
+- `2026-12-11 21:41` `S2-3`：开始测试基线。
+- `2026-12-11 21:56` `S2-3`：依赖安装完成（`backend/venv`；`frontend` 的 `npm ci`，`unrs-resolver` 的 postinstall 被 npm 拦截，未影响检查）。新增 `backend/tests/` 特征测试 11 个，首次运行时 1 个对 JD 分析降级行为的假设错误，按实际行为（返回 200、空分析）修正后全部通过。写出 baseline.md，状态改为待确认。
+- `2026-12-11 21:57` `S2-3`：用户确认阶段 3 小结，提交阶段 3 产物。
+- `2026-12-11 21:57` `S2-收尾`：用户同意收尾，开始。
+- `2026-12-11 21:59` `S2-收尾`：修订前端目录规则（dist 为 dev 输出、`NEXT_PUBLIC_API_URL`、dist 备份要求、lib 被忽略），后端规则补测试约定，全局规则补架构约束与验证矩阵，命令表和索引列入前置阶段产物。哈希重新登记，验收通过，提交。前置阶段结束。
+
+## 执行段 3
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：恢复 `frontend/src/lib/api-client.ts`、`storage.ts`、`crypto.ts`（I-001），修正根 `.gitignore` 的 `lib/` 规则使它们入库；不改文件内容、不修其他缺陷
+- 关联需求或任务编号、需求目录：I-001；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 局部；R1 恢复既有源码、不改变运行行为、可回退）
+- 开始时间：2026-12-12 08:15
+- 结束时间：2026-12-12 08:34
+
+验收条件：三个文件内容与 `frontend/dist` 内联 source map 的 `sourcesContent` 逐字一致；`git ls-files` 能看到它们；`backend` 等 Python 的 `lib/` 仍被忽略；`npm run build` 不再报 `@/lib/*` 找不到；`tsc` 不再有 `@/lib/*` 的 TS2307；后端测试仍全部通过。
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S3-1 | L1 任务 | 恢复文件、改 .gitignore、复测、提交 | 主执行者直接做 | 已完成 | 三个文件与 source map 逐字一致并入库；`.gitignore` 加 `!frontend/src/lib/`（前端不再忽略、`backend/lib/` 仍忽略）；build 通过、tsc 无 TS2307、pytest 11 通过；语义类型错误 243、Lint 76 记入 baseline，版本不匹配记为 I-009；dist 已还原；前端目录规则更新并重新登记哈希 | — |
+
+### 事件历史
+
+- `2026-12-12 08:15` `S3-1`：用户要求继续。核对执行记录：S2 已结束，工作区干净，HEAD 为 e955033；当前摘要里的“下一动作”和“最近一次提交”是过期内容，已改正。定为 L1。从 dist 的 6 个 chunk 提取到 10 份副本，每个文件的各份副本 md5 一致（api-client 6394 字符、storage 5368、crypto 2470）。
+- `2026-12-12 08:32` `S3-1`：写入三个文件，修改 `.gitignore`。复测发现恢复出的是旧版本：页面使用的 `UserData.jd_list/optimization_session/match_result/...`、用户摘要的 `user_id/has_data/exp_count`、两参数调用等在恢复的 `storage.ts` 里都不存在（TS2339 88 个、TS2554 16 个等）。`npm run build` 因构建时忽略类型错误而通过，并把 `frontend/dist` 改写成真正的静态导出；已用 `git restore` + `git clean` 还原 dist，并与备份逐文件核对一致。与验收前提矛盾（“恢复即可用”），按 Engine 停下询问用户。
+- `2026-12-12 08:34` `S3-1`：用户决定原样入库、记为已知问题。新增 I-009（高），I-001 改为已修复；baseline.md 前端各项改为复测结果；前端目录规则去掉过时的 `.gitignore` 说明，改写 dist 还原做法，重新登记哈希。提交。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S3-1。
+- 剩余事项：I-009 留给 PRD 重构；未在浏览器中运行前端。
+- 下次从哪里开始：PRD 重构变更 1 的阶段 1。
+
+## 执行段 4
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：PRD 重构变更 1“经历点模型与点库”：后端 ExperiencePoint 与项目模型、编辑状态/来源/版本规则、点库 API、旧经历按行规则迁移；不含标签词表、AI 建议流程、选点、前端
+- 关联需求或任务编号、需求目录：PRD 4.5；`.viberigor/changes/experience-point-library/`
+- 任务等级（L0–L4）：L3（C3 新模型、存储、接口、迁移；R3 写入已有用户数据文件）
+- 开始时间：2026-12-12 18:57
+- 结束时间：
+
+验收条件：见 `proposal.md` 的 Acceptance Criteria（10 条）。
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S4-1 | 1 需求与分级 | 保存 PRD、列缺口与冲突、追问、写 proposal.md；用户确认范围和验收 | vr-spec-propose | 已完成 | `source/` 存 PRD（md5 a9971871…，与原件一致）；`change.yaml`；`proposal.md` | — |
+| S4-2 | 2 方案设计 | 写 design.md（含检查点），工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | `design.md`；评审 2 必须 + 5 建议已全部修订；proposal 的分级理由、需保留行为、Impact 按“独立点库文件”回写；I-010 入 issues | — |
+| S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md，过门禁 | vr-spec-propose | 已完成 | `specs/experience-point-library/spec.md`（11 条需求）；`specs/user-profile/spec.md`（删除用户，补记现状并加连带删除）；`tasks.md`（4 组 11 个任务，对应 CP1–CP3 和集成检查）；proposal 的 Capabilities 加 user-profile；门禁自查通过 | — |
+
+### 事件历史
+
+- `2026-12-12 18:57` `S4-1`：建需求目录，PRD 原文存入 `source/`（只含示例联系方式，无密钥）。对照代码：现有最小单位是整条 STAR 经历，简历生成/匹配/缺口/优化都读 `experiences[].star`，前端多读 localStorage。PRD 的点无 `id`、无公司/角色/时间。追问 4 项，用户全选推荐：范围限点模型+API+迁移；后端 JSON 为准；旧数据旧接口不动；按行规则拆点加项目记录。写 `proposal.md`，定 L3。
+- `2026-12-12 19:11` `S4-1`：用户确认提案的范围和验收条件，提交；进入 S4-2。
+- `2026-12-12 19:18` `S4-2`：写 design.md（决策：独立点库文件 `DATA_DIR/point_library/<user_id>.json`、actor 字段、规则表、版本与回滚、按行迁移、3 个检查点）。全新上下文子 agent 做工程评审：必须解决 2 项（迁移读到被 `ProfileService.get_profile` 就地改写的经历会 500 → 改为经 get_profile 取模型；delete_user 连带删除有路径穿越 → 校验 id），建议解决 5 项（proposal 与独立文件不一致、不加锁前提、回滚恢复 source 破坏人工优先、缺状态转换表、测试数据与加载方式），均已修订；15 字标题规则去掉。可以不管 5 项未改。旧接口的 id 校验问题记为 I-010。
+- `2026-12-12 21:27` `S4-2`：用户确认设计、独立点库文件、delete_user 扩展和迁移细则；验收 7 已按细则回写。提交；进入 S4-3。
+- `2026-12-12 21:31` `S4-3`：写规格增量和 tasks.md。`DELETE /api/profile` 被改到，按流程在新能力 `user-profile` 下补记它的现有行为（以代码为准：总是返回 200 和 `{success, user_id}`）。门禁自查：每个任务都有 Files/Verify，依赖都在前，design 没有会改实现的未决问题。
+- `2026-12-12 21:51` `S4-3`：用户确认规格与任务清单，提交；进入阶段 4。
