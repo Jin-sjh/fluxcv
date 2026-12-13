@@ -137,10 +137,10 @@ No critical issues：2 warnings、2 suggestions。处理情况见下方“审查
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/experience-point-library/spec.md`（11 条需求，31 个场景）、`.viberigor/specs/user-profile/spec.md`（1 条需求，3 个场景），均为新建，自检通过 |
-| PR | 已创建 | #1 `chore/viberigor-onboarding` → `main`；#2 `feat/experience-point-library` → `chore/viberigor-onboarding`（叠放）。补合并 PR：`chore/viberigor-onboarding` → `main`，由用户创建，diff 与 #2 相同（22 个文件，+2245/−31） |
-| 合并 | 部分完成 | #1 于 2026-12-13 19:55 合入 `main`（8108637）。#2 于 19:56 合入的是 base 分支 `chore/viberigor-onboarding`（efcb72b），不是 `main`：叠放 PR 的 base 没有自动改到 main。点库代码目前还不在 `main` 上，等补合并 PR |
+| PR | 已创建并合并 | https://github.com/SinanHammer/fluxcv/pull/1 （`chore/viberigor-onboarding` → `main`）；https://github.com/SinanHammer/fluxcv/pull/2 （`feat/experience-point-library` → `chore/viberigor-onboarding`，叠放）；https://github.com/SinanHammer/fluxcv/pull/3 （`chore/viberigor-onboarding` → `main`，补合并 #2） |
+| 合并 | 已完成 | #1 于 2026-12-13 19:55 合入 `main`（8108637）；#2 于 19:56 合入 `chore/viberigor-onboarding`（efcb72b），base 未自动改到 main；#3 于 19:59 合入 `main`（2ffabed）。核对：`git merge-base --is-ancestor f1e217c origin/main` 成立；本地 main 合入 origin/main（c03ff57），内容无差异 |
 | 发布 | 不适用 | 部署方式待确认（architecture 待确认问题 2） |
 | 发布后验证 | 不适用 | — |
 
-本任务记下的范围外问题：I-010（旧接口 user id 未校验，待提交）。
+本任务记下的范围外问题：I-010（旧接口 user id 未校验）。问题清单 I-002～I-010 由用户决定全部暂缓，留在 `.viberigor/issues.md`，下一个任务的阶段 6 再问。
 

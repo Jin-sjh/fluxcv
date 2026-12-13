@@ -14,7 +14,7 @@
 | 前端 Lint | `cd frontend && npm run lint` | 失败，退出码 1，76 个错误、3 个警告（2026-12-12） | 恢复 `src/lib` 前 36 个错误；新增 40 个全部是 `src/lib/api-client.ts` 的 `@typescript-eslint/no-explicit-any`。其余：`no-unused-vars` 32、`react-hooks/exhaustive-deps` 3、`no-explicit-any` 1；按文件 `chat/page.tsx` 14、`resume/page.tsx` 9、`components/ui` 下 5、`user-selector.tsx` 2、其余各 1 |
 | 依赖安全审计 | `cd frontend && npm audit --omit=dev` | 5 个漏洞：1 严重、3 高、1 中 | 涉及 `next`（≤16.3.0-preview.10，严重）、`postcss`、`nanoid`、`source-map-js`、`postcss-selector-parser`。后端未做依赖审计（没有安装 pip-audit） |
 | 后端 Lint 与类型检查 | 不适用 | — | 项目没有配置 |
-| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（Windows PowerShell 用 `backend\venv\Scripts\python -m pytest -q tests`） | 通过，11 个 | 本阶段新增的特征测试，见下文。LLM 调用全部打桩或无 Key，`DATA_DIR` 指向临时目录，不读写 `backend/data/` |
+| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（Windows PowerShell 用 `backend\venv\Scripts\python -m pytest -q tests`） | 通过，111 个（2026-12-13 经历点库变更后：特征测试 11 个 + 点库 100 个） | 特征测试见下文；点库测试为 `test_point_library.py`、`test_point_api.py`、`test_point_migration.py`。LLM 调用全部打桩或无 Key，`DATA_DIR` 指向临时目录，不读写 `backend/data/` |
 | 集成测试 | 不适用 | — | 没有前后端联调测试 |
 | 端到端测试 | 不适用 | — | 没有；前端无法构建，也没做浏览器实测 |
 | 提交信息检查 | `sh tools/check-commit-msg.sh --range 4dfd882..HEAD` | 通过 | 接入后的提交都符合格式 |
