@@ -121,3 +121,26 @@ No critical issues：2 warnings、2 suggestions。处理情况见下方“审查
 - Linux/macOS 上没有运行；Windows 下 user id 大小写不敏感的问题未处理（design 风险）。
 - 前端没有接入点库，浏览器路径没有验证。
 
+## 交付
+
+变更说明（项目没有 CHANGELOG）：
+
+- **新增：经历点库后端**
+  - 项目和原子经历点的接口 `/api/points/{user_id}...`：增删改查、状态变更（确认、锁定、解锁、归档、恢复）、历史和回滚；
+  - 旧经历迁移接口 `POST /api/points/{user_id}/migrate`。
+- **对使用的影响**：现有接口不变。删除用户（`DELETE /api/profile/{user_id}`）时，会一并删除该用户的点库。前端还没有接入。
+- **升级注意**：
+  - 点库数据存在 `DATA_DIR/point_library/`，已加入 `.gitignore`；
+  - 旧经历不会自动迁移，需要调用迁移接口，可以重复调用；
+  - 回退时删除该目录即可。
+
+| 步骤 | 状态 | 链接或说明 |
+|---|---|---|
+| 正式规格已同步 | 已完成 | `.viberigor/specs/experience-point-library/spec.md`（11 条需求，31 个场景）、`.viberigor/specs/user-profile/spec.md`（1 条需求，3 个场景），均为新建，自检通过 |
+| PR | 待用户决定 | PR 描述已写好；本地 `main` 比 `origin/main` 多 24 个提交（含接入、前置阶段、src/lib 恢复），推送方式待用户确认 |
+| 合并 | 未开始 | — |
+| 发布 | 不适用 | 部署方式待确认（architecture 待确认问题 2） |
+| 发布后验证 | 不适用 | — |
+
+本任务记下的范围外问题：I-010（旧接口 user id 未校验，待提交）。
+
