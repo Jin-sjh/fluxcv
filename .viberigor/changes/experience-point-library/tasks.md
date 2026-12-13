@@ -4,7 +4,7 @@
 
 ## 1. 模型、存储与规则服务（检查点 CP1）
 
-- [ ] 1.1 让异常带 HTTP 状态码，旧异常保持 400
+- [x] 1.1 让异常带 HTTP 状态码，旧异常保持 400
   - Files: `backend/app/exceptions.py`、`backend/app/main.py`、`backend/tests/test_point_library.py`（新建）
   - Steps:
     - 先写测试：
@@ -15,7 +15,7 @@
     - 处理函数改用 `getattr(exc, "status_code", 400)`。
   - Verify: `pytest -q tests/test_point_library.py -k status_code` 通过；全量测试通过
 
-- [ ] 1.2 定义项目和经历点的模型
+- [x] 1.2 定义项目和经历点的模型
   - Files: `backend/app/models/point.py`（新建）、`backend/app/models/__init__.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：
@@ -28,7 +28,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k model` 通过
   - Depends on: 1.1
 
-- [ ] 1.3 点库文件的读、写、删，以及用户 id 校验
+- [x] 1.3 点库文件的读、写、删，以及用户 id 校验
   - Files: `backend/app/database.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：
@@ -44,7 +44,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k storage` 通过
   - Depends on: 1.1
 
-- [ ] 1.4 点库服务：项目和点的增删改查，以及人工优先规则
+- [x] 1.4 点库服务：项目和点的增删改查，以及人工优先规则
   - Files: `backend/app/modules/point_library/__init__.py`、`service.py`（新建）、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试，覆盖 spec 的这些需求：“项目管理”、“新建经历点”、“查询经历点”、“人工优先的内容修改”、“删除仅限人工”。
@@ -52,7 +52,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k service` 通过
   - Depends on: 1.2, 1.3
 
-- [ ] 1.5 点库服务：状态转换、版本、历史、回滚
+- [x] 1.5 点库服务：状态转换、版本、历史、回滚
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：
@@ -68,7 +68,7 @@
 
 ## 2. 点库接口（检查点 CP2）
 
-- [ ] 2.1 点库路由，挂载到 `/api/points`
+- [x] 2.1 点库路由，挂载到 `/api/points`
   - Files: `backend/app/routes/point_library.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_point_api.py`（新建）
   - Steps:
     - 先写 TestClient 测试，覆盖验收 2–6、9：
@@ -82,7 +82,7 @@
   - Verify: `pytest -q tests/test_point_api.py` 通过
   - Depends on: 1.5
 
-- [ ] 2.2 删除用户时一并删除点库
+- [x] 2.2 删除用户时一并删除点库
   - Files: `backend/app/database.py`（`delete_user`）、`backend/tests/test_point_api.py`
   - Steps:
     - 先写测试，覆盖 `user-profile` spec 的三个场景：
@@ -95,7 +95,7 @@
 
 ## 3. 旧经历迁移（检查点 CP3）
 
-- [ ] 3.1 按行拆点的纯函数
+- [x] 3.1 按行拆点的纯函数
   - Files: `backend/app/modules/point_library/migration.py`（新建）、`backend/tests/test_point_migration.py`（新建）
   - Steps:
     - 先写测试，对一条 `Experience` 模型检查 `split_experience(exp)` 的结果：
@@ -110,8 +110,7 @@
     - 实现上述逻辑。
   - Verify: `pytest -q tests/test_point_migration.py -k split` 通过
   - Depends on: 1.2
-
-- [ ] 3.2 迁移服务和迁移接口
+- [x] 3.2 迁移服务和迁移接口
   - Files: `migration.py`、`backend/app/routes/point_library.py`、`backend/tests/test_point_migration.py`
   - Steps:
     - 先写测试：
@@ -128,16 +127,23 @@
   - Verify: `pytest -q tests/test_point_migration.py` 通过
   - Depends on: 3.1, 2.1
 
-- [ ] 3.3 忽略本地生成的点库数据
+- [x] 3.3 忽略本地生成的点库数据
   - Files: `.gitignore`
   - Steps: 加一行 `backend/data/point_library/`
   - Verify: `git check-ignore backend/data/point_library/x.json` 能命中
   - No test needed: 只改忽略规则，不改行为
   - Depends on: 3.2
+- [x] 3.4 来源优先级：有原始输入时不用 STAR（CP3 试跑后新增）
+  - Files: `backend/app/modules/point_library/migration.py`、`backend/tests/test_point_migration.py`
+  - Steps:
+    - 先改测试：spec“首次迁移”的期望改为 2 个点；新增“没有原始输入时用 STAR”场景；集成测试的期望点数按新规则重算。
+    - `split_experience` 改为：raw_input 有行就只用它，否则 action+result，否则 description。
+  - Verify: `pytest -q tests/test_point_migration.py` 通过；全量测试通过
+  - Depends on: 3.2
 
 ## 4. 集成检查
 
-- [ ] 4.1 用演示数据的副本试跑迁移
+- [x] 4.1 用演示数据的副本试跑迁移
   - Files: 无改动；副本放在 scratchpad
   - Steps:
     - 把 `backend/data` 复制到 scratchpad；

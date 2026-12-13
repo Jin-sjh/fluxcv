@@ -1,0 +1,343 @@
+"""
+Point Library Service
+经历点库：项目与经历点的增删改查，以及人机共创的编辑规则
+
+Every public method does one synchronous read-modify-write of the user's point library file,
+with no await in between: under a single-process asyncio server, writes for one user never interleave.
+"""
+
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from app.database import Database
+from app.exceptions import PointLibraryException
+from app.models import (
+    ExperiencePoint,
+    PointCreate,
+    PointUpdate,
+    PointVersion,
+    Project,
+    ProjectCreate,
+    ProjectUpdate,
+    RollbackRequest,
+    StatusChange,
+)
+
+SCHEMA_VERSION = 1
+
+# Content fields a write may change; status, source and version follow the rules below.
+_CONTENT_FIELDS = ("project_id", "line", "tags", "metric")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def _empty_library(user_id: str) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "user_id": user_id,
+        "projects": {},
+        "points": {},
+        "history": {},
+        "migrated_experience_ids": [],
+    }
+
+
+def _not_found(kind: str, item_id: str) -> PointLibraryException:
+    return PointLibraryException(
+        message=f"{kind.capitalize()} not found: {item_id}",
+        code=f"{kind.upper()}_NOT_FOUND",
+        status_code=404,
+        details={f"{kind}_id": item_id},
+    )
+
+
+def _protected(point_id: str, reason: str) -> PointLibraryException:
+    return PointLibraryException(
+        message=f"Point {point_id} is protected ({reason})",
+        code="POINT_PROTECTED",
+        status_code=409,
+        details={"point_id": point_id, "reason": reason},
+    )
+
+
+class PointLibraryService:
+    """Stateless: every call reads the user's library from storage."""
+
+    # ------------------------------------------------------------ storage
+
+    def _load(self, user_id: str) -> dict:
+        return Database.load_point_library(user_id) or _empty_library(user_id)
+
+    def _save(self, user_id: str, data: dict) -> None:
+        Database.save_point_library(user_id, data)
+
+    # ------------------------------------------------------------ projects
+
+    def list_projects(self, user_id: str) -> List[Project]:
+        data = self._load(user_id)
+        return [Project(**p) for p in data["projects"].values()]
+
+    def create_project(
+        self, user_id: str, request: ProjectCreate, source_experience_id: Optional[str] = None
+    ) -> Project:
+        data = self._load(user_id)
+        project = self._add_project(data, request, source_experience_id)
+        self._save(user_id, data)
+        return project
+
+    def _add_project(
+        self, data: dict, request: ProjectCreate, source_experience_id: Optional[str] = None
+    ) -> Project:
+        now = _now()
+        project = Project(
+            id=_new_id(),
+            source_experience_id=source_experience_id,
+            created_at=now,
+            updated_at=now,
+            **request.model_dump(),
+        )
+        data["projects"][project.id] = project.model_dump(mode="json")
+        return project
+
+    def update_project(self, user_id: str, project_id: str, request: ProjectUpdate) -> Project:
+        data = self._load(user_id)
+        stored = data["projects"].get(project_id)
+        if stored is None:
+            raise _not_found("project", project_id)
+        changes = request.model_dump(exclude_unset=True, exclude_none=True)
+        project = Project(**{**stored, **changes, "updated_at": _now()})
+        data["projects"][project_id] = project.model_dump(mode="json")
+        self._save(user_id, data)
+        return project
+
+    def delete_project(self, user_id: str, project_id: str) -> None:
+        data = self._load(user_id)
+        if project_id not in data["projects"]:
+            raise _not_found("project", project_id)
+        if any(p["project_id"] == project_id for p in data["points"].values()):
+            raise PointLibraryException(
+                message=f"Project {project_id} still has points",
+                code="PROJECT_NOT_EMPTY",
+                status_code=409,
+                details={"project_id": project_id},
+            )
+        del data["projects"][project_id]
+        self._save(user_id, data)
+
+    # ------------------------------------------------------------ points: read
+
+    def list_points(
+        self,
+        user_id: str,
+        project_id: Optional[str] = None,
+        status: Optional[str] = None,
+        tag: Optional[str] = None,
+    ) -> List[ExperiencePoint]:
+        points = [ExperiencePoint(**p) for p in self._load(user_id)["points"].values()]
+        if status is None:
+            points = [p for p in points if p.status != "archived"]
+        else:
+            points = [p for p in points if p.status == status]
+        if project_id is not None:
+            points = [p for p in points if p.project_id == project_id]
+        tag = (tag or "").strip()
+        if tag:
+            points = [p for p in points if tag in p.tags]
+        return points
+
+    def get_point(self, user_id: str, point_id: str) -> ExperiencePoint:
+        return self._get(self._load(user_id), point_id)
+
+    def _get(self, data: dict, point_id: str) -> ExperiencePoint:
+        stored = data["points"].get(point_id)
+        if stored is None:
+            raise _not_found("point", point_id)
+        return ExperiencePoint(**stored)
+
+    def _require_project(self, data: dict, project_id: str) -> None:
+        if project_id not in data["projects"]:
+            raise _not_found("project", project_id)
+
+    # ------------------------------------------------------------ points: write
+
+    def _record(self, data: dict, point: ExperiencePoint, actor: str, action: str) -> ExperiencePoint:
+        """Store the point and append its full snapshot to the history."""
+        data["points"][point.id] = point.model_dump(mode="json")
+        entry = PointVersion(version=point.version, snapshot=point, actor=actor, action=action, at=point.updated_at)
+        data["history"].setdefault(point.id, []).append(entry.model_dump(mode="json"))
+        return point
+
+    def create_point(self, user_id: str, request: PointCreate) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._add_point(data, request)
+        self._save(user_id, data)
+        return point
+
+    def _add_point(self, data: dict, request: PointCreate, action: str = "create") -> ExperiencePoint:
+        self._require_project(data, request.project_id)
+        if request.actor == "ai":
+            status, source = "suggested", "ai"
+        else:
+            status, source = request.status or "confirmed", "human"
+        now = _now()
+        point = ExperiencePoint(
+            id=_new_id(),
+            project_id=request.project_id,
+            line=request.line,
+            tags=request.tags,
+            metric=request.metric,
+            status=status,
+            source=source,
+            version=1,
+            updated_by=request.actor,
+            created_at=now,
+            updated_at=now,
+        )
+        return self._record(data, point, request.actor, action)
+
+    def _check_version(self, point: ExperiencePoint, expected_version: Optional[int]) -> None:
+        if expected_version is not None and expected_version != point.version:
+            raise PointLibraryException(
+                message=f"Point {point.id} is at version {point.version}, not {expected_version}",
+                code="VERSION_CONFLICT",
+                status_code=409,
+                details={"point_id": point.id, "current_version": point.version},
+            )
+
+    def _check_content_write(self, point: ExperiencePoint, actor: str) -> None:
+        """Who may change a point's content (design decision 7)."""
+        if point.status == "archived":
+            raise _protected(point.id, "archived")
+        if actor == "ai":
+            if point.status == "locked":
+                raise _protected(point.id, "locked")
+            if point.source != "ai":
+                raise _protected(point.id, "human_source")
+
+    @staticmethod
+    def _source_after_human_write(point: ExperiencePoint) -> str:
+        return "ai_edited_by_human" if point.source == "ai" else point.source
+
+    def update_point(self, user_id: str, point_id: str, request: PointUpdate) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        self._check_version(point, request.expected_version)
+        self._check_content_write(point, request.actor)
+        changes = {k: v for k, v in request.model_dump(include=set(_CONTENT_FIELDS)).items()
+                   if k in request.model_fields_set}
+        if "project_id" in changes:
+            if changes["project_id"] is None:
+                del changes["project_id"]
+            else:
+                self._require_project(data, changes["project_id"])
+        if changes.get("line", "") is None:
+            del changes["line"]
+        if "tags" in changes and changes["tags"] is None:
+            del changes["tags"]
+        if not changes:
+            # Nothing to change: not a write, so no new version and no change of source.
+            return point
+        source = self._source_after_human_write(point) if request.actor == "human" else point.source
+        updated = point.model_copy(update={
+            **changes,
+            "source": source,
+            "version": point.version + 1,
+            "updated_by": request.actor,
+            "updated_at": _now(),
+        })
+        self._record(data, updated, request.actor, "update")
+        self._save(user_id, data)
+        return updated
+
+    def delete_point(self, user_id: str, point_id: str, actor: str) -> None:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        del data["points"][point_id]
+        data["history"].pop(point_id, None)
+        self._save(user_id, data)
+
+    # ------------------------------------------------------------ status, history, rollback
+
+    # action -> (allowed start statuses, resulting status); restore uses archived_from instead
+    _TRANSITIONS = {
+        "confirm": ({"draft", "suggested"}, "confirmed"),
+        "lock": ({"draft", "suggested", "confirmed"}, "locked"),
+        "unlock": ({"locked"}, "confirmed"),
+        "archive": ({"draft", "suggested", "confirmed", "locked"}, "archived"),
+        "restore": ({"archived"}, None),
+    }
+
+    def change_status(self, user_id: str, point_id: str, request: StatusChange) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if request.actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        self._check_version(point, request.expected_version)
+        allowed, target = self._TRANSITIONS[request.action]
+        if point.status not in allowed:
+            raise PointLibraryException(
+                message=f"Cannot {request.action} a point in status {point.status}",
+                code="INVALID_STATUS_TRANSITION",
+                status_code=409,
+                details={"point_id": point.id, "status": point.status, "action": request.action},
+            )
+        changes = {"status": target, "archived_from": None}
+        if request.action == "archive":
+            changes["archived_from"] = point.status
+        elif request.action == "restore":
+            changes["status"] = point.archived_from or "confirmed"
+        updated = point.model_copy(update={
+            **changes,
+            "version": point.version + 1,
+            "updated_by": "human",
+            "updated_at": _now(),
+        })
+        self._record(data, updated, "human", request.action)
+        self._save(user_id, data)
+        return updated
+
+    def get_history(self, user_id: str, point_id: str) -> List[PointVersion]:
+        data = self._load(user_id)
+        self._get(data, point_id)
+        return [PointVersion(**h) for h in data["history"].get(point_id, [])]
+
+    def rollback(self, user_id: str, point_id: str, request: RollbackRequest) -> ExperiencePoint:
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if request.actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        self._check_version(point, request.expected_version)
+        if point.status == "archived":
+            raise _protected(point.id, "archived")
+        target = next(
+            (PointVersion(**h) for h in data["history"].get(point_id, []) if h["version"] == request.version),
+            None,
+        )
+        if target is None:
+            raise PointLibraryException(
+                message=f"Point {point_id} has no version {request.version}",
+                code="VERSION_NOT_FOUND",
+                status_code=404,
+                details={"point_id": point_id, "version": request.version},
+            )
+        self._require_project(data, target.snapshot.project_id)
+        content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
+        updated = point.model_copy(update={
+            **content,
+            "source": self._source_after_human_write(point),
+            "version": point.version + 1,
+            "updated_by": "human",
+            "updated_at": _now(),
+        })
+        self._record(data, updated, "human", "rollback")
+        self._save(user_id, data)
+        return updated

@@ -13,11 +13,13 @@ class FluxCVException(Exception):
         self,
         message: str,
         code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None
+        details: Optional[Dict[str, Any]] = None,
+        status_code: int = 400
     ):
         self.message = message
         self.code = code or "INTERNAL_ERROR"
         self.details = details or {}
+        self.status_code = status_code
         super().__init__(self.message)
     
     def to_dict(self) -> Dict[str, Any]:
@@ -115,3 +117,16 @@ class RateLimitException(FluxCVException):
             code="RATE_LIMIT_EXCEEDED",
             details={"retry_after": retry_after} if retry_after else {}
         )
+
+
+class PointLibraryException(FluxCVException):
+    """Raised by the experience point library; carries its own HTTP status code"""
+
+    def __init__(
+        self,
+        message: str,
+        code: str,
+        status_code: int,
+        details: Optional[Dict[str, Any]] = None
+    ):
+        super().__init__(message=message, code=code, details=details, status_code=status_code)
