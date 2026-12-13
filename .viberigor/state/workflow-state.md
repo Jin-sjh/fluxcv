@@ -10,9 +10,9 @@
 - 当前阶段与步骤：阶段 5 完成，待进入阶段 6 交付（S4-6）
 - 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
 - 本任务起点提交与最近一次提交：起点 bc7a1ff；阶段 4 起点 3110cc7；最近一次提交 3110cc7
-- 阻塞与所需输入：用户在 GitHub 创建两个 PR（PR2 的 base 选 chore/viberigor-onboarding）；问题清单去向待定
-- 下一动作：记录 PR 链接；逐条询问 I-001..I-010 的提交去向；阶段 7 写 knowledge.md 并归档需求目录
-- 最后更新时间：2026-12-13 19:31
+- 阻塞与所需输入：等用户创建并合并补合并 PR（chore/viberigor-onboarding → main）
+- 下一动作：核对 f1e217c 进入 origin/main，把 origin/main 合入本地 main；问题清单去向；阶段 7
+- 最后更新时间：2026-12-13 19:58
 
 ## 安装结果
 
@@ -164,3 +164,4 @@
 - `2026-12-12 23:05` `S4-5`：规格一致性检查（W1 spec 措辞、W2 写入中断测试并修 `.tmp` 残留、S2 design 列表）；代码审查修复 1 迁移标题判断、2 空 PATCH 不算写入、3 标签过滤去空白、6 delete_user 捕获 OSError、7 fsync，4/5/8 记为不改（design 写明）；spec 增“没有改动的修改不算写入”场景。真实 uvicorn 在演示数据副本上 QA 16/16，首次跑时脚本把历史版本数写错（应为 5），已更正。阶段 5 完成。
 - `2026-12-13 19:27` `S4-6`：用 vr-spec-sync 新建两份正式规格并自检；写变更说明与交付表；按 PR 模板写好描述；diff 扫描无密钥、本机路径。发现 `origin/main` 落后本地 24 个提交，本任务只占其中 14 个，停下请用户决定推送方式。
 - `2026-12-13 19:31` `S4-6`：用户选择分两个叠放的 PR。`git push origin 3110cc7:refs/heads/chore/viberigor-onboarding main:refs/heads/feat/experience-point-library` 成功，`ls-remote` 核对两个分支分别指向 3110cc7、f1e217c。本机没有 gh CLI（Git Bash 和 PowerShell 都找不到），PR 改由用户在网页创建，两份描述放在 scratchpad。之前向用户报的提交数（11+14）有误，实际是 9+16，分界点 3110cc7 不变。
+- `2026-12-13 19:58` `S4-6`：用户说两个 PR 都已合并。核对：#1 已进 `origin/main`（8108637）；#2 合入的是 `chore/viberigor-onboarding`（efcb72b），f1e217c 不在 `origin/main` 上。与用户的说法不一致，停下询问，用户选择再开一个 PR 合入 main；补合并 PR 的描述已写好，它的 diff 与 #2 相同。
