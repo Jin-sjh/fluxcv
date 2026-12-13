@@ -10,9 +10,9 @@
 - 当前阶段与步骤：阶段 5 完成，待进入阶段 6 交付（S4-6）
 - 当前需求及其目录：经历点模型与点库（PRD 4.5）；`.viberigor/changes/experience-point-library/`
 - 本任务起点提交与最近一次提交：起点 bc7a1ff；阶段 4 起点 3110cc7；最近一次提交 3110cc7
-- 阻塞与所需输入：等用户确认进入阶段 6；推送与开 PR 需用户当次同意
-- 下一动作：阶段 6：同步正式规格到 .viberigor/specs/，写 PR 描述，征求推送/开 PR 的同意
-- 最后更新时间：2026-12-12 23:05
+- 阻塞与所需输入：推送与开 PR 需用户同意；本地 main 比 origin/main 多 24 个提交，需用户决定推送方式
+- 下一动作：按用户决定推送并开 PR（或记为未做），然后逐条询问问题清单 I-001..I-010 的提交去向，进入阶段 7
+- 最后更新时间：2026-12-13 19:27
 
 ## 安装结果
 
@@ -147,7 +147,7 @@
 | S4-3 | 3 规格与任务 | 写 specs 增量和 tasks.md，过门禁 | vr-spec-propose | 已完成 | `specs/experience-point-library/spec.md`（11 条需求）；`specs/user-profile/spec.md`（删除用户，补记现状并加连带删除）；`tasks.md`（4 组 11 个任务，对应 CP1–CP3 和集成检查）；proposal 的 Capabilities 加 user-profile；门禁自查通过 | — |
 | S4-4 | 4 开发 | 按 tasks.md 逐个 TDD；CP1/CP2/CP3 停下确认 | vr-test-driven-development、vr-incremental-implementation | 已完成 | tasks.md 12 个任务全部打勾；CP1 至 cf12161、CP2 至 590b1cb、CP3 至本次提交；全量 106 passed；verification.md 每个任务有通过记录 | — |
 | S4-5 | 5 回归与审查 | 规格一致性、回归、审查、验收逐条取证 | vr-spec-verify、vr-requesting-code-review（全新上下文子 agent）、vr-verification-before-completion | 已完成 | 规格一致性 0 CRITICAL / 2 WARNING（已修）/ 2 SUGGESTION；代码审查 0 Critical / 1 Important / 7 Minor，修 6 条、3 条记为不改；全量 111 passed；特征测试未改；提交信息 14 条合格；真实 uvicorn QA 16/16；10 条验收逐条有证据 | 等用户确认进入阶段 6 |
-| S4-6 | 6 交付 | 同步正式规格、PR 描述、推送与开 PR（需用户同意） | vr-spec-sync、vr-git-workflow-and-versioning | 待开始 | | 等用户确认 |
+| S4-6 | 6 交付 | 同步正式规格、PR 描述、推送与开 PR（需用户同意） | vr-spec-sync、vr-git-workflow-and-versioning | 进行中 | 正式规格已同步（2 个新能力，自检通过）；verification.md 交付一节与变更说明已写；PR 描述已写好（scratchpad） | 等用户决定推送方式 |
 
 ### 事件历史
 
@@ -162,3 +162,4 @@
 - `2026-12-12 22:44` `S4-4`：3.1–3.3 完成并提交。4.1 在 `backend/data` 副本上试跑：10 个项目、69 个点，重复迁移新增 0，用户文件哈希不变，仓库数据无改动。发现：STAR 的 action/result 是 raw_input 的压缩复述，每个项目多出约 2 个近似重复的点（如“发表SCI论文1篇、EI论文2篇，指导学生2人”与“发表SCI论文1篇，EI论文2篇”），另有“参与××项目”式的项目概述行。按检查点停下请用户确认。
 - `2026-12-12 22:55` `S4-4`：用户在 CP3 选择“有原始输入就不用 STAR”。规格变了，按流程回阶段 3：改 spec 迁移需求（来源优先级，新增“没有原始输入时用 STAR”场景，首次迁移期望改为 2 个点）、验收 7、design 决策 11，tasks 加 3.4。改测试→失败 3 个→实现→全量 106 passed。重跑试跑：49 个点（原 69），无近似重复，旧数据不变。阶段 4 完成。
 - `2026-12-12 23:05` `S4-5`：规格一致性检查（W1 spec 措辞、W2 写入中断测试并修 `.tmp` 残留、S2 design 列表）；代码审查修复 1 迁移标题判断、2 空 PATCH 不算写入、3 标签过滤去空白、6 delete_user 捕获 OSError、7 fsync，4/5/8 记为不改（design 写明）；spec 增“没有改动的修改不算写入”场景。真实 uvicorn 在演示数据副本上 QA 16/16，首次跑时脚本把历史版本数写错（应为 5），已更正。阶段 5 完成。
+- `2026-12-13 19:27` `S4-6`：用 vr-spec-sync 新建两份正式规格并自检；写变更说明与交付表；按 PR 模板写好描述；diff 扫描无密钥、本机路径。发现 `origin/main` 落后本地 24 个提交，本任务只占其中 14 个，停下请用户决定推送方式。
