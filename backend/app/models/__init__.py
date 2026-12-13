@@ -10,6 +10,18 @@ from .base import (
     Experience,
     UserProfile,
 )
+from .point import (
+    Project,
+    ExperiencePoint,
+    PointVersion,
+    ProjectCreate,
+    ProjectUpdate,
+    PointCreate,
+    PointUpdate,
+    StatusChange,
+    RollbackRequest,
+    MigrationResult,
+)
 from .jd import (
     JDAnalysisRequest,
     JDAnalysisResult,
@@ -61,6 +73,17 @@ from .optimization import (
 )
 
 __all__ = [
+    # Point library
+    "Project",
+    "ExperiencePoint",
+    "PointVersion",
+    "ProjectCreate",
+    "ProjectUpdate",
+    "PointCreate",
+    "PointUpdate",
+    "StatusChange",
+    "RollbackRequest",
+    "MigrationResult",
     # Base models
     "StarExperience",
     "BasicInfo",

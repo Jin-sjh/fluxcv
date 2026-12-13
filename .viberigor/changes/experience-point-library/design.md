@@ -132,20 +132,24 @@
     - `GET /{user_id}/{point_id}/history`、`POST /{user_id}/{point_id}/rollback`：`{version, actor}`
     - `POST /{user_id}/migrate`：返回 `{projects_created, points_created, skipped_experiences}`
 
+    - 例外：请求体或查询参数校验失败时（如描述为空、`status` 取值不对）返回 FastAPI 默认的 422 `{"detail": [...]}`，不是统一错误格式。改成统一格式要加全局 `RequestValidationError` 处理器，会改变所有旧接口的 422 响应，不在本次范围。（代码审查第 4 条）
+    - 修改请求里不传的字段、以及传 null 的 `line`、`tags`、`project_id` 都视为不改；`metric` 传 null 表示清空。没有任何字段要改时不写入、不加版本。（代码审查第 2 条）
+
     响应直接返回模型或模型列表，与现有的 `GET /api/experience` 风格一致。错误统一用上面的错误格式。用户不存在时，查询接口返回空列表，与现有 profile 接口“未知用户返回空档案”一致。
 11. **迁移的按行规则**（`migration.py`，纯函数加一个写入入口）：
     - **项目**：每条 `migrated_experience_ids` 里没有的旧经历生成一个 Project。
       - name 取 `company`，为空时取 `role`，再为空时取“未命名项目”；
       - organization、role、time、type 照搬；
       - source_experience_id 记录旧经历的 id。
-    - **候选行**：依次取 `star.action`、`star.result`、`raw_input`，按换行拆分。每一行：
+    - **来源优先级**（CP3 试跑后用户决定）：raw_input 拆出至少一行时只用它；否则用 `star.action`、`star.result`；再否则用 description。试跑中 STAR 的两行是 raw_input 各行的压缩复述，同时使用会让每个项目多出约 2 个近似重复的点，精确去重识别不了。
+    - **候选行**：按换行拆分。每一行：
       - 去掉首尾空白；
-      - 去掉开头的列表序号或符号（`1.`、`1、`、`(1)`、`-`、`*`、`•`）；
+      - 去掉开头的列表序号或符号（`1.`、`1、`、`1)`、`(1)`、`（1）`、`-`、`*`、`•`、`·`；序号后紧跟数字时不算序号，如“1.5 倍”）；
       - 丢掉空行，以及以 `:` 或 `：` 结尾的小标题行。
     - **去重**：同一条经历内，按去掉全部空白后的文本去重，保留先出现的一条。
     - **跳过项目标题**：raw_input 的第一行去掉空白后，与 company、role 或项目名互相包含时，视为项目标题跳过。不按长度判断，以免误删“发表SCI论文1篇”这类真实短句。
     - **点的字段**：tags 为旧经历的 `tags` 与 `star.tags` 合并去重；status=`confirmed`，source=`human`，updated_by=`human`，version=1，并写入一条 action 为 `migrate` 的历史。
-    - **兜底**：一条经历一个点都没拆出来时，用 `description` 生成一个点；description 也为空就只建项目。
+    - **兜底**：raw_input 和 STAR 都没拆出行时，用 `description` 生成一个点；description 也为空就只建项目。
     - **与验收 7 字面的偏差**：验收 7 写的是“每个非空且不重复的行各生成一个点”。本设计多了三条：去掉小标题行、跳过项目标题行、一个点都没有时用 description 兜底；另外，“不重复”按去掉序号和空白后的文本判断。这几处需用户确认，确认后回写到 proposal 的验收 7。
     - 处理完的经历 id 写进 `migrated_experience_ids`，所以重复执行时不会重复生成。
     - 以后通过旧接口新加的经历，再调一次迁移就会补上。
@@ -197,6 +201,9 @@
    - 停下前：全部测试通过，再提交，然后进入阶段 5。
 
 ## Risks / Trade-offs
+
+- **[Windows 文件系统不区分大小写，`Alice` 和 `alice` 落到同一个点库文件]** → 现有的 `user_*.json` 也有同样的问题；前端生成的 id 是小写。没有收紧 id 规则（会改变已确认的规格），留给认证变更统一处理用户标识。（代码审查第 5 条）
+- **[标题判断是“互相包含”，role 很短时（如“开发”）会把以它为子串的首行当标题跳过]** → 只影响 raw_input 的第一行，符合已确认的 spec；试跑中没有出现。如需更严格，以后改为名称至少 3 个字才参与判断。（代码审查第 1 条附带的风险）
 
 - **[`actor` 由调用方自报，任何人都能以 human 身份覆盖]** → 项目本来就没有登录（`architecture.md` 待确认问题 3）。本次的规则只防止系统内的 AI 流程误覆盖，不防恶意调用。在 Non-Goals 和接口说明里写明；鉴权留给后续的认证变更。
 - **[每次写入都整份重写用户的点库文件，历史会越来越大]** → 演示和 MVP 规模下可以接受。换 Supabase 时历史改成独立表。
