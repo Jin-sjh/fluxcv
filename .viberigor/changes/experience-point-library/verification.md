@@ -137,7 +137,7 @@ No critical issues：2 warnings、2 suggestions。处理情况见下方“审查
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/experience-point-library/spec.md`（11 条需求，31 个场景）、`.viberigor/specs/user-profile/spec.md`（1 条需求，3 个场景），均为新建，自检通过 |
-| PR | 待用户决定 | PR 描述已写好；本地 `main` 比 `origin/main` 多 24 个提交（含接入、前置阶段、src/lib 恢复），推送方式待用户确认 |
+| PR | 分支已推送，PR 待创建 | 用户选择分两个叠放的 PR。已推送 `chore/viberigor-onboarding`（3110cc7，接入、前置阶段、src/lib 恢复与本变更文档，9 个提交）和 `feat/experience-point-library`（f1e217c，基于前者，本变更的 16 个提交）。本机没有 `gh`，PR 由用户在 GitHub 创建，描述已写好 |
 | 合并 | 未开始 | — |
 | 发布 | 不适用 | 部署方式待确认（architecture 待确认问题 2） |
 | 发布后验证 | 不适用 | — |
