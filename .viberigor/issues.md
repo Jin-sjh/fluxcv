@@ -1,0 +1,125 @@
+# 范围外问题
+
+提交方式：未设置
+提交位置：未设置
+
+## I-001 前端源码：`src/lib` 下的 api-client、storage、crypto 被根 `.gitignore` 忽略，仓库里缺失
+
+- 状态：已修复（2026-12-12 任务 S3：从 `frontend/dist` 内联 source map 恢复三个文件并入库，`.gitignore` 加 `!frontend/src/lib/`；恢复出的是旧版本，见 I-009）
+- 严重程度：高
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`.gitignore:13`（`lib/`）；引用处 `frontend/src/hooks/useModelConfig.ts:4-5`、`frontend/src/app/onboarding/page.tsx:28-29` 等
+- 现象：页面和 hook 导入 `@/lib/api-client`、`@/lib/storage`、`@/lib/crypto`，但 `frontend/src/lib/` 里只有 `utils.ts`；`git check-ignore -v frontend/src/lib/api-client.ts` 显示被 `.gitignore:13` 的 `lib/` 规则忽略，`git ls-files frontend/src/lib` 只有 `utils.ts`。
+- 预期：前端全部源码进版本库，干净检出即可构建。`lib/` 规则来自 Python 模板，本意不是忽略前端源码。
+- 复现：在干净检出上执行 `git ls-files frontend/src/lib`；构建失败一项未核实（本机未安装 node_modules，未运行 `npm run build`）。
+- 影响：任何人从仓库检出都无法构建前端，本工作区也缺这三个文件；`git log --all --stat` 中没有任何提交涉及它们。可能仍在别的机器上，`frontend/dist` 的开发构建里也能找到它们编译后的源码文本；两处都没有时源码即丢失。
+- 范围外的原因：前置阶段只扫描不改业务代码；恢复源码和修改 `.gitignore` 是单独的任务。
+
+## I-002 后端匹配：语义打分的 prompt f-string 抛 ValueError，语义得分恒为 0
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`backend/app/modules/resume_gen/enhanced_matcher.py:179`（`_calculate_semantic_score`）
+- 现象：f-string 里的 `{"score": 0-100, ...}` 被当作带格式说明符的表达式，构造 prompt 时抛 `ValueError: Invalid format specifier`，被同函数的 `except` 吞掉后返回 `(0.0, [])`，LLM 从未被调用。
+- 预期：prompt 里输出字面的 JSON 示例（花括号需写成 `{{ }}`），语义打分实际调用 LLM。
+- 复现：用 Python 3.12 单独执行同样的 f-string，得到 `ValueError Invalid format specifier ' 0-100, "matches": [...]' for object of type 'str'`。整条接口链路未运行。
+- 影响：`Matcher`（`use_semantic=True`）和 `ResumeGenerator` 经 `EnhancedMatcher` 筛选经历时，语义维度总是 0，经历排序只靠关键词，且只打印 `[WARN]` 不报错。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-003 后端安全：CORS 放开所有来源且允许凭证，未鉴权的 `POST /api/config` 可改写 `.env` 中的 API Key 和 Base URL
+
+- 状态：待提交
+- 严重程度：高
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`backend/app/main.py:43-44`；`backend/app/routes/config.py:138`、`:188`
+- 现象：`CORSMiddleware` 写死 `allow_origins=["*"]`、`allow_credentials=True`，没有使用 `settings.CORS_ORIGINS`；`POST /api/config` 无任何鉴权，直接把请求里的 `api_key`、`base_url`、模型名写进 `backend/.env` 并修改进程内配置。
+- 预期：CORS 按 `CORS_ORIGINS` 配置限制来源；修改服务端密钥和上游地址的接口需要鉴权或只在本地开发启用。
+- 复现：未核实（未启动服务）；依据代码阅读。
+- 影响：后端部署到可访问的地址后，任何人都能把 LLM 的 Base URL 改到自己的服务器（之后用户简历内容会发往该地址），或替换、清空 API Key。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-004 后端配置：`POST /api/config` 声称“立即生效”，但已缓存的 LLM 客户端不会重建
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`backend/app/routes/config.py:138`；`backend/app/services/llm_service.py:398-457`
+- 现象：`get_llm_client`、`get_async_openai_client`、`get_sync_openai_client` 首次调用后把客户端缓存在模块全局变量里；`update_model_config` 只改 `settings` 和环境变量，`reset_clients()` 在全仓库没有任何调用处。
+- 预期：保存配置后新的 API Key 和 Base URL 对后续请求生效，与返回的“配置已保存，立即生效”一致。
+- 复现：未核实（未启动服务）；依据代码阅读和 `grep -rn reset_clients backend/app`。
+- 影响：用户在模型配置弹窗里改了 Key 或地址，若此前已有过 LLM 调用，直到重启后端前仍使用旧配置；模型名会生效（调用时读 `settings`），Key 和地址不会。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-005 前后端接口：前端调用的 `/api/profiles`、`/api/resume/export`、`/api/resume/export-pdf` 在后端不存在
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：前端调用见 `frontend/dist/static/chunks/app/page.js`（开发构建里的 api-client 源码，源文件缺失见 I-001）；页面 `frontend/src/app/resume/page.tsx:140`、`:574`、`:595`；后端路由 `backend/app/routes/`
+- 现象：后端 `/api` 下没有列出全部档案、导出简历、导出 PDF 的路由。
+- 预期：前端用到的接口后端都有实现，或前端不再调用。
+- 复现：未核实（未运行）；依据 dist 中的接口路径与后端 `@router` 列表对比。
+- 影响：简历页加载用户列表、导出简历和导出 PDF 时会得到 404。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-006 前端模型配置：API Key 可能以明文写入 localStorage，且被打印到控制台
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`frontend/src/hooks/useModelConfig.ts:168`（`updateConfig` 直接写入 `newConfig`）、`:54`、`:78`、`:89`（`console.log` 输出配置）
+- 现象：`saveConfig` 会加密 `apiKey` 后再存，但 `updateConfig` 不经加密直接写入；加载时把存储内容和合并后的配置（含 `apiKey`）打印到控制台。
+- 预期：与 `API_ENCRYPTION_DEPLOYMENT_FIX.md` 描述一致，Key 只以加密形式存储，不在日志中出现。
+- 复现：未核实（前端无法构建，见 I-001）；依据代码阅读。`updateConfig` 是否在输入过程中被调用未核实。
+- 影响：同一浏览器里的其他脚本或打开控制台的人可以拿到用户的 API Key。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-007 前端环境变量：api-client 读 `NEXT_PUBLIC_API_URL`，`.env.example` 只给出 `NEXT_PUBLIC_API_BASE_URL`
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`frontend/.env.example:5`、`:9`；api-client 见 `frontend/dist/static/chunks/app/page.js`（`const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"`）；`frontend/src/app/resume/page.tsx:251` 用的是 `NEXT_PUBLIC_API_BASE_URL`
+- 现象：大部分请求走 `NEXT_PUBLIC_API_URL`，未设置时回落到 `http://localhost:8000`；`.env.example` 说明“留空则同源相对路径”针对的是另一个变量名，只对测试连接一处生效。
+- 预期：一个变量名，留空时按 `.env.example` 的说明使用同源相对路径。
+- 复现：未核实（源码缺失见 I-001，依据 dist 开发构建中的源码）。
+- 影响：按 `.env.example` 配置的同源部署中，除测试连接外的请求都会发往访问者本机的 `localhost:8000`。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-008 前端仓库页：链接到不存在的 `/jd-input` 页面
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
+- 位置：`frontend/src/app/warehouse/page.tsx:573`、`:597`
+- 现象：“编辑 JD”和“新增 JD”链接指向 `/jd-input`，`frontend/src/app/` 下没有该路由。
+- 预期：链接指向存在的页面，或 JD 录入改在 `/resume` 完成。
+- 复现：未核实（前端无法构建）；依据 `ls frontend/src/app`。
+- 影响：在仓库页点这两个链接会到 404。
+- 范围外的原因：前置阶段只扫描不改业务代码。
+
+## I-009 前端 `src/lib`：恢复出的 storage.ts、api-client.ts 比页面使用的版本旧，接口对不上
+
+- 状态：待提交
+- 严重程度：高
+- 发现于：2026-12-12，任务 S3（恢复 src/lib，L1），提交 e955033 加工作区改动
+- 位置：`frontend/src/lib/storage.ts`、`frontend/src/lib/api-client.ts`；调用方 `frontend/src/app/chat/page.tsx`、`onboarding/page.tsx`、`resume/page.tsx`、`warehouse/page.tsx`、`frontend/src/components/user-selector.tsx`、`profile-panel.tsx`
+- 现象：三个文件取自 `frontend/dist` 开发构建的 source map，各份副本一致，但比页面代码旧。页面读写的 `UserData.jd_list`、`optimization_session`、`match_result`、`generated_resume`、`resume_evaluation`、`jd_info`，用户摘要的 `user_id`、`has_data`、`exp_count`、`edu_count`，以及 16 处两参数调用，在恢复的 `storage.ts` 里都不存在（恢复的摘要字段是 `userId`、`experienceCount`）；`getAllProfiles` 的返回类型是 `{profiles}`，页面读 `.users`。排除三个残留文件后 `tsc` 语义错误 243 个（恢复前 75 个），其中 TS2339 88、TS18047 56、TS2554 16。
+- 预期：`src/lib` 与页面是同一版本，类型检查只剩与此无关的错误。
+- 复现：`cd frontend && npx tsc --noEmit -p <排除 profile-panel-old/backup/test 的临时 tsconfig>`。运行时表现未核实（未在浏览器中运行）。
+- 影响：`npm run build` 因忽略类型错误能通过，但用户切换、仓库页、优化会话等读写本地用户数据的功能在运行时很可能取到 `undefined`。
+- 范围外的原因：S3 只负责把现存源码入库；按页面用法重建接口是另一个任务。用户 2026-12-12 决定原样入库，PRD 重构会重做前端存储。
+
+## I-010 后端存储：用户数据文件名直接由 URL 里的 user_id 拼成，未校验，可路径穿越
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-12，变更 experience-point-library 阶段 2 设计评审，提交 424a7b9
+- 位置：`backend/app/database.py` 的 `_save_user_data`、`Database.delete_user`（`user_{user_id}.json` 拼接）；调用方 `/api/profile/{user_id}`、`/api/experience/{user_id}`
+- 现象：user_id 不做字符校验就拼进 `DATA_DIR` 下的文件名，含 `..` 或路径分隔符时可能读写或删除 `DATA_DIR` 外的 `.json` 文件（未实测）。
+- 预期：user_id 只接受安全字符，不合法时返回 400。
+- 复现：未实测；按代码推断。
+- 影响：无登录的情况下，任何能访问后端的人都可能删除或覆盖服务器上的 json 文件。
+- 范围外的原因：本变更只新增点库，不改旧接口；新代码已按设计做校验。
+
