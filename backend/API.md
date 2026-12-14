@@ -295,6 +295,81 @@
 
 接口在 `/api/points/{user_id}/...` 下，完整行为以 `.viberigor/specs/experience-point-library/spec.md` 为准。项目的 `type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值返回 422；社会实践和志愿者归入 `campus`。
 
+### 9. 按 JD 选择（简历选择）
+
+#### POST /api/resume-selection/{user_id}
+按职位描述（JD）先选经历、再在入选经历里选描述，每一项都带命中理由，并列出没被覆盖的 JD 要求。候选只来自简历结构（点库里 `confirmed` 或 `locked` 的点，且场景没有隐藏它的项目类型）。接口只读，不保存结果，不改点库。
+
+**会调用 LLM，产生费用**：每次请求约 3 次调用（提取要求、选经历、选描述），单次调用超时 45 秒，最多尝试 2 次。需要配置 `FLUXCV_API_KEY`。
+
+**请求体**（不允许多余字段）:
+```json
+{"jd_text": "职位描述原文", "scenario": "campus_recruit"}
+```
+- `jd_text`：必填，去掉首尾空白后不能为空，最长 10000 字符。
+- `scenario`：可选；不传时用档案的 `default_scenario`。
+
+**响应**:
+```json
+{
+  "user_id": "user_123",
+  "scenario": "campus_recruit",
+  "scenario_source": "request",
+  "jd_requirements": [{"id": "R1", "text": "熟练使用 SQL 做数据分析"}],
+  "modules": [
+    {"key": "internship_experience", "title": "实习经历",
+     "projects": [{
+       "project": {"id": "...", "name": "某公司", "organization": "", "role": "", "time": "2023.06-2023.09", "type": "internship"},
+       "reason": "选这段经历的理由",
+       "points": [{"id": "...", "line": "……", "tags": [], "metric": null,
+                   "reason": "选这条描述的理由", "matched_requirements": ["R1"]}]
+     }]}
+  ],
+  "uncovered_requirements": [{"id": "R2", "text": "……"}],
+  "hints": [],
+  "warnings": [{"code": "UNKNOWN_PROJECT", "message": "……"}]
+}
+```
+- `modules` 只含经历类模块，按模板顺序；模块里的项目按时间倒序；项目内的点按与 JD 的相关性从高到低（LLM 给出的顺序）。
+- `line`、`tags`、`metric` 取自点库原文，不由 LLM 改写；`id` 是点库里的真实 id。
+- `reason` 和 `jd_requirements[].text` 是 LLM 生成的纯文本，最长 300 字符的理由会被截断，前端按文本渲染，不要当 HTML 或 Markdown。
+- `uncovered_requirements` 由后端按最终保留的点计算，没有任何点对应的要求都在这里；后端不追问用户。
+- 结果以“宁少勿多”为准：可以为空，不会为了凑数补点。
+
+**`hints`**（不影响结果可用）:
+
+| 码 | 含义 |
+|---|---|
+| `LOW_POINT_COVERAGE` | 当前场景下候选点不超过 4 条，可先补充经历点 |
+| `NOTHING_SELECTED` | 没有选中任何经历，`modules` 为空，所有要求都未覆盖 |
+
+**`warnings`**（LLM 输出里被后端丢弃的项，其余结果照常返回）:
+
+| 码 | 含义 |
+|---|---|
+| `UNKNOWN_PROJECT` | 引用了不存在或未入选的项目 |
+| `DUPLICATE_PROJECT` | 项目重复，保留第一次 |
+| `MALFORMED_ITEM` | 条目格式不对 |
+| `UNKNOWN_POINT` | 引用了不存在的点 |
+| `POINT_NOT_IN_PROJECT` | 点不属于所列项目 |
+| `DUPLICATE_POINT` | 点重复，保留第一次 |
+| `UNKNOWN_REQUIREMENT` | 点引用了不存在的要求编号，已忽略该编号 |
+| `PROJECT_WITHOUT_POINTS` | 入选项目没有可用的点，已不出现 |
+| `REQUIREMENTS_TRUNCATED` | 提取的要求超过 12 条，只保留前 12 条 |
+
+**错误**:
+
+| 情况 | 状态码 | `code` |
+|---|---|---|
+| 用户 id 不合法 | 400 | `INVALID_USER_ID` |
+| 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
+| 当前场景下没有可选的点（含点只在被场景隐藏的类型里） | 400 | `NO_CANDIDATE_POINTS` |
+| `jd_text` 为空或过长、多余字段、`scenario` 取值非法 | 422 | FastAPI 默认格式 |
+| 没配置 `FLUXCV_API_KEY` | 503 | `LLM_NOT_CONFIGURED` |
+| LLM 调用失败 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
+
+LLM 失败时没有降级结果，也不返回部分结果；上游的原始错误只写日志，不在响应里。
+
 ## 环境变量配置
 
 创建 `.env` 文件：
