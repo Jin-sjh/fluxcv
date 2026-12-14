@@ -78,7 +78,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py -k "update or submit or archive"` 通过
   - Depends on: 1.5
 
-- [ ] 2.2 同步点库最新
+- [x] 2.2 同步点库最新
   - Files: `backend/app/modules/resume_snapshot/freeze.py`、`backend/app/modules/resume_snapshot/service.py`、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试（对应 spec 的“同步点库最新”全部场景）：
