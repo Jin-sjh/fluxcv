@@ -9,28 +9,35 @@ import json
 import re
 from typing import Any, List, Optional
 
-_LINE_BREAKS = re.compile(r"\r\n|[\r\n\v\f\x85  ]")
+_LINE_BREAKS = re.compile(r"\r\n|[\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 _LINE_START_MARKERS = "#-+*>\\"
 _SCALAR_EXTRA = set(" .·()（）/+-_")
 
 
-def clean(value: Any) -> str:
-    """换行折成一个空格并去首尾空白；`<!--` 不能冒充注释；全角 `｜` 是标题里的时间分隔符，内容里的换成半角。"""
+def _fold(value: Any) -> str:
     if value is None:
         return ""
-    text = _LINE_BREAKS.sub(" ", str(value)).strip()
-    return text.replace("<!--", "&lt;!--").replace("｜", "|")
+    return _LINE_BREAKS.sub(" ", str(value)).strip()
+
+
+def clean(value: Any) -> str:
+    """换行折成一个空格并去首尾空白；`<!--`、`-->` 不能冒充注释；全角 `｜` 是标题里的时间分隔符，内容里的换成半角。"""
+    return _fold(value).replace("<!--", "&lt;!--").replace("-->", "--&gt;").replace("｜", "|")
+
+
+def _lead(text: str) -> str:
+    """已净化的文字：行首若是协议记号就加一个反斜杠。"""
+    return "\\" + text if text and text[0] in _LINE_START_MARKERS else text
 
 
 def line(value: Any) -> str:
     """单独成行的文字：先净化，行首若是协议记号就加一个反斜杠。"""
-    text = clean(value)
-    return "\\" + text if text and text[0] in _LINE_START_MARKERS else text
+    return _lead(clean(value))
 
 
 def tag(value: Any) -> Optional[str]:
     """标签：去开头 `#`，空白折成 `-`，`--` 压成 `-`（`-->` 因此不会提前结束注释），为空返回 None。"""
-    text = re.sub(r"\s+", "-", clean(value).lstrip("#").strip())
+    text = re.sub(r"\s+", "-", re.sub(r"^[#\s]+", "", _fold(value)))
     while "--" in text:
         text = text.replace("--", "-")
     return "#" + text if text else None
@@ -170,14 +177,14 @@ def _body(sections, markup: bool) -> List[str]:
     out: List[str] = []
     for title, groups in sections:
         out.append("")
-        out.append(f"## {title}" if markup else title)
+        out.append(f"## {title}" if markup else line(title))
         if markup:
             out.append("")
         for index, group in enumerate(groups):
             if markup and index:
                 out.append("")
             if group.heading is not None:
-                heading = f"### {group.heading}" if markup else group.heading
+                heading = f"### {group.heading}" if markup else _lead(group.heading)
                 if markup and group.tags:
                     heading += f"  <!-- tags: {' '.join(group.tags)} -->"
                 out.append(heading)
@@ -205,7 +212,7 @@ def render_text(snapshot: ResumeSnapshot) -> str:
     basic = _basic(snapshot)
     head = []
     if clean(basic.get("name")):
-        head.append(clean(basic.get("name")))
+        head.append(line(basic.get("name")))
     if clean(snapshot.jd.position):
         head.append(f"目标岗位：{clean(snapshot.jd.position)}")
     if clean(basic.get("phone")):
@@ -213,7 +220,7 @@ def render_text(snapshot: ResumeSnapshot) -> str:
     if clean(basic.get("email")):
         head.append(f"邮箱：{clean(basic.get('email'))}")
     text = "\n".join([*head, *_body(_sections(snapshot), markup=False)]).lstrip("\n")
-    return text + "\n" if text else ""
+    return text + "\n"
 
 
 def render(snapshot: ResumeSnapshot, fmt: str) -> str:
