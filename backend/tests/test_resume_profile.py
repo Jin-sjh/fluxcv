@@ -241,3 +241,35 @@ def test_read_unknown_user_has_empty_new_fields(client):
     body = client.get(f"/api/profile/{_uid()}").json()
     assert body["experiences"] == [] and body["basic_info"]["name"] == ""
     assert body["default_scenario"] is None and body["job_intention"] == {"positions": [], "cities": []}
+
+
+# ---------------------------------------------------------------- code review fixes
+
+def test_review_bad_course_field_keeps_education(client):
+    """I-1: a bad courses/ranking value must not wipe the whole education list."""
+    uid = _uid()
+    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}, "experiences": [], "honors": [],
+                           "skills": [], "education": [{"school": "S", "courses": ["x"], "ranking": None},
+                                                       {"school": "T", "courses": "不是列表"},
+                                                       {"school": "U", "courses": ["好课"]}]})
+    education = client.get(f"/api/profile/{uid}").json()["education"]
+    assert [e["school"] for e in education] == ["S", "T", "U"]
+    assert [e["courses"] for e in education] == [["x"], [], ["好课"]]
+    assert [e["ranking"] for e in education] == ["", "", ""]
+
+
+def test_review_merge_keeps_non_list_raw_value(client):
+    """M-1: a field that was not sent must be kept as-is, not split into characters."""
+    uid = _uid()
+    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}, "experiences": [],
+                           "honors": "一个字符串", "skills": [], "education": []})
+    assert _post(client, uid, {"default_scenario": "internship"}).status_code == 200
+    stored = json.loads((settings.DATA_DIR / f"user_{uid}.json").read_text(encoding="utf-8"))
+    assert stored["user_profile"]["honors"] == "一个字符串"
+
+
+def test_review_certificate_detail_null_is_empty(client):
+    """M-4: detail may be null and is read back as an empty string."""
+    uid = _uid()
+    assert _post(client, uid, {"certificates": [{"name": "PMP", "detail": None}]}).status_code == 200
+    assert client.get(f"/api/profile/{uid}").json()["certificates"] == [{"name": "PMP", "detail": ""}]

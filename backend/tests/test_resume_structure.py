@@ -373,3 +373,48 @@ def test_structure_api_hint_before_migration(client):
     body = client.get(f"{RS}/{uid}", params={"scenario": "internship"}).json()
     assert body["hints"] == ["POINT_LIBRARY_EMPTY"]
     assert not any(m["key"].endswith("_experience") for m in body["modules"])
+
+
+# ---------------------------------------------------------------- code review fixes
+
+def test_review_all_three_scenarios_required(tmp_path):
+    """M-2: the config must define all three scenarios."""
+    with pytest.raises(TemplateConfigError) as err:
+        load_templates(_write(tmp_path, _valid_config()), require_all=True)
+    assert "campus_recruit" in str(err.value) and "social_recruit" in str(err.value)
+
+
+def test_review_template_rejects_unknown_field(tmp_path):
+    """M-3: a misspelt field must fail instead of silently using the default."""
+    config = _valid_config()
+    config[0]["education_details"] = config[0].pop("education_detail")
+    with pytest.raises(TemplateConfigError) as err:
+        load_templates(_write(tmp_path, config))
+    assert "education_details" in str(err.value)
+
+
+@pytest.mark.parametrize("text,until_now", [
+    ("1999.9-2003.6 今日头条", False),
+    ("2021.07-今", True),
+    ("2021.07 至今", True),
+    ("2021.07-现在", True),
+    ("2022.03 ~ 目前", True),
+])
+def test_review_until_now_needs_separator(text, until_now):
+    """M-5: a bare 今 elsewhere in the text is not 'until now'."""
+    assert (parse_period(text)[1] == LATEST) is until_now
+
+
+def test_review_startup_fails_on_bad_config(tmp_path, monkeypatch):
+    """M-6: the lifespan wiring stops startup when the config is invalid."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.modules.resume_structure import templates as tpl
+
+    bad = _valid_config()
+    bad[0]["type_mapping"].pop("research")
+    monkeypatch.setattr(tpl, "CONFIG_PATH", _write(tmp_path, bad))
+    monkeypatch.setattr(tpl, "_templates", None)
+    with pytest.raises(TemplateConfigError):
+        with TestClient(app):
+            pass

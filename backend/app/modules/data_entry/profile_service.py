@@ -51,7 +51,7 @@ class ProfileService:
                     continue
             
             try:
-                education = [Education(**edu) for edu in profile_data.get("education", [])]
+                education = [_parse_education(user_id, edu) for edu in profile_data.get("education", [])]
             except Exception as e:
                 logger.error(f"Error parsing education for user {user_id}: {e}")
                 education = []
@@ -92,11 +92,11 @@ class ProfileService:
         profile_data: Dict[str, Any] = {
             **basic,
             "education": (
-                _merge_education(profile.education, existing.get("education") or [])
-                if "education" in sent else list(existing.get("education") or [])
+                _merge_education(profile.education, existing.get("education") if isinstance(existing.get("education"), list) else [])
+                if "education" in sent else _kept(existing, "education")
             ),
-            "skills": profile.skills if "skills" in sent else list(existing.get("skills") or []),
-            "honors": profile.honors if "honors" in sent else list(existing.get("honors") or []),
+            "skills": profile.skills if "skills" in sent else _kept(existing, "skills"),
+            "honors": profile.honors if "honors" in sent else _kept(existing, "honors"),
             "updated_at": datetime.now().isoformat(),
         }
         for key in PROFILE_EXTRA_KEYS:
@@ -114,6 +114,32 @@ class ProfileService:
 
 
 _EDU_KEEP = ("courses", "ranking")
+
+
+def _parse_education(user_id: str, edu: dict) -> Education:
+    """A bad courses/ranking value only empties that value; other errors keep the old whole-list behaviour."""
+    try:
+        return Education(**edu)
+    except ValidationError:
+        if not isinstance(edu, dict) or not any(k in edu for k in _EDU_KEEP):
+            raise
+        cleaned = dict(edu)
+        for key in _EDU_KEEP:
+            if key in cleaned:
+                try:
+                    TypeAdapter(Education.model_fields[key].annotation).validate_python(cleaned[key])
+                except ValidationError:
+                    logger.warning(f"Ignoring invalid education {key!r} for user {user_id}")
+                    del cleaned[key]
+        return Education(**cleaned)
+
+
+def _kept(existing: dict, key: str) -> Any:
+    """The stored value of a field that was not sent; copied if it is a list, otherwise kept as-is."""
+    value = existing.get(key)
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list) else value
 
 
 def _merge_education(entries: List[Education], old_entries: List[dict]) -> List[dict]:

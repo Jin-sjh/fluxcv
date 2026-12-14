@@ -7,12 +7,12 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：5
 - 分支：main
-- 当前阶段与步骤：执行段 5 阶段 4 完成，待进入阶段 5 回归与审查
+- 当前阶段与步骤：执行段 5 阶段 5 回归与审查（S5-5）进行中
 - 当前需求及其目录：PRD 重构变更 2“简历结构”；`.viberigor/changes/resume-structure/`
 - 本任务起点提交与最近一次提交：起点 9c88780；阶段 4 起点 4959fc4；最近一次提交 267335d
-- 阻塞与所需输入：等用户确认进入阶段 5
-- 下一动作：阶段 5：规格一致性检查、六类回归、代码审查、QA、验收逐条取证
-- 最后更新时间：2026-12-14 09:10
+- 阻塞与所需输入：无
+- 下一动作：处理代码审查意见，然后做六类回归，并逐条写验收证据
+- 最后更新时间：2026-12-14 09:12
 
 ## 安装结果
 
@@ -184,7 +184,8 @@
 | S5-1 | 1 需求与分级 | 确定范围、追问缺口与冲突、写 proposal.md，用户确认 | vr-spec-propose | 已完成 | proposal.md（10 条验收，1 个新能力、2 个修改能力），用户已确认 | — |
 | S5-2 | 2 方案 | design.md、场景模板草稿、工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | design.md 有 11 项决策、3 份模板、CP1–CP3；评审 0/5/11 已全部处理；用户确认了保存语义、状态过滤和模板 | — |
 | S5-3 | 3 规格与任务 | 写 3 份 delta spec 和 tasks.md，自查门禁 | vr-spec-propose | 已完成 | resume-structure 新增 8 条需求、22 个场景；user-profile 新增 3 条需求、11 个场景（含补记）；experience-point-library 修改 2 条需求、12 个场景；tasks.md 共 12 个任务，Files、Steps、Verify 齐全，依赖都排在前面 | — |
-| S5-4 | 4 开发 | 按 tasks.md 逐个 TDD，CP1（1.4 后）、CP2（2.7 后）停下 | vr-test-driven-development、vr-incremental-implementation | 已完成 | 12/12 任务已打勾，verification.md 每个任务都有记录；全量 180 passed；特征测试、conftest、backend/data、frontend 都没有改动；4959fc4..267335d 共 14 条提交信息全部合格 | 等用户确认进入阶段 5 |
+| S5-4 | 4 开发 | 按 tasks.md 逐个 TDD，CP1（1.4 后）、CP2（2.7 后）停下 | vr-test-driven-development、vr-incremental-implementation | 已完成 | 12/12 任务已打勾，verification.md 每个任务都有记录；全量 180 passed；特征测试、conftest、backend/data、frontend 都没有改动；4959fc4..267335d 共 14 条提交信息全部合格 | — |
+| S5-5 | 5 回归与审查 | 规格一致性、六类验证、代码审查、QA、验收逐条取证 | vr-spec-verify、vr-requesting-code-review（全新上下文子 agent）、vr-verification-before-completion | 进行中 | 规格一致性 0 CRITICAL / 2 WARNING（已补测试）；QA 20/20 | 等代码审查结果 |
 
 ### 事件历史
 
@@ -214,3 +215,4 @@
 - `2026-12-14 09:06` `S5-4`：完成 2.1–2.6（模板、/api/scenarios、时间排序、点库只读快照、组装、/api/resume-structure），全量 179 passed。2.7 在演示数据副本上试跑三种场景，结果符合模板；发现 user_demo_003 的当前工作在旧数据里类型是 other，社招下不显示。到达 CP2。
 - `S5-4`：用户确认 CP2，决定社招也显示“其他经历”，放在最后。先改测试（3 个失败），再改 scenarios.json，全量 180 passed；design 和 spec 已同步。接着做 3.1。
 - `2026-12-14 09:10` `S5-4`：完成 3.1（API.md）。阶段 4 门禁核对：12 个任务都已打勾并有验证记录，全量 180 passed，提交信息检查通过，受保护的文件没有改动。阶段 4 完成。
+- `2026-12-14 09:12` `S5-5`：规格一致性检查发现 2 个场景没有测试，已补上（182 passed）。代码审查已在后台启动。QA：脚本自己启动真实 uvicorn，在演示数据副本上跑了 20 项，包括中途重启服务，全部通过，仓库没有改动。
