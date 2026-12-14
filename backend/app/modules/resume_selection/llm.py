@@ -47,8 +47,6 @@ def _classify(exc: Exception) -> ResumeSelectionException:
         original = str(exc.details.get("original_error", "")) + " " + exc.message
     else:
         original = str(exc)
-    if "not configured" in original:
-        return _not_configured()
     if any(hint in original for hint in _INVALID_OUTPUT_HINTS):
         return _failed("invalid_output")
     return _failed("upstream_error")
