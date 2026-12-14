@@ -13,7 +13,8 @@ LATEST: Point = (9999, 13)
 
 # YYYY.M(M)、YYYY/M(M)、YYYY年M(M)月、单独的 YYYY。不识别 YYYY-MM，避免与区间分隔符混淆。
 _TIME_POINT = re.compile(r"(?<!\d)(\d{4})(?!\d)(?:\s*[./]\s*(\d{1,2})(?!\d)|\s*年\s*(\d{1,2})\s*月)?")
-_UNTIL_NOW = re.compile(r"至今|现在|目前|今")
+# 单独的“今”要紧跟在区间分隔符后面（如 2021.07-今），避免把“今日头条”这类名称当成至今
+_UNTIL_NOW = re.compile(r"至今|现在|目前|[-~～—–]\s*今")
 
 
 def parse_period(text: Optional[str]) -> Optional[Tuple[Point, Point]]:

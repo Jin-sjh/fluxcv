@@ -5,7 +5,7 @@ Resume Structure Models
 
 from typing import Any, Dict, List, Literal, Optional, get_args
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .base import ScenarioKey
 from .point import ProjectType
@@ -23,23 +23,31 @@ EXPERIENCE_MODULES = {
 
 
 class ModuleSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     key: ModuleKey
     title: str
 
 
 class EducationDetail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     courses: bool = False
     ranking: bool = False
 
 
 class ModuleGuidance(BaseModel):
     """给选择提示词的软建议，用户可以超出。"""
+    model_config = ConfigDict(extra="forbid")
+
     entries: str = Field(..., description="经历段数，如 2-4")
     bullets: str = Field(..., description="每段描述条数，如 3-5")
     focus: str = ""
 
 
 class ScenarioTemplate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     key: ScenarioKey
     name: str
     modules: List[ModuleSpec]

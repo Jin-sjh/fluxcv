@@ -123,3 +123,15 @@
 - 影响：无登录的情况下，任何能访问后端的人都可能删除或覆盖服务器上的 json 文件。
 - 范围外的原因：本变更只新增点库，不改旧接口；新代码已按设计做校验。
 
+## I-011 后端档案：数据文件缺少 basic_info 或 skills 不是列表时，读取档案返回 500
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-14，变更 resume-structure 阶段 5 代码审查，提交 6bd7294
+- 位置：`backend/app/modules/data_entry/profile_service.py` 的 `get_profile`（basic_info、skills、honors 的解析）
+- 现象：文件里 `basic_info` 缺失、`name` 为 null，或 `skills` 不是列表时，构造 `UserProfile` 失败，`GET /api/profile/{user_id}` 和 `/api/resume-structure/{user_id}` 返回 500。
+- 预期：旧字段也按空值容错，和本次新字段一样。
+- 复现：审查子 agent 用临时 DATA_DIR 手写这样的文件后调用接口。
+- 影响：只在文件被手改或外部写坏时出现；接口写入的数据不会这样。
+- 范围外的原因：改动前就存在，属于旧字段的读取逻辑；本变更只给新字段加了容错。
+

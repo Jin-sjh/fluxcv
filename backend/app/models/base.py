@@ -3,7 +3,7 @@ Base Data Models
 模块一：数据录入系统核心模型
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Literal, Optional
 from datetime import datetime
 from enum import Enum
@@ -39,6 +39,11 @@ class Certificate(BaseModel):
     """证书与语言"""
     name: str = Field(..., description="名称，如 英语六级")
     detail: str = Field(default="", description="成绩或等级，可为空")
+
+    @field_validator("detail", mode="before")
+    @classmethod
+    def _none_is_empty(cls, value):
+        return "" if value is None else value
 
 
 class BasicInfo(BaseModel):

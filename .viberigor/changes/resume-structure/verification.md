@@ -66,3 +66,22 @@
 
 没有严重问题。2 条 WARNING 都已补测试，1 条 SUGGESTION 不改。本检查只读了代码和产物，不能代替运行验证，运行验证见后面的回归验证和 QA。
 
+## 代码审查
+
+由全新上下文的子 agent 审查 `git diff 4959fc4..6bd7294 -- backend`：0 Critical / 1 Important / 7 Minor。每条都对照代码核实过，属实。
+
+| 编号 | 问题 | 处理 | 证据 |
+|---|---|---|---|
+| I-1 | 某个教育条目的 courses/ranking 不合法时，整个 education 列表读成空 | 已修：逐条解析，只丢掉不合法的那一项 | `test_review_bad_course_field_keeps_education` 先失败后通过 |
+| M-1 | 没发的字段如果原值不是列表（脏数据），合并时会被拆成字符 | 已修：原值是列表才复制，否则原样保留 | `test_review_merge_keeps_non_list_raw_value` 先失败后通过 |
+| M-2 | 配置缺少某个场景时照样能启动，之后请求这个场景会返回 500 | 已修：仓库配置要求三个场景齐全 | `test_review_all_three_scenarios_required` 先失败后通过 |
+| M-3 | 模板里拼错的字段会被悄悄忽略 | 已修：模板模型 `extra="forbid"` | `test_review_template_rejects_unknown_field` 先失败后通过 |
+| M-4 | 证书 detail 发 null 时返回 422 | 已修：null 按空字符串处理，user-profile spec 已注明 | `test_review_certificate_detail_null_is_empty` 先失败后通过 |
+| M-5 | 名称里的“今”（如今日头条）被当成至今 | 已修：“今”要紧跟分隔符；spec 和 design 已同步 | `test_review_until_now_needs_separator` 的反例先失败后通过，4 个正例保持通过 |
+| M-6 | lifespan 里的模板校验接线没有测试 | 已补测试 | `test_review_startup_fails_on_bad_config`：补上即通过，说明接线本来就对 |
+| M-7 | 带齐 courses/ranking 的新条目不占用原条目，可能和按位置对应的直觉不同 | 不改：完全符合 spec 和用户确认过的规则 | — |
+
+范围外：读取档案时，旧字段的脏数据会导致 500。这是改动前就有的问题，已记为 `.viberigor/issues.md` I-011。
+
+修复后全量 193 passed。
+
