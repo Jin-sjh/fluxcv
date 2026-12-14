@@ -158,3 +158,105 @@ def test_timeline_same_end_later_start_first():
 
 def test_timeline_equal_keys_keep_order():
     assert sort_by_time([("a", "2023.01"), ("b", "2023.01")], lambda x: x[1]) == [("a", "2023.01"), ("b", "2023.01")]
+
+
+# ---------------------------------------------------------------- 2.5 assemble
+
+from datetime import datetime, timezone  # noqa: E402
+
+from app.models import ExperiencePoint, Project, UserProfile  # noqa: E402
+from app.modules.resume_structure.service import assemble  # noqa: E402
+from app.modules.resume_structure.templates import get_templates  # noqa: E402
+
+NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+def _proj(pid, type_, time="", name=None):
+    return Project(id=pid, name=name or pid, type=type_, time=time, created_at=NOW, updated_at=NOW)
+
+
+def _pt(pid, project_id, status="confirmed", line=None):
+    return ExperiencePoint(id=pid, project_id=project_id, line=line or pid, status=status,
+                           source="human", version=1, updated_by="human", created_at=NOW, updated_at=NOW)
+
+
+FULL_PROFILE = UserProfile.model_validate({
+    "user_id": "u",
+    "basic_info": {"name": "张三", "phone": "138", "email": ""},
+    "job_intention": {"positions": ["产品经理"], "cities": []},
+    "education": [{"school": "某大学", "major": "计算机", "courses": ["数据结构"], "ranking": "前 10%"}],
+    "skills": ["SQL"],
+    "certificates": [{"name": "英语六级", "detail": "620"}],
+    "honors": ["奖学金"],
+    "self_evaluation": "热爱产品",
+})
+
+
+def _run(scenario, profile=FULL_PROFILE, projects=(), points=()):
+    modules, hints = assemble(profile, list(projects), list(points), get_templates()[scenario])
+    return {m.key: m for m in modules}, [m.key for m in modules], hints
+
+
+def test_assemble_order_follows_template_and_drops_empty():
+    profile = UserProfile.model_validate({"user_id": "u", "basic_info": {"name": "张三"},
+                                          "education": [{"school": "某大学"}], "skills": ["  "]})
+    modules, order, _ = _run("campus_recruit", profile)
+    assert order == ["basic_info", "education"]
+
+
+def test_assemble_full_profile_order_campus():
+    projects = [_proj("i1", "internship", "2023.06-2023.09"), _proj("c1", "campus", "2022.09-2023.06")]
+    points = [_pt("p1", "i1"), _pt("p2", "c1")]
+    _, order, _ = _run("campus_recruit", projects=projects, points=points)
+    assert order == ["basic_info", "job_intention", "education", "internship_experience",
+                     "campus_experience", "honors", "skills", "certificates", "self_evaluation"]
+
+
+def test_assemble_social_education_and_overview():
+    modules, order, _ = _run("social_recruit")
+    assert order.index("self_evaluation") == 2
+    assert modules["self_evaluation"].title == "职业概述"
+    entry = modules["education"].content[0]
+    assert "courses" not in entry and "ranking" not in entry
+    campus_entry = _run("campus_recruit")[0]["education"].content[0]
+    assert campus_entry["courses"] == ["数据结构"] and campus_entry["ranking"] == "前 10%"
+
+
+def test_assemble_social_maps_internship_and_hides_campus():
+    projects = [_proj("i1", "internship"), _proj("c1", "campus")]
+    points = [_pt("p1", "i1"), _pt("p2", "c1")]
+    modules, order, _ = _run("social_recruit", projects=projects, points=points)
+    assert modules["work_experience"].title == "工作经历"
+    assert [e["project"]["id"] for e in modules["work_experience"].content] == ["i1"]
+    assert "campus_experience" not in order and "other_experience" not in order
+
+
+def test_assemble_point_status_filter_and_empty_projects():
+    projects = [_proj("i1", "internship", "2023.01"), _proj("i2", "internship", "2022.01")]
+    points = [_pt(f"p_{s}", "i1", s) for s in ("confirmed", "locked", "draft", "suggested", "archived")]
+    points += [_pt("q1", "i2", "draft"), _pt("q2", "i2", "suggested")]
+    modules, _, _ = _run("internship", projects=projects, points=points)
+    content = modules["internship_experience"].content
+    assert [e["project"]["id"] for e in content] == ["i1"]
+    assert [p["id"] for p in content[0]["points"]] == ["p_confirmed", "p_locked"]
+
+
+def test_assemble_module_dropped_when_no_usable_points():
+    modules, order, hints = _run("internship", projects=[_proj("i1", "internship")],
+                                 points=[_pt("p1", "i1", "draft")])
+    assert "internship_experience" not in order
+    assert "POINT_LIBRARY_EMPTY" not in hints
+
+
+def test_assemble_hint_when_no_projects():
+    _, order, hints = _run("internship")
+    assert hints == ["POINT_LIBRARY_EMPTY"]
+    assert not any(k.endswith("_experience") for k in order)
+
+
+def test_assemble_experience_sorted_by_time():
+    projects = [_proj("old", "internship", "2022.09-2023.06"), _proj("now", "internship", "2023.06-至今"),
+                _proj("mid", "work", "2023.6-2023.9"), _proj("none", "internship", "大二暑假")]
+    points = [_pt(f"p_{p.id}", p.id) for p in projects]
+    modules, _, _ = _run("internship", projects=projects, points=points)
+    assert [e["project"]["id"] for e in modules["internship_experience"].content] == ["now", "mid", "old", "none"]
