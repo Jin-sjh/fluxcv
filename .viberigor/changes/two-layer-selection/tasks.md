@@ -41,7 +41,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py -k prompt` 通过
   - Depends on: 1.2
 
-- [ ] 1.4 要求清洗与第一层校验
+- [x] 1.4 要求清洗与第一层校验
   - Files: `backend/app/modules/resume_selection/validation.py`（新建）、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试（对应 spec 的“提取 JD 要求”“第一层选经历”）：
