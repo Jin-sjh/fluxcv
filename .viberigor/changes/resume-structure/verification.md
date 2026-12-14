@@ -138,7 +138,7 @@
 | 7 | `test_assemble_experience_sorted_by_time`、时间解析的 18 个测试加 `test_review_until_now_needs_separator`、`test_assemble_social_maps_internship_and_hides_campus`、`test_assemble_point_status_filter_and_empty_projects`；2.7 试跑中 user_fullstack_001 的字节排在美团前面，社招里实习进了“工作经历” |
 | 8 | `test_structure_api_uses_default_scenario`、`test_structure_api_request_overrides_default`、`test_structure_api_scenario_required`（400 `SCENARIO_REQUIRED`）、`test_structure_api_invalid_scenario`（422）、`test_structure_api_invalid_user_id`（400）；QA 的对应几项 |
 | 9 | `test_structure_api_is_read_only`（三种场景加默认场景，整个 DATA_DIR 的哈希不变）；QA 的哈希对比 |
-| 10 | 全量 193 passed，conftest 把 OpenAI Key 置空，测试里没有 LLM 调用；特征测试 11 passed，且没有改动 |
+| 10 | 全量 193 passed，运行时没有配置 LLM Key；本次新增的模块和路由里没有任何 LLM 调用（grep 结果为 0），新测试只调用档案、点库和简历结构接口；特征测试 11 passed，且没有改动 |
 
 ## 未覆盖的范围
 
