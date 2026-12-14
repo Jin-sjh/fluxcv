@@ -93,7 +93,7 @@
   - Verify: `pytest -q tests/test_resume_structure.py -k timeline` 通过
   - Depends on: 2.1
 
-- [ ] 2.4 点库一次读出全部数据的只读方法
+- [x] 2.4 点库一次读出全部数据的只读方法
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_point_library.py`
   - Steps:
     - 先写测试：
