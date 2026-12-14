@@ -108,7 +108,7 @@ class LLMProjectPick(BaseModel):
 class LLMPointPick(BaseModel):
     point: str
     reason: str
-    requirements: List[Any] = Field(default_factory=list)
+    requirements: Any = Field(default_factory=list)  # 不是列表时按空处理，由校验函数负责
 
 
 class LLMProjectPoints(BaseModel):

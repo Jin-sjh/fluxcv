@@ -442,3 +442,210 @@ def test_layer1_nothing_valid_returns_empty():
 def test_layer1_extra_fields_in_an_item_are_tolerated():
     picks, warnings = validate_projects([{"project": "p1", "reason": "x", "score": 0.9}], _layer1_candidates())
     assert len(picks) == 1 and warnings == []
+
+
+# ---------------------------------------------------------------- 1.5 layer-2 validation, coverage, assembly
+
+from app.modules.resume_selection.validation import (  # noqa: E402
+    assemble_response,
+    compute_uncovered,
+    validate_points,
+)
+
+
+def _l2_setup(select=("p1",)):
+    cands = build_candidates(_structure(
+        ("internship_experience", "实习经历", [
+            _entry(_cand_project("id-b", "新实习", time="2024.06-2024.09"),
+                   {**_cand_point("pt-1", "id-b", "清洗数据"), "tags": ["数据"], "metric": "提效 30%"},
+                   _cand_point("pt-2", "id-b", "搭建看板")),
+            _entry(_cand_project("id-a", "旧实习"), _cand_point("pt-3", "id-a", "写周报")),
+        ]),
+        ("project_experience", "项目经历", [
+            _entry(_cand_project("id-c", "课程项目", "project"), _cand_point("pt-4", "id-c", "做推荐")),
+        ]),
+    ))
+    picks = [(cands.by_alias(a), f"选 {a}") for a in select]
+    refs = number_points([c for c, _ in picks])  # q1,q2 -> p1; q3 -> p2; q4 -> p3 (only if p3 is selected)
+    reqs = [SelectionRequirement(id=f"R{i}", text=f"要求{i}") for i in (1, 2, 3)]
+    return cands, picks, refs, reqs
+
+
+def _qp(alias, reason="对应 R1", requirements=("R1",)):
+    return {"point": alias, "reason": reason, "requirements": list(requirements)}
+
+
+def _group(project, *points):
+    return {"project": project, "points": list(points)}
+
+
+def _run_l2(raw, select=("p1",)):
+    _, picks, refs, reqs = _l2_setup(select)
+    kept, warnings = validate_points(raw, picks, refs, reqs)
+    return kept, warnings
+
+
+def _aliases(kept, project):
+    return [k.ref.alias for k in kept.get(project, [])]
+
+
+def test_layer2_points_keep_llm_relevance_order():
+    kept, warnings = _run_l2([_group("p1", _qp("q2"), _qp("q1")), _group("p2", _qp("q3"))], select=("p1", "p2"))
+    assert _aliases(kept, "p1") == ["q2", "q1"] and _aliases(kept, "p2") == ["q3"]
+    assert warnings == []
+    assert kept["p1"][0].reason == "对应 R1" and kept["p1"][0].matched == ["R1"]
+
+
+def test_layer2_unknown_point_is_dropped_with_warning():
+    kept, warnings = _run_l2([_group("p1", _qp("q99"), _qp("q1"))])
+    assert _aliases(kept, "p1") == ["q1"] and _codes(warnings) == ["UNKNOWN_POINT"]
+
+
+def test_layer2_point_in_wrong_project_is_dropped():
+    kept, warnings = _run_l2([_group("p1", _qp("q3"), _qp("q1"))], select=("p1", "p2"))
+    assert _aliases(kept, "p1") == ["q1"]
+    assert _codes(warnings) == ["POINT_NOT_IN_PROJECT", "PROJECT_WITHOUT_POINTS"]  # p2 got no group
+
+
+def test_layer2_duplicate_point_keeps_first_across_groups():
+    kept, warnings = _run_l2([_group("p1", _qp("q1"), _qp("q1")), _group("p2", _qp("q3"))], select=("p1", "p2"))
+    assert _aliases(kept, "p1") == ["q1"] and _codes(warnings) == ["DUPLICATE_POINT"]
+
+
+def test_layer2_group_for_project_not_selected_is_dropped():
+    kept, warnings = _run_l2([_group("p3", _qp("q1")), _group("p1", _qp("q1")), _group("p2", _qp("q3"))], select=("p1", "p2"))
+    assert list(kept) == ["p1", "p2"] and _codes(warnings) == ["UNKNOWN_PROJECT"]
+
+
+def test_layer2_duplicate_group_keeps_first_group_only():
+    kept, warnings = _run_l2([_group("p1", _qp("q1")), _group("p1", _qp("q2"))])
+    assert _aliases(kept, "p1") == ["q1"] and _codes(warnings) == ["DUPLICATE_PROJECT"]
+
+
+@pytest.mark.parametrize("point", [
+    {"point": "q1"},
+    {"point": "q1", "reason": ""},
+    {"point": "q1", "reason": "  "},
+    {"point": "q1", "reason": 3},
+    {"point": 1, "reason": "x"},
+    "q1",
+    None,
+])
+def test_layer2_malformed_point_is_dropped(point):
+    kept, warnings = _run_l2([_group("p1", point, _qp("q2"))])
+    assert _aliases(kept, "p1") == ["q2"] and _codes(warnings) == ["MALFORMED_ITEM"]
+
+
+@pytest.mark.parametrize("group", [{"points": []}, {"project": "p1"}, {"project": "p1", "points": "q1"}, "p1", 3])
+def test_layer2_malformed_group_is_dropped(group):
+    kept, warnings = _run_l2([group, _group("p2", _qp("q3"))], select=("p1", "p2"))
+    assert list(kept) == ["p2"] and "MALFORMED_ITEM" in _codes(warnings)
+
+
+def test_layer2_requirement_ids_must_match_exactly():
+    kept, warnings = _run_l2([_group("p1", _qp("q1", requirements=["R1", "r2", "R9", " R3 ", 7, "R1"]))])
+    assert kept["p1"][0].matched == ["R1", "R3"]
+    assert _codes(warnings) == ["UNKNOWN_REQUIREMENT"] * 3
+
+
+@pytest.mark.parametrize("value", ["R1", None, {"a": 1}, 5])
+def test_layer2_requirements_not_a_list_count_as_empty(value):
+    kept, warnings = _run_l2([_group("p1", {"point": "q1", "reason": "x", "requirements": value})])
+    assert kept["p1"][0].matched == [] and warnings == []
+
+
+def test_layer2_missing_requirements_field_counts_as_empty():
+    kept, warnings = _run_l2([_group("p1", {"point": "q1", "reason": "x"})])
+    assert kept["p1"][0].matched == [] and warnings == []
+
+
+def test_layer2_reason_truncated():
+    kept, _ = _run_l2([_group("p1", _qp("q1", reason="理" * 500))])
+    assert len(kept["p1"][0].reason) == 300
+
+
+def test_layer2_project_without_points_is_dropped_with_warning():
+    kept, warnings = _run_l2([_group("p1", _qp("q1"))], select=("p1", "p2"))
+    assert list(kept) == ["p1"]
+    assert _codes(warnings) == ["PROJECT_WITHOUT_POINTS"] and "p2" in warnings[0].message
+
+
+def test_layer2_all_points_of_a_project_dropped_means_project_absent():
+    kept, warnings = _run_l2([_group("p1", _qp("q99")), _group("p2", _qp("q3")), _group("p3", _qp("q4"))],
+                             select=("p1", "p2", "p3"))
+    assert list(kept) == ["p2", "p3"]
+    assert "UNKNOWN_POINT" in _codes(warnings) and "PROJECT_WITHOUT_POINTS" in _codes(warnings)
+
+
+def test_layer2_empty_response_keeps_nothing():
+    kept, warnings = _run_l2([])
+    assert kept == {} and _codes(warnings) == ["PROJECT_WITHOUT_POINTS"]
+
+
+# --- uncovered requirements
+
+def test_uncovered_only_counts_kept_points():
+    _, _, _, reqs = _l2_setup()
+    kept, _ = _run_l2([_group("p1", _qp("q1", requirements=["R1"]), _qp("q2", requirements=["R3"])),
+                       _group("p2", _qp("q3", requirements=[]))], select=("p1", "p2"))
+    assert [r.id for r in compute_uncovered(reqs, kept)] == ["R2"]
+
+
+def test_uncovered_dropped_point_does_not_cover():
+    _, _, _, reqs = _l2_setup()
+    kept, _ = _run_l2([_group("p1", _qp("q99", requirements=["R2"]), _qp("q1", requirements=["R1", "R3"]))])
+    assert [r.id for r in compute_uncovered(reqs, kept)] == ["R2"]
+
+
+def test_uncovered_empty_when_everything_covered_and_all_when_nothing_kept():
+    _, _, _, reqs = _l2_setup()
+    kept, _ = _run_l2([_group("p1", _qp("q1", requirements=["R1", "R2", "R3"]))])
+    assert compute_uncovered(reqs, kept) == []
+    assert [r.id for r in compute_uncovered(reqs, {})] == ["R1", "R2", "R3"]
+
+
+# --- response assembly
+
+def _assemble(raw, hints=None, warnings=None, select=("p1", "p2", "p3")):
+    _, picks, refs, reqs = _l2_setup(select)
+    kept, l2_warnings = validate_points(raw, picks, refs, reqs)
+    return assemble_response("u1", "campus_recruit", "request", reqs, picks, kept, hints or [],
+                             (warnings or []) + l2_warnings)
+
+
+def test_assemble_content_comes_from_the_point_library_not_the_llm():
+    result = _assemble([_group("p1", _qp("q1", reason="完全是另一段话"))])
+    entry = result.modules[0].projects[0]
+    point = entry.points[0]
+    assert point.line == "清洗数据" and point.tags == ["数据"] and point.metric == "提效 30%"
+    assert point.reason == "完全是另一段话" and point.id == "pt-1"
+    assert entry.project.id == "id-b" and entry.project.name == "新实习" and entry.reason == "选 p1"
+
+
+def test_assemble_modules_follow_template_order_and_skip_empty_ones():
+    result = _assemble([_group("p3", _qp("q4")), _group("p1", _qp("q1"))])
+    assert [m.key for m in result.modules] == ["internship_experience", "project_experience"]
+    assert [m.title for m in result.modules] == ["实习经历", "项目经历"]
+    only_project = _assemble([_group("p3", _qp("q4"))])
+    assert [m.key for m in only_project.modules] == ["project_experience"]
+
+
+def test_assemble_projects_keep_candidate_order_within_a_module():
+    result = _assemble([_group("p2", _qp("q3")), _group("p1", _qp("q1"))])
+    assert [e.project.id for e in result.modules[0].projects] == ["id-b", "id-a"]
+
+
+def test_assemble_response_envelope():
+    result = _assemble([_group("p1", _qp("q1", requirements=["R1"]))], hints=["LOW_POINT_COVERAGE"])
+    assert (result.user_id, result.scenario, result.scenario_source) == ("u1", "campus_recruit", "request")
+    assert [r.id for r in result.jd_requirements] == ["R1", "R2", "R3"]
+    assert [r.id for r in result.uncovered_requirements] == ["R2", "R3"]
+    assert result.hints == ["LOW_POINT_COVERAGE"]
+    assert all(m.key.endswith("_experience") for m in result.modules)
+
+
+def test_assemble_nothing_kept_gives_empty_modules():
+    _, picks, _, reqs = _l2_setup()
+    result = assemble_response("u1", "internship", "default", reqs, picks, {}, ["NOTHING_SELECTED"], [])
+    assert result.modules == [] and [r.id for r in result.uncovered_requirements] == ["R1", "R2", "R3"]
+    assert result.scenario_source == "default"

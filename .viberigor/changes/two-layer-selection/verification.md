@@ -12,3 +12,4 @@
 | 1.2 | `pytest -q tests/test_resume_selection.py -k candidates`；全量 `pytest -q tests` | 通过；全量 214 passed | 实现前测试在收集阶段因模块不存在而报错；测试用手工构造的结构，不依赖点库 |
 | 1.3 | `pytest -q tests/test_resume_selection.py -k prompt`；全量 `pytest -q tests` | 通过；全量 223 passed | 实现前测试在收集阶段因 `prompts` 模块不存在而报错；实现后第一次运行即全部通过。三段提示词的措辞要在 CP1 由用户审阅，测试只证明约束短语、数据块、数量上限和别名都在 |
 | 1.4 | `pytest -q tests/test_resume_selection.py -k "requirements or layer1"`；全量 `pytest -q tests` | 通过；全量 245 passed | 实现前测试在收集阶段因 `validation` 模块不存在而报错；实现后第一次运行即全部通过。约束类用例（扩展字段被容忍、恰好 12 条不告警）在实现前无法运行，没有“先失败”的记录 |
+| 1.5 | `pytest -q tests/test_resume_selection.py -k "layer2 or uncovered or assemble"`；全量 `pytest -q tests` | 通过；全量 281 passed | 实现前测试在收集阶段因函数不存在而报错。实现后第一次运行 19 个失败，原因都是测试夹具：它选了 3 个项目、却只给 2 个项目组，于是出现了本来就该有的 PROJECT_WITHOUT_POINTS 告警；改的是夹具（默认只选 p1，需要多个项目的用例显式传 select），实现没改。同时把 1.1 的 `LLMPointPick.requirements` 从 `List[Any]` 放宽为 `Any`：spec 要求“不是列表时按空处理”，原来的类型会让整个点被判为格式错误 |
