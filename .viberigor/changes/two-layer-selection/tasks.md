@@ -98,7 +98,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py -k service` 通过
   - Depends on: 1.5、2.1
 
-- [ ] 2.3 路由与错误码
+- [x] 2.3 路由与错误码
   - Files: `backend/app/routes/resume_selection.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试（TestClient，经 HTTP）：

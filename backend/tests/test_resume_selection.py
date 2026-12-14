@@ -940,3 +940,107 @@ def test_service_invalid_user_id_calls_nothing(monkeypatch):
     with pytest.raises(Exception) as err:
         _run(selection_service.select("bad.id", "jd", "internship"))
     assert getattr(err.value, "code", None) == "INVALID_USER_ID" and fake.calls == []
+
+
+# ---------------------------------------------------------------- 2.3 route (HTTP)
+
+import hashlib  # noqa: E402
+
+SEL = "/api/resume-selection"
+
+
+def _post(client, uid, body):
+    return client.post(f"{SEL}/{uid}", json=body)
+
+
+def _digest():
+    return {str(p.relative_to(settings.DATA_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(settings.DATA_DIR.rglob("*")) if p.is_file()}
+
+
+@pytest.mark.parametrize("body", [
+    {"jd_text": "   "},
+    {"jd_text": "x" * 10001},
+    {"jd_text": "招聘", "unexpected": 1},
+    {"jd_text": "招聘", "scenario": "gov"},
+    {},
+])
+def test_route_validation_errors_are_422_and_call_nothing(client, monkeypatch, body):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch)
+    assert _post(client, uid, body).status_code == 422
+    assert fake.calls == []
+
+
+def test_route_invalid_user_id_is_400(client, monkeypatch):
+    fake = FakeLLM(monkeypatch)
+    resp = _post(client, "bad.id", {"jd_text": "招聘", "scenario": "internship"})
+    assert (resp.status_code, resp.json()["code"]) == (400, "INVALID_USER_ID") and fake.calls == []
+
+
+def test_route_scenario_required_and_default_scenario(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch)
+    resp = _post(client, uid, {"jd_text": "招聘"})
+    assert (resp.status_code, resp.json()["code"]) == (400, "SCENARIO_REQUIRED") and fake.calls == []
+
+    uid2 = _sel_uid()
+    _sel_user(client, uid2, _FIVE, default_scenario="campus_recruit")
+    resp = _post(client, uid2, {"jd_text": "招聘"})
+    assert resp.status_code == 200 and resp.json()["scenario_source"] == "default"
+
+
+def test_route_without_api_key_is_503(client):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    resp = _post(client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"})
+    assert (resp.status_code, resp.json()["code"]) == (503, "LLM_NOT_CONFIGURED")
+
+
+def test_route_no_candidates_is_400(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, [])
+    fake = FakeLLM(monkeypatch)
+    resp = _post(client, uid, {"jd_text": "招聘", "scenario": "internship"})
+    assert (resp.status_code, resp.json()["code"]) == (400, "NO_CANDIDATE_POINTS") and fake.calls == []
+
+
+def test_route_llm_failure_is_502_with_category_only(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}], fail_on=LLMPointSelection)
+    resp = _post(client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"})
+    assert resp.status_code == 502
+    assert resp.json()["code"] == "LLM_FAILED" and resp.json()["details"] == {"reason": "upstream_error"}
+
+
+def test_route_success_response_has_every_field(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "数据经验"}],
+            projects=[{"project": "p1", "points": [{"point": "q1", "reason": "对应要求甲", "requirements": ["R1"]}]}])
+    resp = _post(client, uid, {"jd_text": "  招聘数据分析师  ", "scenario": "campus_recruit"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"user_id", "scenario", "scenario_source", "jd_requirements", "modules",
+                         "uncovered_requirements", "hints", "warnings"}
+    assert body["user_id"] == uid and body["jd_requirements"][0] == {"id": "R1", "text": "要求甲"}
+    point = body["modules"][0]["projects"][0]["points"][0]
+    assert set(point) == {"id", "line", "tags", "metric", "reason", "matched_requirements"}
+    assert point["line"] == "清洗数据" and point["matched_requirements"] == ["R1"]
+    assert [r["id"] for r in body["uncovered_requirements"]] == ["R2", "R3"]
+
+
+def test_route_is_read_only_on_success_and_on_failure(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    before = _digest()
+    FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}],
+            projects=[{"project": "p1", "points": [{"point": "q1", "reason": "r", "requirements": ["R1"]}]}])
+    assert _post(client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"}).status_code == 200
+    assert _digest() == before
+    FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}], fail_on=LLMPointSelection)
+    assert _post(client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"}).status_code == 502
+    assert _digest() == before
