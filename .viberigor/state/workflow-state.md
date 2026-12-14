@@ -10,9 +10,9 @@
 - 当前阶段与步骤：执行段 5 阶段 4 开发（S5-4）进行中
 - 当前需求及其目录：PRD 重构变更 2“简历结构”；`.viberigor/changes/resume-structure/`
 - 本任务起点提交与最近一次提交：起点 9c88780；阶段 4 起点 4959fc4；最近一次提交 4959fc4
-- 阻塞与所需输入：等用户确认 CP1
-- 下一动作：CP1 确认后做任务 2.1
-- 最后更新时间：2026-12-14 08:52
+- 阻塞与所需输入：等用户确认 CP2，并决定社招模板是否显示 other 类型
+- 下一动作：按用户决定处理 other，再做 3.1（API.md）
+- 最后更新时间：2026-12-14 09:06
 
 ## 安装结果
 
@@ -184,7 +184,7 @@
 | S5-1 | 1 需求与分级 | 确定范围、追问缺口与冲突、写 proposal.md，用户确认 | vr-spec-propose | 已完成 | proposal.md（10 条验收，1 个新能力、2 个修改能力），用户已确认 | — |
 | S5-2 | 2 方案 | design.md、场景模板草稿、工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 已完成 | design.md 有 11 项决策、3 份模板、CP1–CP3；评审 0/5/11 已全部处理；用户确认了保存语义、状态过滤和模板 | — |
 | S5-3 | 3 规格与任务 | 写 3 份 delta spec 和 tasks.md，自查门禁 | vr-spec-propose | 已完成 | resume-structure 新增 8 条需求、22 个场景；user-profile 新增 3 条需求、11 个场景（含补记）；experience-point-library 修改 2 条需求、12 个场景；tasks.md 共 12 个任务，Files、Steps、Verify 齐全，依赖都排在前面 | — |
-| S5-4 | 4 开发 | 按 tasks.md 逐个 TDD，CP1（1.4 后）、CP2（2.7 后）停下 | vr-test-driven-development、vr-incremental-implementation | 进行中 | 1.1–1.4 完成（0cc0296、cb442f2、9110cd7、4731355），全量 135 passed，特征测试未改；CP1 待确认 | 用户确认 CP1 后做 2.1 |
+| S5-4 | 4 开发 | 按 tasks.md 逐个 TDD，CP1（1.4 后）、CP2（2.7 后）停下 | vr-test-driven-development、vr-incremental-implementation | 进行中 | 1.1–2.7 完成，全量 179 passed；CP2 试跑报告在 scratchpad | 等用户确认 CP2，并决定社招是否显示 other |
 
 ### 事件历史
 
@@ -211,3 +211,4 @@
 - `2026-12-14 07:55` `S5-2`：用户确认三项：POST 只更新发来的字段（新旧字段都算）；简历里只放 confirmed、locked 的点；三种场景模板照草稿执行。proposal 的 What Changes、验收 3、验收 7、Capabilities、Source 和 design 都已同步。阶段 2 完成。
 - `2026-12-14 08:02` `S5-3`：写好 3 份 delta spec 和 tasks.md。格式自查通过：每条需求都有 SHALL 或 MUST 和场景，场景都有 WHEN 和 THEN。只有“从旧经历迁移”的正文超过 500 字（526 字），它在正式规格里原本就这么长，MODIFIED 必须整段复制，因此保留。proposal 注明了 user-profile 里哪些是对现状的补记。门禁通过。
 - `2026-12-14 08:52` `S5-4`：完成 1.1–1.4。项目类型改为 6 种；档案模型加了新字段；读取时容错（缺键或值不合法都按空值处理）；保存改为只更新发来的字段，原值取自内存，教育条目一对一匹配。发现 `created_at`、`updated_at` 只存在内存里（现有行为），user-profile 的 spec 措辞改为“除这两个字段外相同”。到达 CP1。
+- `2026-12-14 09:06` `S5-4`：完成 2.1–2.6（模板、/api/scenarios、时间排序、点库只读快照、组装、/api/resume-structure），全量 179 passed。2.7 在演示数据副本上试跑三种场景，结果符合模板；发现 user_demo_003 的当前工作在旧数据里类型是 other，社招下不显示。到达 CP2。
