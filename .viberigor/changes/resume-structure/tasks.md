@@ -16,7 +16,7 @@
     - 迁移判断类型是否合法时，改用 `typing.get_args(ProjectType)`，不再写死 4 种。
   - Verify: `pytest -q tests/test_point_api.py tests/test_point_migration.py -k "type"` 通过；全量测试通过，点库原有 100 个测试不改
 
-- [ ] 1.2 定义档案新字段的模型
+- [x] 1.2 定义档案新字段的模型
   - Files: `backend/app/models/base.py`、`backend/app/models/__init__.py`、`backend/tests/test_resume_profile.py`（新建）
   - Steps:
     - 先写测试：
