@@ -3,13 +3,29 @@ Profile Service
 模块一：用户档案管理服务
 """
 
-from typing import Optional, List
+from typing import Any, Dict, Optional, List
+
+from pydantic import TypeAdapter, ValidationError
 from app.models import UserProfile, BasicInfo, Education, Experience, StarExperience
-from app.database import Database
+from app.database import Database, PROFILE_EXTRA_KEYS
 from app.utils import get_logger
 from datetime import datetime
 
 logger = get_logger(__name__)
+
+
+def _read_extra_fields(user_id: str, profile_data: dict) -> Dict[str, Any]:
+    """Read the fields added by change resume-structure; a missing or invalid value falls back to empty."""
+    values: Dict[str, Any] = {}
+    for key in PROFILE_EXTRA_KEYS:
+        if key not in profile_data:
+            continue
+        annotation = UserProfile.model_fields[key].annotation
+        try:
+            values[key] = TypeAdapter(annotation).validate_python(profile_data[key])
+        except ValidationError:
+            logger.warning(f"Ignoring invalid profile field {key!r} for user {user_id}")
+    return values
 
 
 class ProfileService:
@@ -53,6 +69,7 @@ class ProfileService:
                 honors=profile_data.get("honors", []),
                 created_at=profile_data.get("created_at"),
                 updated_at=profile_data.get("updated_at"),
+                **_read_extra_fields(user_id, profile_data),
             )
         
         return UserProfile(user_id=user_id)

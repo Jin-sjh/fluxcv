@@ -36,6 +36,9 @@ else:
 DATA_DIR = settings.DATA_DIR
 DATA_DIR.mkdir(exist_ok=True)
 
+# Profile fields added by change resume-structure, stored under user_profile as-is.
+PROFILE_EXTRA_KEYS = ("job_intention", "certificates", "self_evaluation", "default_scenario")
+
 _memory_storage: Dict[str, Any] = {
     "profiles": {},
     "experiences": {},
@@ -133,8 +136,11 @@ def _load_all_data():
                         "email": basic_info.get("email"),
                         "education": user_profile.get("education", []),
                         "skills": user_profile.get("skills", []),
-                        "honors": user_profile.get("honors", [])
+                        "honors": user_profile.get("honors", []),
                     }
+                    for key in PROFILE_EXTRA_KEYS:
+                        if key in user_profile:
+                            profiles[user_id][key] = user_profile[key]
                     
                     user_experiences = user_profile.get("experiences", [])
                     if user_experiences:
