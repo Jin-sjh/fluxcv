@@ -101,3 +101,26 @@ No critical issues（0 warning，2 suggestion）。本检查不含运行测试�
 | 12 | pytest 覆盖、不调 LLM、原有测试通过、API.md | 全量 423 passed；测试里没有任何 LLM 调用；API.md 第 10 节 |
 
 CP2：真实 uvicorn 在演示数据副本上跑通完整流程并重启核对，`git status --short backend/data` 为空。
+
+## 交付
+
+### 变更说明（本项目没有 CHANGELOG，记在这里）
+
+- 新增简历快照：`/api/resumes/{user_id}` 一组接口，保存即冻结选中的点和档案模块，带草稿、已投递、已淘汰三种状态和投递记录，草稿可同步点库最新，任何状态可复制和删除。不调用 LLM。
+- 删除用户时连带删除该用户的全部简历。
+- 新增 4 个错误码：`INVALID_SELECTION`、`RESUME_NOT_FOUND`、`RESUME_STATUS_CONFLICT`、`APPLICATION_INCOMPLETE`。
+- 规格：新增 `resume-snapshot`，修改 `user-profile` 的“删除用户及其数据”；`backend/API.md` 新增第 10 节。
+
+### 规格同步
+
+- `.viberigor/specs/resume-snapshot/spec.md`：新建，12 条需求、37 个场景。
+- `.viberigor/specs/user-profile/spec.md`：修改“删除用户及其数据”，场景由 3 个增至 6 个，其余 3 条需求未动。
+- 同步后的自检：无增量标题残留，每条需求都有 SHALL 或 MUST 和带 WHEN/THEN 的场景，需求名无重复。
+
+### PR 描述
+
+草稿在会话的临时目录里（`pr-resume-snapshot.md`），推送前和用户确认。
+
+### 范围外问题
+
+I-012（演示数据乱码）、I-013（用户 id 大小写与文件名）、I-014（`INVALID_USER_ID` 回显整个 id）：待用户决定是否提交到问题跟踪系统；之前暂缓的 I-002 到 I-011 同样待问。
