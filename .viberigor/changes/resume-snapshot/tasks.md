@@ -27,7 +27,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py -k storage` 通过；全量测试通过
   - Depends on: 1.1
 
-- [ ] 1.3 用户删除时连带删除简历
+- [x] 1.3 用户删除时连带删除简历
   - Files: `backend/app/database.py`、`backend/tests/test_resume_profile.py`
   - Steps:
     - 先写测试（对应 user-profile 规格的三个新场景）：
