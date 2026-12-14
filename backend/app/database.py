@@ -396,6 +396,14 @@ class Database:
         except OSError as e:
             logger.error(f"Error deleting point library for {user_id}: {e}")
 
+        # Resume snapshots belong to the user too. Its own try: a failed point library deletion must not skip it.
+        try:
+            Database.delete_resumes(user_id)
+        except PointLibraryException:
+            logger.warning(f"Skipped resume deletion for invalid user id: {user_id!r}")
+        except OSError as e:
+            logger.error(f"Error deleting resumes for {user_id}: {e}")
+
         return True
     
     @staticmethod
