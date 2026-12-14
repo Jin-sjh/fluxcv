@@ -9,6 +9,9 @@ from .base import (
     Education,
     Experience,
     UserProfile,
+    JobIntention,
+    Certificate,
+    ScenarioKey,
 )
 from .point import (
     Project,
@@ -90,6 +93,9 @@ __all__ = [
     "Education",
     "Experience",
     "UserProfile",
+    "JobIntention",
+    "Certificate",
+    "ScenarioKey",
     # JD models
     "JDAnalysisRequest",
     "JDAnalysisResult",
