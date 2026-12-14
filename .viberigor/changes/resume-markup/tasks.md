@@ -15,7 +15,7 @@
     - 实现上述函数和模型。
   - Verify: `pytest -q tests/test_resume_export.py -k "sanitize or tag or scalar or model"` 通过；全量测试通过
 
-- [ ] 1.2 协议文本
+- [x] 1.2 协议文本
   - Files: `backend/app/modules/resume_export/render.py`、`backend/tests/test_resume_export.py`
   - Steps:
     - 先写测试（用代码构造 `ResumeSnapshot`）：
