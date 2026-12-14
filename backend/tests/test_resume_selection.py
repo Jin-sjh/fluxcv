@@ -649,3 +649,13 @@ def test_assemble_nothing_kept_gives_empty_modules():
     result = assemble_response("u1", "internship", "default", reqs, picks, {}, ["NOTHING_SELECTED"], [])
     assert result.modules == [] and [r.id for r in result.uncovered_requirements] == ["R1", "R2", "R3"]
     assert result.scenario_source == "default"
+
+
+def test_prompt_header_does_not_repeat_organization_equal_to_name():
+    structure = _structure(("internship_experience", "实习经历", [
+        _entry({**_cand_project("id-a", "阿里巴巴"), "organization": "阿里巴巴", "role": "算法实习生"},
+               _cand_point("pt-1", "id-a", "清洗数据"))]))
+    _, user = _text(prompts.build_project_messages(_prompt_reqs(), build_candidates(structure),
+                                                   get_templates()["campus_recruit"]))
+    assert "阿里巴巴（算法实习生 | 2023.06-2023.09 | internship）" in user
+    assert "阿里巴巴（阿里巴巴" not in user
