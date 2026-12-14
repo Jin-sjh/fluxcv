@@ -25,6 +25,7 @@ LINE_MAX_CHARS = 200
 MAX_TAGS = 5
 TAG_MAX_CHARS = 20
 WARNING_MAX_CHARS = 200
+MAX_WARNINGS = 10
 
 _LINE_BREAKS = re.compile(r"[\r\n\v\f\x1c\x1d\x1e\x85  ]+")
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))", re.ASCII)
@@ -46,7 +47,9 @@ def invalid_output() -> ResumeSelectionException:
 
 
 def _fold(value: str) -> str:
-    return _LINE_BREAKS.sub(" ", value).strip()
+    """换行和制表符折成空格，其余控制字符（如 NUL）直接去掉，再去首尾空白"""
+    value = _LINE_BREAKS.sub(" ", value).replace("\t", " ")
+    return "".join(c for c in value if unicodedata.category(c) != "Cc").strip()
 
 
 def _warn(code: str, message: str) -> GapWarning:
@@ -81,14 +84,28 @@ def clean_follow_up(raw: Any) -> str:
 # ---------------------------------------------------------------- numbers must come from the user
 
 def _canonical(number: str) -> str:
+    """去前导零；小数去末尾的零（1.50 等于 1.5，1.0 等于 1）"""
     whole, _, fraction = number.partition(".")
     whole = whole.lstrip("0") or "0"
+    fraction = fraction.rstrip("0")
     return f"{whole}.{fraction}" if fraction else whole
 
 
+def _raw_numbers(text: str) -> List[str]:
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")  # 零宽字符不能把数字隔开或藏起来
+    text = _THOUSANDS.sub("", text)
+    return _NUMBER.findall(text)
+
+
 def _numbers(text: str) -> List[str]:
-    text = _THOUSANDS.sub("", unicodedata.normalize("NFKC", text))
-    return [_canonical(n) for n in _NUMBER.findall(text)]
+    return [_canonical(n) for n in _raw_numbers(text)]
+
+
+def _is_date_like(number: str) -> bool:
+    """2024.06 这样的年.月写法：整数部分 4 位、小数部分 1 到 2 位"""
+    whole, _, fraction = number.partition(".")
+    return len(whole) == 4 and 1 <= len(fraction) <= 2 and fraction.isdigit() and whole.isdigit()
 
 
 def _has_foreign_digit(text: str) -> bool:
@@ -100,10 +117,10 @@ def _has_foreign_digit(text: str) -> bool:
 def _source_numbers(user_texts: Iterable[str]) -> Set[str]:
     source: Set[str] = set()
     for text in user_texts:
-        for number in _numbers(text):
-            source.add(number)
-            if "." in number:  # 日期 2024.06 这样的写法，两段各自也算
-                whole, _, fraction = number.partition(".")
+        for raw in _raw_numbers(text):
+            source.add(_canonical(raw))
+            if _is_date_like(raw):  # 年.月的写法两段各自也算（2024.10 的月是 10）；普通小数（12.5）的小数部分不算
+                whole, _, fraction = raw.partition(".")
                 source.add(_canonical(whole))
                 source.add(_canonical(fraction))
     return source
@@ -166,6 +183,9 @@ def clean_drafts(raw: Iterable[Any], user_texts: List[str]) -> Tuple[List[Draft]
             continue
         seen.add(key)
         kept.append(Draft(line=line, tags=_clean_tags(item.get("tags"), source)))
+    if len(warnings) > MAX_WARNINGS:
+        extra = len(warnings) - MAX_WARNINGS
+        warnings = warnings[:MAX_WARNINGS] + [_warn("MORE_WARNINGS", f"还有 {extra} 条告警没有列出")]
     if len(kept) > MAX_DRAFTS:
         warnings.append(_warn("TOO_MANY_DRAFTS", f"草稿多于 {MAX_DRAFTS} 条，只保留前 {MAX_DRAFTS} 条"))
         kept = kept[:MAX_DRAFTS]

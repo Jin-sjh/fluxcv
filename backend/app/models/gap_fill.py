@@ -117,3 +117,8 @@ class LLMGapAnswer(BaseModel):
     enough: bool
     follow_up: Any = None
     points: List[Any] = Field(default_factory=list)
+
+    @field_validator("points", mode="before")
+    @classmethod
+    def _points_null_is_empty(cls, value):  # LLM 常把没有的列表写成 null
+        return [] if value is None else value
