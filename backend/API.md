@@ -473,6 +473,65 @@ SQL、Python
 | 简历不存在 | 404 | `RESUME_NOT_FOUND` |
 | 没有 `format` 或取值不是 `markup`、`text` | 422 | FastAPI 默认格式 |
 
+### 12. Gap 补点追问
+
+对简历选点（第 9 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置 API Key；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
+
+#### POST /api/gap-fill/{user_id}/questions
+
+针对一条要求，给出 2 到 3 个追问（AI 给得更多时取前 3 个；合格的不足 2 个，或 `answer` 里信息不够却没有追问，都返回 502 `LLM_FAILED`，`details.reason` 为 `invalid_output`）。只读，不写任何文件。
+
+**请求**: `{"requirement": "有数据分析经验", "project_id": "...", "jd_text": "（可选）"}`
+
+**响应 200**: `{"requirement": "...", "project_id": "...", "questions": ["...", "..."]}`
+
+#### POST /api/gap-fill/{user_id}/answer
+
+**请求**: `{"requirement", "project_id", "jd_text?", "answer": "我带了 3 个人，转化率提升 30%", "history": [{"question": "...", "answer": "..."}]}`，`history` 最多 6 轮，可省略。
+
+**响应 200**，`status` 有两种：
+
+- `proposed`：信息够了，`points` 是**刚存进点库**的 1 到 3 条点（`status` 为 `suggested`、`source` 为 `ai`、属于请求里的项目、`metric` 为空）。
+- `need_more`：`follow_up` 是下一个追问，**什么都没存**。
+
+两种都带 `warnings: [{"code", "message"}]`，说明哪些草稿被丢弃。
+
+| `warnings.code` | 含义 |
+|---|---|
+| `UNGROUNDED_NUMBER` | 草稿里有你没说过的数字，整条丢弃 |
+| `DUPLICATE_LINE` | 与前面的草稿，或与该项目已有的点（任何状态）重复，已跳过 |
+| `EMPTY_LINE`、`LINE_TOO_LONG`、`MALFORMED_DRAFT` | 草稿是空的、超过 200 字、或不是预期的格式 |
+| `TOO_MANY_DRAFTS` | 草稿多于 3 条，只保留前 3 条 |
+| `NO_DRAFTS` | AI 说信息够了却没给草稿 |
+| `MORE_WARNINGS` | 告警最多列 10 条，其余合并成这一条 |
+
+草稿全部不合格时返回 `need_more`，`follow_up` 是后端固定的追问文字。
+
+**建议点要用户确认才生效**：新点是 `suggested`，不参与简历结构、选点、快照和导出；用点库的确认接口（`POST /api/points/{user_id}/{point_id}/status`，`action: confirm`）确认后才会出现在简历里，不要的可以归档或删除。已有的点不会被修改。
+
+**防编造规则**（后端检查，不依赖 AI 的自觉）：
+
+- 草稿和标签里出现的每个数字，必须出现在你自己的话里——本轮的 `answer` 和 `history` 里的 `answer`；AI 的追问、要求、JD、项目信息里的数字不算。比较前会把全角数字转成半角、去掉零宽字符、去掉千分位逗号（`1,200` 等于 `1200`）、忽略前导零和小数末尾的零（`1.50` 等于 `1.5`）；`2024.06-2024.09` 这样的"年.月"写法，两段也各算一个数，普通小数（如 `12.5`）的小数部分不单独算。
+- 草稿里的小数（如 `2024.06`）在你的话里没写成小数时会被丢弃；非 ASCII 的数字（如阿拉伯-印度数字）无法核对，也会被丢弃。
+- 标签含不在你话里的数字时只丢该标签，草稿保留。
+- **已知限制**：不检查中文数字（"三个人"，草稿写"3 人"会被当成编造，补一句阿拉伯数字即可），也检查不了非数字的编造（例如"主导了某某项目"）——这靠提示词和"建议点要你确认"兜底；单词里的数字（如 `B2B` 的 2）也算数字。
+
+草稿的 `line` 换行和制表符折成空格、其他控制字符去掉，不超过 200 字；标签最多 5 个、每个最多 20 字；重复的比较时折叠空白、忽略大小写。
+
+**请求校验**：`requirement` 不超过 200 字，`answer` 和 `history[].answer` 不超过 2000 字，`history[].question` 不超过 500 字，`jd_text` 不超过 10000 字；都不能是空白；`jd_text` 不传或为 `null` 表示没有，传空白字符串报错；多余字段报错。
+
+**错误**（均在调用 LLM 之前，除 LLM 相关的）:
+
+| 情况 | 状态码 | `code` |
+|---|---|---|
+| 请求体不合格（空白、超长、多余字段、`history` 超过 6 轮） | 422 | FastAPI 默认格式 |
+| 用户 id 不合法（请求体合法时） | 400 | `INVALID_USER_ID` |
+| 项目不存在（包括 LLM 调用期间被删除） | 404 | `PROJECT_NOT_FOUND` |
+| 没有配置 API Key | 503 | `LLM_NOT_CONFIGURED` |
+| LLM 超时、上游出错、输出格式不对 | 502 | `LLM_FAILED`（`details.reason` 是失败类别，不回显上游的原始文字） |
+
+注意：请求体校验（422）在用户 id 校验（400）之前，所以用户 id 和请求体都不合法时返回 422。任何失败都不写点库。
+
 ## 环境变量配置
 
 创建 `.env` 文件：
