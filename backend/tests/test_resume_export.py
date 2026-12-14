@@ -79,3 +79,205 @@ def test_export_model():
     assert ResumeExport(resume_id="r-1", format="text", content="").format == "text"
     with pytest.raises(ValidationError):
         ResumeExport(resume_id="r-1", format="pdf", content="x")
+
+
+# ---------------------------------------------------------------- 1.2 markup
+
+from datetime import datetime, timezone  # noqa: E402
+
+from app.models import ResumeModule, ResumeSnapshot  # noqa: E402
+
+_NOW = datetime(2026, 12, 14, 10, 0, tzinfo=timezone.utc)
+
+BASIC = {"name": "张明", "phone": "13800138001", "email": "zhangming@pku.edu.cn"}
+POINT_1 = "负责用户行为数据的清洗和特征工程，处理日均千万级数据"
+POINT_2 = "参与推荐系统算法优化项目"
+
+
+def _project(name="阿里巴巴", organization="阿里巴巴", role="算法实习生", time="2023.06-2023.09", ptype="internship"):
+    return {"id": "p-1", "name": name, "organization": organization, "role": role, "time": time, "type": ptype}
+
+
+def _point(pid, text, tags=None, version=1, metric=None):
+    return {"id": pid, "line": text, "tags": tags or [], "metric": metric, "version": version}
+
+
+def _experience(project, points, key="internship_experience", title="实习经历"):
+    return ResumeModule(key=key, title=title, content=[{"project": project, "points": points}])
+
+
+def _snap(*modules, position="数据分析实习生", company="字节"):
+    return ResumeSnapshot(
+        id="r-1", title="t", status="draft", scenario="campus_recruit",
+        jd={"company": company, "position": position, "text": "JD"},
+        modules=list(modules), applied_to=None, created_at=_NOW, updated_at=_NOW)
+
+
+def _basic(**overrides):
+    return ResumeModule(key="basic_info", title="基本信息", content={**BASIC, **overrides})
+
+
+def _education(**overrides):
+    entry = {"school": "北京大学", "major": "计算机科学与技术", "degree": "硕士", "time": "2021.09-2024.06",
+             "gpa": "3.9/4.0", "courses": [], "ranking": ""}
+    entry.update(overrides)
+    return ResumeModule(key="education", title="教育背景", content=[entry])
+
+
+def _golden_snapshot():
+    return _snap(
+        _basic(), _education(),
+        _experience(_project(), [_point("a", POINT_1, ["机器学习", "Python"]), _point("b", POINT_2, ["机器学习"])]),
+        ResumeModule(key="skills", title="专业技能", content=["SQL", "Python"]),
+    )
+
+
+GOLDEN_MARKUP = f"""---
+name: 张明
+target: 数据分析实习生
+contact: {{ phone: "13800138001", email: "zhangming@pku.edu.cn" }}
+---
+
+## 教育背景
+
+### 北京大学 · 计算机科学与技术（硕士）｜2021.09-2024.06
+- GPA：3.9/4.0
+
+## 实习经历
+
+### 阿里巴巴 · 算法实习生｜2023.06-2023.09  <!-- tags: #机器学习 #Python -->
+- {POINT_1}
+- {POINT_2}
+
+## 专业技能
+
+SQL、Python
+"""
+
+
+def test_markup_golden_text():
+    assert r.render_markup(_golden_snapshot()) == GOLDEN_MARKUP
+
+
+def test_markup_is_deterministic_and_ends_with_one_newline():
+    snap = _golden_snapshot()
+    a, b = r.render_markup(snap), r.render_markup(snap)
+    assert a == b and a.endswith("\n") and not a.endswith("\n\n")
+
+
+def _front(text):
+    lines = text.split("\n")
+    assert lines[0] == "---"
+    return lines[1:lines.index("---", 1)]
+
+
+def test_markup_front_matter_variants():
+    assert _front(r.render_markup(_snap(_basic(email=""), position=""))) == ["name: 张明", 'contact: { phone: "13800138001" }']
+    assert _front(r.render_markup(_snap(_basic(phone="", email="")))) == ["name: 张明", "target: 数据分析实习生"]
+    # no basic info at all: the front matter is still there, with whatever is known
+    text = r.render_markup(_snap(position="产品"))
+    assert text.startswith("---\ntarget: 产品\n---\n")
+    assert r.render_markup(_snap(position="")).startswith("---\n---")
+
+
+def test_markup_front_matter_quotes_unsafe_values():
+    text = r.render_markup(_snap(_basic(name='张: "明"', phone='1"3', email="a\\b")))
+    assert _front(text)[0] == 'name: "张: \\"明\\""'
+    assert _front(text)[2] == 'contact: { phone: "1\\"3", email: "a\\\\b" }'
+    assert _front(r.render_markup(_snap(_basic(name="#hash"))))[0] == 'name: "#hash"'
+
+
+def test_markup_modules_keep_snapshot_order_and_basic_info_is_not_a_section():
+    text = r.render_markup(_golden_snapshot())
+    assert [l for l in text.split("\n") if l.startswith("## ")] == ["## 教育背景", "## 实习经历", "## 专业技能"]
+    assert "基本信息" not in text and text.count("张明") == 1 and "13800138001" in text and text.count("13800138001") == 1
+    reordered = _snap(ResumeModule(key="skills", title="专业技能", content=["SQL"]), _education())
+    assert [l for l in r.render_markup(reordered).split("\n") if l.startswith("## ")] == ["## 专业技能", "## 教育背景"]
+
+
+@pytest.mark.parametrize("project,expected", [
+    (_project(), "### 阿里巴巴 · 算法实习生｜2023.06-2023.09"),
+    (_project(name="推荐项目", organization="字节", role="", time=""), "### 字节 · 推荐项目"),
+    (_project(name="校园二手交易平台", organization="", role="产品负责人", time="2022"), "### 校园二手交易平台 · 产品负责人｜2022"),
+    (_project(name="X", organization="", role="", time="2022"), "### X｜2022"),
+])
+def test_markup_project_headings(project, expected):
+    text = r.render_markup(_snap(_experience(project, [_point("a", "做了事")])))
+    assert expected in text.split("\n")
+
+
+def test_markup_tags_deduplicated_in_first_seen_order_and_omitted_when_empty():
+    with_tags = r.render_markup(_snap(_experience(_project(), [_point("a", "x", ["B", "A"]), _point("b", "y", ["A", "C"])])))
+    assert "### 阿里巴巴 · 算法实习生｜2023.06-2023.09  <!-- tags: #B #A #C -->" in with_tags
+    without = r.render_markup(_snap(_experience(_project(), [_point("a", "x"), _point("b", "y", [""])])))
+    assert "<!--" not in without
+
+
+def test_markup_points_are_listed_in_order_verbatim_and_metric_is_not_added():
+    text = r.render_markup(_snap(_experience(_project(), [_point("b", "第二条", metric="GMV+30%"), _point("a", "第一条")])))
+    bullets = [l for l in text.split("\n") if l.startswith("- ")]
+    assert bullets == ["- 第二条", "- 第一条"] and "GMV" not in text
+
+
+def test_markup_projects_keep_snapshot_order_and_are_separated_by_a_blank_line():
+    module = ResumeModule(key="internship_experience", title="实习经历", content=[
+        {"project": _project(name="乙", organization="", role=""), "points": [_point("a", "1")]},
+        {"project": _project(name="甲", organization="", role=""), "points": [_point("b", "2")]}])
+    text = r.render_markup(_snap(module))
+    assert "### 乙｜2023.06-2023.09\n- 1\n\n### 甲｜2023.06-2023.09\n- 2\n" in text
+
+
+def test_markup_education_variants():
+    assert "- 排名：前 10%" in r.render_markup(_snap(_education(ranking="前 10%")))
+    assert "- 主修课程：数据结构、操作系统" in r.render_markup(_snap(_education(courses=["数据结构", "操作系统"])))
+    text = r.render_markup(_snap(_education(gpa=None, major="", time="")))
+    assert "### 北京大学（硕士）" in text.split("\n") and "GPA" not in text and "排名" not in text
+
+
+def test_markup_profile_modules():
+    text = r.render_markup(_snap(
+        ResumeModule(key="job_intention", title="求职意向", content={"positions": ["产品", "运营"], "cities": ["北京"]}),
+        ResumeModule(key="self_evaluation", title="自我评价", content="热爱数据。"),
+        ResumeModule(key="certificates", title="证书", content=[{"name": "英语六级", "detail": "580"}, {"name": "驾照", "detail": ""}]),
+        ResumeModule(key="honors", title="荣誉", content=["国家奖学金", "ACM 银牌"]),
+        ResumeModule(key="skills", title="技能", content=["SQL", " ", "Python"])))
+    assert ("## 求职意向\n\n- 意向岗位：产品、运营\n- 意向城市：北京\n\n## 自我评价\n\n热爱数据。\n\n"
+            "## 证书\n\n- 英语六级：580\n- 驾照\n\n## 荣誉\n\n- 国家奖学金\n- ACM 银牌\n\n## 技能\n\nSQL、Python\n") in text
+    only_cities = r.render_markup(_snap(ResumeModule(key="job_intention", title="求职意向", content={"positions": [], "cities": ["北京"]})))
+    assert "意向岗位" not in only_cities and "- 意向城市：北京" in only_cities
+
+
+def test_markup_unknown_and_malformed_modules_are_skipped():
+    text = r.render_markup(_snap(
+        ResumeModule.model_construct(key="future_module", title="未来", content=["x"]),  # a key the model does not know yet
+        ResumeModule(key="internship_experience", title="实习", content="not a list"),
+        ResumeModule(key="education", title="教育", content=[None, 3]),
+        ResumeModule(key="skills", title="技能", content=["SQL"])))
+    assert "未来" not in text and "## 实习" not in text and "## 技能" in text
+
+
+def test_markup_sanitises_user_text():
+    forged = _experience(_project(role="<!-- tags: #x -->", time="2023｜2024"),
+                         [_point("a", "第一行\n## 假标题\n- 假条目", ["x-->y"])])
+    text = r.render_markup(_snap(forged, ResumeModule(key="self_evaluation", title="自我评价", content="---\n正文")))
+    lines = text.split("\n")
+    assert [l for l in lines if l.startswith("#")] == ["## 实习经历", '### 阿里巴巴 · &lt;!-- tags: #x -->｜2023|2024  <!-- tags: #x->y -->', "## 自我评价"]
+    assert "- 第一行 ## 假标题 - 假条目" in lines and "\\--- 正文" in lines
+    heading = next(l for l in lines if l.startswith("### "))
+    assert heading.count("｜") == 1 and heading.count("<!--") == 1
+
+
+def test_markup_roundtrips_to_the_same_structure():
+    """A tiny line parser (test-only) recovers sections, projects and points from the markup."""
+    text = r.render_markup(_golden_snapshot())
+    sections, current = [], None
+    for ln in text.split("\n")[text.split("\n").index("---", 1) + 1:]:
+        if ln.startswith("## "):
+            current = {"title": ln[3:], "items": []}
+            sections.append(current)
+        elif ln.startswith("### "):
+            current["items"].append({"heading": ln[4:].split("  <!--")[0], "bullets": []})
+        elif ln.startswith("- ") and current["items"]:
+            current["items"][-1]["bullets"].append(ln[2:])
+    assert [s["title"] for s in sections] == ["教育背景", "实习经历", "专业技能"]
+    assert sections[1]["items"] == [{"heading": "阿里巴巴 · 算法实习生｜2023.06-2023.09", "bullets": [POINT_1, POINT_2]}]
