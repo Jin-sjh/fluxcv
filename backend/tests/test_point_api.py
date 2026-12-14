@@ -260,3 +260,18 @@ def test_delete_user_survives_locked_point_library_file(client, uid, monkeypatch
 
     monkeypatch.setattr(Database, "delete_point_library", staticmethod(locked))
     assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+
+
+# ---------------------------------------------------------------- change resume-structure 1.1: six project types
+
+def test_api_project_type_work_and_research(client, uid):
+    project = _ok(client.post(f"{BASE}/{uid}/projects", json={"name": "某公司", "type": "work"}))
+    assert project["type"] == "work"
+    updated = _ok(client.patch(f"{BASE}/{uid}/projects/{project['id']}", json={"type": "research"}))
+    assert updated["type"] == "research"
+    assert [p["type"] for p in _ok(client.get(f"{BASE}/{uid}/projects"))] == ["research"]
+
+
+def test_api_project_type_rejects_unknown(client, uid):
+    assert client.post(f"{BASE}/{uid}/projects", json={"name": "x", "type": "job"}).status_code == 422
+    assert _ok(client.get(f"{BASE}/{uid}/projects")) == []

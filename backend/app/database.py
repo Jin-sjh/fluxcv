@@ -36,6 +36,9 @@ else:
 DATA_DIR = settings.DATA_DIR
 DATA_DIR.mkdir(exist_ok=True)
 
+# Profile fields added by change resume-structure, stored under user_profile as-is.
+PROFILE_EXTRA_KEYS = ("job_intention", "certificates", "self_evaluation", "default_scenario")
+
 _memory_storage: Dict[str, Any] = {
     "profiles": {},
     "experiences": {},
@@ -97,6 +100,9 @@ def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict =
         existing_data["user_profile"]["education"] = profile_data.get("education", [])
         existing_data["user_profile"]["skills"] = profile_data.get("skills", [])
         existing_data["user_profile"]["honors"] = profile_data.get("honors", [])
+        for key in PROFILE_EXTRA_KEYS:
+            if key in profile_data:
+                existing_data["user_profile"][key] = profile_data[key]
     
     if experiences is not None and isinstance(experiences, dict):
         if "user_profile" not in existing_data:
@@ -133,8 +139,11 @@ def _load_all_data():
                         "email": basic_info.get("email"),
                         "education": user_profile.get("education", []),
                         "skills": user_profile.get("skills", []),
-                        "honors": user_profile.get("honors", [])
+                        "honors": user_profile.get("honors", []),
                     }
+                    for key in PROFILE_EXTRA_KEYS:
+                        if key in user_profile:
+                            profiles[user_id][key] = user_profile[key]
                     
                     user_experiences = user_profile.get("experiences", [])
                     if user_experiences:

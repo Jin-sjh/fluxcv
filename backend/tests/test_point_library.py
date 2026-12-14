@@ -448,3 +448,41 @@ def test_service_survives_reload(uid):
     assert second.list_projects(uid) == first.list_projects(uid)
     assert second.get_point(uid, point.id) == first.get_point(uid, point.id)
     assert second.get_history(uid, point.id) == first.get_history(uid, point.id)
+
+
+# ---------------------------------------------------------------- change resume-structure 2.4: read-only snapshot
+
+import hashlib  # noqa: E402
+
+from app import database  # noqa: E402
+from app.models import StatusChange  # noqa: E402
+
+
+def test_snapshot_returns_all_projects_and_points(svc, uid):
+    first = _project(svc, uid, "项目一")
+    second = _project(svc, uid, "项目二")
+    lines = {}
+    for status in ("draft", "confirmed", "locked"):
+        lines[status] = _point(svc, uid, first.id, line=f"{status} 点", status=status).id
+    lines["suggested"] = _point(svc, uid, first.id, line="AI 建议", actor="ai").id
+    archived = _point(svc, uid, second.id, line="将被归档")
+    svc.change_status(uid, archived.id, StatusChange(action="archive"))
+
+    projects, points = svc.snapshot(uid)
+    assert [p.name for p in projects] == ["项目一", "项目二"]
+    assert [p.line for p in points] == ["draft 点", "confirmed 点", "locked 点", "AI 建议", "将被归档"]
+    assert [p.status for p in points] == ["draft", "confirmed", "locked", "suggested", "archived"]
+
+
+def test_snapshot_does_not_write(svc, uid):
+    project = _project(svc, uid)
+    _point(svc, uid, project.id)
+    path = database._point_library_path(uid)
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    svc.snapshot(uid)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+
+
+def test_snapshot_unknown_user_creates_nothing(svc, uid):
+    assert svc.snapshot(uid) == ([], [])
+    assert not database._point_library_path(uid).exists()
