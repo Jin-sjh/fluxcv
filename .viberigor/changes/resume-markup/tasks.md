@@ -46,7 +46,7 @@
 
 ## 2. 接口与文档
 
-- [ ] 2.1 路由与 HTTP 测试
+- [x] 2.1 路由与 HTTP 测试
   - Files: `backend/app/routes/resume_export.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_resume_export.py`
   - Steps:
     - 先写测试（TestClient）：
