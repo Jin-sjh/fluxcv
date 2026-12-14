@@ -21,7 +21,7 @@ from app.models import (
     SnapshotJD,
     SubmitRequest,
 )
-from app.models.resume_snapshot import truncate_id
+from app.models.resume_snapshot import TITLE_MAX_CHARS, truncate_id
 from app.modules.resume_snapshot.freeze import default_title, freeze_selection, refresh
 from app.modules.resume_structure.service import build_structure
 
@@ -37,7 +37,9 @@ def _empty(user_id: str) -> dict:
 
 
 def _load(user_id: str) -> dict:
-    return Database.load_resumes(user_id) or _empty(user_id)
+    data = Database.load_resumes(user_id)
+    # A malformed file (e.g. a top-level []) must fail loudly, not be read as "empty" and overwritten on the next write.
+    return _empty(user_id) if data is None else data
 
 
 def _save(user_id: str, data: dict) -> None:
@@ -192,8 +194,6 @@ COPY_SUFFIX = "（副本）"
 
 def copy(user_id: str, resume_id: str) -> ResumeSnapshot:
     """任何状态都可以复制：新 id、草稿、没有投递记录；原简历不变。"""
-    from app.models.resume_snapshot import TITLE_MAX_CHARS
-
     data = _load(user_id)
     record = data["resumes"].get(resume_id)
     if record is None:

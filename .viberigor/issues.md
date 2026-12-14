@@ -147,3 +147,25 @@
 - 复现：`python -c "import json;print(json.load(open('backend/data/user_demo_001.json',encoding='utf-8'))['user_profile']['education'][0]['degree'])"`
 - 影响：只影响演示数据的展示；代码对该字段只是原样读写，没有出错。
 - 范围外的原因：数据文件本身的内容问题，不是本变更的代码造成的；本变更不改 `backend/data`。
+
+## I-013 存储：用户 id 区分大小写，但文件名在 Windows/macOS 上不区分，"Alice" 和 "alice" 会共用同一个文件
+
+- 状态：待提交
+- 严重程度：中（仅限大小写不敏感的文件系统）
+- 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查，提交 6bfcb7b
+- 位置：`backend/app/database.py` 的 `validate_user_id`、`_resumes_path`、`_point_library_path`，以及 `user_{id}.json`
+- 现象：校验允许大小写字母，文件名是 `{user_id}.json`；在 Windows 上先用 `Alice` 保存，再用 `alice` 读取，会读到 Alice 的数据。审查者用 `Database.load_resumes("alice")` 复现。
+- 预期：不同的用户 id 不会读到彼此的数据。
+- 影响：用户档案、点库、简历快照三处都有同样的问题；本变更的"用户之间隔离"只在大小写敏感的文件系统上成立。
+- 范围外的原因：改动前档案和点库就是这样；修法（把 id 统一成小写，或在文件里校验 user_id）会改变现有数据的路径，需要单独设计。
+
+## I-014 校验：INVALID_USER_ID 的错误详情原样回显整个用户 id
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查
+- 位置：`backend/app/database.py` 的 `validate_user_id`
+- 现象：请求路径里放 5000 个字符的 user_id，400 响应约 5 KB，`details` 里带着整个 id。
+- 预期：回显的 id 截断到合理长度（新代码里已用 `truncate_id` 截到 64）。
+- 影响：响应体大小受请求长度限制，影响很小。
+- 范围外的原因：该函数改动前就存在，所有接口共用，不属于本变更。

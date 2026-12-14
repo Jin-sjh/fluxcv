@@ -999,3 +999,14 @@ def test_http_routes_never_write_the_library_or_profile(client):
                  lambda: client.delete(f"{base}/{snap['id']}")):
         call()
     assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before
+
+
+# ---------------------------------------------------------------- review fix: malformed file is never overwritten
+
+def test_malformed_top_level_file_is_not_treated_as_empty_or_overwritten(client):
+    uid, made, snap = _create_resume(client)
+    path = _resume_file(uid)
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(Exception):
+        _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
+    assert path.read_text(encoding="utf-8") == "[]"
