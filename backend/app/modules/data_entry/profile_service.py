@@ -75,19 +75,65 @@ class ProfileService:
         return UserProfile(user_id=user_id)
 
     @staticmethod
-    async def update_profile(user_id: str, profile: UserProfile) -> bool:
-        """更新用户档案"""
-        profile_data = {
-            "name": profile.basic_info.name,
-            "phone": profile.basic_info.phone,
-            "email": profile.basic_info.email,
-            "education": [edu.model_dump() for edu in profile.education],
-            "skills": profile.skills,
-            "honors": profile.honors,
+    async def update_profile(user_id: str, profile: UserProfile, fields_sent: Optional[set] = None) -> bool:
+        """更新用户档案。
+
+        fields_sent 是请求体里出现过的顶层字段；没出现的字段沿用内存里的原值。
+        为 None 时视为全部字段都发了（整体替换）。
+        """
+        sent = set(UserProfile.model_fields) if fields_sent is None else set(fields_sent)
+        existing = await Database.get_profile(user_id) or {}
+
+        if "basic_info" in sent:
+            basic = profile.basic_info.model_dump()
+        else:
+            basic = {k: existing.get(k) or "" for k in ("name", "phone", "email")}
+
+        profile_data: Dict[str, Any] = {
+            **basic,
+            "education": (
+                _merge_education(profile.education, existing.get("education") or [])
+                if "education" in sent else list(existing.get("education") or [])
+            ),
+            "skills": profile.skills if "skills" in sent else list(existing.get("skills") or []),
+            "honors": profile.honors if "honors" in sent else list(existing.get("honors") or []),
             "updated_at": datetime.now().isoformat(),
         }
-        
-        if profile.created_at:
-            profile_data["created_at"] = profile.created_at
-        
+        for key in PROFILE_EXTRA_KEYS:
+            if key in sent:
+                profile_data[key] = TypeAdapter(UserProfile.model_fields[key].annotation).dump_python(
+                    getattr(profile, key), mode="json")
+            elif key in existing:
+                profile_data[key] = existing[key]
+
+        created_at = profile.created_at or existing.get("created_at")
+        if created_at:
+            profile_data["created_at"] = created_at
+
         return await Database.create_or_update_profile(user_id, profile_data)
+
+
+_EDU_KEEP = ("courses", "ranking")
+
+
+def _merge_education(entries: List[Education], old_entries: List[dict]) -> List[dict]:
+    """Entries that omit courses/ranking take them from the first unused old entry with the same
+    school, major and degree; each old entry is used at most once, and blank entries never match."""
+    used = set()
+    merged = []
+    for entry in entries:
+        data = entry.model_dump()
+        missing = [k for k in _EDU_KEEP if k not in entry.model_fields_set]
+        key = (entry.school, entry.major, entry.degree)
+        if missing and any(key):
+            for i, old in enumerate(old_entries):
+                if i in used or not isinstance(old, dict):
+                    continue
+                if (old.get("school", ""), old.get("major", ""), old.get("degree", "")) == key:
+                    used.add(i)
+                    for k in missing:
+                        if k in old:
+                            data[k] = old[k]
+                    break
+        merged.append(data)
+    return merged

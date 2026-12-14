@@ -40,7 +40,7 @@
 - **THEN** 之后 GET 得到的 `default_scenario` 为 null
 
 ### Requirement: 保存档案只更新发来的字段
-`POST /api/profile/{user_id}` SHALL 只更新请求体里出现的顶层字段（basic_info、education、skills、honors、job_intention、certificates、self_evaluation、default_scenario）；没有出现的字段 MUST 保留原值。要清空一个字段，必须显式发送空值。教育条目没带 `courses` 或 `ranking` 时，按顺序取原列表中第一个还没用过、且 school、major、degree 都相同的条目的值，每个原条目只用一次；三项都为空的条目不参与匹配；找不到时为空。响应 SHALL 保持 `{"success": true, "user_id": <user_id>}`。保存后，同一进程内的读取和服务重启后的读取 MUST 得到相同的结果。（响应格式是对现有代码的补记；只更新发来的字段是本次的改动，此前没发的字段会被清空。）
+`POST /api/profile/{user_id}` SHALL 只更新请求体里出现的顶层字段（basic_info、education、skills、honors、job_intention、certificates、self_evaluation、default_scenario）；没有出现的字段 MUST 保留原值。要清空一个字段，必须显式发送空值。教育条目没带 `courses` 或 `ranking` 时，按顺序取原列表中第一个还没用过、且 school、major、degree 都相同的条目的值，每个原条目只用一次；三项都为空的条目不参与匹配；找不到时为空。响应 SHALL 保持 `{"success": true, "user_id": <user_id>}`。保存后，同一进程内的读取和服务重启后的读取 MUST 得到相同的结果；`created_at`、`updated_at` 除外，现有代码只把它们存在内存里，本次不改。（响应格式是对现有代码的补记；只更新发来的字段是本次的改动，此前没发的字段会被清空。）
 
 #### Scenario: 旧格式请求不清掉新字段
 - **WHEN** 先保存带求职意向和自我评价的档案，再 POST 一份只含 basic_info、education、skills、honors 的档案，其中姓名改为“新名字”
@@ -60,4 +60,4 @@
 
 #### Scenario: 同一进程内和重启后一致
 - **WHEN** 保存后立即 GET，再重新加载数据文件后 GET
-- **THEN** 两次结果相同
+- **THEN** 两次结果除 `created_at`、`updated_at` 外相同

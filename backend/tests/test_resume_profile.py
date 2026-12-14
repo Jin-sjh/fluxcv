@@ -128,3 +128,108 @@ def test_read_tolerates_bad_values(client):
     assert body["job_intention"] == {"positions": [], "cities": []}
     assert body["certificates"] == [] and body["self_evaluation"] == ""
     assert client.post(f"/api/points/{uid}/migrate").status_code == 200
+
+
+# ---------------------------------------------------------------- 1.4 save only the fields that were sent
+
+TIMESTAMPS = ("created_at", "updated_at")  # kept only in memory by the existing code, never written to file
+
+OLD = {
+    "basic_info": {"name": "张三", "phone": "138", "email": "a@b.c"},
+    "education": [{"school": "某大学", "major": "计算机", "degree": "本科", "time": "2020-2024",
+                   "courses": ["数据结构", "操作系统"], "ranking": "前 10%"}],
+    "experiences": [],
+    "honors": ["奖学金"],
+    "skills": ["Python"],
+}
+
+
+def _post(client, uid, body):
+    resp = client.post(f"/api/profile/{uid}", json={"user_id": uid, **body})
+    return resp
+
+
+def _read_twice(client, uid):
+    """GET in the same process, then reload the data files and GET again; both must agree."""
+    first = client.get(f"/api/profile/{uid}").json()
+    database._load_all_data()
+    second = client.get(f"/api/profile/{uid}").json()
+    for body in (first, second):
+        for key in TIMESTAMPS:
+            body.pop(key, None)
+    assert first == second
+    return first
+
+
+def test_save_and_read_back_new_fields(client):
+    uid = _uid()
+    resp = _post(client, uid, {**OLD, **NEW_FIELDS})
+    assert resp.status_code == 200 and resp.json() == {"success": True, "user_id": uid}
+    body = _read_twice(client, uid)
+    for key, value in NEW_FIELDS.items():
+        assert body[key] == value, key
+    assert body["education"][0]["courses"] == ["数据结构", "操作系统"]
+    assert body["education"][0]["ranking"] == "前 10%"
+
+
+def test_save_rejects_invalid_default_scenario(client):
+    uid = _uid()
+    _post(client, uid, {**OLD, **NEW_FIELDS})
+    assert _post(client, uid, {"default_scenario": "gov"}).status_code == 422
+    assert _post(client, uid, {"job_intention": None}).status_code == 422
+    assert _read_twice(client, uid)["default_scenario"] == "campus_recruit"
+
+
+def test_save_null_clears_default_scenario(client):
+    uid = _uid()
+    _post(client, uid, {**OLD, **NEW_FIELDS})
+    assert _post(client, uid, {"default_scenario": None}).status_code == 200
+    body = _read_twice(client, uid)
+    assert body["default_scenario"] is None and body["self_evaluation"] == "热爱产品"
+
+
+def test_save_old_format_keeps_new_fields(client):
+    uid = _uid()
+    _post(client, uid, {**OLD, **NEW_FIELDS})
+    renamed = {**OLD, "basic_info": {**OLD["basic_info"], "name": "新名字"},
+               "education": [{k: v for k, v in OLD["education"][0].items() if k not in ("courses", "ranking")}]}
+    assert _post(client, uid, renamed).status_code == 200
+    body = _read_twice(client, uid)
+    assert body["basic_info"]["name"] == "新名字"
+    for key, value in NEW_FIELDS.items():
+        assert body[key] == value, key
+    assert body["education"][0]["courses"] == ["数据结构", "操作系统"]
+
+
+def test_save_only_default_scenario_changes_nothing_else(client):
+    uid = _uid()
+    _post(client, uid, {**OLD, **NEW_FIELDS})
+    before = _read_twice(client, uid)
+    assert _post(client, uid, {"default_scenario": "internship"}).status_code == 200
+    after = _read_twice(client, uid)
+    assert after["default_scenario"] == "internship"
+    assert {k: v for k, v in after.items() if k != "default_scenario"} == \
+        {k: v for k, v in before.items() if k != "default_scenario"}
+
+
+def test_save_education_entries_matched_one_to_one(client):
+    uid = _uid()
+    same = {"school": "某大学", "major": "计算机", "degree": "本科"}
+    _post(client, uid, {**OLD, "education": [
+        {**same, "courses": ["第一条"], "ranking": "A"},
+        {**same, "courses": ["第二条"], "ranking": "B"},
+        {"school": "", "major": "", "degree": "", "courses": ["空白条目的课程"]},
+    ]})
+    _post(client, uid, {"education": [dict(same), dict(same), {"school": "", "major": "", "degree": ""},
+                                      {"school": "别的大学"}]})
+    education = _read_twice(client, uid)["education"]
+    assert [e["courses"] for e in education] == [["第一条"], ["第二条"], [], []]
+    assert [e["ranking"] for e in education] == ["A", "B", "", ""]
+
+
+def test_save_explicit_courses_replace_old(client):
+    uid = _uid()
+    _post(client, uid, OLD)
+    _post(client, uid, {"education": [{**OLD["education"][0], "courses": [], "ranking": ""}]})
+    education = _read_twice(client, uid)["education"]
+    assert education[0]["courses"] == [] and education[0]["ranking"] == ""
