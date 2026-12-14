@@ -4,7 +4,7 @@
 
 ## 1. 模型、存储、冻结与保存（检查点 CP1）
 
-- [ ] 1.1 请求、响应模型和异常类
+- [x] 1.1 请求、响应模型和异常类
   - Files: `backend/app/models/resume_snapshot.py`（新建）、`backend/app/models/__init__.py`、`backend/app/exceptions.py`、`backend/tests/test_resume_snapshot.py`（新建）
   - Steps:
     - 先写测试：

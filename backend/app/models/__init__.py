@@ -13,6 +13,24 @@ from .base import (
     Certificate,
     ScenarioKey,
 )
+from .resume_snapshot import (
+    AppliedRecord,
+    JDInput,
+    JDUpdate,
+    ResumeCreateRequest,
+    ResumeSnapshot,
+    ResumeStatus,
+    ResumeSummary,
+    ResumeSyncResult,
+    ResumeUpdateRequest,
+    SelectionItem,
+    SnapshotJD,
+    SnapshotPoint,
+    SnapshotProject,
+    SubmitRequest,
+    SummaryJD,
+    UnsyncedPoint,
+)
 from .resume_selection import (
     JD_TEXT_MAX_CHARS,
     LLMPointPick,
