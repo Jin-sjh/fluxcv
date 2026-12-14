@@ -8,7 +8,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-ProjectType = Literal["internship", "project", "campus", "other"]
+ProjectType = Literal["internship", "work", "project", "campus", "research", "other"]
 PointStatus = Literal["draft", "suggested", "confirmed", "locked", "archived"]
 PointSource = Literal["ai", "human", "ai_edited_by_human"]
 Actor = Literal["human", "ai"]
