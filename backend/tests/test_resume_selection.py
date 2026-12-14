@@ -325,3 +325,120 @@ def test_prompt_system_messages_require_json_and_conservative_rules(which):
         assert phrase in system, phrase
     if which == "points":
         assert "最具体" in system and "相关性从高到低" in system
+
+
+# ---------------------------------------------------------------- 1.4 requirements and layer-1 validation
+
+from app.modules.resume_selection.validation import (  # noqa: E402
+    REASON_MAX_CHARS,
+    clean_requirements,
+    validate_projects,
+)
+
+
+def _codes(warnings):
+    return [w.code for w in warnings]
+
+
+def test_requirements_cleaned_deduped_and_numbered():
+    reqs, warnings = clean_requirements(["  数据分析 ", "数据分析", "", "   ", "沟通协作"])
+    assert [(r.id, r.text) for r in reqs] == [("R1", "数据分析"), ("R2", "沟通协作")]
+    assert warnings == []
+
+
+def test_requirements_truncated_to_twelve_with_warning():
+    reqs, warnings = clean_requirements([f"要求{i}" for i in range(15)])
+    assert [r.id for r in reqs] == [f"R{i}" for i in range(1, 13)]
+    assert reqs[-1].text == "要求11"
+    assert _codes(warnings) == ["REQUIREMENTS_TRUNCATED"]
+
+
+def test_requirements_exactly_twelve_is_not_truncated():
+    reqs, warnings = clean_requirements([f"要求{i}" for i in range(12)])
+    assert len(reqs) == 12 and warnings == []
+
+
+def test_requirements_single_item_capped_at_200_chars():
+    reqs, _ = clean_requirements(["字" * 300])
+    assert len(reqs[0].text) == 200
+
+
+def test_requirements_non_string_items_are_dropped_with_warning():
+    reqs, warnings = clean_requirements(["数据分析", 3, None, {"a": 1}, "沟通"])
+    assert [r.text for r in reqs] == ["数据分析", "沟通"]
+    assert _codes(warnings) == ["MALFORMED_ITEM"] * 3
+
+
+@pytest.mark.parametrize("raw", [[], ["", "  "], [None, 1]])
+def test_requirements_none_left_is_llm_failure(raw):
+    with pytest.raises(ResumeSelectionException) as err:
+        clean_requirements(raw)
+    assert err.value.code == "LLM_FAILED" and err.value.status_code == 502
+    assert err.value.details == {"reason": "invalid_output"}
+
+
+def _layer1_candidates():
+    return build_candidates(_structure(
+        ("internship_experience", "实习经历", [
+            _entry(_cand_project("id-b", "新实习", time="2024.06-2024.09"), _cand_point("pt-1", "id-b", "清洗数据")),
+            _entry(_cand_project("id-a", "旧实习"), _cand_point("pt-2", "id-a", "写周报")),
+        ]),
+        ("project_experience", "项目经历", [
+            _entry(_cand_project("id-c", "课程项目", "project"), _cand_point("pt-3", "id-c", "做推荐")),
+        ]),
+    ))
+
+
+def _pick(alias, reason="与 R1 直接相关"):
+    return {"project": alias, "reason": reason}
+
+
+def test_layer1_valid_picks_keep_candidate_order_not_llm_order():
+    cands = _layer1_candidates()
+    picks, warnings = validate_projects([_pick("p3"), _pick("p1", "新实习更近")], cands)
+    assert [(c.alias, reason) for c, reason in picks] == [("p1", "新实习更近"), ("p3", "与 R1 直接相关")]
+    assert warnings == []
+
+
+def test_layer1_unknown_alias_is_dropped_with_warning():
+    picks, warnings = validate_projects([_pick("p9"), _pick("p2")], _layer1_candidates())
+    assert [c.alias for c, _ in picks] == ["p2"]
+    assert _codes(warnings) == ["UNKNOWN_PROJECT"] and "p9" in warnings[0].message
+
+
+def test_layer1_duplicate_keeps_first():
+    picks, warnings = validate_projects([_pick("p1", "第一次"), _pick("p1", "第二次")], _layer1_candidates())
+    assert [(c.alias, r) for c, r in picks] == [("p1", "第一次")]
+    assert _codes(warnings) == ["DUPLICATE_PROJECT"]
+
+
+@pytest.mark.parametrize("item", [
+    {"project": "p1"},
+    {"project": "p1", "reason": ""},
+    {"project": "p1", "reason": "   "},
+    {"project": "p1", "reason": 5},
+    {"project": 5, "reason": "x"},
+    {"reason": "x"},
+    "p1",
+    None,
+])
+def test_layer1_malformed_item_is_dropped_with_warning(item):
+    picks, warnings = validate_projects([item, _pick("p2")], _layer1_candidates())
+    assert [c.alias for c, _ in picks] == ["p2"]
+    assert _codes(warnings) == ["MALFORMED_ITEM"]
+
+
+def test_layer1_reason_is_truncated_to_300_chars():
+    picks, _ = validate_projects([_pick("p1", "理" * 500)], _layer1_candidates())
+    assert len(picks[0][1]) == REASON_MAX_CHARS == 300
+
+
+def test_layer1_nothing_valid_returns_empty():
+    picks, warnings = validate_projects([_pick("p9"), "oops"], _layer1_candidates())
+    assert picks == [] and _codes(warnings) == ["UNKNOWN_PROJECT", "MALFORMED_ITEM"]
+    assert validate_projects([], _layer1_candidates()) == ([], [])
+
+
+def test_layer1_extra_fields_in_an_item_are_tolerated():
+    picks, warnings = validate_projects([{"project": "p1", "reason": "x", "score": 0.9}], _layer1_candidates())
+    assert len(picks) == 1 and warnings == []
