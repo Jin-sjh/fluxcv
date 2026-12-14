@@ -129,3 +129,80 @@ def test_exception_is_turned_into_http_response(client):
         app.router.routes.pop()
     assert resp.status_code == 502
     assert resp.json()["code"] == "LLM_FAILED" and resp.json()["details"] == {"reason": "timeout"}
+
+
+# ---------------------------------------------------------------- 1.2 candidates and aliases
+
+from app.models import ResumeModule, ResumeStructure  # noqa: E402
+from app.modules.resume_selection.candidates import build_candidates, number_points  # noqa: E402
+
+
+def _cand_project(pid, name, ptype="internship", time="2023.06-2023.09"):
+    return {"id": pid, "name": name, "organization": "", "role": "", "time": time, "type": ptype}
+
+
+def _cand_point(pt_id, project_id, line):
+    return {"id": pt_id, "project_id": project_id, "line": line, "tags": [], "metric": None,
+            "status": "confirmed"}
+
+
+def _entry(project, *points):
+    return {"project": project, "points": list(points)}
+
+
+def _structure(*modules):
+    return ResumeStructure(user_id="u1", scenario="campus_recruit", scenario_source="request",
+                           modules=[ResumeModule(key=k, title=t, content=c) for k, t, c in modules])
+
+
+def _sample_structure():
+    return _structure(
+        ("basic_info", "基本信息", {"name": "张三"}),
+        ("education", "教育背景", [{"school": "某大学"}]),
+        ("internship_experience", "实习经历", [
+            _entry(_cand_project("id-b", "新实习", time="2024.06-2024.09"),
+                   _cand_point("pt-1", "id-b", "清洗数据"), _cand_point("pt-2", "id-b", "搭建看板")),
+            _entry(_cand_project("id-a", "旧实习"), _cand_point("pt-3", "id-a", "写周报")),
+        ]),
+        ("project_experience", "项目经历", [
+            _entry(_cand_project("id-c", "课程项目", "project"), _cand_point("pt-4", "id-c", "做推荐")),
+        ]),
+        ("skills", "专业技能", ["SQL"]),
+    )
+
+
+def test_candidates_aliases_follow_module_then_time_order():
+    cands = build_candidates(_sample_structure())
+    assert [c.alias for c in cands.projects] == ["p1", "p2", "p3"]
+    assert [c.project["id"] for c in cands.projects] == ["id-b", "id-a", "id-c"]
+    assert [(c.module_key, c.module_title) for c in cands.projects] == [
+        ("internship_experience", "实习经历"), ("internship_experience", "实习经历"),
+        ("project_experience", "项目经历")]
+    assert [p["id"] for p in cands.projects[0].points] == ["pt-1", "pt-2"]
+
+
+def test_candidates_ignore_non_experience_modules_and_count_points():
+    cands = build_candidates(_sample_structure())
+    assert all(c.module_key.endswith("_experience") for c in cands.projects)
+    assert cands.total_points == 4
+
+
+def test_candidates_lookup_by_alias():
+    cands = build_candidates(_sample_structure())
+    assert cands.by_alias("p2").project["name"] == "旧实习"
+    assert cands.by_alias("p9") is None
+    assert cands.by_alias("") is None
+
+
+def test_candidates_empty_structure():
+    cands = build_candidates(_structure(("basic_info", "基本信息", {"name": "张三"})))
+    assert cands.projects == [] and cands.total_points == 0
+
+
+def test_candidates_number_points_is_global_and_only_for_selected():
+    cands = build_candidates(_sample_structure())
+    refs = number_points([cands.by_alias("p1"), cands.by_alias("p3")])
+    assert [r.alias for r in refs] == ["q1", "q2", "q3"]
+    assert [r.point["id"] for r in refs] == ["pt-1", "pt-2", "pt-4"]
+    assert [r.project_alias for r in refs] == ["p1", "p1", "p3"]
+    assert number_points([]) == []
