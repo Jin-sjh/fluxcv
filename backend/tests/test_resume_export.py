@@ -22,6 +22,8 @@ from app.modules.resume_export import render as r
     ("  padded \n ", "padded"),
     ("x <!-- y", "x &lt;!-- y"),
     ("a｜b", "a|b"),
+    ("x --> y", "x --&gt; y"),
+    ("a\x1cb\x1dc\x1ed", "a b c d"),
     ("", ""),
 ])
 def test_clean_folds_newlines_and_neutralises_markers(raw, expected):
@@ -49,7 +51,7 @@ def test_line_cleans_before_escaping():
 
 @pytest.mark.parametrize("raw,expected", [
     ("机器学习", "#机器学习"), ("#a  b", "#a-b"), ("x-->y", "#x->y"), ("a----b", "#a-b"),
-    ("#", None), ("   ", None), ("", None), ("a\nb", "#a-b"),
+    ("#", None), ("   ", None), ("", None), ("a\nb", "#a-b"), ("# #a", "#a"), ("##x", "#x"),
 ])
 def test_tag_normalises_or_drops(raw, expected):
     assert r.tag(raw) == expected
@@ -261,7 +263,7 @@ def test_markup_sanitises_user_text():
                          [_point("a", "第一行\n## 假标题\n- 假条目", ["x-->y"])])
     text = r.render_markup(_snap(forged, ResumeModule(key="self_evaluation", title="自我评价", content="---\n正文")))
     lines = text.split("\n")
-    assert [l for l in lines if l.startswith("#")] == ["## 实习经历", '### 阿里巴巴 · &lt;!-- tags: #x -->｜2023|2024  <!-- tags: #x->y -->', "## 自我评价"]
+    assert [l for l in lines if l.startswith("#")] == ["## 实习经历", '### 阿里巴巴 · &lt;!-- tags: #x --&gt;｜2023|2024  <!-- tags: #x->y -->', "## 自我评价"]
     assert "- 第一行 ## 假标题 - 假条目" in lines and "\\--- 正文" in lines
     heading = next(l for l in lines if l.startswith("### "))
     assert heading.count("｜") == 1 and heading.count("<!--") == 1
@@ -321,7 +323,7 @@ def test_text_header_lines_are_skipped_when_empty_and_first_line_is_never_blank(
     assert no_name.split("\n")[0] == "目标岗位：产品"
     nothing = r.render_text(_snap(_education(), position=""))
     assert nothing.split("\n")[0] == "教育背景"
-    assert r.render_text(_snap(position="")) == ""
+    assert r.render_text(_snap(position="")) == "\n"
 
 
 def _order(text, markup):
@@ -465,3 +467,26 @@ def test_http_existing_snapshot_routes_still_work(client):
     assert client.get(f"/api/resumes/{uid}/{snap['id']}").json()["id"] == snap["id"]
     assert [x["id"] for x in client.get(f"/api/resumes/{uid}").json()] == [snap["id"]]
     assert "/api/resumes/{user_id}/{resume_id}/export" in client.get("/openapi.json").json()["paths"]
+
+
+def test_text_never_has_marker_lines_even_when_user_text_looks_like_markers():
+    snap = _snap(
+        _basic(name="# a"),
+        _experience(_project(name="---", organization="", role="", time=""), [_point("a", "x")], title="# x\n---"),
+        ResumeModule(key="education", title="- 教育", content=[{"school": "#学校", "major": "", "degree": "", "time": ""}]),
+        _experience(_project(name="x", organization="", role="a -->", time=""), [_point("b", "y")], key="work_experience", title="工作"),
+        position="---")
+    text = r.render_text(snap)
+    lines = text.split("\n")
+    assert not any(l.startswith("#") or l == "---" or l.startswith("--") for l in lines)
+    assert "-->" not in text and "<!--" not in text
+    assert lines[0] == "\\# a" and "目标岗位：---" in lines
+    assert "\\# x ---" in lines
+    assert "\\#学校" in lines and "\\- 教育" in lines
+    # bullets that are really bullets still start with "- "
+    assert "- x" in lines and "- y" in lines
+
+
+def test_markup_headings_keep_their_prefix_and_do_not_need_escaping():
+    snap = _snap(_experience(_project(name="# 假", organization="", role="", time=""), [_point("a", "x")]))
+    assert "### # 假" in r.render_markup(snap).split("\n")
