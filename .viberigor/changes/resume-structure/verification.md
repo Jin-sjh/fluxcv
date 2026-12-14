@@ -167,7 +167,7 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/resume-structure/spec.md`（新建，8 条需求，22 个场景）；`.viberigor/specs/user-profile/spec.md`（新增 3 条需求、11 个场景，共 4 条需求、14 个场景）；`.viberigor/specs/experience-point-library/spec.md`（修改项目管理、从旧经历迁移，新增 3 个场景，共 11 条需求、34 个场景）；自检通过 |
-| 推送和 PR | 待用户同意 | 本地 `main` 比 `origin/main` 多 23 个提交，没有功能分支 |
+| 推送和 PR | 待用户同意 | 本地 `main` 比 `origin/main` 多 24 个提交，没有功能分支 |
 | 合并 | 待定 | — |
 | 发布 | 不适用 | 部署方式待确认（architecture 待确认问题 2） |
 | 发布后验证 | 不适用 | — |
