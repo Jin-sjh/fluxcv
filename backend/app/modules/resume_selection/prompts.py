@@ -79,8 +79,10 @@ def build_requirements_messages(jd_text: str) -> List[dict]:
 
 def _project_header(item: CandidateProject) -> str:
     project = item.project
+    name = _clean(project.get("name"))
+    organization = _clean(project.get("organization"))
     meta = " | ".join(part for part in (
-        _clean(project.get("organization")), _clean(project.get("role")),
+        organization if organization != name else "", _clean(project.get("role")),
         _clean(project.get("time")), _clean(project.get("type"))) if part)
     return f"{item.alias} [{_clean(item.module_title)}] {_clean(project.get('name'))}" + (f"（{meta}）" if meta else "")
 
