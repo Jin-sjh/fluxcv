@@ -38,7 +38,7 @@
   - Verify: `pytest -q tests/test_resume_profile.py` 通过（原有用例不变）；全量测试通过
   - Depends on: 1.2
 
-- [ ] 1.4 冻结：把选择整理成模块
+- [x] 1.4 冻结：把选择整理成模块
   - Files: `backend/app/modules/resume_snapshot/__init__.py`（新建）、`backend/app/modules/resume_snapshot/freeze.py`（新建）、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试（对应 spec 的“冻结的内容”“选择的校验”）：
