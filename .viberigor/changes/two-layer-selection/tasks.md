@@ -128,7 +128,7 @@
 
 ## 3. 文档
 
-- [ ] 3.1 更新 `backend/API.md`
+- [x] 3.1 更新 `backend/API.md`
   - Files: `backend/API.md`
   - Steps:
     - 新增“简历选择”一节：路径、请求体、响应、`hints` 和 `warnings` 的码、错误码表（400 `INVALID_USER_ID`、400 `SCENARIO_REQUIRED`、400 `NO_CANDIDATE_POINTS`、422、503 `LLM_NOT_CONFIGURED`、502 `LLM_FAILED`）；
