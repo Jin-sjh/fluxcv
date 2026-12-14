@@ -4,7 +4,7 @@
 
 ## 1. 模型与校验（纯函数）
 
-- [ ] 1.1 请求与响应模型、LLM 输出模型
+- [x] 1.1 请求与响应模型、LLM 输出模型
   - Files: `backend/app/models/gap_fill.py`（新建）、`backend/app/models/__init__.py`、`backend/tests/test_gap_fill.py`（新建）
   - Steps:
     - 先确认 `LLMQuestions`、`LLMAnswer` 等名字在 `app/models/__init__.py` 里没有冲突。
