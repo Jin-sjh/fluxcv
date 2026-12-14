@@ -30,6 +30,11 @@ SCHEMA_VERSION = 1
 _CONTENT_FIELDS = ("project_id", "line", "tags", "metric")
 
 
+def line_key(line: str) -> str:
+    """Key for "the same line": whitespace folded, case ignored. Used to spot duplicate points."""
+    return " ".join(line.casefold().split())
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
