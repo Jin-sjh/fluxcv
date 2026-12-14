@@ -135,3 +135,15 @@
 - 影响：只在文件被手改或外部写坏时出现；接口写入的数据不会这样。
 - 范围外的原因：改动前就存在，属于旧字段的读取逻辑；本变更只给新字段加了容错。
 
+
+## I-012 演示数据：`backend/data/user_demo_001.json` 里一条教育的 `degree` 是乱码
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-14，变更 resume-snapshot 任务 1.5 的 CP1 试跑，提交 46ff4b5
+- 位置：`backend/data/user_demo_001.json`，北京大学那条教育的 `degree` 字段，值是 `˶ʿ`（应该是“硕士”一类的文字）
+- 现象：用演示用户保存简历快照时，快照里的教育模块带着这个乱码；读取档案接口返回的也是同一个乱码。
+- 预期：演示数据里的学位是可读的文字。
+- 复现：`python -c "import json;print(json.load(open('backend/data/user_demo_001.json',encoding='utf-8'))['user_profile']['education'][0]['degree'])"`
+- 影响：只影响演示数据的展示；代码对该字段只是原样读写，没有出错。
+- 范围外的原因：数据文件本身的内容问题，不是本变更的代码造成的；本变更不改 `backend/data`。
