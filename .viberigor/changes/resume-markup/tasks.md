@@ -4,7 +4,7 @@
 
 ## 1. 渲染
 
-- [ ] 1.1 净化函数与响应模型
+- [x] 1.1 净化函数与响应模型
   - Files: `backend/app/modules/resume_export/__init__.py`（新建）、`backend/app/modules/resume_export/render.py`（新建，先放净化和标签函数）、`backend/app/models/resume_export.py`（新建）、`backend/app/models/__init__.py`、`backend/tests/test_resume_export.py`（新建）
   - Steps:
     - 先写测试：
