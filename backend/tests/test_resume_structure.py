@@ -260,3 +260,92 @@ def test_assemble_experience_sorted_by_time():
     points = [_pt(f"p_{p.id}", p.id) for p in projects]
     modules, _, _ = _run("internship", projects=projects, points=points)
     assert [e["project"]["id"] for e in modules["internship_experience"].content] == ["now", "mid", "old", "none"]
+
+
+# ---------------------------------------------------------------- 2.6 GET /api/resume-structure/{user_id}
+
+import hashlib  # noqa: E402
+import uuid  # noqa: E402
+
+from app.config import settings  # noqa: E402
+
+RS = "/api/resume-structure"
+
+
+def _new_uid():
+    return f"u_{uuid.uuid4().hex[:12]}"
+
+
+def _setup_user(client, uid, default_scenario=None):
+    profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
+               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []}
+    if default_scenario:
+        profile["default_scenario"] = default_scenario
+    assert client.post(f"/api/profile/{uid}", json=profile).status_code == 200
+    project = client.post(f"/api/points/{uid}/projects",
+                          json={"name": "某公司", "type": "internship", "time": "2023.06-2023.09"}).json()
+    assert client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": "做了一件事"}).status_code == 200
+    return project
+
+
+def _error_code(resp, status):
+    assert resp.status_code == status, resp.text
+    return resp.json().get("code")
+
+
+def test_structure_api_uses_default_scenario(client):
+    uid = _new_uid()
+    _setup_user(client, uid, default_scenario="internship")
+    resp = client.get(f"{RS}/{uid}")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["user_id"], body["scenario"], body["scenario_source"]) == (uid, "internship", "default")
+    assert [m["key"] for m in body["modules"]] == ["basic_info", "education", "internship_experience"]
+    assert body["hints"] == []
+
+
+def test_structure_api_request_overrides_default(client):
+    uid = _new_uid()
+    _setup_user(client, uid, default_scenario="internship")
+    body = client.get(f"{RS}/{uid}", params={"scenario": "social_recruit"}).json()
+    assert (body["scenario"], body["scenario_source"]) == ("social_recruit", "request")
+    assert "work_experience" in [m["key"] for m in body["modules"]]
+
+
+def test_structure_api_scenario_required(client):
+    uid = _new_uid()
+    _setup_user(client, uid)
+    assert _error_code(client.get(f"{RS}/{uid}"), 400) == "SCENARIO_REQUIRED"
+
+
+def test_structure_api_invalid_scenario(client):
+    assert client.get(f"{RS}/{_new_uid()}", params={"scenario": "gov"}).status_code == 422
+
+
+def test_structure_api_invalid_user_id(client):
+    resp = client.get(f"{RS}/bad.id", params={"scenario": "internship"})
+    assert _error_code(resp, 400) == "INVALID_USER_ID"
+    assert _error_code(client.get(f"{RS}/bad.id"), 400) == "INVALID_USER_ID"
+
+
+def test_structure_api_new_user(client):
+    resp = client.get(f"{RS}/{_new_uid()}", params={"scenario": "internship"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["modules"] == [] and resp.json()["hints"] == ["POINT_LIBRARY_EMPTY"]
+
+
+def _tree_digest():
+    root = settings.DATA_DIR
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_structure_api_is_read_only(client):
+    uid = _new_uid()
+    _setup_user(client, uid, default_scenario="campus_recruit")
+    before = _tree_digest()
+    for scenario in ("internship", "campus_recruit", "social_recruit"):
+        assert client.get(f"{RS}/{uid}", params={"scenario": scenario}).status_code == 200
+    assert client.get(f"{RS}/{uid}").status_code == 200
+    assert _tree_digest() == before
+    assert client.get(f"/api/profile/{uid}").json()["default_scenario"] == "campus_recruit"

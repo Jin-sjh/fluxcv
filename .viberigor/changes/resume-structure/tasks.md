@@ -118,7 +118,7 @@
   - Verify: `pytest -q tests/test_resume_structure.py -k assemble` 通过
   - Depends on: 2.1、2.3、2.4
 
-- [ ] 2.6 简历结构接口与错误码
+- [x] 2.6 简历结构接口与错误码
   - Files: `backend/app/routes/resume_structure.py`、`backend/app/exceptions.py`、`backend/tests/test_resume_structure.py`
   - Steps:
     - 先写测试，对应规格“场景的选择与错误”和“简历结构只读”两个需求的各个场景：
