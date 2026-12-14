@@ -13,6 +13,14 @@ from .base import (
     Certificate,
     ScenarioKey,
 )
+from .resume_structure import (
+    ModuleSpec,
+    EducationDetail,
+    ModuleGuidance,
+    ScenarioTemplate,
+    ResumeModule,
+    ResumeStructure,
+)
 from .point import (
     Project,
     ExperiencePoint,
@@ -93,6 +101,12 @@ __all__ = [
     "Education",
     "Experience",
     "UserProfile",
+    "ModuleSpec",
+    "EducationDetail",
+    "ModuleGuidance",
+    "ScenarioTemplate",
+    "ResumeModule",
+    "ResumeStructure",
     "JobIntention",
     "Certificate",
     "ScenarioKey",

@@ -60,7 +60,7 @@
 
 ## 2. 场景模板与简历结构（检查点 CP2）
 
-- [ ] 2.1 场景模板的模型、配置与校验
+- [x] 2.1 场景模板的模型、配置与校验
   - Files: `backend/app/models/resume_structure.py`（新建）、`backend/app/models/__init__.py`、`backend/app/modules/resume_structure/__init__.py`（新建）、`backend/app/modules/resume_structure/scenarios.json`（新建）、`backend/app/modules/resume_structure/templates.py`（新建）、`backend/tests/test_resume_structure.py`（新建）
   - Steps:
     - 先写测试：
