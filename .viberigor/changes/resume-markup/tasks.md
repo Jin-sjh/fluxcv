@@ -31,7 +31,7 @@
   - Verify: `pytest -q tests/test_resume_export.py -k markup` 通过；全量测试通过
   - Depends on: 1.1
 
-- [ ] 1.3 纯文本
+- [x] 1.3 纯文本
   - Files: `backend/app/modules/resume_export/render.py`、`backend/tests/test_resume_export.py`
   - Steps:
     - 先写测试：

@@ -198,3 +198,27 @@ def render_markup(snapshot: ResumeSnapshot) -> str:
         front.append("contact: { " + ", ".join(contact) + " }")
     lines = ["---", *front, "---", *_body(_sections(snapshot), markup=True)]
     return "\n".join(lines) + "\n"
+
+
+def render_text(snapshot: ResumeSnapshot) -> str:
+    """纯文本（ATS）：同样的内容和顺序，不带协议记号，不带标签。"""
+    basic = _basic(snapshot)
+    head = []
+    if clean(basic.get("name")):
+        head.append(clean(basic.get("name")))
+    if clean(snapshot.jd.position):
+        head.append(f"目标岗位：{clean(snapshot.jd.position)}")
+    if clean(basic.get("phone")):
+        head.append(f"电话：{clean(basic.get('phone'))}")
+    if clean(basic.get("email")):
+        head.append(f"邮箱：{clean(basic.get('email'))}")
+    text = "\n".join([*head, *_body(_sections(snapshot), markup=False)]).lstrip("\n")
+    return text + "\n" if text else ""
+
+
+def render(snapshot: ResumeSnapshot, fmt: str) -> str:
+    if fmt == "markup":
+        return render_markup(snapshot)
+    if fmt == "text":
+        return render_text(snapshot)
+    raise ValueError(f"unknown export format: {fmt}")

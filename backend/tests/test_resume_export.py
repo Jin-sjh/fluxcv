@@ -281,3 +281,92 @@ def test_markup_roundtrips_to_the_same_structure():
             current["items"][-1]["bullets"].append(ln[2:])
     assert [s["title"] for s in sections] == ["教育背景", "实习经历", "专业技能"]
     assert sections[1]["items"] == [{"heading": "阿里巴巴 · 算法实习生｜2023.06-2023.09", "bullets": [POINT_1, POINT_2]}]
+
+
+# ---------------------------------------------------------------- 1.3 plain text
+
+GOLDEN_TEXT = f"""张明
+目标岗位：数据分析实习生
+电话：13800138001
+邮箱：zhangming@pku.edu.cn
+
+教育背景
+北京大学 · 计算机科学与技术（硕士）｜2021.09-2024.06
+- GPA：3.9/4.0
+
+实习经历
+阿里巴巴 · 算法实习生｜2023.06-2023.09
+- {POINT_1}
+- {POINT_2}
+
+专业技能
+SQL、Python
+"""
+
+
+def test_text_golden():
+    assert r.render_text(_golden_snapshot()) == GOLDEN_TEXT
+
+
+def test_text_has_no_markup_symbols_or_tags():
+    text = r.render_text(_golden_snapshot())
+    assert "<!--" not in text and "-->" not in text and "#" not in text and "---" not in text
+    assert not any(l.startswith("#") for l in text.split("\n"))
+
+
+def test_text_header_lines_are_skipped_when_empty_and_first_line_is_never_blank():
+    text = r.render_text(_snap(_basic(email=""), position=""))
+    assert text.split("\n")[:2] == ["张明", "电话：13800138001"]
+    no_name = r.render_text(_snap(_education(), position="产品"))
+    assert no_name.split("\n")[0] == "目标岗位：产品"
+    nothing = r.render_text(_snap(_education(), position=""))
+    assert nothing.split("\n")[0] == "教育背景"
+    assert r.render_text(_snap(position="")) == ""
+
+
+def _order(text, markup):
+    """Titles, project/education headings and bullets of a rendering, in order, stripped of markers."""
+    out = []
+    for ln in text.split("\n"):
+        if markup:
+            if ln.startswith("### "):
+                out.append(ln[4:].split("  <!--")[0])
+            elif ln.startswith("## "):
+                out.append(ln[3:])
+            elif ln.startswith("- "):
+                out.append(ln)
+    return out
+
+
+def test_text_and_markup_have_the_same_content_in_the_same_order():
+    snap = _snap(
+        _basic(), _education(courses=["数据结构"]),
+        ResumeModule(key="job_intention", title="求职意向", content={"positions": ["产品"], "cities": ["北京"]}),
+        _experience(_project(), [_point("a", "一", ["x"]), _point("b", "二")]),
+        ResumeModule(key="honors", title="荣誉", content=["奖"]),
+    )
+    markup_order = _order(r.render_markup(snap), markup=True)
+    text_lines = [l for l in r.render_text(snap).split("\n")[4:] if l]
+    assert text_lines == markup_order
+
+
+def test_text_sanitises_user_text_too():
+    snap = _snap(_experience(_project(role="a<!--b"), [_point("a", "第一行\n## 假标题", ["t"])]),
+                 ResumeModule(key="self_evaluation", title="自我评价", content="---\n正文"))
+    text = r.render_text(snap)
+    assert "- 第一行 ## 假标题" in text.split("\n") and "\\--- 正文" in text.split("\n")
+    assert not any(l.startswith("#") for l in text.split("\n")) and "#t" not in text and "<!--" not in text
+
+
+def test_render_dispatches_on_format():
+    snap = _golden_snapshot()
+    assert r.render(snap, "markup") == r.render_markup(snap)
+    assert r.render(snap, "text") == r.render_text(snap)
+    with pytest.raises(ValueError):
+        r.render(snap, "pdf")
+
+
+def test_text_is_deterministic_and_ends_with_one_newline():
+    snap = _golden_snapshot()
+    a = r.render_text(snap)
+    assert a == r.render_text(snap) and a.endswith("\n") and not a.endswith("\n\n")
