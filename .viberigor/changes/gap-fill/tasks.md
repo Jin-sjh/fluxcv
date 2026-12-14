@@ -63,7 +63,7 @@
   - Verify: `pytest -q tests/test_gap_fill.py -k "prompt"` 通过；全量测试通过
   - Depends on: 1.1
 
-- [ ] 3.2 服务编排、路由与 HTTP 测试
+- [x] 3.2 服务编排、路由与 HTTP 测试
   - Files: `backend/app/modules/gap_fill/service.py`（新建）、`backend/app/routes/gap_fill.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_gap_fill.py`
   - Steps:
     - 先写 HTTP 测试（FakeLLM 打桩）：
