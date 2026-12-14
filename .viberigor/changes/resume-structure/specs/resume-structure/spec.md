@@ -18,7 +18,7 @@
 - **THEN** `internship` 和 `work` 都归入 `work_experience`，`campus` 归入 null，`other` 归入排在最后的 `other_experience`，教育模块不带主修课程和排名
 
 ### Requirement: 模板配置必须完整
-场景模板来自仓库内的配置。服务启动时 MUST 校验配置，校验不通过时启动失败，不能带着无效模板运行。校验内容：6 种项目类型都有映射；映射到的经历模块都出现在模块顺序里；模块键都属于固定集合（basic_info、job_intention、self_evaluation、education、internship_experience、work_experience、project_experience、campus_experience、research_experience、other_experience、skills、certificates、honors）；模块顺序里没有重复的键。
+场景模板来自仓库内的配置。服务启动时 MUST 校验配置，校验不通过时启动失败，不能带着无效模板运行。校验内容：6 种项目类型都有映射；映射到的经历模块都出现在模块顺序里；模块键都属于固定集合（basic_info、job_intention、self_evaluation、education、internship_experience、work_experience、project_experience、campus_experience、research_experience、other_experience、skills、certificates、honors）；模块顺序里没有重复的键；三个场景都要有；模板里不能有未知字段（拼错的字段名会报错，而不是被忽略）。
 
 #### Scenario: 缺少类型映射
 - **WHEN** 某个模板的类型映射缺少 `research`，加载模板配置
@@ -63,7 +63,7 @@
 - **THEN** 该项目不出现在任何模块里
 
 ### Requirement: 经历按时间倒序
-同一经历模块里的项目 SHALL 按时间倒序排列。从项目的时间文本中依次识别时间点，可识别的写法为 `YYYY.M(M)`、`YYYY/M(M)`、`YYYY年M(M)月` 和单独的 `YYYY`；第一个时间点是开始，最后一个是结束；文本含“至今”“现在”“目前”“今”时，结束视为最晚；只有一个时间点时，结束等于开始；只有年份的时间点视为该年 0 月。排序依次按结束时间降序、开始时间降序；识别不出时间的项目排在最后，彼此保持点库中的顺序。
+同一经历模块里的项目 SHALL 按时间倒序排列。从项目的时间文本中依次识别时间点，可识别的写法为 `YYYY.M(M)`、`YYYY/M(M)`、`YYYY年M(M)月` 和单独的 `YYYY`；第一个时间点是开始，最后一个是结束；文本含“至今”“现在”“目前”，或区间分隔符（`-`、`~` 等）后紧跟“今”时，结束视为最晚（“今日头条”这类名称里的“今”不算）；只有一个时间点时，结束等于开始；只有年份的时间点视为该年 0 月。排序依次按结束时间降序、开始时间降序；识别不出时间的项目排在最后，彼此保持点库中的顺序。
 
 #### Scenario: 至今排最前
 - **WHEN** 同一模块里有三个项目，时间分别为“2022.09-2023.06”“2023.06-至今”“2023.6-2023.9”

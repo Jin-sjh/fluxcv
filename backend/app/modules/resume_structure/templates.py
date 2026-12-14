@@ -5,10 +5,11 @@ Scenario Templates
 
 import json
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, get_args
 
 from pydantic import ValidationError
 
+from app.models import ScenarioKey
 from app.models.resume_structure import ScenarioTemplate
 
 CONFIG_PATH = Path(__file__).with_name("scenarios.json")
@@ -20,7 +21,8 @@ class TemplateConfigError(Exception):
     """场景模板配置无效；启动时抛出，服务不带着坏模板运行。"""
 
 
-def load_templates(path: Optional[Path] = None) -> Dict[str, ScenarioTemplate]:
+def load_templates(path: Optional[Path] = None, require_all: bool = False) -> Dict[str, ScenarioTemplate]:
+    """require_all：三个场景都必须有，仓库配置按此加载。"""
     path = Path(path) if path else CONFIG_PATH
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -37,6 +39,10 @@ def load_templates(path: Optional[Path] = None) -> Dict[str, ScenarioTemplate]:
         if template.key in templates:
             raise TemplateConfigError(f"场景模板 {path.name} 有重复的场景：{template.key}")
         templates[template.key] = template
+    if require_all:
+        missing = [k for k in get_args(ScenarioKey) if k not in templates]
+        if missing:
+            raise TemplateConfigError(f"场景模板 {path.name} 缺少场景：{', '.join(missing)}")
     return templates
 
 
@@ -44,5 +50,5 @@ def get_templates() -> Dict[str, ScenarioTemplate]:
     """仓库配置的模板，首次调用时加载并缓存。"""
     global _templates
     if _templates is None:
-        _templates = load_templates()
+        _templates = load_templates(require_all=True)
     return _templates

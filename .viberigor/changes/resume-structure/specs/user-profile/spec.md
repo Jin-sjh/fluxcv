@@ -20,7 +20,7 @@
 ### Requirement: 档案的新增字段
 档案 SHALL 支持以下可选字段：
 - `job_intention`：`{positions: [文字], cities: [文字]}`；
-- `certificates`：列表，每项为 `{name, detail}`，`detail` 可为空，用于成绩或等级；
+- `certificates`：列表，每项为 `{name, detail}`，`detail` 可为空，用于成绩或等级，发 `null` 时按空字符串保存；
 - `self_evaluation`：一段文字；
 - 每个教育条目下的 `courses`（文字列表）和 `ranking`（文字）；
 - `default_scenario`：`internship`、`campus_recruit`、`social_recruit` 之一，或为 null。
