@@ -16,3 +16,4 @@
 | 2.2 | `pytest -q tests/test_resume_structure.py -k scenarios_api`；全量 `pytest -q tests` | 通过：2 passed，全量 143 passed | 路由不存在时 2 个测试失败，实现后通过 |
 | 2.3 | `pytest -q tests/test_resume_structure.py -k timeline`；全量 `pytest -q tests` | 通过：18 passed，全量 161 passed | 先建存根，15 个测试以断言失败后再实现（3 个“识别不出”的用例对存根也成立）；第一次全量跑时，2.3 的测试辅助函数和 2.1 的 `_order` 重名，覆盖了后者，导致 2.1 的测试失败。属于测试自身的错误，改名后全部通过 |
 | 2.4 | `pytest -q tests/test_point_library.py -k snapshot`；全量 `pytest -q tests` | 通过：3 passed，全量 164 passed | 先建返回空值的存根，`test_snapshot_returns_all_projects_and_points` 以断言失败后再实现；“不写文件”和“未知用户不建文件”两个约束测试对存根也成立，没有看到它们失败 |
+| 2.5 | `pytest -q tests/test_resume_structure.py -k assemble`；全量 `pytest -q tests` | 通过：8 passed，全量 172 passed | 先建返回空值的存根，8 个测试全部失败；实现后有 5 个仍失败，原因是测试辅助函数构造点时漏了 `created_at`（测试自身的错误），补上后全部通过。组装实现成纯函数 `assemble`，不读写文件 |

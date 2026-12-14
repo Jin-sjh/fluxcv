@@ -104,7 +104,7 @@
   - Verify: `pytest -q tests/test_point_library.py -k snapshot` 通过；全量测试通过
   - Depends on: 1.1
 
-- [ ] 2.5 按场景组装简历模块
+- [x] 2.5 按场景组装简历模块
   - Files: `backend/app/modules/resume_structure/service.py`（新建）、`backend/tests/test_resume_structure.py`
   - Steps:
     - 先写测试，对应规格里“按场景组装简历模块”“经历模块的内容”“点库为空时提示”三个需求的各个场景：
