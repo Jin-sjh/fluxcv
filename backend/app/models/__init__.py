@@ -32,6 +32,16 @@ from .resume_snapshot import (
     SummaryJD,
     UnsyncedPoint,
 )
+from .gap_fill import (
+    GapAnswerRequest,
+    GapAnswerResponse,
+    GapQuestionsRequest,
+    GapQuestionsResponse,
+    GapTurn,
+    GapWarning,
+    LLMGapAnswer,
+    LLMGapQuestions,
+)
 from .resume_selection import (
     JD_TEXT_MAX_CHARS,
     LLMPointPick,
@@ -150,6 +160,14 @@ __all__ = [
     "LLMProjectPoints",
     "LLMProjectSelection",
     "LLMRequirements",
+    "GapAnswerRequest",
+    "GapAnswerResponse",
+    "GapQuestionsRequest",
+    "GapQuestionsResponse",
+    "GapTurn",
+    "GapWarning",
+    "LLMGapAnswer",
+    "LLMGapQuestions",
     "ResumeSelection",
     "ResumeSelectionRequest",
     "SelectedPoint",
