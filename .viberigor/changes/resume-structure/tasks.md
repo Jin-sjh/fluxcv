@@ -4,7 +4,7 @@
 
 ## 1. 项目类型与档案字段（检查点 CP1）
 
-- [ ] 1.1 项目类型扩为 6 种
+- [x] 1.1 项目类型扩为 6 种
   - Files: `backend/app/models/point.py`、`backend/app/modules/point_library/migration.py`、`backend/tests/test_point_api.py`、`backend/tests/test_point_migration.py`
   - Steps:
     - 先写测试：
