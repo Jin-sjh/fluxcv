@@ -185,3 +185,36 @@ async def sync(user_id: str, resume_id: str) -> ResumeSyncResult:
 
     snapshot = _transition(user_id, resume_id, "sync", ("draft",), change)
     return ResumeSyncResult(resume=snapshot, unsynced_points=result["unsynced"], dropped_modules=result["dropped"])
+
+
+COPY_SUFFIX = "（副本）"
+
+
+def copy(user_id: str, resume_id: str) -> ResumeSnapshot:
+    """任何状态都可以复制：新 id、草稿、没有投递记录；原简历不变。"""
+    from app.models.resume_snapshot import TITLE_MAX_CHARS
+
+    data = _load(user_id)
+    record = data["resumes"].get(resume_id)
+    if record is None:
+        raise _not_found(resume_id)
+    original = ResumeSnapshot(**record)
+    now = _now()
+    new = original.model_copy(deep=True)
+    new.id = str(uuid.uuid4())
+    new.title = original.title[: TITLE_MAX_CHARS - len(COPY_SUFFIX)] + COPY_SUFFIX
+    new.status = "draft"
+    new.applied_to = None
+    new.created_at = new.updated_at = now
+    data["resumes"][new.id] = new.model_dump(mode="json")
+    _save(user_id, data)
+    return new
+
+
+def delete(user_id: str, resume_id: str) -> None:
+    """任何状态都可以删除，不可恢复。"""
+    data = _load(user_id)
+    if resume_id not in data["resumes"]:
+        raise _not_found(resume_id)
+    del data["resumes"][resume_id]
+    _save(user_id, data)
