@@ -4,7 +4,7 @@
 
 ## 1. 模型、候选、提示词与校验（检查点 CP1）
 
-- [ ] 1.1 请求、响应和 LLM 响应模型，以及异常类
+- [x] 1.1 请求、响应和 LLM 响应模型，以及异常类
   - Files: `backend/app/models/resume_selection.py`（新建）、`backend/app/models/__init__.py`、`backend/app/exceptions.py`、`backend/tests/test_resume_selection.py`（新建）
   - Steps:
     - 先写测试：
