@@ -177,3 +177,86 @@ def test_exception_is_turned_into_http_response(client):
         assert body["code"] == "RESUME_STATUS_CONFLICT" and body["details"] == {"status": "submitted"}
     finally:
         app.router.routes.pop()
+
+
+# ---------------------------------------------------------------- 1.2 storage
+
+from app import database  # noqa: E402
+from app.database import Database  # noqa: E402
+from app.exceptions import PointLibraryException  # noqa: E402
+
+
+def _resume_file(uid):
+    return database.DATA_DIR / "resumes" / f"{uid}.json"
+
+
+def test_storage_roundtrip_and_location():
+    uid = "u_rs_storage_rt"
+    assert Database.load_resumes(uid) is None
+    data = {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {"title": "简历"}}}
+    Database.save_resumes(uid, data)
+    assert _resume_file(uid).exists()
+    assert not list(_resume_file(uid).parent.glob("*.tmp"))
+    assert Database.load_resumes(uid) == data
+
+
+def test_storage_delete():
+    uid = "u_rs_storage_del"
+    Database.save_resumes(uid, {"schema_version": 1, "resumes": {}})
+    assert Database.delete_resumes(uid) is True
+    assert Database.load_resumes(uid) is None and not _resume_file(uid).exists()
+    assert Database.delete_resumes(uid) is False
+
+
+@pytest.mark.parametrize("bad", ["", "a/b", "..", "a b", "x" * 65, "用户", "a.b"])
+def test_storage_invalid_user_id_is_400_and_creates_nothing(bad):
+    before = sorted(p.name for p in (database.DATA_DIR / "resumes").glob("*")) if (database.DATA_DIR / "resumes").exists() else []
+    for call in (lambda: Database.load_resumes(bad), lambda: Database.save_resumes(bad, {}),
+                 lambda: Database.delete_resumes(bad)):
+        with pytest.raises(PointLibraryException) as info:
+            call()
+        assert (info.value.status_code, info.value.code) == (400, "INVALID_USER_ID")
+    after = sorted(p.name for p in (database.DATA_DIR / "resumes").glob("*")) if (database.DATA_DIR / "resumes").exists() else []
+    assert after == before
+
+
+def test_storage_failed_write_keeps_previous_file(monkeypatch):
+    uid = "u_rs_storage_crash"
+    Database.save_resumes(uid, {"schema_version": 1, "resumes": {"a": 1}})
+    path = _resume_file(uid)
+    before = path.read_bytes()
+
+    def crash(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(database.os, "replace", crash)
+    with pytest.raises(OSError):
+        Database.save_resumes(uid, {"schema_version": 1, "resumes": {"b": 2}})
+    monkeypatch.undo()
+    assert path.read_bytes() == before
+    assert not list(path.parent.glob("*.tmp"))
+    assert Database.load_resumes(uid) == {"schema_version": 1, "resumes": {"a": 1}}
+
+
+def test_storage_users_do_not_affect_each_other():
+    Database.save_resumes("u_rs_a", {"resumes": {"a": 1}})
+    Database.save_resumes("u_rs_b", {"resumes": {"b": 2}})
+    Database.delete_resumes("u_rs_a")
+    assert Database.load_resumes("u_rs_b") == {"resumes": {"b": 2}}
+
+
+def test_storage_does_not_touch_user_or_point_library_files():
+    uid = "u_rs_storage_iso"
+    Database.save_point_library(uid, {"schema_version": 1, "points": {}})
+    user_file = database.DATA_DIR / f"user_{uid}.json"
+    before = (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes()
+    Database.save_resumes(uid, {"resumes": {}})
+    Database.delete_resumes(uid)
+    assert (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes() == before
+    assert not user_file.exists()
+
+
+def test_storage_folder_is_not_loaded_as_user_files():
+    Database.save_resumes("user_rs_ghost", {"user_id": "user_rs_ghost", "resumes": {}})
+    database._load_all_data()
+    assert "user_rs_ghost" not in database._memory_storage["profiles"]
