@@ -85,3 +85,65 @@
 
 修复后全量 193 passed。
 
+## 回归验证
+
+基于 bae41c8。测试基线里后端没有已知失败。
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+| 静态检查 | 后端没有配置 Lint 和类型检查；`cd backend && ./venv/Scripts/python -m compileall -q app` | 编译通过 | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（模型、时间解析、模板加载、组装纯函数） | 193 passed | 无 | 无 |
+| 集成 | 同上（`test_resume_profile.py`、`test_resume_structure.py`、`test_point_api.py` 经 TestClient 走 HTTP；`test_review_startup_fails_on_bad_config` 走 lifespan） | 包含在 193 passed 中 | 无 | 无 |
+| 兼容性回归 | `pytest -q tests/test_characterization.py`；`git diff --exit-code 4959fc4 -- backend/tests/test_characterization.py backend/tests/conftest.py`；`git diff --name-only 4959fc4 -- frontend backend/data` | 11 passed；两个文件都没改；前端和演示数据没有改动 | 无 | 无 |
+| 端到端 | 见 QA：真实 uvicorn，经 HTTP 调用，中途重启一次 | 20/20 | 无 | 无 |
+| 性能与安全 | 非法 user id 返回 400，且在读任何文件之前就拒绝；场景取值非法返回 422；简历结构接口用整个数据目录的哈希对比证明只读；新模块里没有 LLM 调用（grep 结果为 0）；没有做性能测试（演示规模，每次请求读一次档案和一次点库） | 通过 | 无 | 无 |
+| 提交信息 | `sh tools/check-commit-msg.sh --range 4959fc4..HEAD` | 17 条全部合格；本地 hook 已启用（`core.hooksPath=tools/git-hooks`）；项目没有 CI | 无 | 无 |
+
+前端没有改动，未运行前端检查。
+
+## QA
+
+后端是 HTTP API，没有页面改动，所以按真实的使用方式验证：
+
+- 脚本 `qa_rs.py` 把 `backend/data` 复制到 scratchpad，以 `DATA_DIR` 指向副本，自己启动 `uvicorn app.main:app --port 8767`。
+- 第一轮跑完后关掉服务，再启动一次，检查重启后的结果。
+- 代码审查的修复完成后，在 bae41c8 上重跑了一遍，20 项全部通过：
+  - `/api/scenarios` 返回三种场景；
+  - 演示档案的新字段都是空值；不传场景且没有默认场景时，返回 `SCENARIO_REQUIRED`；
+  - 只发 `default_scenario`，其余字段完全不变；
+  - 先保存新字段，再按旧前端的格式（只有旧字段，教育条目不带 courses/ranking）保存：新字段和默认场景都还在，电话按第二次请求更新；
+  - `default_scenario=gov` 返回 422；
+  - 迁移前，默认场景生效（`scenario_source=default`），并提示 `POINT_LIBRARY_EMPTY`；
+  - 迁移后，三种场景都返回 200，校招和社招的模块顺序与模板一致；
+  - 三次调用前后，数据目录里所有文件的哈希都不变；
+  - `bad.id` 返回 400 `INVALID_USER_ID`；`scenario=gov` 返回 422；
+  - 点库可以把项目改成 `work` 类型；旧的 `/api/experience` 仍然正常；
+  - 重启后档案除时间戳外完全相同，默认场景仍然生效；
+  - 仓库工作区没有改动。
+
+另外，阶段 4 的 2.7 在 5 个演示用户上试跑了三种场景（见任务验证）。
+
+未做真实浏览器验证：本次不涉及前端。
+
+## 验收条件
+
+| # | 证据 |
+|---|---|
+| 1 | `test_api_project_type_work_and_research`（创建和修改为 work、research）、`test_api_project_type_rejects_unknown`（422）、`test_split_keeps_work_and_research_type`（迁移照搬），以及迁移里原有的 other 兜底测试；QA“点库可以把项目改成 work” |
+| 2 | `test_read_new_fields_after_reload`（POST 新字段后马上 GET，以及重新加载后 GET，都原样读回，包括 courses/ranking）；QA 的旧格式保存那一项 |
+| 3 | `test_save_old_format_keeps_new_fields`、`test_save_only_default_scenario_changes_nothing_else`（两者都在同一进程内和重新加载后各读一次）；QA 中途真实重启服务后比较，除时间戳外完全一致 |
+| 4 | `test_model_rejects_invalid_values`、`test_save_rejects_invalid_default_scenario`（422）、`test_save_null_clears_default_scenario`；QA 中 `gov` 返回 422 |
+| 5 | `test_scenarios_api_lists_three`、`test_scenarios_api_social_mapping`、`test_template_repo_config_matches_design`（顺序、6 种类型的映射、guidance）；QA 的 `/api/scenarios` |
+| 6 | `test_assemble_order_follows_template_and_drops_empty`、`test_assemble_full_profile_order_campus`；QA 的校招和社招顺序 |
+| 7 | `test_assemble_experience_sorted_by_time`、时间解析的 18 个测试加 `test_review_until_now_needs_separator`、`test_assemble_social_maps_internship_and_hides_campus`、`test_assemble_point_status_filter_and_empty_projects`；2.7 试跑中 user_fullstack_001 的字节排在美团前面，社招里实习进了“工作经历” |
+| 8 | `test_structure_api_uses_default_scenario`、`test_structure_api_request_overrides_default`、`test_structure_api_scenario_required`（400 `SCENARIO_REQUIRED`）、`test_structure_api_invalid_scenario`（422）、`test_structure_api_invalid_user_id`（400）；QA 的对应几项 |
+| 9 | `test_structure_api_is_read_only`（三种场景加默认场景，整个 DATA_DIR 的哈希不变）；QA 的哈希对比 |
+| 10 | 全量 193 passed，conftest 把 OpenAI Key 置空，测试里没有 LLM 调用；特征测试 11 passed，且没有改动 |
+
+## 未覆盖的范围
+
+- 前端：本次不涉及，前端仍然不知道新字段和新接口，接入放到后续变更。
+- 性能：没有测量，演示规模下每次请求读一次档案和一次点库。
+- 旧字段的脏数据读取会返回 500（I-011），改动前就有，不在本次范围。
+- 档案的 `created_at`、`updated_at` 只存在内存里，重启后为 null，是原有行为，本次不改。
+
