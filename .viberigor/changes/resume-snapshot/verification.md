@@ -62,3 +62,42 @@
 
 ### Assessment
 No critical issues（0 warning，2 suggestion）。本检查不含运行测试；回归结果另行记录。
+
+## 回归
+
+- 全量 `cd backend && ./venv/Scripts/python -m pytest -q tests`：423 passed（变更前基线 322，新增 101 个）。
+- 静态检查 `python -m compileall -q app tests`：无输出，通过。
+- 提交信息检查 `sh tools/check-commit-msg.sh --range 3c0c215..HEAD`：退出码 0。
+- 对变更 diff 的密钥扫描：无发现；`git diff 3c0c215..HEAD -- backend/data` 无改动。
+
+## 代码审查
+
+由没有参与开发的子 agent 独立审查（只给代码和规格，不给结论），读代码并在临时数据目录里做了探测。结论：状态机、读-查-改-写不跨 await、冻结与同步规则、复制标题截断、用户删除的连带删除、API.md 内容都与规格一致，未发现重要缺陷。
+
+| 发现 | 处理 |
+|---|---|
+| 简历文件内容是顶层 `[]` 之类的畸形数据时，被当成"没有简历"，下次写入会整体覆盖 | 已修复（提交 a27c00a）：只有文件不存在才当空，畸形文件报错且不改动；加了测试 |
+| `copy` 在函数体内导入常量 | 已修复，挪到文件顶部 |
+| 用户 id 区分大小写而文件名在 Windows/macOS 不区分，`Alice` 与 `alice` 共用文件 | 范围外，记为 I-013（档案、点库同样有此问题） |
+| `INVALID_USER_ID` 的详情原样回显整个 id | 范围外，记为 I-014（函数改动前就存在） |
+| 文件损坏返回 500、一条记录坏了会拖垮整个列表 | 按设计接受（与点库一致，设计里已写）；坏文件不会被覆盖，没有静默丢数据 |
+| 422 默认响应回显输入 | 按 API.md 的说明接受（FastAPI 默认格式），大小受请求体限制 |
+
+## 验收证据
+
+| # | 验收标准 | 证据 |
+|---|---|---|
+| 1 | 保存返回 201 和完整快照，点带 id/版本，模块与顺序 | `test_create_returns_a_draft_snapshot`、`test_freeze_*`、`test_http_full_flow`；CP1 落盘 JSON |
+| 2 | 保存时各种校验与错误码，失败不保存 | `test_model_create_rejects_invalid`、`test_create_scenario_*`、`test_create_invalid_*`、`test_freeze_invalid_selection_reasons`、`test_http_error_bodies_and_codes` |
+| 3 | 冻结 | `test_snapshot_is_frozen_against_later_library_and_profile_changes`、`test_get_reads_only_the_snapshot_file_not_the_library` |
+| 4 | 列表、读取、404、用户隔离 | `test_list_*`、`test_get_unknown_resume_is_404_*`、`test_users_cannot_see_each_others_resumes`（大小写不敏感文件系统的例外见 I-013） |
+| 5 | 草稿可改，其他状态 409 | `test_update_*` |
+| 6 | 投递与淘汰的规则 | `test_submit_*`、`test_archive_*` |
+| 7 | 同步与未同步原因 | `test_sync_*`（含并发用例）；CP2 试跑 |
+| 8 | 复制 | `test_copy_*` |
+| 9 | 删除 | `test_delete_*` |
+| 10 | 删用户连带删简历，非法 id 不删 | `test_delete_user_*resume*`（4 个）；CP2 试跑 |
+| 11 | 原子写入、失败不留痕、只读接口不写 | `test_storage_failed_write_keeps_previous_file`、`test_list_and_get_write_nothing`、`test_http_routes_never_write_the_library_or_profile`、`test_malformed_top_level_file_*` |
+| 12 | pytest 覆盖、不调 LLM、原有测试通过、API.md | 全量 423 passed；测试里没有任何 LLM 调用；API.md 第 10 节 |
+
+CP2：真实 uvicorn 在演示数据副本上跑通完整流程并重启核对，`git status --short backend/data` 为空。
