@@ -413,3 +413,217 @@ def test_default_title():
     assert default_title("", "产品实习生") == "产品实习生"
     assert default_title("", "") == "未命名简历"
     assert len(default_title("c" * 100, "p" * 100)) == 100
+
+
+# ---------------------------------------------------------------- 1.5 service: create, list, get
+
+import asyncio  # noqa: E402
+import hashlib  # noqa: E402
+import uuid  # noqa: E402
+
+from app.models import JDInput, ResumeCreateRequest as CreateRequest  # noqa: E402,F401
+from app.modules.resume_snapshot import service as snapshot_service  # noqa: E402
+
+
+def _uid():
+    return f"u_{uuid.uuid4().hex[:12]}"
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def _digest():
+    return {str(p.relative_to(database.DATA_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(database.DATA_DIR.rglob("*")) if p.is_file()}
+
+
+def _user(client, uid, projects, default_scenario=None, skills=None):
+    """projects: [(name, type, time, [lines])] -> [{"id": project_id, "points": [point_id, ...]}]"""
+    profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
+               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": skills or []}
+    if default_scenario:
+        profile["default_scenario"] = default_scenario
+    assert client.post(f"/api/profile/{uid}", json=profile).status_code == 200
+    made = []
+    for name, ptype, time, lines in projects:
+        project = client.post(f"/api/points/{uid}/projects", json={"name": name, "type": ptype, "time": time}).json()
+        ids = []
+        for line in lines:
+            point = client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": line})
+            assert point.status_code == 200, point.text
+            ids.append(point.json()["id"])
+        made.append({"id": project["id"], "points": ids})
+    return made
+
+
+_PROJECTS = [("新实习", "internship", "2024.06-2024.09", ["清洗数据", "搭建看板", "写周报"]),
+             ("旧实习", "internship", "2023.06-2023.09", ["做调研"]),
+             ("课程项目", "project", "2022.09-2023.06", ["做推荐", "写论文"])]
+
+
+def _request(made, picks, **overrides):
+    """picks: [(project index, [point indexes])]"""
+    body = {"jd": {"company": "字节", "position": "产品实习生", "text": "招聘产品实习生"},
+            "selection": [{"project_id": made[i]["id"], "point_ids": [made[i]["points"][j] for j in js]}
+                          for i, js in picks]}
+    body.update(overrides)
+    return ResumeCreateRequest(**body)
+
+
+def _create_resume(client, uid=None, made=None, scenario="campus_recruit", **overrides):
+    uid = uid or _uid()
+    made = made or _user(client, uid, _PROJECTS)
+    snap = _run(snapshot_service.create(uid, _request(made, [(0, [0, 1]), (2, [1])], scenario=scenario, **overrides)))
+    return uid, made, snap
+
+
+def _lines(snapshot, key):
+    module = next(m for m in snapshot.modules if m.key == key)
+    return [[p["line"] for p in e["points"]] for e in module.content]
+
+
+def test_create_returns_a_draft_snapshot(client):
+    uid, made, snap = _create_resume(client)
+    assert snap.status == "draft" and snap.applied_to is None and snap.scenario == "campus_recruit"
+    assert snap.id and snap.created_at == snap.updated_at
+    assert (snap.jd.company, snap.jd.position, snap.jd.text) == ("字节", "产品实习生", "招聘产品实习生")
+    assert snap.title == "字节 · 产品实习生"
+    assert [m.key for m in snap.modules] == ["basic_info", "education", "internship_experience", "project_experience"]
+    assert _lines(snap, "internship_experience") == [["清洗数据", "搭建看板"]]
+    assert _lines(snap, "project_experience") == [["写论文"]]
+    assert (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
+
+
+def test_create_assigns_new_ids_and_uses_given_title(client):
+    uid, made, first = _create_resume(client)
+    second = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="campus_recruit", title="我的简历")))
+    assert first.id != second.id and second.title == "我的简历"
+
+
+def test_create_scenario_comes_from_request_then_default_then_error(client):
+    uid = _uid()
+    made = _user(client, uid, _PROJECTS, default_scenario="campus_recruit")
+    assert _run(snapshot_service.create(uid, _request(made, [(0, [0])]))).scenario == "campus_recruit"
+    assert _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="internship"))).scenario == "internship"
+    uid2 = _uid()
+    made2 = _user(client, uid2, _PROJECTS)
+    with pytest.raises(Exception) as err:
+        _run(snapshot_service.create(uid2, _request(made2, [(0, [0])])))
+    assert getattr(err.value, "code", None) == "SCENARIO_REQUIRED"
+    assert not (database.DATA_DIR / "resumes" / f"{uid2}.json").exists()
+
+
+def test_create_invalid_user_id_is_400_and_writes_nothing():
+    before = _digest()
+    req = ResumeCreateRequest(jd={"text": "jd"}, selection=[{"project_id": "p", "point_ids": ["q"]}], scenario="internship")
+    with pytest.raises(Exception) as err:
+        _run(snapshot_service.create("bad.id", req))
+    assert (err.value.status_code, err.value.code) == (400, "INVALID_USER_ID")
+    assert _digest() == before
+
+
+def test_create_invalid_selection_saves_nothing(client):
+    uid, made, snap = _create_resume(client)
+    path = database.DATA_DIR / "resumes" / f"{uid}.json"
+    before = path.read_bytes()
+    bad = _request(made, [(0, [0])], scenario="campus_recruit")
+    bad.selection[0].point_ids = [made[1]["points"][0]]
+    with pytest.raises(ResumeSnapshotException) as err:
+        _run(snapshot_service.create(uid, bad))
+    assert err.value.details["reason"] == "point_not_in_project"
+    assert path.read_bytes() == before
+
+
+def test_create_hidden_type_and_draft_points_are_rejected(client):
+    uid = _uid()
+    made = _user(client, uid, [("学生会", "campus", "2021.09-2022.06", ["组织活动"]),
+                               ("某实习", "internship", "2023.06-2023.09", ["一条"])])
+    with pytest.raises(ResumeSnapshotException) as err:
+        _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="social_recruit")))
+    assert err.value.details["reason"] == "unknown_project"
+    draft = client.post(f"/api/points/{uid}", json={"project_id": made[1]["id"], "line": "草稿", "status": "draft"}).json()
+    req = _request(made, [(1, [0])], scenario="internship")
+    req.selection[0].point_ids = [draft["id"]]
+    with pytest.raises(ResumeSnapshotException) as err:
+        _run(snapshot_service.create(uid, req))
+    assert err.value.details["reason"] == "unknown_point"
+
+
+def test_snapshot_is_frozen_against_later_library_and_profile_changes(client):
+    uid, made, snap = _create_resume(client)
+    before = snapshot_service.get(uid, snap.id).model_dump(mode="json")
+    first_point = made[0]["points"][0]
+    assert client.patch(f"/api/points/{uid}/{first_point}", json={"line": "改过的原文"}).status_code == 200
+    assert client.post(f"/api/points/{uid}/{made[0]['points'][1]}/status", json={"action": "archive"}).status_code == 200
+    assert client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}}).status_code == 200
+    after = snapshot_service.get(uid, snap.id).model_dump(mode="json")
+    assert after == before
+    assert _lines(snapshot_service.get(uid, snap.id), "internship_experience") == [["清洗数据", "搭建看板"]]
+
+
+def test_get_reads_only_the_snapshot_file_not_the_library(client, monkeypatch):
+    uid, made, snap = _create_resume(client)
+
+    def boom(*args, **kwargs):
+        raise AssertionError("get must not read the point library or the profile")
+
+    monkeypatch.setattr(database.Database, "load_point_library", staticmethod(boom))
+    monkeypatch.setattr(database.Database, "get_profile", staticmethod(boom))
+    monkeypatch.setattr(snapshot_service, "build_structure", boom)
+    assert snapshot_service.get(uid, snap.id).id == snap.id
+
+
+def test_list_is_newest_first_filters_by_status_and_has_summaries(client):
+    uid, made, first = _create_resume(client)
+    second = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship", title="第二份")))
+    listed = _run_list(uid)
+    assert [r.id for r in listed] == [second.id, first.id]
+    dumped = listed[0].model_dump(mode="json")
+    assert "modules" not in dumped
+    assert set(dumped) == {"id", "title", "status", "scenario", "jd", "applied_to", "created_at", "updated_at"}
+    assert [r.id for r in _run_list(uid, "draft")] == [second.id, first.id]
+    assert _run_list(uid, "submitted") == [] and _run_list(uid, "archived") == []
+
+
+def _run_list(uid, status=None):
+    return snapshot_service.list_resumes(uid, status)
+
+
+def test_list_for_a_user_without_resumes_is_empty():
+    assert snapshot_service.list_resumes(_uid()) == []
+
+
+def test_get_unknown_resume_is_404_with_truncated_id(client):
+    uid, made, snap = _create_resume(client)
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.get(uid, "x" * 300)
+    assert (err.value.status_code, err.value.code) == (404, "RESUME_NOT_FOUND")
+    assert len(err.value.details["resume_id"]) == 64
+
+
+def test_users_cannot_see_each_others_resumes(client):
+    uid, made, snap = _create_resume(client)
+    other = _uid()
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.get(other, snap.id)
+    assert err.value.code == "RESUME_NOT_FOUND"
+    assert snapshot_service.list_resumes(other) == []
+
+
+def test_list_and_get_write_nothing(client):
+    uid, made, snap = _create_resume(client)
+    before = _digest()
+    snapshot_service.list_resumes(uid)
+    snapshot_service.list_resumes(uid, "draft")
+    snapshot_service.get(uid, snap.id)
+    assert _digest() == before
+
+
+def test_create_does_not_touch_user_or_point_library_files(client):
+    uid = _uid()
+    made = _user(client, uid, _PROJECTS)
+    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
+    after = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    assert after == before
