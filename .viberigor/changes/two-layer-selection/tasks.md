@@ -51,7 +51,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py -k "requirements or layer1"` 通过
   - Depends on: 1.2
 
-- [ ] 1.5 第二层校验、覆盖计算与响应组装
+- [x] 1.5 第二层校验、覆盖计算与响应组装
   - Files: `backend/app/modules/resume_selection/validation.py`、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试（对应 spec 的“第二层选描述”“响应内容”“未覆盖的 JD 要求”）：
