@@ -14,4 +14,4 @@
 | 1.4 | `pytest -q tests/test_resume_selection.py -k "requirements or layer1"`；全量 `pytest -q tests` | 通过；全量 245 passed | 实现前测试在收集阶段因 `validation` 模块不存在而报错；实现后第一次运行即全部通过。约束类用例（扩展字段被容忍、恰好 12 条不告警）在实现前无法运行，没有“先失败”的记录 |
 | 1.5 | `pytest -q tests/test_resume_selection.py -k "layer2 or uncovered or assemble"`；全量 `pytest -q tests` | 通过；全量 281 passed | 实现前测试在收集阶段因函数不存在而报错。实现后第一次运行 19 个失败，原因都是测试夹具：它选了 3 个项目、却只给 2 个项目组，于是出现了本来就该有的 PROJECT_WITHOUT_POINTS 告警；改的是夹具（默认只选 p1，需要多个项目的用例显式传 select），实现没改。同时把 1.1 的 `LLMPointPick.requirements` 从 `List[Any]` 放宽为 `Any`：spec 要求“不是列表时按空处理”，原来的类型会让整个点被判为格式错误 |
 | 1.3 补充 | `pytest -q tests/test_resume_selection.py -k header`；全量 `pytest -q tests` | 通过；全量 282 passed | CP1 渲染提示词时发现项目标题会重复组织名（“阿里巴巴（阿里巴巴 | …）”）；先写测试（失败），再改 `_project_header`：组织名与项目名相同时不再重复 |
-
+| 2.1 | `pytest -q tests/test_resume_selection.py -k call_llm`；全量 `pytest -q tests` | 通过；全量 292 passed | 实现前测试在收集阶段因 `llm` 模块不存在而报错；实现后第一次运行 1 个失败：LLM 返回的是 JSON 数组而不是对象，被归成 upstream_error，应为 invalid_output，已补上判断。失败类别靠匹配 `llm_service` 抛出的异常文字区分（它没有区分校验失败和上游错误），这是个脆弱点，文字变了测试会失败 |

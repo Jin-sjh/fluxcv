@@ -659,3 +659,105 @@ def test_prompt_header_does_not_repeat_organization_equal_to_name():
                                                    get_templates()["campus_recruit"]))
     assert "阿里巴巴（算法实习生 | 2023.06-2023.09 | internship）" in user
     assert "阿里巴巴（阿里巴巴" not in user
+
+
+# ---------------------------------------------------------------- 2.1 call_llm
+
+import asyncio  # noqa: E402
+import json  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+import app.services.llm_service as llm_service  # noqa: E402
+from app.config import settings  # noqa: E402
+from app.modules.resume_selection import llm as selection_llm  # noqa: E402
+from app.modules.resume_selection.llm import call_llm  # noqa: E402
+
+MESSAGES = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+SECRET_TEXT = "Connection error to https://secret.example.com/v1 with key sk-abc123"
+
+
+def _fake_llm(monkeypatch, create):
+    """Install a fake async OpenAI client whose chat.completions.create is `create`."""
+    settings.FLUXCV_API_KEY = "test-key"
+    calls = []
+
+    class Completions:
+        async def create(self, **kwargs):
+            calls.append(kwargs)
+            return await create(**kwargs)
+
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+    return calls
+
+
+def _reply(content):
+    async def create(**kwargs):
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+    return create
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def test_call_llm_without_key_is_503():
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES))
+    assert (err.value.status_code, err.value.code) == (503, "LLM_NOT_CONFIGURED")
+
+
+def test_call_llm_returns_validated_model(monkeypatch):
+    calls = _fake_llm(monkeypatch, _reply(json.dumps({"requirements": ["数据分析"]}, ensure_ascii=False)))
+    result = _run(call_llm(LLMRequirements, MESSAGES))
+    assert isinstance(result, LLMRequirements) and result.requirements == ["数据分析"]
+    assert len(calls) == 1 and calls[0]["messages"] == MESSAGES
+
+
+def test_call_llm_accepts_json_inside_a_code_fence(monkeypatch):
+    _fake_llm(monkeypatch, _reply('```json\n{"requirements": ["a"]}\n```'))
+    assert _run(call_llm(LLMRequirements, MESSAGES)).requirements == ["a"]
+
+
+def test_call_llm_upstream_error_hides_the_original_text(monkeypatch):
+    async def create(**kwargs):
+        raise RuntimeError(SECRET_TEXT)
+
+    _fake_llm(monkeypatch, create)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    exc = err.value
+    assert (exc.status_code, exc.code, exc.details) == (502, "LLM_FAILED", {"reason": "upstream_error"})
+    assert "secret.example.com" not in json.dumps(exc.to_dict()) and "sk-abc123" not in json.dumps(exc.to_dict())
+
+
+@pytest.mark.parametrize("content", ["这不是 JSON", "", '{"other": 1}', '["a", "b"]'])
+def test_call_llm_invalid_output(monkeypatch, content):
+    _fake_llm(monkeypatch, _reply(content))
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    assert (err.value.status_code, err.value.code, err.value.details) == (502, "LLM_FAILED", {"reason": "invalid_output"})
+
+
+def test_call_llm_timeout(monkeypatch):
+    async def hang(**kwargs):
+        await asyncio.sleep(5)
+
+    _fake_llm(monkeypatch, hang)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1, timeout=0.05))
+    assert (err.value.status_code, err.value.code, err.value.details) == (502, "LLM_FAILED", {"reason": "timeout"})
+
+
+def test_call_llm_default_budget_and_attempts(monkeypatch):
+    settings.FLUXCV_API_KEY = "test-key"
+    seen = {}
+
+    async def fake_create(**kwargs):
+        seen.update(kwargs)
+        return LLMRequirements(requirements=["a"])
+
+    monkeypatch.setattr(selection_llm, "create_instructor_response_async", fake_create)
+    _run(call_llm(LLMRequirements, MESSAGES))
+    assert seen["max_retries"] == 2 and seen["response_model"] is LLMRequirements
+    assert selection_llm.CALL_TIMEOUT_SECONDS == 45

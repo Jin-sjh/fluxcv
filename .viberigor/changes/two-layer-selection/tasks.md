@@ -69,7 +69,7 @@
 
 ## 2. LLM 调用、编排与接口（检查点 CP2）
 
-- [ ] 2.1 LLM 调用封装
+- [x] 2.1 LLM 调用封装
   - Files: `backend/app/modules/resume_selection/llm.py`（新建）、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试（假的 `get_async_openai_client`；conftest 已清空 Key 并重置客户端）：
