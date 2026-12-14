@@ -15,7 +15,7 @@
 
 #### Scenario: 社招合并实习、隐藏校园
 - **WHEN** 查看 `social_recruit` 模板
-- **THEN** `internship` 和 `work` 都归入 `work_experience`，`campus` 和 `other` 归入 null，教育模块不带主修课程和排名
+- **THEN** `internship` 和 `work` 都归入 `work_experience`，`campus` 归入 null，`other` 归入排在最后的 `other_experience`，教育模块不带主修课程和排名
 
 ### Requirement: 模板配置必须完整
 场景模板来自仓库内的配置。服务启动时 MUST 校验配置，校验不通过时启动失败，不能带着无效模板运行。校验内容：6 种项目类型都有映射；映射到的经历模块都出现在模块顺序里；模块键都属于固定集合（basic_info、job_intention、self_evaluation、education、internship_experience、work_experience、project_experience、campus_experience、research_experience、other_experience、skills、certificates、honors）；模块顺序里没有重复的键。
