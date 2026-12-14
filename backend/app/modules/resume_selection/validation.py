@@ -32,8 +32,11 @@ REASON_MAX_CHARS = 300
 _PROJECT_PICK = TypeAdapter(LLMProjectPick)
 
 
+WARNING_MAX_CHARS = 200  # 告警里会回显 LLM 给的别名和编号，限长避免响应被撑大
+
+
 def warn(code: str, message: str) -> SelectionWarning:
-    return SelectionWarning(code=code, message=message)
+    return SelectionWarning(code=code, message=message[:WARNING_MAX_CHARS])
 
 
 def clip_reason(reason: str) -> str:
