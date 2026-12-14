@@ -233,3 +233,11 @@ def test_save_explicit_courses_replace_old(client):
     _post(client, uid, {"education": [{**OLD["education"][0], "courses": [], "ranking": ""}]})
     education = _read_twice(client, uid)["education"]
     assert education[0]["courses"] == [] and education[0]["ranking"] == ""
+
+
+# ---------------------------------------------------------------- spec scenario: unknown user (spec-verify W2)
+
+def test_read_unknown_user_has_empty_new_fields(client):
+    body = client.get(f"/api/profile/{_uid()}").json()
+    assert body["experiences"] == [] and body["basic_info"]["name"] == ""
+    assert body["default_scenario"] is None and body["job_intention"] == {"positions": [], "cities": []}
