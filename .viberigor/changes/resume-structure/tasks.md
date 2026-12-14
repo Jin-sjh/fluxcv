@@ -41,7 +41,7 @@
   - Verify: `pytest -q tests/test_resume_profile.py -k read` 通过；`pytest -q tests/test_characterization.py` 11 passed
   - Depends on: 1.2
 
-- [ ] 1.4 保存档案只更新发来的字段
+- [x] 1.4 保存档案只更新发来的字段
   - Files: `backend/app/routes/data_entry/profile.py`、`backend/app/modules/data_entry/profile_service.py`、`backend/app/database.py`、`backend/tests/test_resume_profile.py`
   - Steps:
     - 先写测试，对应 user-profile 规格的各个场景：

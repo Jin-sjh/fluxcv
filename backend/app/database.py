@@ -100,6 +100,9 @@ def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict =
         existing_data["user_profile"]["education"] = profile_data.get("education", [])
         existing_data["user_profile"]["skills"] = profile_data.get("skills", [])
         existing_data["user_profile"]["honors"] = profile_data.get("honors", [])
+        for key in PROFILE_EXTRA_KEYS:
+            if key in profile_data:
+                existing_data["user_profile"][key] = profile_data[key]
     
     if experiences is not None and isinstance(experiences, dict):
         if "user_profile" not in existing_data:
