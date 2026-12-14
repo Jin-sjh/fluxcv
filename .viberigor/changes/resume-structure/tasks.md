@@ -29,7 +29,7 @@
   - Verify: `pytest -q tests/test_resume_profile.py -k model` 通过
   - Depends on: 1.1
 
-- [ ] 1.3 读取档案时带出新字段并容错
+- [x] 1.3 读取档案时带出新字段并容错
   - Files: `backend/app/modules/data_entry/profile_service.py`、`backend/app/database.py`、`backend/tests/test_resume_profile.py`
   - Steps:
     - 先写测试：
