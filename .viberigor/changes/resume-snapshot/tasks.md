@@ -117,7 +117,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py` 全部通过；全量测试通过（特征测试 11 个原样通过）
   - Depends on: 2.1、2.2、2.3
 
-- [ ] 2.5 演示数据上的完整试跑（检查点 CP2）
+- [x] 2.5 演示数据上的完整试跑（检查点 CP2）
   - Files: scratchpad 里的脚本（不进仓库）
   - Steps:
     - 复制 `backend/data` 到 scratchpad；写启动脚本：设 `DATA_DIR` 为副本，导入 `app.main:app`，用 `uvicorn.run` 启动，仓库里的代码不改。
@@ -129,7 +129,7 @@
 
 ## 3. 文档
 
-- [ ] 3.1 更新 `backend/API.md`
+- [x] 3.1 更新 `backend/API.md`
   - Files: `backend/API.md`
   - Steps:
     - 新增“简历快照”一节：9 个接口的路径、请求体、响应、状态流转图（文字）、错误码表（400 `INVALID_USER_ID`/`SCENARIO_REQUIRED`/`INVALID_SELECTION`、404 `RESUME_NOT_FOUND`、409 `RESUME_STATUS_CONFLICT`、422 `APPLICATION_INCOMPLETE` 和 FastAPI 的 422）；
