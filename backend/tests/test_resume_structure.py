@@ -360,3 +360,16 @@ def test_assemble_social_shows_other_last():
     assert order[-1] == "other_experience"
     assert modules["other_experience"].title == "其他经历"
     assert [e["project"]["id"] for e in modules["other_experience"].content] == ["o1"]
+
+
+# ---------------------------------------------------------------- spec scenario: not migrated yet (spec-verify W1)
+
+def test_structure_api_hint_before_migration(client):
+    uid = _new_uid()
+    client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三"}})
+    assert client.post(f"/api/experience/{uid}", json={
+        "type": "internship", "company": "某公司", "role": "实习生", "time": "2023.06-2023.09",
+        "raw_input": "负责数据清洗"}).status_code == 200
+    body = client.get(f"{RS}/{uid}", params={"scenario": "internship"}).json()
+    assert body["hints"] == ["POINT_LIBRARY_EMPTY"]
+    assert not any(m["key"].endswith("_experience") for m in body["modules"])
