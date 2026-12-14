@@ -15,7 +15,7 @@
     - 新增请求模型（`extra="forbid"`）、快照模型、摘要模型、同步响应模型；在 `models/__init__.py` 导出；新增异常类，写法同 `ResumeSelectionException`。
   - Verify: `pytest -q tests/test_resume_snapshot.py -k "model or exception"` 通过；全量测试通过
 
-- [ ] 1.2 简历文件的存储
+- [x] 1.2 简历文件的存储
   - Files: `backend/app/database.py`、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试：

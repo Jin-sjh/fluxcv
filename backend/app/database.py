@@ -171,6 +171,7 @@ _load_all_data()
 
 _USER_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 POINT_LIBRARY_DIR_NAME = "point_library"
+RESUMES_DIR_NAME = "resumes"
 
 
 def validate_user_id(user_id: str) -> str:
@@ -187,6 +188,10 @@ def validate_user_id(user_id: str) -> str:
 
 def _point_library_path(user_id: str) -> Path:
     return DATA_DIR / POINT_LIBRARY_DIR_NAME / f"{validate_user_id(user_id)}.json"
+
+
+def _resumes_path(user_id: str) -> Path:
+    return DATA_DIR / RESUMES_DIR_NAME / f"{validate_user_id(user_id)}.json"
 
 
 def _atomic_write_json(filepath: Path, data: dict) -> None:
@@ -233,6 +238,31 @@ class Database:
             return True
         return False
     
+    # Resume snapshots: one file per user under DATA_DIR/resumes/, written the same way as the point library.
+
+    @staticmethod
+    def load_resumes(user_id: str) -> Optional[dict]:
+        """Load a user's resume snapshot file, or None if the user has none yet"""
+        filepath = _resumes_path(user_id)
+        if not filepath.exists():
+            return None
+        with open(filepath, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    @staticmethod
+    def save_resumes(user_id: str, data: dict) -> None:
+        """Atomically replace a user's resume snapshot file"""
+        _atomic_write_json(_resumes_path(user_id), data)
+
+    @staticmethod
+    def delete_resumes(user_id: str) -> bool:
+        """Delete a user's resume snapshot file; False if there was none"""
+        filepath = _resumes_path(user_id)
+        if filepath.exists():
+            filepath.unlink()
+            return True
+        return False
+
     @staticmethod
     async def get_all_profiles() -> List[dict]:
         """Get all user profiles"""
