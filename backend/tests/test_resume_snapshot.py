@@ -260,3 +260,156 @@ def test_storage_folder_is_not_loaded_as_user_files():
     Database.save_resumes("user_rs_ghost", {"user_id": "user_rs_ghost", "resumes": {}})
     database._load_all_data()
     assert "user_rs_ghost" not in database._memory_storage["profiles"]
+
+
+# ---------------------------------------------------------------- 1.4 freeze
+
+import copy  # noqa: E402
+
+from app.models import ResumeModule, ResumeStructure, SelectionItem  # noqa: E402
+from app.modules.resume_snapshot.freeze import default_title, freeze_selection  # noqa: E402
+
+_TS = "2026-12-14T10:00:00Z"
+
+
+def _full_point(pid, project_id, line, version=1, status="confirmed"):
+    return {"id": pid, "project_id": project_id, "line": line, "tags": ["数据分析"], "metric": None,
+            "status": status, "source": "human", "version": version, "updated_by": "human",
+            "created_at": _TS, "updated_at": _TS, "archived_from": None}
+
+
+def _full_entry(project_id, name, ptype, points):
+    project = {"id": project_id, "name": name, "organization": "组织", "role": "角色", "time": "2023.06-2023.09",
+               "type": ptype, "source_experience_id": "old-1", "created_at": _TS, "updated_at": _TS}
+    return {"project": project, "points": [_full_point(pid, project_id, f"{pid} 的原文", version=i + 2)
+                                            for i, pid in enumerate(points)]}
+
+
+def _structure():
+    return ResumeStructure(user_id="u", scenario="campus_recruit", scenario_source="request", modules=[
+        ResumeModule(key="basic_info", title="基本信息", content={"name": "张三", "phone": "", "email": ""}),
+        ResumeModule(key="education", title="教育背景", content=[{"school": "某大学"}]),
+        ResumeModule(key="internship_experience", title="实习经历", content=[
+            _full_entry("p-a", "公司甲", "internship", ["a1", "a2", "a3"]),
+            _full_entry("p-b", "公司乙", "internship", ["b1", "b2"]),
+        ]),
+        ResumeModule(key="project_experience", title="项目经历", content=[
+            _full_entry("p-c", "项目丙", "project", ["c1"]),
+        ]),
+        ResumeModule(key="skills", title="技能", content=["SQL"]),
+    ])
+
+
+def _sel(*items):
+    return [SelectionItem(project_id=pid, point_ids=list(points)) for pid, points in items]
+
+
+def _module_keys(modules):
+    return [m.key for m in modules]
+
+
+def _entries(modules, key):
+    return next(m.content for m in modules if m.key == key)
+
+
+def _reason(selection, structure=None):
+    with pytest.raises(ResumeSnapshotException) as info:
+        freeze_selection(structure or _structure(), selection)
+    exc = info.value
+    assert (exc.status_code, exc.code) == (400, "INVALID_SELECTION")
+    return exc
+
+
+def test_freeze_keeps_only_selected_projects_and_points_with_five_fields():
+    modules = freeze_selection(_structure(), _sel(("p-a", ["a2", "a1"]), ("p-c", ["c1"])))
+    assert _module_keys(modules) == ["basic_info", "education", "internship_experience", "project_experience", "skills"]
+    internship = _entries(modules, "internship_experience")
+    assert [e["project"]["id"] for e in internship] == ["p-a"]
+    assert [p["id"] for p in internship[0]["points"]] == ["a2", "a1"]
+    assert set(internship[0]["project"]) == {"id", "name", "organization", "role", "time", "type"}
+    assert set(internship[0]["points"][0]) == {"id", "line", "tags", "metric", "version"}
+    assert internship[0]["points"][0] == {"id": "a2", "line": "a2 的原文", "tags": ["数据分析"], "metric": None, "version": 3}
+
+
+def test_freeze_profile_modules_are_copied_and_modules_keep_structure_order():
+    structure = _structure()
+    modules = freeze_selection(structure, _sel(("p-b", ["b1"])))
+    assert _module_keys(modules) == ["basic_info", "education", "internship_experience", "skills"]
+    assert _entries(modules, "education") == [{"school": "某大学"}]
+    assert _entries(modules, "basic_info") == {"name": "张三", "phone": "", "email": ""}
+
+
+def test_freeze_modules_without_a_selected_project_are_dropped():
+    modules = freeze_selection(_structure(), _sel(("p-c", ["c1"])))
+    assert "internship_experience" not in _module_keys(modules)
+    assert "project_experience" in _module_keys(modules)
+
+
+def test_freeze_request_order_wins_inside_a_module_and_across_modules_template_order_wins():
+    modules = freeze_selection(_structure(), _sel(("p-c", ["c1"]), ("p-b", ["b2", "b1"]), ("p-a", ["a3"])))
+    internship = _entries(modules, "internship_experience")
+    assert [e["project"]["id"] for e in internship] == ["p-b", "p-a"]
+    assert [p["id"] for p in internship[0]["points"]] == ["b2", "b1"]
+    assert _module_keys(modules).index("internship_experience") < _module_keys(modules).index("project_experience")
+
+
+def test_freeze_result_is_a_deep_copy():
+    structure = _structure()
+    modules = freeze_selection(structure, _sel(("p-a", ["a1"])))
+    structure.modules[0].content["name"] = "改了"
+    structure.modules[2].content[0]["points"][0]["line"] = "改了"
+    assert _entries(modules, "basic_info")["name"] == "张三"
+    assert _entries(modules, "internship_experience")[0]["points"][0]["line"] == "a1 的原文"
+    modules[0].content["name"] = "又改了"
+    assert structure.modules[0].content["name"] == "改了"
+
+
+def test_freeze_does_not_modify_its_input():
+    structure = _structure()
+    before = copy.deepcopy(structure.model_dump())
+    freeze_selection(structure, _sel(("p-a", ["a1"])))
+    assert structure.model_dump() == before
+
+
+def test_freeze_invalid_selection_reasons():
+    assert _reason(_sel(("p-a", ["a1"]), ("p-a", ["a2"]))).details["reason"] == "duplicate_project"
+    assert _reason(_sel(("p-zzz", ["a1"]))).details["reason"] == "unknown_project"
+    assert _reason(_sel(("p-a", ["a1", "a1"]))).details["reason"] == "duplicate_point"
+    assert _reason(_sel(("p-a", ["a1"]), ("p-b", ["a1"]))).details["reason"] == "duplicate_point"
+    assert _reason(_sel(("p-a", ["zzz"]))).details["reason"] == "unknown_point"
+    exc = _reason(_sel(("p-a", ["b1"])))
+    assert exc.details == {"reason": "point_not_in_project", "project_id": "p-a", "point_id": "b1"}
+
+
+def test_freeze_checks_run_in_a_fixed_order():
+    # project problems come before point problems, duplicates before availability
+    assert _reason(_sel(("p-zzz", ["a1", "a1"]))).details["reason"] == "unknown_project"
+    assert _reason(_sel(("p-a", ["a1"]), ("p-a", ["zzz"]))).details["reason"] == "duplicate_project"
+    assert _reason(_sel(("p-a", ["zzz", "zzz"]))).details["reason"] == "unknown_point"  # first the unknown one is met
+    assert _reason(_sel(("p-a", ["a1", "a1", "zzz"]))).details["reason"] == "duplicate_point"
+    assert _reason(_sel(("p-a", ["b1", "zzz"]))).details["reason"] == "point_not_in_project"
+
+
+def test_freeze_unavailable_points_and_hidden_projects_are_not_in_the_structure():
+    # a draft or archived point, or a project hidden by the scenario, is simply absent from build_structure's output
+    structure = _structure()
+    structure.modules[2].content[0]["points"] = [p for p in structure.modules[2].content[0]["points"] if p["id"] != "a2"]
+    assert _reason(_sel(("p-a", ["a2"])), structure).details["reason"] == "unknown_point"
+    structure.modules = [m for m in structure.modules if m.key != "project_experience"]
+    assert _reason(_sel(("p-c", ["c1"])), structure).details["reason"] == "unknown_project"
+
+
+def test_freeze_error_details_truncate_ids():
+    long_id = "x" * 500
+    exc = _reason([SelectionItem.model_construct(project_id=long_id, point_ids=["a"])])
+    assert len(exc.details["project_id"]) == 64
+    exc = _reason([SelectionItem.model_construct(project_id="p-a", point_ids=[long_id])])
+    assert len(exc.details["point_id"]) == 64
+
+
+def test_default_title():
+    assert default_title("字节", "产品实习生") == "字节 · 产品实习生"
+    assert default_title("字节", "") == "字节"
+    assert default_title("", "产品实习生") == "产品实习生"
+    assert default_title("", "") == "未命名简历"
+    assert len(default_title("c" * 100, "p" * 100)) == 100
