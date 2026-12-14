@@ -85,3 +85,24 @@ def test_template_invalid_config_fails(tmp_path, breakage, needle):
     with pytest.raises(TemplateConfigError) as err:
         load_templates(_write(tmp_path, config))
     assert needle in str(err.value)
+
+
+# ---------------------------------------------------------------- 2.2 GET /api/scenarios
+
+def test_scenarios_api_lists_three(client):
+    resp = client.get("/api/scenarios")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert [s["key"] for s in body] == ["internship", "campus_recruit", "social_recruit"]
+    for scenario in body:
+        assert sorted(scenario["type_mapping"]) == sorted(TYPES)
+        assert scenario["modules"] and scenario["name"]
+        assert set(scenario["education_detail"]) == {"courses", "ranking"}
+
+
+def test_scenarios_api_social_mapping(client):
+    social = {s["key"]: s for s in client.get("/api/scenarios").json()}["social_recruit"]
+    assert social["type_mapping"]["internship"] == social["type_mapping"]["work"] == "work_experience"
+    assert social["type_mapping"]["campus"] is None and social["type_mapping"]["other"] is None
+    assert social["guidance"]["work_experience"] == {"entries": "2-4", "bullets": "3-5",
+                                                     "focus": "业务结果、职责范围、量化指标"}
