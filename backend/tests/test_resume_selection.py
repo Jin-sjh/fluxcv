@@ -761,3 +761,182 @@ def test_call_llm_default_budget_and_attempts(monkeypatch):
     _run(call_llm(LLMRequirements, MESSAGES))
     assert seen["max_retries"] == 2 and seen["response_model"] is LLMRequirements
     assert selection_llm.CALL_TIMEOUT_SECONDS == 45
+
+
+# ---------------------------------------------------------------- 2.2 service orchestration
+
+import uuid  # noqa: E402
+
+import app.modules.resume_selection.service as selection_service  # noqa: E402
+from app.models import LLMPointSelection as _L3, LLMProjectSelection as _L2, LLMRequirements as _L1  # noqa: E402,F401
+
+
+def _sel_uid():
+    return f"u_{uuid.uuid4().hex[:12]}"
+
+
+def _sel_user(client, uid, projects, default_scenario=None):
+    """projects: [(name, type, time, [lines])] -> creates profile, projects and confirmed points."""
+    profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
+               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []}
+    if default_scenario:
+        profile["default_scenario"] = default_scenario
+    assert client.post(f"/api/profile/{uid}", json=profile).status_code == 200
+    for name, ptype, time, lines in projects:
+        project = client.post(f"/api/points/{uid}/projects",
+                              json={"name": name, "type": ptype, "time": time}).json()
+        for line in lines:
+            assert client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": line}).status_code == 200
+
+
+class FakeLLM:
+    """Stands in for service.call_llm: replies by response model and records every call."""
+
+    def __init__(self, monkeypatch, requirements=None, selected=None, projects=None, fail_on=None):
+        self.calls = []
+        self.replies = {
+            LLMRequirements: LLMRequirements(requirements=["要求甲", "要求乙", "要求丙"] if requirements is None else requirements),
+            LLMProjectSelection: LLMProjectSelection(selected=[] if selected is None else selected),
+            LLMPointSelection: LLMPointSelection(projects=[] if projects is None else projects),
+        }
+        self.fail_on = fail_on
+        monkeypatch.setattr(selection_service, "call_llm", self)
+
+    async def __call__(self, response_model, messages, **kwargs):
+        self.calls.append((response_model, messages))
+        if self.fail_on is response_model:
+            raise ResumeSelectionException("boom", code="LLM_FAILED", status_code=502, details={"reason": "upstream_error"})
+        return self.replies[response_model]
+
+    @property
+    def models(self):
+        return [m for m, _ in self.calls]
+
+
+_FIVE = [("新实习", "internship", "2024.06-2024.09", ["清洗数据", "搭建看板"]),
+         ("旧实习", "internship", "2023.06-2023.09", ["写周报"]),
+         ("课程项目", "project", "2022.09-2023.06", ["做推荐", "写论文"])]
+
+
+def test_service_happy_path_runs_three_calls_in_order(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch,
+                   selected=[{"project": "p3", "reason": "做过推荐"}, {"project": "p1", "reason": "数据经验"}],
+                   projects=[{"project": "p1", "points": [{"point": "q1", "reason": "对应要求甲", "requirements": ["R1"]},
+                                                          {"point": "q2", "reason": "对应要求乙", "requirements": ["R2"]}]},
+                             {"project": "p3", "points": [{"point": "q3", "reason": "对应要求甲", "requirements": ["R1"]}]}])
+    result = _run(selection_service.select(uid, "招聘数据分析师", "campus_recruit"))
+    assert fake.models == [LLMRequirements, LLMProjectSelection, LLMPointSelection]
+    assert (result.scenario, result.scenario_source) == ("campus_recruit", "request")
+    assert [m.key for m in result.modules] == ["internship_experience", "project_experience"]
+    assert [e.project.name for e in result.modules[0].projects] == ["新实习"]
+    assert [p.line for p in result.modules[0].projects[0].points] == ["清洗数据", "搭建看板"]
+    assert [p.line for p in result.modules[1].projects[0].points] == ["做推荐"]
+    assert [r.id for r in result.uncovered_requirements] == ["R3"]
+    assert result.hints == [] and result.warnings == []
+
+
+def test_service_nothing_selected_skips_the_third_call(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch, selected=[])
+    result = _run(selection_service.select(uid, "jd", "campus_recruit"))
+    assert fake.models == [LLMRequirements, LLMProjectSelection]
+    assert result.modules == [] and result.hints == ["NOTHING_SELECTED"]
+    assert [r.id for r in result.uncovered_requirements] == ["R1", "R2", "R3"]
+
+
+def test_service_everything_dropped_in_layer1_counts_as_nothing_selected(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch, selected=[{"project": "p9", "reason": "x"}])
+    result = _run(selection_service.select(uid, "jd", "campus_recruit"))
+    assert len(fake.calls) == 2 and result.hints == ["NOTHING_SELECTED"]
+    assert [w.code for w in result.warnings] == ["UNKNOWN_PROJECT"]
+
+
+def test_service_no_candidates_is_400_and_calls_nothing(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, [])
+    fake = FakeLLM(monkeypatch)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(selection_service.select(uid, "jd", "campus_recruit"))
+    assert (err.value.status_code, err.value.code) == (400, "NO_CANDIDATE_POINTS")
+    assert "campus_recruit" in err.value.message and fake.calls == []
+
+
+def test_service_points_only_in_hidden_types_is_400_and_calls_nothing(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, [("学生会", "campus", "2021.09-2022.06", ["组织活动"])])
+    fake = FakeLLM(monkeypatch)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(selection_service.select(uid, "jd", "social_recruit"))
+    assert err.value.code == "NO_CANDIDATE_POINTS" and "social_recruit" in err.value.message
+    assert fake.calls == []
+
+
+def test_service_unconfirmed_points_are_not_candidates(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, [("某实习", "internship", "2023.06-2023.09", ["已确认的一条"])])
+    project = client.get(f"/api/points/{uid}/projects").json()[0]
+    assert client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": "草稿的一条",
+                                                   "status": "draft"}).status_code == 200
+    fake = FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}])
+    _run(selection_service.select(uid, "jd", "internship"))
+    layer1_user_message = fake.calls[1][1][1]["content"]
+    assert "已确认的一条" in layer1_user_message and "草稿的一条" not in layer1_user_message
+
+
+def test_service_low_coverage_hint(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, [("某实习", "internship", "2023.06-2023.09", ["一", "二", "三"])])
+    FakeLLM(monkeypatch)
+    result = _run(selection_service.select(uid, "jd", "internship"))
+    assert "LOW_POINT_COVERAGE" in result.hints
+
+
+def test_service_enough_candidates_has_no_low_coverage_hint(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    FakeLLM(monkeypatch)
+    assert "LOW_POINT_COVERAGE" not in _run(selection_service.select(uid, "jd", "campus_recruit")).hints
+
+
+def test_service_layer2_failure_raises_without_partial_result(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}], fail_on=LLMPointSelection)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(selection_service.select(uid, "jd", "campus_recruit"))
+    assert (err.value.status_code, err.value.code) == (502, "LLM_FAILED") and len(fake.calls) == 3
+
+
+def test_service_no_usable_requirements_stops_after_the_first_call(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch, requirements=["", "   "])
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(selection_service.select(uid, "jd", "campus_recruit"))
+    assert err.value.code == "LLM_FAILED" and fake.models == [LLMRequirements]
+
+
+def test_service_scenario_required_and_default_scenario(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    fake = FakeLLM(monkeypatch)
+    with pytest.raises(Exception) as err:
+        _run(selection_service.select(uid, "jd", None))
+    assert getattr(err.value, "code", None) == "SCENARIO_REQUIRED" and fake.calls == []
+
+    uid2 = _sel_uid()
+    _sel_user(client, uid2, _FIVE, default_scenario="campus_recruit")
+    result = _run(selection_service.select(uid2, "jd", None))
+    assert (result.scenario, result.scenario_source) == ("campus_recruit", "default")
+
+
+def test_service_invalid_user_id_calls_nothing(monkeypatch):
+    fake = FakeLLM(monkeypatch)
+    with pytest.raises(Exception) as err:
+        _run(selection_service.select("bad.id", "jd", "internship"))
+    assert getattr(err.value, "code", None) == "INVALID_USER_ID" and fake.calls == []

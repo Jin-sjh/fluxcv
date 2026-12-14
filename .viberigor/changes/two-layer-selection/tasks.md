@@ -83,7 +83,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py -k call_llm` 通过
   - Depends on: 1.1
 
-- [ ] 2.2 编排服务
+- [x] 2.2 编排服务
   - Files: `backend/app/modules/resume_selection/service.py`（新建）、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试（业务测试打桩 `service.call_llm`，记录每次调用的 `response_model`）：
