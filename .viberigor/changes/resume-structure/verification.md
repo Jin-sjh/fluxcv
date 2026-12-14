@@ -21,3 +21,48 @@
 | 2.7 | 真实 uvicorn（`DATA_DIR` 指向 `backend/data` 的副本，端口 8766），脚本 `cp2_trial.py` 对 5 个演示用户先迁移、再按三种场景调用；`git status --short backend/data` | 通过：5 个用户迁移前都提示 `POINT_LIBRARY_EMPTY`，迁移后共 10 个项目、49 个点；不传场景时都返回 `SCENARIO_REQUIRED`（演示数据没有默认场景）；三种场景的模块顺序与模板一致，社招里的实习进了“工作经历”，经历按时间倒序（如 user_fullstack_001：字节 2024.06 在美团 2023.06 之前）；`backend/data` 无改动 | 发现：user_demo_003 的“新世相 2021.07-至今”在旧数据里类型是 other，社招模板不显示 other，所以这段当前工作在社招简历里不出现。已提交用户在 CP2 决定 |
 | CP2 后调整 | 先改测试：社招模板的顺序和映射、`test_assemble_social_shows_other_last`；全量 `pytest -q tests` | 改测试后 3 个失败；改 `scenarios.json` 后全量 180 passed | 用户在 CP2 决定社招也显示“其他经历”（排在最后）。design 的社招表格和 resume-structure spec 的对应场景已同步 |
 | 3.1 | 逐项对照 `app/routes/resume_structure.py`、`app/modules/resume_structure/service.py`、`app/database.py` 的路径、错误码和 id 规则，以及 `app/models/base.py` 的字段；全量 `pytest -q tests` | 一致；全量 180 passed | No test needed：只改文档。档案一节按现在的格式重写（旧文档的结构早已过时）；新增第 7、8 节；其余过时的章节不在本任务范围，没动 |
+
+## 规格一致性
+
+`vr-spec-verify`，基于 cbcd4c6。
+
+| 维度 | 状态 |
+|---|---|
+| 完整性 | 12/12 任务已完成；13 条需求（ADDED 11，MODIFIED 2）在代码里都找到了实现 |
+| 正确性 | 13/13 条需求有对应的实现；45 个场景中有 43 个已有测试覆盖，缺的 2 个已补测试（见 W1、W2） |
+| 一致性 | design 的 11 项决策都按设计实现 |
+
+需求与实现的对应关系：
+
+- `experience-point-library`：
+  - 项目管理：`app/models/point.py` 的 `ProjectType`；
+  - 从旧经历迁移：`migration.py` 的 `_PROJECT_TYPES = set(get_args(ProjectType))`。
+- `resume-structure`：
+  - 列出场景模板：`routes/resume_structure.py` 的 `list_scenarios`；
+  - 模板配置必须完整：`models/resume_structure.py` 的 `ScenarioTemplate._check_consistency`、`templates.load_templates`，以及 `main.py` 的 lifespan；
+  - 组装、经历模块的内容、点库为空时提示：`service.py` 的 `assemble`、`_profile_content`、`_experience_entries`；
+  - 经历按时间倒序：`timeline.py`；
+  - 场景的选择与错误、只读：`service.py` 的 `build_structure`，以及 `routes/resume_structure.py`。
+- `user-profile`：
+  - 读取档案：`profile_service.py` 的 `_read_extra_fields`，以及 `database.py` 的 `_load_all_data`；
+  - 新增字段：`models/base.py`；
+  - 保存时只更新发来的字段：`routes/data_entry/profile.py` 传入 `model_fields_set`，`profile_service.py` 的 `update_profile`、`_merge_education`，以及 `database.py` 的 `_save_user_data`。
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+- **W1 场景“还没迁移”没有测试**（resume-structure / 点库为空时提示）：已有测试只覆盖“没有任何数据的新用户”和直接调用纯函数，没有覆盖“有旧经历但还没迁移”的用户。已修复：新增 `test_structure_api_hint_before_migration`。补测试时它直接通过，因为提示的判断条件和有没有旧经历无关。
+- **W2 场景“不存在的用户”没有断言新字段**（user-profile / 读取档案）：特征测试只检查了旧字段，模型测试检查的是模型的默认值，不是接口的返回值。已修复：新增 `test_read_unknown_user_has_empty_new_fields`，补测试时直接通过。
+
+### SUGGESTION
+
+- `profile_service.py` 每次读写新字段都要新建一个 `TypeAdapter`。字段只有 4 个，开销可以忽略，所以不改；如果以后字段变多，可以改成在模块级缓存。
+- 社招模板加上“其他经历”之后，spec 里场景名“社招合并实习、隐藏校园”仍然准确：现在只隐藏校园经历，场景的 THEN 已经同步修改。
+
+### 结论
+
+没有严重问题。2 条 WARNING 都已补测试，1 条 SUGGESTION 不改。本检查只读了代码和产物，不能代替运行验证，运行验证见后面的回归验证和 QA。
+
