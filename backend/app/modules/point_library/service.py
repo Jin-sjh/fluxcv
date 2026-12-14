@@ -216,6 +216,35 @@ class PointLibraryService:
         )
         return self._record(data, point, request.actor, action)
 
+    def add_suggested_points(
+        self, user_id: str, requests: List[PointCreate]
+    ) -> Tuple[List[ExperiencePoint], List[str]]:
+        """Add AI-written points as suggestions in one read and one write: all of them or none.
+
+        Requests that repeat a line already in the same project (any status, archived included)
+        or an earlier request in this batch are skipped; their lines come back as the second value.
+        Nothing is saved when nothing is left to add. Existing points are never touched.
+        """
+        if any(request.actor != "ai" for request in requests):
+            raise ValueError("add_suggested_points only accepts actor='ai' requests")
+        if not requests:
+            return [], []
+        data = self._load(user_id)
+        seen = {(p["project_id"], line_key(p["line"])) for p in data["points"].values()}
+        created: List[ExperiencePoint] = []
+        skipped: List[str] = []
+        for request in requests:
+            self._require_project(data, request.project_id)  # also covers a project deleted meanwhile
+            key = (request.project_id, line_key(request.line))
+            if key in seen:
+                skipped.append(request.line)
+                continue
+            seen.add(key)
+            created.append(self._add_point(data, request))
+        if created:
+            self._save(user_id, data)
+        return created, skipped
+
     def _check_version(self, point: ExperiencePoint, expected_version: Optional[int]) -> None:
         if expected_version is not None and expected_version != point.version:
             raise PointLibraryException(
