@@ -51,7 +51,7 @@
 
 ## 3. 提示词、服务与路由
 
-- [ ] 3.1 提示词
+- [x] 3.1 提示词
   - Files: `backend/app/modules/gap_fill/prompts.py`（新建）、`backend/tests/test_gap_fill.py`
   - Steps:
     - 先写测试：
