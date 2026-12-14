@@ -37,7 +37,10 @@ _CONSERVATIVE = (
 
 def _clean(text: object) -> str:
     """去掉文字里可能伪造数据块边界的标记"""
-    return str(text if text is not None else "").replace(DATA_BEGIN, "").replace(DATA_END, "")
+    cleaned = str(text if text is not None else "")
+    while DATA_BEGIN in cleaned or DATA_END in cleaned:  # 嵌套写法删掉内层后会拼出新的标记，所以删到稳定为止
+        cleaned = cleaned.replace(DATA_BEGIN, "").replace(DATA_END, "")
+    return cleaned
 
 
 def _block(body: str) -> str:

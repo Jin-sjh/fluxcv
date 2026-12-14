@@ -106,7 +106,7 @@
 - **THEN** 不发起第二层的 LLM 调用，返回 200，`modules` 为空，`uncovered_requirements` 是全部要求，`hints` 包含 `NOTHING_SELECTED`
 
 ### Requirement: 第二层选描述
-系统 SHALL 用一次 LLM 调用，在入选项目的候选点里选出相关的点，按相关性从高到低排序，每个点必须带命中理由和它对应的要求编号。点的别名在所有入选项目里全局唯一。后端 MUST 丢弃并告警：不存在的点别名（`UNKNOWN_POINT`）、属于别的项目的点（`POINT_NOT_IN_PROJECT`）、重复出现的点保留第一次（`DUPLICATE_POINT`）、不是第一层入选项目的项目组（`UNKNOWN_PROJECT`）、同一项目的重复分组保留第一组（`DUPLICATE_PROJECT`）、缺少理由的点（`MALFORMED_ITEM`）。要求编号必须与某个 `R` 编号完全相等，不在清单里的编号被丢弃并告警 `UNKNOWN_REQUIREMENT`，点本身保留。入选项目最后没有点时，该项目不出现，并告警 `PROJECT_WITHOUT_POINTS`。
+系统 SHALL 用一次 LLM 调用，在入选项目的候选点里选出相关的点，按相关性从高到低排序，每个点必须带命中理由和它对应的要求编号。点的别名在所有入选项目里全局唯一。后端 MUST 丢弃并告警：不存在的点别名（`UNKNOWN_POINT`）、属于别的项目的点（`POINT_NOT_IN_PROJECT`）、重复出现的点保留第一次（`DUPLICATE_POINT`）、不是第一层入选项目的项目组（`UNKNOWN_PROJECT`）、同一项目的重复分组保留第一组（`DUPLICATE_PROJECT`）、缺少理由的点（`MALFORMED_ITEM`）。要求编号去掉首尾空白后必须与某个 `R` 编号完全相等（大小写不同的变体不算），不在清单里的编号被丢弃并告警 `UNKNOWN_REQUIREMENT`，点本身保留。入选项目最后没有点时，该项目不出现，并告警 `PROJECT_WITHOUT_POINTS`。
 
 #### Scenario: 按相关性排序
 - **WHEN** LLM 在项目 p1 下依次返回 q3、q1
