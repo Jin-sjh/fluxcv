@@ -1,0 +1,11 @@
+# 验证记录：resume-structure
+
+任务起点提交：4959fc4
+
+## 任务验证
+
+每个任务完成时追加一行。只有这里有通过记录的任务才能在 `tasks.md` 里打勾。
+
+| 任务 | 运行的命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 1.1 | `pytest -q tests/test_point_api.py tests/test_point_migration.py -k type`；全量 `pytest -q tests` | 通过；全量 114 passed | `test_api_project_type_work_and_research`、`test_split_keeps_work_and_research_type` 修复前失败；`test_api_project_type_rejects_unknown` 属于约束测试，旧规则下已经通过，没有看到它失败；点库原有 100 个测试未改 |

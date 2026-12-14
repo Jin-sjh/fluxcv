@@ -248,3 +248,11 @@ def test_split_title_check_only_applies_to_first_raw_line():
     assert split_experience(exp)[1] == ["负责某科技APP推荐模块开发", "优化召回"]
     numbered_title = _exp(company="某科技", raw_input="1. 某科技\n2. 优化召回")
     assert split_experience(numbered_title)[1] == ["优化召回"]
+
+
+# ---------------------------------------------------------------- change resume-structure 1.1: six project types
+
+def test_split_keeps_work_and_research_type():
+    assert split_experience(_exp(company="某公司", type="work"))[0].type == "work"
+    assert split_experience(_exp(company="某实验室", type="research"))[0].type == "research"
+    assert split_experience(_exp(company="某公司", type="job"))[0].type == "other"
