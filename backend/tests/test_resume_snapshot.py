@@ -919,3 +919,83 @@ def test_delete_does_not_touch_library_or_profile(client):
     snapshot_service.copy(uid, snap.id)
     snapshot_service.delete(uid, snap.id)
     assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before
+
+
+# ---------------------------------------------------------------- 2.4 HTTP
+
+def _http_body(made, picks, **overrides):
+    return _request(made, picks, **overrides).model_dump(mode="json", exclude_none=True)
+
+
+def _http_create(client, uid=None, made=None):
+    uid = uid or _uid()
+    made = made or _user(client, uid, _PROJECTS)
+    resp = client.post(f"/api/resumes/{uid}", json=_http_body(made, [(0, [0, 1]), (2, [1])], scenario="campus_recruit"))
+    assert resp.status_code == 201, resp.text
+    return uid, made, resp.json()
+
+
+def test_http_full_flow(client):
+    uid, made, snap = _http_create(client)
+    base = f"/api/resumes/{uid}"
+    assert snap["status"] == "draft" and snap["title"] == "字节 · 产品实习生"
+    assert client.get(f"{base}/{snap['id']}").json() == snap
+    listed = client.get(base).json()
+    assert [r["id"] for r in listed] == [snap["id"]] and "modules" not in listed[0]
+    patched = client.patch(f"{base}/{snap['id']}", json={"title": "改名"}).json()
+    assert patched["title"] == "改名"
+    synced = client.post(f"{base}/{snap['id']}/sync")
+    assert synced.status_code == 200 and set(synced.json()) == {"resume", "unsynced_points", "dropped_modules"}
+    submitted = client.post(f"{base}/{snap['id']}/submit")
+    assert submitted.status_code == 200 and submitted.json()["status"] == "submitted"
+    assert client.post(f"{base}/{snap['id']}/submit", json={"channel": "x"}).status_code == 409
+    copied = client.post(f"{base}/{snap['id']}/copy")
+    assert copied.status_code == 201 and copied.json()["status"] == "draft"
+    assert client.post(f"{base}/{snap['id']}/archive").json()["status"] == "archived"
+    assert [r["id"] for r in client.get(base, params={"status": "archived"}).json()] == [snap["id"]]
+    deleted = client.delete(f"{base}/{snap['id']}")
+    assert deleted.status_code == 200 and deleted.json() == {"success": True, "id": snap["id"]}
+    assert client.get(f"{base}/{snap['id']}").status_code == 404
+
+
+def test_http_error_bodies_and_codes(client):
+    uid, made, snap = _http_create(client)
+    base = f"/api/resumes/{uid}"
+    gone = client.get(f"{base}/nope")
+    assert gone.status_code == 404 and gone.json()["code"] == "RESUME_NOT_FOUND"
+    assert client.get("/api/resumes/bad.id").status_code == 400
+    assert client.get(f"{base}", params={"status": "weird"}).status_code == 422
+    assert client.post(base, json={}).status_code == 422
+    assert client.post(base, json={**_http_body(made, [(0, [0])], scenario="campus_recruit"), "x": 1}).status_code == 422
+    nodefault = _uid()
+    made2 = _user(client, nodefault, _PROJECTS)
+    resp = client.post(f"/api/resumes/{nodefault}", json=_http_body(made2, [(0, [0])]))
+    assert resp.status_code == 400 and resp.json()["code"] == "SCENARIO_REQUIRED"
+    bad = _http_body(made, [(0, [0])], scenario="campus_recruit")
+    bad["selection"][0]["point_ids"] = [made[1]["points"][0]]
+    resp = client.post(base, json=bad)
+    assert resp.status_code == 400 and resp.json()["code"] == "INVALID_SELECTION"
+    assert resp.json()["details"]["reason"] == "point_not_in_project"
+    noname = client.post(base, json=_http_body(made, [(0, [0])], scenario="campus_recruit", jd={"text": "x"})).json()
+    resp = client.post(f"{base}/{noname['id']}/submit")
+    assert resp.status_code == 422 and resp.json()["code"] == "APPLICATION_INCOMPLETE"
+    assert client.patch(f"{base}/{snap['id']}", json={"title": " "}).status_code == 422
+
+
+def test_http_does_not_break_existing_resume_routes(client):
+    paths = set(client.get("/openapi.json").json()["paths"])
+    assert "/api/resumes/{user_id}" in paths
+    assert any(p.startswith("/api/resume/") for p in paths)
+
+
+def test_http_routes_never_write_the_library_or_profile(client):
+    uid, made, snap = _http_create(client)
+    base = f"/api/resumes/{uid}"
+    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    for call in (lambda: client.get(base), lambda: client.get(f"{base}/{snap['id']}"),
+                 lambda: client.patch(f"{base}/{snap['id']}", json={"title": "t"}),
+                 lambda: client.post(f"{base}/{snap['id']}/sync"), lambda: client.post(f"{base}/{snap['id']}/copy"),
+                 lambda: client.post(f"{base}/{snap['id']}/submit"), lambda: client.post(f"{base}/{snap['id']}/archive"),
+                 lambda: client.delete(f"{base}/{snap['id']}")):
+        call()
+    assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before

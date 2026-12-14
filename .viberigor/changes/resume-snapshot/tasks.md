@@ -103,7 +103,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py -k "copy or delete"` 通过
   - Depends on: 1.5
 
-- [ ] 2.4 路由与端到端的接口测试
+- [x] 2.4 路由与端到端的接口测试
   - Files: `backend/app/routes/resume_snapshot.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试，经 TestClient 走真实 HTTP：
