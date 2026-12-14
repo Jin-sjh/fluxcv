@@ -138,7 +138,7 @@
 
 ## I-012 演示数据：`backend/data/user_demo_001.json` 里一条教育的 `degree` 是乱码
 
-- 状态：待提交
+- 状态：已放弃（2026-12-14，变更 resume-markup 任务 2.2 核对：不是数据问题）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-snapshot 任务 1.5 的 CP1 试跑，提交 46ff4b5
 - 位置：`backend/data/user_demo_001.json`，北京大学那条教育的 `degree` 字段，值是 `˶ʿ`（应该是“硕士”一类的文字）
@@ -147,6 +147,7 @@
 - 复现：`python -c "import json;print(json.load(open('backend/data/user_demo_001.json',encoding='utf-8'))['user_profile']['education'][0]['degree'])"`
 - 影响：只影响演示数据的展示；代码对该字段只是原样读写，没有出错。
 - 范围外的原因：数据文件本身的内容问题，不是本变更的代码造成的；本变更不改 `backend/data`。
+- 放弃原因：用 `unicode_escape` 看原始值是 `\u7855\u58eb`（“硕士”），变更 4 的快照 JSON 文件里也是“硕士”；之前看到的乱码是 Windows 控制台输出的显示问题，不是文件内容。教训：看到乱码先查字节，别从控制台输出下结论。
 
 ## I-013 存储：用户 id 区分大小写，但文件名在 Windows/macOS 上不区分，"Alice" 和 "alice" 会共用同一个文件
 
