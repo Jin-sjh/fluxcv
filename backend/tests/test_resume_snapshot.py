@@ -730,3 +730,131 @@ def test_other_resumes_are_untouched_by_a_transition(client):
     before = snapshot_service.get(uid, b.id)
     snapshot_service.submit(uid, a.id, SubmitReq())
     assert snapshot_service.get(uid, b.id) == before
+
+
+# ---------------------------------------------------------------- 2.2 sync
+
+def _sync(uid, rid):
+    return _run(snapshot_service.sync(uid, rid))
+
+
+def _pt(snapshot, point_id):
+    for m in snapshot.modules:
+        if m.key.endswith("_experience"):
+            for e in m.content:
+                for p in e["points"]:
+                    if p["id"] == point_id:
+                        return p
+    return None
+
+
+def test_sync_refreshes_changed_points_and_project_fields(client):
+    uid, made, snap = _create_resume(client)
+    p0 = made[0]["points"][0]
+    assert client.patch(f"/api/points/{uid}/{p0}", json={"line": "新的原文", "tags": ["新标签"]}).status_code == 200
+    assert client.patch(f"/api/points/{uid}/projects/{made[0]['id']}", json={"name": "改名公司", "role": "新角色"}).status_code == 200
+    result = _sync(uid, snap.id)
+    assert result.unsynced_points == [] and result.dropped_modules == []
+    point = _pt(result.resume, p0)
+    assert (point["line"], point["tags"], point["version"]) == ("新的原文", ["新标签"], 2)
+    project = next(m for m in result.resume.modules if m.key == "internship_experience").content[0]["project"]
+    assert (project["name"], project["role"], project["type"]) == ("改名公司", "新角色", "internship")
+    assert result.resume.updated_at > snap.updated_at and result.resume.status == "draft"
+    assert snapshot_service.get(uid, snap.id) == result.resume
+
+
+def test_sync_keeps_selection_and_order_and_does_not_add_new_points(client):
+    uid, made, snap = _create_resume(client)
+    new = client.post(f"/api/points/{uid}", json={"project_id": made[0]["id"], "line": "新增的点"}).json()
+    result = _sync(uid, snap.id)
+    assert _lines(result.resume, "internship_experience") == _lines(snap, "internship_experience")
+    assert _pt(result.resume, new["id"]) is None
+    assert [m.key for m in result.resume.modules] == [m.key for m in snap.modules]
+
+
+def test_sync_unavailable_point_keeps_original_text(client):
+    uid, made, snap = _create_resume(client)
+    p1 = made[0]["points"][1]
+    assert client.post(f"/api/points/{uid}/{p1}/status", json={"action": "archive"}).status_code == 200
+    result = _sync(uid, snap.id)
+    assert [(u.point_id, u.project_id, u.line, u.reason) for u in result.unsynced_points] == \
+        [(p1, made[0]["id"], "搭建看板", "unavailable")]
+    assert _pt(result.resume, p1)["line"] == "搭建看板"
+
+
+def test_sync_moved_point_is_not_pulled_into_the_other_project(client):
+    uid, made, snap = _create_resume(client)
+    p0 = made[0]["points"][0]
+    assert client.patch(f"/api/points/{uid}/{p0}", json={"project_id": made[1]["id"], "line": "挪走后改的"}).status_code == 200
+    result = _sync(uid, snap.id)
+    assert [(u.point_id, u.reason) for u in result.unsynced_points] == [(p0, "moved")]
+    assert _pt(result.resume, p0)["line"] == "清洗数据"
+    assert _lines(result.resume, "internship_experience") == [["清洗数据", "搭建看板"]]
+
+
+def test_sync_deleted_point_and_project_are_unavailable(client):
+    uid, made, snap = _create_resume(client)
+    p = made[2]["points"][1]
+    assert client.delete(f"/api/points/{uid}/{p}").status_code == 200
+    result = _sync(uid, snap.id)
+    assert [(u.point_id, u.reason) for u in result.unsynced_points] == [(p, "unavailable")]
+    assert _lines(result.resume, "project_experience") == [["写论文"]]
+
+
+def test_sync_profile_modules_follow_the_current_profile_and_report_dropped(client):
+    uid, made, snap = _create_resume(client)
+    assert client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}, "skills": ["SQL"], "education": []}).status_code == 200
+    result = _sync(uid, snap.id)
+    basic = next(m for m in result.resume.modules if m.key == "basic_info").content
+    assert basic["name"] == "李四"
+    assert "skills" in [m.key for m in result.resume.modules]
+    assert "education" in result.dropped_modules and "education" not in [m.key for m in result.resume.modules]
+
+
+def test_sync_is_idempotent_apart_from_updated_at(client):
+    uid, made, snap = _create_resume(client)
+    a = _sync(uid, snap.id).resume
+    b = _sync(uid, snap.id).resume
+    assert a.model_dump(exclude={"updated_at"}) == b.model_dump(exclude={"updated_at"})
+
+
+def test_sync_only_drafts_and_unknown(client):
+    uid, made, snap = _create_resume(client)
+    snapshot_service.submit(uid, snap.id, SubmitReq())
+    with pytest.raises(ResumeSnapshotException) as err:
+        _sync(uid, snap.id)
+    assert (err.value.code, err.value.details) == ("RESUME_STATUS_CONFLICT", {"status": "submitted", "action": "sync"})
+    with pytest.raises(ResumeSnapshotException) as err:
+        _sync(uid, "nope")
+    assert err.value.code == "RESUME_NOT_FOUND"
+
+
+def test_sync_uses_the_snapshot_scenario_not_the_default(client):
+    uid = _uid()
+    made = _user(client, uid, _PROJECTS, default_scenario="social_recruit")
+    snap = _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
+    assert _sync(uid, snap.id).resume.scenario == "campus_recruit"
+
+
+def test_sync_concurrent_with_submit_never_loses_a_write(client, monkeypatch):
+    uid, made, snap = _create_resume(client)
+    real = snapshot_service.build_structure
+
+    async def slow(user_id, scenario):
+        await asyncio.sleep(0.05)  # really yields the event loop
+        return await real(user_id, scenario)
+
+    monkeypatch.setattr(snapshot_service, "build_structure", slow)
+
+    async def both():
+        async def submit_soon():
+            await asyncio.sleep(0.01)
+            return snapshot_service.submit(uid, snap.id, SubmitReq())
+
+        return await asyncio.gather(snapshot_service.sync(uid, snap.id), submit_soon(), return_exceptions=True)
+
+    sync_out, submit_out = _run(both())
+    final = snapshot_service.get(uid, snap.id)
+    assert submit_out.status == "submitted" and final.status == "submitted" and final.applied_to is not None
+    assert isinstance(sync_out, ResumeSnapshotException) and sync_out.code == "RESUME_STATUS_CONFLICT"
+    assert sync_out.details["status"] == "submitted"
