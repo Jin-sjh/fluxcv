@@ -19,3 +19,46 @@
 | 2.4 | `pytest -q tests/test_resume_snapshot.py -k http`；全量 `pytest -q tests` | 通过；全量 422 passed | 路由和测试同一步写完，没有单独跑红灯。覆盖：保存与复制返回 201、完整流程、各错误码与状态码（404/400/409/422）、非法 status 筛选 422、多余字段 422、已有 /api/resume/* 路由仍在（从 OpenAPI 读路径）、所有路由都不写点库和档案文件（逐个调用前后对比哈希）。两次测试自身的小错（取路由的方式）已修正，不是实现问题 |
 | 2.5 | 真实 uvicorn（端口 8765）跑在演示数据副本上，脚本 cp2_snap_trial.py：迁移 → 保存两份 → 改点库后同步 → 投递 → 重复投递 → 复制 → 淘汰 → 改已淘汰 → 重启服务 → 列表对比 → 删除 → 删用户 | 通过：保存/复制 201；同步后原文是改过的；重复投递、改已淘汰都是 409；重启前后列表完全一致；删除后 404；删用户后简历文件不存在；`git status --short backend/data` 为空 | 点库文件有变化，是试跑里我自己改了一条点的原文，用户档案文件的哈希不变。服务是我启动的，按进程号停掉，端口已释放；没有调用 LLM（密钥已清空） |
 | 3.1 | `backend/API.md` 新增第 10 节 | 已写：9 个端点、状态机、201、请求/快照/同步/投递的字段、错误码表、连带删除、单进程假设 | 本任务无测试，为文档；字段与实现、HTTP 测试对照过 |
+
+## 规格一致性
+
+## Verification Report: resume-snapshot
+
+| Dimension | Status |
+|---|---|
+| Completeness | 11/11 任务已勾选；`resume-snapshot` 12 条 ADDED、`user-profile` 1 条 MODIFIED，均找到实现；无 REMOVED、RENAMED |
+| Correctness | 13/13 条需求有对应代码，37+6 个场景逐个对照过测试，均有覆盖（见下） |
+| Coherence | 设计的 11 条决定均已遵循；代码风格与既有模块一致 |
+
+本检查只读文件和搜索代码，没有运行测试；测试结果见“任务验证”和阶段 5 的回归记录。
+
+### 需求与实现对照
+
+| 需求 | 实现 | 测试 |
+|---|---|---|
+| 保存简历、请求限制 | `models/resume_snapshot.py`、`service.create`、`routes/resume_snapshot.py` | `test_model_create_*`、`test_create_*`、`test_http_*` |
+| 场景与用户 id | `service.create` 经 `build_structure` | `test_create_scenario_comes_from_*`、`test_create_invalid_user_id_*` |
+| 选择的校验 | `freeze.freeze_selection` | `test_freeze_invalid_selection_reasons`、`test_freeze_checks_run_in_a_fixed_order`、`test_create_hidden_type_and_draft_points_are_rejected` |
+| 冻结的内容 | `freeze.freeze_selection` | `test_freeze_*`、`test_snapshot_is_frozen_*`、`test_get_reads_only_the_snapshot_file_*` |
+| 列表与读取 | `service.list_resumes/get` | `test_list_*`、`test_get_unknown_*`、`test_users_cannot_see_*` |
+| 修改草稿 | `service.update` | `test_update_*` |
+| 标记已投递 | `service.submit` | `test_submit_*` |
+| 标记已淘汰 | `service.archive` | `test_archive_*` |
+| 同步点库最新 | `freeze.refresh`、`service.sync` | `test_sync_*`（含并发） |
+| 复制 | `service.copy` | `test_copy_*` |
+| 删除 | `service.delete` | `test_delete_*` |
+| 写入安全 | `Database.save_resumes`（原子替换）、各服务方法的同步段 | `test_storage_failed_write_*`、`test_*_write_nothing`、`test_http_routes_never_write_*` |
+| 删除用户连带删除简历（user-profile） | `Database.delete_user` 里独立的 try | `test_delete_user_*resume*`（4 个） |
+
+### CRITICAL
+无。
+
+### WARNING
+无。
+
+### SUGGESTION
+1. `backend/app/modules/resume_snapshot/service.py` 的 `copy` 在函数体内才 `import TITLE_MAX_CHARS`，其余导入都在文件顶部；建议挪到顶部的导入里，行为不变。
+2. “失败不留痕”场景里，状态冲突（409）和 422 没有逐字节对比简历文件，只有“选择无效”做了对比；这几条在代码里都发生在写入之前（`_transition` 先检查再写），风险低，阶段 5 的代码审查会再看一遍。
+
+### Assessment
+No critical issues（0 warning，2 suggestion）。本检查不含运行测试；回归结果另行记录。
