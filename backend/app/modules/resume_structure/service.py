@@ -3,10 +3,22 @@ Resume Structure Service
 按场景模板把档案和点库组装成有序的简历模块。只读，不调用 LLM。
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from app.models import ExperiencePoint, Project, ResumeModule, ScenarioTemplate, UserProfile
+from app.database import validate_user_id
+from app.exceptions import ResumeStructureException
+from app.models import (
+    ExperiencePoint,
+    Project,
+    ResumeModule,
+    ResumeStructure,
+    ScenarioTemplate,
+    UserProfile,
+)
 from app.models.resume_structure import EXPERIENCE_MODULES
+from app.modules.data_entry import ProfileService
+from app.modules.point_library import PointLibraryService
+from app.modules.resume_structure.templates import get_templates
 from app.modules.resume_structure.timeline import sort_by_time
 
 # 进简历的点：已确认和已锁定。草稿未写完，suggested 未被用户接受，archived 不参与拼接。
@@ -81,3 +93,23 @@ def assemble(profile: UserProfile, projects: List[Project], points: List[Experie
             modules.append(ResumeModule(key=spec.key, title=spec.title, content=content))
     hints = [] if projects else [HINT_POINT_LIBRARY_EMPTY]
     return modules, hints
+
+
+async def build_structure(user_id: str, scenario: Optional[str] = None) -> ResumeStructure:
+    """校验用户 id → 决定场景 → 读一次档案和一次点库 → 组装。不写任何文件。"""
+    validate_user_id(user_id)
+    profile = await ProfileService.get_profile(user_id) or UserProfile(user_id=user_id)
+    if scenario:
+        source = "request"
+    elif profile.default_scenario:
+        scenario, source = profile.default_scenario, "default"
+    else:
+        raise ResumeStructureException(
+            message="No scenario given and the profile has no default scenario",
+            code="SCENARIO_REQUIRED",
+            details={"user_id": user_id},
+        )
+    projects, points = PointLibraryService().snapshot(user_id)
+    modules, hints = assemble(profile, projects, points, get_templates()[scenario])
+    return ResumeStructure(user_id=user_id, scenario=scenario, scenario_source=source,
+                           modules=modules, hints=hints)
