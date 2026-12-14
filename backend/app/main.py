@@ -23,6 +23,9 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
     logger.info(f"API Key configured: {settings.has_api_key}")
     logger.info(f"Supabase configured: {settings.has_supabase}")
+    # 场景模板配置无效时在这里抛出，服务不带着坏模板启动
+    from app.modules.resume_structure.templates import get_templates
+    logger.info(f"Scenario templates loaded: {', '.join(get_templates())}")
     
     yield
     
