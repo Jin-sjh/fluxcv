@@ -42,10 +42,11 @@ def test_template_repo_config_matches_design():
 
     social = templates["social_recruit"]
     assert _order(social) == ["basic_info", "job_intention", "self_evaluation", "work_experience",
-                              "project_experience", "education", "skills", "certificates", "honors"]
+                              "project_experience", "education", "skills", "certificates", "honors",
+                              "other_experience"]
     assert {t: social.type_mapping[t] for t in TYPES} == {
         "internship": "work_experience", "work": "work_experience", "project": "project_experience",
-        "research": "project_experience", "campus": None, "other": None}
+        "research": "project_experience", "campus": None, "other": "other_experience"}
     assert not social.education_detail.courses and not social.education_detail.ranking
     titles = {m.key: m.title for m in social.modules}
     assert titles["self_evaluation"] == "职业概述" and titles["work_experience"] == "工作经历"
@@ -103,7 +104,8 @@ def test_scenarios_api_lists_three(client):
 def test_scenarios_api_social_mapping(client):
     social = {s["key"]: s for s in client.get("/api/scenarios").json()}["social_recruit"]
     assert social["type_mapping"]["internship"] == social["type_mapping"]["work"] == "work_experience"
-    assert social["type_mapping"]["campus"] is None and social["type_mapping"]["other"] is None
+    assert social["type_mapping"]["campus"] is None
+    assert social["type_mapping"]["other"] == "other_experience"
     assert social["guidance"]["work_experience"] == {"entries": "2-4", "bullets": "3-5",
                                                      "focus": "业务结果、职责范围、量化指标"}
 
@@ -349,3 +351,12 @@ def test_structure_api_is_read_only(client):
     assert client.get(f"{RS}/{uid}").status_code == 200
     assert _tree_digest() == before
     assert client.get(f"/api/profile/{uid}").json()["default_scenario"] == "campus_recruit"
+
+
+def test_assemble_social_shows_other_last():
+    projects = [_proj("w1", "work", "2020.01-2021.01"), _proj("o1", "other", "2021.07-至今")]
+    points = [_pt("p1", "w1"), _pt("p2", "o1")]
+    modules, order, _ = _run("social_recruit", projects=projects, points=points)
+    assert order[-1] == "other_experience"
+    assert modules["other_experience"].title == "其他经历"
+    assert [e["project"]["id"] for e in modules["other_experience"].content] == ["o1"]

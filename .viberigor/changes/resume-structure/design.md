@@ -192,7 +192,7 @@
 | 10 | certificates | 证书与语言 | |
 | 11 | self_evaluation | 自我评价 | |
 
-**社招（`social_recruit`）**：面向有工作经验的人，工作经历优先，教育压缩，校园经历不显示。
+**社招（`social_recruit`）**：面向有工作经验的人，工作经历优先，教育压缩，校园经历不显示，其他经历放在最后。
 
 | 顺序 | 模块 | 标题 | 建议 |
 |---|---|---|---|
@@ -205,7 +205,8 @@
 | 7 | skills | 专业技能 | |
 | 8 | certificates | 证书与语言 | |
 | 9 | honors | 荣誉奖项 | |
-| — | campus、other → 不显示 | | |
+| 10 | other_experience ← other | 其他经历 | 0–1 段，每段 2–3 条（CP2 后用户决定加上：旧数据里类型标成 other 的工作，在社招下不能被隐藏） |
+| — | campus → 不显示 | | |
 
 ## Compatibility
 
