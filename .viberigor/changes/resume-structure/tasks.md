@@ -133,7 +133,7 @@
   - Verify: `pytest -q tests/test_resume_structure.py` 通过；全量测试通过
   - Depends on: 2.2、2.5
 
-- [ ] 2.7 在演示数据副本上试跑（CP2）
+- [x] 2.7 在演示数据副本上试跑（CP2）
   - Files: 不改仓库文件；脚本和输出放在 scratchpad
   - Steps:
     - 把 `backend/data` 复制到 scratchpad，以 `DATA_DIR` 指向副本，启动 uvicorn。
