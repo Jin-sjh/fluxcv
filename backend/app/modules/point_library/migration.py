@@ -4,15 +4,16 @@ Experience Migration
 """
 
 import re
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, get_args
 
 from app.database import validate_user_id
 from app.models import Experience, MigrationResult, PointCreate, ProjectCreate
+from app.models.point import ProjectType
 from app.modules.data_entry import ProfileService
 from app.modules.point_library.service import PointLibraryService
 
 UNNAMED_PROJECT = "未命名项目"
-_PROJECT_TYPES = {"internship", "project", "campus", "other"}
+_PROJECT_TYPES = set(get_args(ProjectType))
 
 # Leading list markers: "1." "1、" "1)" "(1)" "（1）" "-" "*" "•" "·".
 # A number followed by another digit is kept ("1.5 倍提效" is content, not a marker).
