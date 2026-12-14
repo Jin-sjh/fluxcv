@@ -627,3 +627,106 @@ def test_create_does_not_touch_user_or_point_library_files(client):
     _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
     after = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
     assert after == before
+
+
+# ---------------------------------------------------------------- 2.1 update, submit, archive
+
+from datetime import datetime, timezone  # noqa: E402
+
+from app.models import ResumeUpdateRequest as UpdateRequest, SubmitRequest as SubmitReq  # noqa: E402
+
+
+def _conflict(call, status, action):
+    with pytest.raises(ResumeSnapshotException) as err:
+        call()
+    assert (err.value.status_code, err.value.code) == (409, "RESUME_STATUS_CONFLICT")
+    assert err.value.details == {"status": status, "action": action}
+
+
+def test_update_changes_only_given_fields_and_keeps_modules(client):
+    uid, made, snap = _create_resume(client)
+    out = snapshot_service.update(uid, snap.id, UpdateRequest(jd={"company": "美团"}))
+    assert (out.jd.company, out.jd.position, out.jd.text) == ("美团", "产品实习生", "招聘产品实习生")
+    assert out.title == snap.title and out.modules == snap.modules and out.status == "draft"
+    assert out.created_at == snap.created_at and out.updated_at > snap.updated_at
+    out = snapshot_service.update(uid, snap.id, UpdateRequest(title="新标题", jd={"text": "新 JD"}))
+    assert (out.title, out.jd.text, out.jd.company) == ("新标题", "新 JD", "美团")
+    assert snapshot_service.get(uid, snap.id) == out
+
+
+def test_update_empty_body_is_not_a_write(client):
+    uid, made, snap = _create_resume(client)
+    out = snapshot_service.update(uid, snap.id, UpdateRequest())
+    assert out.updated_at == snap.updated_at
+
+
+def test_update_unknown_and_non_draft(client):
+    uid, made, snap = _create_resume(client)
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.update(uid, "nope", UpdateRequest(title="x"))
+    assert err.value.code == "RESUME_NOT_FOUND"
+    snapshot_service.submit(uid, snap.id, SubmitReq())
+    _conflict(lambda: snapshot_service.update(uid, snap.id, UpdateRequest(title="x")), "submitted", "update")
+
+
+def test_submit_defaults_from_jd_and_records_application(client):
+    uid, made, snap = _create_resume(client)
+    out = snapshot_service.submit(uid, snap.id, SubmitReq())
+    assert out.status == "submitted" and out.applied_to.company == "字节" and out.applied_to.position == "产品实习生"
+    assert out.applied_to.channel == "" and out.applied_to.applied_at.tzinfo is not None
+    assert out.modules == snap.modules and out.updated_at > snap.updated_at
+
+
+def test_submit_uses_given_values_and_treats_naive_time_as_utc(client):
+    uid, made, snap = _create_resume(client)
+    out = snapshot_service.submit(uid, snap.id, SubmitReq(
+        company="腾讯", position="运营", channel="官网", applied_at=datetime(2026, 12, 20, 9, 0)))
+    assert (out.applied_to.company, out.applied_to.position, out.applied_to.channel) == ("腾讯", "运营", "官网")
+    assert out.applied_to.applied_at == datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
+    # JD itself is unchanged
+    assert out.jd.company == "字节"
+
+
+def test_submit_without_company_or_position_is_422_and_stays_draft(client):
+    uid, made, snap = _create_resume(client, jd={"text": "只有 JD 原文"})
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.submit(uid, snap.id, SubmitReq(company="腾讯"))
+    assert (err.value.status_code, err.value.code) == (422, "APPLICATION_INCOMPLETE")
+    assert snapshot_service.get(uid, snap.id).status == "draft"
+    out = snapshot_service.submit(uid, snap.id, SubmitReq(company="腾讯", position="运营"))
+    assert out.status == "submitted"
+
+
+def test_submit_only_from_draft(client):
+    uid, made, snap = _create_resume(client)
+    snapshot_service.submit(uid, snap.id, SubmitReq())
+    _conflict(lambda: snapshot_service.submit(uid, snap.id, SubmitReq()), "submitted", "submit")
+    other = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
+    snapshot_service.archive(uid, other.id)
+    _conflict(lambda: snapshot_service.submit(uid, other.id, SubmitReq()), "archived", "submit")
+
+
+def test_archive_from_draft_or_submitted_keeps_application_and_is_terminal(client):
+    uid, made, snap = _create_resume(client)
+    sub = snapshot_service.submit(uid, snap.id, SubmitReq(channel="官网"))
+    out = snapshot_service.archive(uid, snap.id)
+    assert out.status == "archived" and out.applied_to == sub.applied_to and out.updated_at > sub.updated_at
+    _conflict(lambda: snapshot_service.archive(uid, snap.id), "archived", "archive")
+    _conflict(lambda: snapshot_service.update(uid, snap.id, UpdateRequest(title="x")), "archived", "update")
+    draft = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
+    assert snapshot_service.archive(uid, draft.id).applied_to is None
+
+
+def test_status_filter_after_transitions(client):
+    uid, made, snap = _create_resume(client)
+    snapshot_service.submit(uid, snap.id, SubmitReq())
+    assert [r.id for r in snapshot_service.list_resumes(uid, "submitted")] == [snap.id]
+    assert snapshot_service.list_resumes(uid, "draft") == []
+
+
+def test_other_resumes_are_untouched_by_a_transition(client):
+    uid, made, a = _create_resume(client)
+    b = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
+    before = snapshot_service.get(uid, b.id)
+    snapshot_service.submit(uid, a.id, SubmitReq())
+    assert snapshot_service.get(uid, b.id) == before
