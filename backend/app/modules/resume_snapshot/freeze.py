@@ -89,3 +89,59 @@ def freeze_selection(structure: ResumeStructure, selection: List[SelectionItem])
         else:
             modules.append(ResumeModule(key=module.key, title=module.title, content=copy.deepcopy(module.content)))
     return modules
+
+
+def refresh(snapshot_modules: List[ResumeModule], structure: ResumeStructure):
+    """同步点库最新：返回 (新模块列表, 未同步的点, 被丢弃的档案模块)。
+
+    选择的点、顺序、所在模块都不变。点只有在当前仍可用且仍属于同一项目时才刷新
+    line、tags、metric、version；否则保留原文并列入未同步。项目的 name、organization、role、time 取最新，type 保持冻结。
+    档案模块以当前档案为准；之前有、现在为空的列入丢弃。
+    """
+    current_project: Dict[str, dict] = {}
+    current_point: Dict[str, tuple] = {}
+    for module in structure.modules:
+        if module.key in EXPERIENCE_MODULES:
+            for entry in module.content:
+                project_id = entry["project"]["id"]
+                current_project[project_id] = entry["project"]
+                for point in entry["points"]:
+                    current_point[point["id"]] = (project_id, point)
+
+    unsynced: List[dict] = []
+    refreshed: Dict[str, ResumeModule] = {}
+    for module in snapshot_modules:
+        if module.key not in EXPERIENCE_MODULES:
+            continue
+        entries = []
+        for entry in copy.deepcopy(module.content):
+            project = entry["project"]
+            latest = current_project.get(project["id"])
+            if latest is not None:
+                for name in ("name", "organization", "role", "time"):
+                    project[name] = copy.deepcopy(latest.get(name))
+            for point in entry["points"]:
+                found = current_point.get(point["id"])
+                if found is not None and found[0] == project["id"]:
+                    for name in ("line", "tags", "metric", "version"):
+                        point[name] = copy.deepcopy(found[1].get(name))
+                else:
+                    unsynced.append({
+                        "point_id": point["id"], "project_id": project["id"], "line": point["line"],
+                        "reason": "moved" if found is not None else "unavailable",
+                    })
+            entries.append(entry)
+        refreshed[module.key] = ResumeModule(key=module.key, title=module.title, content=entries)
+
+    current_profile_keys = {m.key for m in structure.modules if m.key not in EXPERIENCE_MODULES}
+    dropped = [m.key for m in snapshot_modules if m.key not in EXPERIENCE_MODULES and m.key not in current_profile_keys]
+
+    modules: List[ResumeModule] = []
+    for module in structure.modules:
+        if module.key in EXPERIENCE_MODULES:
+            if module.key in refreshed:
+                modules.append(refreshed.pop(module.key))
+        else:
+            modules.append(ResumeModule(key=module.key, title=module.title, content=copy.deepcopy(module.content)))
+    modules.extend(refreshed.values())  # experience modules the current template no longer lists go last
+    return modules, unsynced, dropped

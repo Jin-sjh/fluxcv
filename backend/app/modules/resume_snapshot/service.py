@@ -16,12 +16,13 @@ from app.models import (
     ResumeCreateRequest,
     ResumeSnapshot,
     ResumeSummary,
+    ResumeSyncResult,
     ResumeUpdateRequest,
     SnapshotJD,
     SubmitRequest,
 )
 from app.models.resume_snapshot import truncate_id
-from app.modules.resume_snapshot.freeze import default_title, freeze_selection
+from app.modules.resume_snapshot.freeze import default_title, freeze_selection, refresh
 from app.modules.resume_structure.service import build_structure
 
 SCHEMA_VERSION = 1
@@ -162,3 +163,25 @@ def archive(user_id: str, resume_id: str) -> ResumeSnapshot:
         return True
 
     return _transition(user_id, resume_id, "archive", ("draft", "submitted"), change)
+
+
+async def sync(user_id: str, resume_id: str) -> ResumeSyncResult:
+    """把草稿里已选的点刷新成点库最新。不重新选择、不调用 LLM。
+
+    await 之前只做早期检查（让不存在的简历、非草稿尽早报错）；真正的状态检查和写入在 await 之后同一段同步代码里，
+    所以并发的投递、淘汰不会被覆盖。
+    """
+    early = get(user_id, resume_id)
+    if early.status != "draft":
+        raise _conflict(early.status, "sync")
+    structure = await build_structure(user_id, early.scenario)
+    result = {}
+
+    def change(snapshot: ResumeSnapshot) -> bool:
+        modules, unsynced, dropped = refresh(snapshot.modules, structure)
+        snapshot.modules = modules
+        result["unsynced"], result["dropped"] = unsynced, dropped
+        return True
+
+    snapshot = _transition(user_id, resume_id, "sync", ("draft",), change)
+    return ResumeSyncResult(resume=snapshot, unsynced_points=result["unsynced"], dropped_modules=result["dropped"])
