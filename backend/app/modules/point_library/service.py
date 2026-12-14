@@ -8,7 +8,7 @@ with no await in between: under a single-process asyncio server, writes for one 
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from app.database import Database
 from app.exceptions import PointLibraryException
@@ -77,6 +77,15 @@ class PointLibraryService:
 
     def _save(self, user_id: str, data: dict) -> None:
         Database.save_point_library(user_id, data)
+
+    # ------------------------------------------------------------ read-only snapshot
+
+    def snapshot(self, user_id: str) -> Tuple[List[Project], List[ExperiencePoint]]:
+        """All projects and points of every status, in stored order, from a single read. Never writes."""
+        data = self._load(user_id)
+        projects = [Project(**p) for p in data["projects"].values()]
+        points = [ExperiencePoint(**p) for p in data["points"].values()]
+        return projects, points
 
     # ------------------------------------------------------------ projects
 
