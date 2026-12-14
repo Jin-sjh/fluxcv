@@ -106,3 +106,55 @@ def test_scenarios_api_social_mapping(client):
     assert social["type_mapping"]["campus"] is None and social["type_mapping"]["other"] is None
     assert social["guidance"]["work_experience"] == {"entries": "2-4", "bullets": "3-5",
                                                      "focus": "业务结果、职责范围、量化指标"}
+
+
+# ---------------------------------------------------------------- 2.3 timeline
+
+from app.modules.resume_structure.timeline import parse_period, sort_by_time  # noqa: E402
+
+LATEST = (9999, 13)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("2023.06-2023.09", ((2023, 6), (2023, 9))),
+    ("2023.6-2023.9", ((2023, 6), (2023, 9))),
+    ("2023/06 - 2023/09", ((2023, 6), (2023, 9))),
+    ("2023年6月-2023年9月", ((2023, 6), (2023, 9))),
+    ("2021.07-至今", ((2021, 7), LATEST)),
+    ("2021.07 - 现在", ((2021, 7), LATEST)),
+    ("2022.03-目前", ((2022, 3), LATEST)),
+    ("2022.03-今", ((2022, 3), LATEST)),
+    ("2023.05", ((2023, 5), (2023, 5))),
+    ("2023", ((2023, 0), (2023, 0))),
+    ("2019-2023", ((2019, 0), (2023, 0))),
+    ("大二暑假", None),
+    ("", None),
+])
+def test_timeline_parse(text, expected):
+    assert parse_period(text) == expected
+
+
+def _sorted(times):
+    return sort_by_time(times, lambda t: t)
+
+
+def test_timeline_spec_until_now_first():
+    assert _sorted(["2022.09-2023.06", "2023.06-至今", "2023.6-2023.9"]) == \
+        ["2023.06-至今", "2023.6-2023.9", "2022.09-2023.06"]
+
+
+def test_timeline_unparsable_last_and_stable():
+    assert _sorted(["大二暑假", "2021.07-2021.09", "某段时间", "2020.01-2020.03"]) == \
+        ["2021.07-2021.09", "2020.01-2020.03", "大二暑假", "某段时间"]
+
+
+def test_timeline_year_only_after_months_of_same_year():
+    assert _sorted(["2023", "2023.03-2023.05"]) == ["2023.03-2023.05", "2023"]
+
+
+def test_timeline_same_end_later_start_first():
+    assert _sorted(["2022.01-2023.06", "2023.01-2023.06"]) == ["2023.01-2023.06", "2022.01-2023.06"]
+
+
+def test_timeline_equal_keys_keep_order():
+    assert sort_by_time([("a", "2023.01"), ("b", "2023.01")], lambda x: x[1]) == [("a", "2023.01"), ("b", "2023.01")]
