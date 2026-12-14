@@ -16,7 +16,7 @@
     - 新增 `ResumeSelectionException(message, code, status_code, details=None)`，写法同 `ResumeStructureException`。
   - Verify: `pytest -q tests/test_resume_selection.py -k "model or exception"` 通过；全量测试通过
 
-- [ ] 1.2 候选整理与别名
+- [x] 1.2 候选整理与别名
   - Files: `backend/app/modules/resume_selection/__init__.py`（新建）、`backend/app/modules/resume_selection/candidates.py`（新建）、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试：
