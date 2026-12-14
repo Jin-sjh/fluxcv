@@ -20,7 +20,7 @@
 | Dimension | Status |
 |---|---|
 | Completeness | 6/6 任务已勾选；`gap-fill` 8 条 ADDED 需求都找到实现；无 MODIFIED、REMOVED、RENAMED |
-| Correctness | 8/8 条需求有对应代码，34 个场景逐个对照过测试，均有覆盖 |
+| Correctness | 8/8 条需求有对应代码，35 个场景逐个对照过测试，均有覆盖 |
 | Coherence | 设计的 11 项决策都已遵循；3 处与设计的出入（见下）已同步回设计、规格或 API.md |
 
 本检查只读文件和搜索代码，没有运行测试；测试结果见“任务验证”和“回归”。
@@ -92,3 +92,24 @@ No critical issues（1 warning 已修复，3 suggestion）。本检查不含运�
 | 11 | pytest 覆盖、不用 Key、原有测试通过、API.md | 全量 658 passed；测试里 LLM 全部打桩；API.md 第 12 节 |
 
 真实服务试跑（任务 4.1）：打桩 LLM，在演示数据副本上跑了追问、够/不够/编数字/重复和错误码，读过返回，只有“够了”的那次改了点库文件，`backend/data` 无改动。
+
+## 交付
+
+### 变更说明（本项目没有 CHANGELOG，记在这里）
+
+- 新增 Gap 补点追问：`POST /api/gap-fill/{user_id}/questions` 给出追问，`POST /api/gap-fill/{user_id}/answer` 判断信息够不够，够就把补点草稿存进点库（`suggested`、来源 `ai`），不够就再追问。服务端不存对话。
+- 草稿里的数字必须出自用户自己的话，否则整条丢弃；写入点库一次读写、全有或全无，不改已有的点；任何 LLM 失败都不写点库。
+- 点库新增 `add_suggested_points`；规格：新增 `gap-fill`；`backend/API.md` 新增第 12 节。
+
+### 规格同步
+
+- `.viberigor/specs/gap-fill/spec.md`：新建，8 条需求、35 个场景。
+- 同步后的自检：无增量标题残留，每条需求都有 SHALL 或 MUST 和带 WHEN/THEN 的场景，需求名无重复，需求名与增量规格逐条一致。
+
+### PR 描述
+
+草稿在会话的临时目录里（`pr-gap-fill.md`），推送前和用户确认。
+
+### 范围外问题
+
+本任务没有新记范围外问题。I-002 到 I-011、I-013、I-014 仍待用户决定是否提交到问题跟踪系统。
