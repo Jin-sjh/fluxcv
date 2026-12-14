@@ -15,7 +15,7 @@
     - 实现。
   - Verify: `pytest -q tests/test_gap_fill.py -k "model"` 通过；全量测试通过
 
-- [ ] 1.2 追问和草稿的校验函数
+- [x] 1.2 追问和草稿的校验函数
   - Files: `backend/app/modules/gap_fill/__init__.py`（新建）、`backend/app/modules/gap_fill/validation.py`（新建）、`backend/tests/test_gap_fill.py`
   - Steps:
     - 先写测试，覆盖规格里的每个场景：
