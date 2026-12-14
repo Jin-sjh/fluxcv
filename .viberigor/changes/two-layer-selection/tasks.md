@@ -111,7 +111,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py` 通过；全量测试通过，特征测试 11 个原样通过
   - Depends on: 2.2
 
-- [ ] 2.4 演示数据副本上试跑
+- [x] 2.4 演示数据副本上试跑
   - Files: scratchpad 里的启动脚本和试跑脚本（不进仓库）
   - Steps:
     - 把 `backend/data` 复制到 scratchpad，以 `DATA_DIR` 指向副本；
