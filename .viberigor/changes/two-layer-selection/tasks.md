@@ -29,7 +29,7 @@
   - Verify: `pytest -q tests/test_resume_selection.py -k candidates` 通过
   - Depends on: 1.1
 
-- [ ] 1.3 三段提示词
+- [x] 1.3 三段提示词
   - Files: `backend/app/modules/resume_selection/prompts.py`（新建）、`backend/tests/test_resume_selection.py`
   - Steps:
     - 先写测试：
