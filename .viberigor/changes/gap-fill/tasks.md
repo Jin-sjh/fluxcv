@@ -31,7 +31,7 @@
 
 ## 2. 点库批量写入
 
-- [ ] 2.1 `PointLibraryService.add_suggested_points`
+- [x] 2.1 `PointLibraryService.add_suggested_points`
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_point_library.py`（或新建 `backend/tests/test_gap_fill_store.py`，按现有测试文件的组织选一个）
   - Steps:
     - 先写测试（直接用点库服务，唯一用户 id）：
