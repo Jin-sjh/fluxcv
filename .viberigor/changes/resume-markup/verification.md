@@ -19,7 +19,7 @@
 | Dimension | Status |
 |---|---|
 | Completeness | 5/5 任务已勾选；`resume-export` 7 条 ADDED 需求均找到实现；无 MODIFIED、REMOVED、RENAMED |
-| Correctness | 7/7 条需求有对应代码，22 个场景逐个对照过测试，均有覆盖 |
+| Correctness | 7/7 条需求有对应代码，24 个场景逐个对照过测试，均有覆盖 |
 | Coherence | 设计的 10 项决策均已遵循；阶段 5 审查后的 4 处补充已同步回设计和规格 |
 
 本检查只读文件和搜索代码，没有运行测试；测试结果见“任务验证”和下面的回归记录。
@@ -83,3 +83,24 @@ No critical issues（0 warning，2 suggestion）。本检查不含运行测试�
 | 8 | pytest 覆盖、不调 LLM、原有测试通过、API.md | 全量 504 passed；测试里没有任何 LLM 调用；API.md 第 11 节 |
 
 真实服务试跑（任务 2.2）：在演示数据副本上导出两种格式，读过渲染结果，数据目录哈希前后一致，`git status --short backend/data` 为空。
+
+## 交付
+
+### 变更说明（本项目没有 CHANGELOG，记在这里）
+
+- 新增简历导出：`GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text`，把已保存的简历快照导出成类 Markdown 的协议文本或不带记号的纯文本。只读，不存储，不调用 LLM。
+- 导出时对用户写的文字做净化（换行折叠、注释记号转实体、行首记号转义），不承诺字节还原；点的量化结果 `metric` 不拼进文字。
+- 规格：新增 `resume-export`；`backend/API.md` 新增第 11 节。
+
+### 规格同步
+
+- `.viberigor/specs/resume-export/spec.md`：新建，7 条需求、24 个场景。
+- 同步后的自检：无增量标题残留，每条需求都有 SHALL 或 MUST 和带 WHEN/THEN 的场景，需求名无重复，需求名与增量规格逐条一致。
+
+### PR 描述
+
+草稿在会话的临时目录里（`pr-resume-markup.md`），推送前和用户确认。
+
+### 范围外问题
+
+本任务没有新记范围外问题。撤回了变更 4 记下的 I-012（误报，见任务 2.2）。I-013、I-014 以及之前暂缓的 I-002 到 I-011 待用户决定是否提交到问题跟踪系统。
