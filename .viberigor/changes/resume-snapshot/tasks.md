@@ -50,7 +50,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py -k freeze` 通过
   - Depends on: 1.1
 
-- [ ] 1.5 保存、列表和读取的服务层（检查点 CP1）
+- [x] 1.5 保存、列表和读取的服务层（检查点 CP1）
   - Files: `backend/app/modules/resume_snapshot/service.py`（新建）、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试：
