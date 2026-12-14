@@ -61,7 +61,7 @@
   - Verify: `pytest -q tests/test_resume_export.py -k http` 通过；全量测试通过
   - Depends on: 1.3
 
-- [ ] 2.2 真实服务试跑与 API 文档
+- [x] 2.2 真实服务试跑与 API 文档
   - Files: `backend/API.md`
   - Steps:
     - 在演示数据的副本上（不碰 `backend/data`）起真实 uvicorn：迁移、保存一份简历、导出两种格式，把渲染出来的文本读一遍（项目标题是否重复组织名、乱码、空行是否合理），核对导出前后数据目录哈希一致；用自己启动的进程号停掉服务。
