@@ -145,7 +145,7 @@
 
 ## 3. 文档
 
-- [ ] 3.1 更新 `backend/API.md`
+- [x] 3.1 更新 `backend/API.md`
   - Files: `backend/API.md`
   - Steps:
     - 写明档案接口新增的字段和“只更新发来的字段”的保存规则。

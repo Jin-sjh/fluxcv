@@ -199,34 +199,101 @@
 ### 6. 用户资料管理
 
 #### GET /api/profile/{user_id}
-获取用户资料。
+获取用户资料。用户不存在时返回 200 和一份空档案。数据文件里缺少或不合法的新字段按空值返回，不会报错。
 
 **响应**:
 ```json
 {
   "user_id": "user_123",
-  "name": "张三",
-  "phone": "138****8888",
-  "email": "zhangsan@email.com",
-  "education": {
-    "school": "某某大学",
-    "major": "计算机科学与技术",
-    "degree": "本科",
-    "time": "2021.09 - 2025.06"
-  },
+  "basic_info": {"name": "张三", "phone": "138****8888", "email": "zhangsan@email.com"},
+  "education": [{
+    "school": "某某大学", "major": "计算机科学与技术", "degree": "本科", "time": "2021.09-2025.06",
+    "gpa": null, "courses": ["数据结构", "操作系统"], "ranking": "前 10%"
+  }],
   "experiences": [...],
-  "skills": ["数据分析", "SQL", "Excel"]
+  "honors": ["国家奖学金"],
+  "skills": ["数据分析", "SQL", "Excel"],
+  "job_intention": {"positions": ["产品经理"], "cities": ["上海"]},
+  "certificates": [{"name": "英语六级", "detail": "620"}],
+  "self_evaluation": "……",
+  "default_scenario": "campus_recruit",
+  "created_at": null,
+  "updated_at": null
 }
 ```
 
+- `default_scenario`：`internship`、`campus_recruit`、`social_recruit` 之一，或 `null`。
+- `created_at`、`updated_at` 只存在内存里，服务重启后为 `null`。
+
 #### POST /api/profile/{user_id}
-更新用户资料。
+更新用户资料。请求体格式同 GET 的响应，响应为 `{"success": true, "user_id": "..."}`。
+
+- **只更新请求体里出现的顶层字段**，没有出现的字段保留原值。比如只发 `{"user_id": "...", "default_scenario": "internship"}`，只会改默认场景。
+- 要清空一个字段，就显式发送空值（`""`、`[]`、空对象）；`default_scenario` 发 `null` 表示清除。
+- `default_scenario` 取值非法时返回 422。列表或对象类型的字段发 `null` 时，也返回 422。
+- 教育条目没带 `courses` 或 `ranking` 时，会沿用原档案里 school、major、degree 都相同的条目的值，按顺序一对一匹配；三项都为空的条目不参与匹配。
 
 #### POST /api/profile/{user_id}/experiences
 添加经历。
 
 #### DELETE /api/profile/{user_id}/experiences/{experience_id}
 删除经历。
+
+### 7. 场景模板与简历结构
+
+#### GET /api/scenarios
+列出实习（`internship`）、校招（`campus_recruit`）、社招（`social_recruit`）三种场景模板。模板来自 `app/modules/resume_structure/scenarios.json`，服务启动时会校验，配置无效时服务不会启动。
+
+**响应**（数组，每项）:
+```json
+{
+  "key": "social_recruit",
+  "name": "社招",
+  "modules": [{"key": "basic_info", "title": "基本信息"}, {"key": "work_experience", "title": "工作经历"}],
+  "type_mapping": {"internship": "work_experience", "work": "work_experience", "project": "project_experience",
+                   "research": "project_experience", "campus": null, "other": "other_experience"},
+  "education_detail": {"courses": false, "ranking": false},
+  "guidance": {"work_experience": {"entries": "2-4", "bullets": "3-5", "focus": "业务结果、职责范围、量化指标"}}
+}
+```
+
+#### GET /api/resume-structure/{user_id}?scenario=<场景键>
+按场景把档案和点库组装成有序的简历模块。接口只读，不写任何文件，也不调用 LLM。
+
+- 不传 `scenario` 时，使用档案里的 `default_scenario`。
+- 模块按模板顺序排列，没有内容的模块不出现。
+- 经历模块只取点库里状态为 `confirmed` 或 `locked` 的点；没有这样的点的项目不出现；项目按时间倒序排列。
+- 点库里一个项目都没有时，`hints` 包含 `POINT_LIBRARY_EMPTY`，此时可以先调用迁移接口。
+
+**响应**:
+```json
+{
+  "user_id": "user_123",
+  "scenario": "campus_recruit",
+  "scenario_source": "request",
+  "modules": [
+    {"key": "basic_info", "title": "基本信息", "content": {"name": "张三", "phone": "", "email": ""}},
+    {"key": "internship_experience", "title": "实习经历",
+     "content": [{"project": {"id": "...", "name": "某公司", "type": "internship", "time": "2023.06-2023.09"},
+                  "points": [{"id": "...", "line": "……", "status": "confirmed"}]}]}
+  ],
+  "hints": []
+}
+```
+
+`scenario_source` 为 `request` 表示用的是请求里的场景，为 `default` 表示用的是档案的默认场景。
+
+**错误**:
+
+| 情况 | 状态码 | `code` |
+|---|---|---|
+| 用户 id 不合法（只允许字母、数字、`_`、`-`，最长 64 位） | 400 | `INVALID_USER_ID` |
+| 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
+| `scenario` 取值非法 | 422 | FastAPI 默认格式 |
+
+### 8. 经历点库（摘要）
+
+接口在 `/api/points/{user_id}/...` 下，完整行为以 `.viberigor/specs/experience-point-library/spec.md` 为准。项目的 `type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值返回 422；社会实践和志愿者归入 `campus`。
 
 ## 环境变量配置
 
