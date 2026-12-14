@@ -858,3 +858,64 @@ def test_sync_concurrent_with_submit_never_loses_a_write(client, monkeypatch):
     assert submit_out.status == "submitted" and final.status == "submitted" and final.applied_to is not None
     assert isinstance(sync_out, ResumeSnapshotException) and sync_out.code == "RESUME_STATUS_CONFLICT"
     assert sync_out.details["status"] == "submitted"
+
+
+# ---------------------------------------------------------------- 2.3 copy, delete
+
+def test_copy_makes_a_new_draft_in_any_status(client):
+    uid, made, snap = _create_resume(client)
+    snapshot_service.submit(uid, snap.id, SubmitReq(channel="官网"))
+    snapshot_service.archive(uid, snap.id)
+    original = snapshot_service.get(uid, snap.id)
+    new = snapshot_service.copy(uid, snap.id)
+    assert new.id != snap.id and new.status == "draft" and new.applied_to is None
+    assert new.title == snap.title + "（副本）"
+    assert new.modules == snap.modules and new.jd == snap.jd and new.scenario == snap.scenario
+    assert new.created_at == new.updated_at and new.created_at >= original.created_at
+    assert snapshot_service.get(uid, snap.id) == original
+    assert [r.id for r in snapshot_service.list_resumes(uid)][0] == new.id
+
+
+def test_copy_is_independent_of_the_original(client):
+    uid, made, snap = _create_resume(client)
+    new = snapshot_service.copy(uid, snap.id)
+    snapshot_service.update(uid, new.id, UpdateRequest(jd={"company": "别家"}))
+    assert snapshot_service.get(uid, snap.id).jd.company == "字节"
+
+
+def test_copy_title_is_truncated_to_100(client):
+    uid, made, snap = _create_resume(client, title="t" * 96)
+    assert len(snapshot_service.copy(uid, snap.id).title) == 100
+    assert snapshot_service.copy(uid, snap.id).title.endswith("（副本）")
+    uid2, made2, snap2 = _create_resume(client, title="t" * 100)
+    new = snapshot_service.copy(uid2, snap2.id)
+    assert len(new.title) == 100 and new.title.endswith("（副本）")
+
+
+def test_copy_unknown_is_404(client):
+    uid, made, snap = _create_resume(client)
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.copy(uid, "nope")
+    assert err.value.code == "RESUME_NOT_FOUND"
+
+
+def test_delete_removes_in_any_status_and_leaves_others(client):
+    uid, made, a = _create_resume(client)
+    b = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
+    snapshot_service.submit(uid, a.id, SubmitReq())
+    assert snapshot_service.delete(uid, a.id) is None
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.get(uid, a.id)
+    assert err.value.code == "RESUME_NOT_FOUND"
+    assert [r.id for r in snapshot_service.list_resumes(uid)] == [b.id]
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.delete(uid, a.id)
+    assert err.value.code == "RESUME_NOT_FOUND"
+
+
+def test_delete_does_not_touch_library_or_profile(client):
+    uid, made, snap = _create_resume(client)
+    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    snapshot_service.copy(uid, snap.id)
+    snapshot_service.delete(uid, snap.id)
+    assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before

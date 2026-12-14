@@ -93,7 +93,7 @@
   - Verify: `pytest -q tests/test_resume_snapshot.py -k sync` 通过
   - Depends on: 2.1
 
-- [ ] 2.3 复制与删除
+- [x] 2.3 复制与删除
   - Files: `backend/app/modules/resume_snapshot/service.py`、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试（对应 spec 的“复制为新简历”“删除简历”）：
