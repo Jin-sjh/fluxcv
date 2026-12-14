@@ -28,6 +28,6 @@ api_router.include_router(resume_structure_router, prefix="/api", tags=["resume-
 api_router.include_router(resume_selection_router, prefix="/api", tags=["resume-selection"])
 api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-snapshot"])
 api_router.include_router(resume_export_router, prefix="/api", tags=["resume-export"])
+api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"])
 
 __all__ = ["api_router"]
-api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"])
