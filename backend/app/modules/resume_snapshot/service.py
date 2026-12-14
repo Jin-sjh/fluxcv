@@ -12,10 +12,13 @@ from typing import List, Optional
 from app.database import Database
 from app.exceptions import ResumeSnapshotException
 from app.models import (
+    AppliedRecord,
     ResumeCreateRequest,
     ResumeSnapshot,
     ResumeSummary,
+    ResumeUpdateRequest,
     SnapshotJD,
+    SubmitRequest,
 )
 from app.models.resume_snapshot import truncate_id
 from app.modules.resume_snapshot.freeze import default_title, freeze_selection
@@ -90,3 +93,72 @@ def get(user_id: str, resume_id: str) -> ResumeSnapshot:
     if record is None:
         raise _not_found(resume_id)
     return ResumeSnapshot(**record)
+
+
+def _conflict(status: str, action: str) -> ResumeSnapshotException:
+    return ResumeSnapshotException(
+        message=f"Cannot {action} a resume in status {status}", code="RESUME_STATUS_CONFLICT", status_code=409,
+        details={"status": status, "action": action},
+    )
+
+
+def _transition(user_id: str, resume_id: str, action: str, allowed: tuple, change) -> ResumeSnapshot:
+    """读文件、查找、检查状态、修改、写文件在同一段同步代码里完成。change(snapshot) 返回是否有改动。"""
+    data = _load(user_id)
+    record = data["resumes"].get(resume_id)
+    if record is None:
+        raise _not_found(resume_id)
+    snapshot = ResumeSnapshot(**record)
+    if snapshot.status not in allowed:
+        raise _conflict(snapshot.status, action)
+    if change(snapshot):
+        snapshot.updated_at = _now()
+        data["resumes"][resume_id] = snapshot.model_dump(mode="json")
+        _save(user_id, data)
+    return snapshot
+
+
+def update(user_id: str, resume_id: str, request: ResumeUpdateRequest) -> ResumeSnapshot:
+    """只改标题和 JD，只限草稿；只改请求里给出的字段，不重算标题。"""
+    def change(snapshot: ResumeSnapshot) -> bool:
+        changed = False
+        if request.title is not None:
+            snapshot.title, changed = request.title, True
+        if request.jd is not None:
+            for name in ("company", "position", "text"):
+                value = getattr(request.jd, name)
+                if value is not None:
+                    setattr(snapshot.jd, name, value)
+                    changed = True
+        return changed
+
+    return _transition(user_id, resume_id, "update", ("draft",), change)
+
+
+def submit(user_id: str, resume_id: str, request: SubmitRequest) -> ResumeSnapshot:
+    def change(snapshot: ResumeSnapshot) -> bool:
+        company = request.company or snapshot.jd.company
+        position = request.position or snapshot.jd.position
+        if not company or not position:
+            raise ResumeSnapshotException(
+                message="Company and position are required to record an application",
+                code="APPLICATION_INCOMPLETE", status_code=422,
+                details={"missing": [n for n, v in (("company", company), ("position", position)) if not v]},
+            )
+        applied_at = request.applied_at or _now()
+        if applied_at.tzinfo is None:
+            applied_at = applied_at.replace(tzinfo=timezone.utc)
+        snapshot.applied_to = AppliedRecord(
+            company=company, position=position, applied_at=applied_at, channel=request.channel)
+        snapshot.status = "submitted"
+        return True
+
+    return _transition(user_id, resume_id, "submit", ("draft",), change)
+
+
+def archive(user_id: str, resume_id: str) -> ResumeSnapshot:
+    def change(snapshot: ResumeSnapshot) -> bool:
+        snapshot.status = "archived"
+        return True
+
+    return _transition(user_id, resume_id, "archive", ("draft", "submitted"), change)
