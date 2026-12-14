@@ -72,7 +72,7 @@
   - Verify: `pytest -q tests/test_resume_structure.py -k template` 通过
   - Depends on: 1.4
 
-- [ ] 2.2 列出场景模板的接口
+- [x] 2.2 列出场景模板的接口
   - Files: `backend/app/routes/resume_structure.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_resume_structure.py`
   - Steps:
     - 先写测试：
