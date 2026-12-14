@@ -7,12 +7,12 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：6
 - 分支：main
-- 当前阶段与步骤：执行段 6 阶段 6：规格已同步，等用户决定推送与 PR
+- 当前阶段与步骤：执行段 6 已关闭；变更 3“两层选择”已归档到 `.viberigor/changes/archive/2026-12-14-two-layer-selection/`
 - 当前需求及其目录：PRD 重构变更 3“两层选择”；`.viberigor/changes/two-layer-selection/`
 - 本任务起点提交与最近一次提交：任务起点 646d559（阶段 4 开始）
-- 阻塞与所需输入：等用户创建 PR 并告知合并；同时询问暂缓问题 I-002 至 I-011
-- 下一动作：用户同意后推送；PR 由用户在 GitHub 创建；之后问暂缓问题，再进阶段 7
-- 最后更新时间：2026-12-14 12:56
+- 阻塞与所需输入：用户在 GitHub 创建 PR（分支 feat/two-layer-selection 已推送，阶段 7 的归档提交还只在本地，推送要用户同意）；I-002 至 I-011 全部暂缓，下个任务阶段 6 再问
+- 下一动作：下一个变更回到阶段 1（PRD 后续部分，如衔接成段、补点对话、覆盖层、简历快照）
+- 最后更新时间：2026-12-14 13:07
 
 ## 安装结果
 
@@ -238,7 +238,8 @@
 | S6-3 | 3 规格与任务 | 写 resume-selection delta spec 和 tasks.md，自查门禁 | vr-spec-propose | 已完成 | resume-selection 新增 9 条需求、45 个场景；tasks.md 10 个任务（1.1–1.5、2.1–2.4、3.1），CP1、CP2；门禁自查通过：每个任务有 Steps、Files、Verify，依赖都在前面，没有循环，design 的待定问题不影响实现 | 等用户确认进入阶段 4 |
 | S6-4 | 4 开发 | 按 tasks.md 逐个 TDD，CP1（1.5 后）、CP2（2.4）停下 | vr-test-driven-development、vr-incremental-implementation | 已完成 | 1.1–3.1 全部完成，全量 316 passed；CP1、CP2 已过 | 进入阶段 5 |
 | S6-5 | 5 回归与审查 | 规格一致性、回归、审查、QA、验收证据 | vr-spec-verify、vr-code-review-and-quality | 已完成 | 无 CRITICAL；审查 3 处实现问题已修；322 passed；10 条验收有证据 | 等用户确认进入阶段 6，并决定 2 个待确认项 |
-| S6-6 | 6 交付 | 规格同步、变更说明、推送与 PR | vr-spec-sync | 进行中 | 正式规格 resume-selection 已建立；变更说明已写入 verification.md | 等用户同意推送与开 PR |
+| S6-6 | 6 交付 | 规格同步、变更说明、推送与 PR | vr-spec-sync | 已完成 | 正式规格 resume-selection 已建立；变更说明已写入 verification.md | 等用户同意推送与开 PR |
+| S6-7 | 7 沉淀与归档 | 写 knowledge.md，归档需求目录 | vr-spec-archive | 已完成 | knowledge.md 已写；需求目录已归档到 `.viberigor/changes/archive/2026-12-14-two-layer-selection/`；用户把 I-002 至 I-011 全部暂缓 | 执行段 6 关闭 |
 
 ### 事件历史
 
@@ -252,3 +253,4 @@
 - `2026-12-14 11:10` `S6-5`：阶段 5 完成。规格一致性无 CRITICAL；回归 322 passed、提交信息检查通过；子代理审查提出的数据块标记嵌套绕过、失败分类按文字猜、告警回显过长三处已修（9f4fc03）；第二层全丢光无 hint、重试预算叠加两项留给用户。
 - `2026-12-14 12:54` `S6-6`：规格同步完成（新建 resume-selection 正式规格），变更说明写入 verification.md 的“交付”。用户决定不补 NOTHING_SELECTED 提示。等用户同意推送与 PR。
 - `2026-12-14 12:56` `S6-6`：用户同意后建分支 feat/two-layer-selection 并推送到 origin，未动远端 main。PR 待用户创建。
+- `2026-12-14 13:07` `S6-7`：用户把 I-002 至 I-011 全部暂缓。写 knowledge.md，需求目录归档到 `.viberigor/changes/archive/2026-12-14-two-layer-selection/`，执行段 6 关闭。
