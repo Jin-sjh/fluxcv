@@ -66,7 +66,7 @@
 
 ## 2. 状态流转、同步、复制、删除、路由与试跑（检查点 CP2）
 
-- [ ] 2.1 修改、投递、淘汰
+- [x] 2.1 修改、投递、淘汰
   - Files: `backend/app/modules/resume_snapshot/service.py`、`backend/tests/test_resume_snapshot.py`
   - Steps:
     - 先写测试（对应 spec 的“修改草稿”“标记已投递”“标记已淘汰”）：
