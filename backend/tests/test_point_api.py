@@ -229,6 +229,59 @@ def test_delete_user_invalid_id_touches_no_point_library(client):
     assert keep.exists() and decoy.exists()
 
 
+# ---------------------------------------------------------------- change resume-snapshot 1.3: delete_user also deletes resumes
+
+def test_delete_user_removes_resume_snapshots(client, uid):
+    from app import database
+    from app.database import Database
+
+    other = uid + "_other"
+    Database.save_resumes(uid, {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {}}})
+    Database.save_resumes(other, {"schema_version": 1, "user_id": other, "resumes": {"r-2": {}}})
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+    assert not (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
+    assert (database.DATA_DIR / "resumes" / f"{other}.json").exists()
+
+
+def test_delete_user_removes_resumes_even_when_point_library_deletion_fails(client, uid, monkeypatch):
+    from app import database
+    from app.database import Database
+
+    Database.save_resumes(uid, {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {}}})
+
+    def locked(user_id):
+        raise PermissionError("file in use")
+
+    monkeypatch.setattr(Database, "delete_point_library", staticmethod(locked))
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+    assert not (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
+
+
+def test_delete_user_survives_a_resume_file_that_cannot_be_removed(client, uid, monkeypatch):
+    from app.database import Database
+
+    def locked(user_id):
+        raise PermissionError("file in use")
+
+    monkeypatch.setattr(Database, "delete_resumes", staticmethod(locked))
+    assert _ok(client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
+
+
+def test_delete_user_invalid_id_touches_no_resume_files(client):
+    import asyncio
+
+    from app import database
+    from app.database import Database
+
+    folder = database.DATA_DIR / "resumes"
+    folder.mkdir(parents=True, exist_ok=True)
+    keep = folder / "keep_me.json"
+    keep.write_text("{}", encoding="utf-8")
+    for bad in [r"..\x", "../x", "bad.id"]:
+        assert asyncio.run(Database.delete_user(bad)) is True
+    assert keep.exists()
+
+
 # ---------------------------------------------------------------- code review fixes
 
 def test_api_empty_patch_is_not_a_write(client, uid):

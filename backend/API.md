@@ -370,6 +370,59 @@
 
 LLM 失败时没有降级结果，也不返回部分结果；上游的原始错误只写日志，不在响应里。
 
+### 10. 简历快照与投递记录
+
+把用户最终选定的点和档案模块冻结成一份简历；之后改点库或档案，不影响已保存的简历。**这组接口不调用 LLM**，也不读写点库和档案（只有"同步"会读取）。所有路径带 `user_id`，没有登录鉴权（与其他接口一致）。
+
+状态：`draft`（草稿）→ `submitted`（已投递）；`draft` 或 `submitted` → `archived`（已淘汰/归档）。`archived` 是终点，要继续用就复制。
+
+| 方法与路径 | 说明 | 成功状态码 |
+|---|---|---|
+| `POST /api/resumes/{user_id}` | 保存一份草稿 | **201** |
+| `GET /api/resumes/{user_id}?status=` | 摘要列表（无 `modules`），最新保存的在前；`status` 取 `draft`/`submitted`/`archived` | 200 |
+| `GET /api/resumes/{user_id}/{resume_id}` | 读取完整快照 | 200 |
+| `PATCH /api/resumes/{user_id}/{resume_id}` | 只改 `title` 和 `jd`，只限草稿；只改给出的字段，不重算标题 | 200 |
+| `POST /api/resumes/{user_id}/{resume_id}/submit` | 标记已投递，只限草稿；请求体可省略 | 200 |
+| `POST /api/resumes/{user_id}/{resume_id}/archive` | 标记已淘汰，草稿或已投递可用；保留投递记录 | 200 |
+| `POST /api/resumes/{user_id}/{resume_id}/sync` | 把草稿里已选的点同步成点库最新，只限草稿 | 200 |
+| `POST /api/resumes/{user_id}/{resume_id}/copy` | 复制成一份新草稿，任何状态都可以；标题加"（副本）"，总长不超过 100 | **201** |
+| `DELETE /api/resumes/{user_id}/{resume_id}` | 删除，不可恢复；返回 `{"success": true, "id": ...}` | 200 |
+
+保存和复制返回 201（现有接口大多返回 200，这里有意不同）。
+
+**保存请求**（`extra` 不允许）：
+
+```json
+{
+  "title": "可选，默认“公司 · 岗位”，都没有则为“未命名简历”",
+  "scenario": "internship | campus_recruit | social_recruit，可省略，省略时取档案的默认场景",
+  "jd": {"company": "可选", "position": "可选", "text": "必填，去掉首尾空白后非空，最长 10000"},
+  "selection": [{"project_id": "...", "point_ids": ["...", "..."]}]
+}
+```
+
+`selection` 是前端传来的最终选择（1–50 个项目，每个 1–200 个点），后端不再自己选。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
+
+**快照**：`id`、`title`、`status`、`scenario`、`jd{company,position,text}`、`modules`、`applied_to`（`{company, position, applied_at, channel}` 或 `null`）、`created_at`、`updated_at`。`modules` 的形状与简历结构接口一致：档案模块原样拷贝；经历模块里只有选中的项目和点，点只保留 `id`、`line`、`tags`、`metric`、`version`，项目只保留 `id`、`name`、`organization`、`role`、`time`、`type`。同一模块里项目和点按请求里的顺序，模块按场景模板的顺序，没有选中项目的经历模块不出现。
+
+**标记已投递**请求体（都可省略）：`company`、`position`（默认取自 JD；两者合起来仍缺任何一个时返回 422 `APPLICATION_INCOMPLETE`）、`applied_at`（默认当前 UTC 时间；不带时区的时间按 UTC；不校验是否在未来）、`channel`。
+
+**同步**响应：`{"resume": 快照, "unsynced_points": [...], "dropped_modules": [...]}`。只刷新已选的点：仍可用且仍属于同一项目的点，刷新 `line`、`tags`、`metric`、`version`；点被归档、删除或挪到别的项目时保留原文，列入 `unsynced_points`（`point_id`、`project_id`、`line`、`reason` 为 `moved` 或 `unavailable`）。项目的 `name`、`organization`、`role`、`time` 取最新，`type` 保持冻结。档案模块以当前档案为准，之前有、现在为空的列入 `dropped_modules`。选择、顺序和所在模块不变，点库里新增的点不会加进来。
+
+**错误**:
+
+| 情况 | 状态码 | `code` |
+|---|---|---|
+| 用户 id 不合法 | 400 | `INVALID_USER_ID` |
+| 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
+| 选择不合法 | 400 | `INVALID_SELECTION`，`details.reason` 为 `duplicate_project`、`unknown_project`、`duplicate_point`、`unknown_point`、`point_not_in_project` |
+| 简历不存在 | 404 | `RESUME_NOT_FOUND` |
+| 当前状态不允许这个操作 | 409 | `RESUME_STATUS_CONFLICT`，`details` 含当前 `status` 和被拒绝的 `action` |
+| 标记已投递时公司或岗位缺失 | 422 | `APPLICATION_INCOMPLETE` |
+| 请求体或 `status` 筛选取值非法、多余字段 | 422 | FastAPI 默认格式 |
+
+错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{user_id}.json`；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
+
 ## 环境变量配置
 
 创建 `.env` 文件：

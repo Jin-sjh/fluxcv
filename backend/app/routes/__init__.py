@@ -10,6 +10,7 @@ from app.routes.optimization import router as optimization_router
 from app.routes.point_library import router as point_library_router
 from app.routes.resume_structure import router as resume_structure_router
 from app.routes.resume_selection import router as resume_selection_router
+from app.routes.resume_snapshot import router as resume_snapshot_router
 from app.routes.data_entry import data_entry_router
 from app.routes.resume_gen import resume_gen_router
 
@@ -23,5 +24,6 @@ api_router.include_router(optimization_router, prefix="/api", tags=["optimizatio
 api_router.include_router(point_library_router, prefix="/api/points", tags=["point-library"])
 api_router.include_router(resume_structure_router, prefix="/api", tags=["resume-structure"])
 api_router.include_router(resume_selection_router, prefix="/api", tags=["resume-selection"])
+api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-snapshot"])
 
 __all__ = ["api_router"]
