@@ -7,12 +7,12 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：7
 - 分支：main
-- 当前阶段与步骤：执行段 7 阶段 2：design.md 与工程评审完成，等用户确认
+- 当前阶段与步骤：执行段 7 阶段 3 完成，等用户确认进入阶段 4
 - 当前需求及其目录：PRD 重构变更 4“简历快照与投递记录”；`.viberigor/changes/resume-snapshot/`
 - 本任务起点提交与最近一次提交：未到阶段 4；当前 main 在 1e59c03（PR #5 合并）
-- 阻塞与所需输入：等用户确认方案、新错误码（INVALID_SELECTION、RESUME_NOT_FOUND、RESUME_STATUS_CONFLICT、APPLICATION_INCOMPLETE）和 proposal 验收的新措辞
-- 下一动作：用户确认后进阶段 3：delta spec（resume-snapshot 新增、user-profile 修改）和 tasks.md
-- 最后更新时间：2026-12-14 14:33
+- 阻塞与所需输入：等用户确认规格和任务清单
+- 下一动作：用户确认后进阶段 4：建 verification.md 记录任务起点提交，按 tasks.md 逐个 TDD，CP1（1.5 后）、CP2（2.5）停下
+- 最后更新时间：2026-12-14 14:56
 
 ## 安装结果
 
@@ -268,10 +268,13 @@
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S7-1 | 1 需求与分级 | 确定范围、追问缺口与冲突、写 proposal.md，用户确认 | vr-spec-propose | 已完成 | proposal.md（12 条验收，1 个新能力、1 个修改的能力 user-profile）；范围由用户选定，冻结内容、同步、管理操作三项按建议确认；另有 4 个补充假设待确认 | 等用户确认提案 |
-| S7-2 | 2 方案 | design.md、工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） | 进行中 | design.md（11 项决策、CP1–CP2）；评审 0/7/8 已全部处理，proposal 验收 1、4、6、7 的措辞同步修改 | 等用户确认方案、新错误码和 proposal 措辞 |
+| S7-2 | 2 方案 | design.md、工程评审，用户确认 | vr-spec-propose、工程评审（全新上下文子 agent） 
+| S7-3 | 3 规格与任务 | 写 delta spec 和 tasks.md，自查门禁 | vr-spec-propose | 已完成 | resume-snapshot 新增 12 条需求、37 个场景；user-profile 修改 1 条需求（删除用户及其数据，6 个场景）；tasks.md 11 个任务（1.1–1.5、2.1–2.5、3.1），CP1、CP2；门禁自查通过：每个任务有 Files、Verify，依赖都在前面，没有循环，design 的待定问题不影响实现 | 等用户确认进入阶段 4 |
 
 ### 事件历史
 
 - `2026-12-14 14:24` `S7-1`：用户开始变更 4，在 PRD 后续部分里选了“简历快照与投递记录”。读了点库存储和版本、简历结构的模型、数据库删除用户的流程和 user-profile 规格，追问 3 项（冻结内容、同步点库最新、管理操作），写出 proposal.md。发现“用户删除”需要连带删简历，这会修改 user-profile 规格，已列入提案。
 - `2026-12-14 14:33` `S7-1`：用户确认提案，4 个补充假设全部采纳。
 - `2026-12-14 14:33` `S7-2`：写好 design.md（11 项决策，CP1、CP2）。全新上下文子 agent 评审 0 Critical / 7 Important / 8 Minor，逐条核实全部属实：默认标题超限、id 无上限且回显、同步时点被移走、档案模块同步语义、状态检查要放在 await 之后、delete_user 要独立 try、submit 的 422 格式；均已改进 design，proposal 验收 1、4、6、7 的措辞同步修改。
+- `2026-12-14 14:56` `S7-2`：用户确认方案、4 个新错误码和 proposal 的新措辞，阶段 2 完成。
+- `2026-12-14 14:56` `S7-3`：写好两份 delta spec（resume-snapshot 新增 12 条需求 37 个场景，user-profile 修改 1 条需求）和 tasks.md（11 个任务，CP1、CP2）。每条需求的陈述都在 500 字以内；每条需求都有对应任务；门禁自查通过。
