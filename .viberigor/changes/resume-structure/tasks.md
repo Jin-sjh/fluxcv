@@ -82,7 +82,7 @@
   - Verify: `pytest -q tests/test_resume_structure.py -k scenarios_api` 通过
   - Depends on: 2.1
 
-- [ ] 2.3 时间解析与排序
+- [x] 2.3 时间解析与排序
   - Files: `backend/app/modules/resume_structure/timeline.py`（新建）、`backend/tests/test_resume_structure.py`
   - Steps:
     - 先写测试，覆盖规格“经历按时间倒序”的各个场景和 design 决策 7 的每条规则：
