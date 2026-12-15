@@ -15,7 +15,7 @@
   - Verify: `pytest -q tests/test_tag_vocabulary.py -k vocabulary` 通过；全量测试通过
   - **门禁**：已由用户确认（按新分类定稿）。
 
-- [ ] 1.2 标签归一函数
+- [x] 1.2 标签归一函数
   - Files: `backend/app/modules/tag_vocabulary/normalize.py`（新建）、`backend/tests/test_tag_vocabulary.py`
   - Depends on: 1.1
   - Steps:
@@ -23,7 +23,7 @@
     - 实现 `canonicalize(tag, custom) -> str | None` 和 `normalize_tags(tags, custom) -> (kept: list[str], pending: list[str])`。纯函数，不读写文件。
   - Verify: `pytest -q tests/test_tag_vocabulary.py -k normalize` 通过；全量测试通过
 
-- [ ] 1.3 能力域查询
+- [x] 1.3 能力域查询
   - Files: `backend/app/modules/tag_vocabulary/vocabulary.py`、`backend/tests/test_tag_vocabulary.py`
   - Depends on: 1.2
   - Steps:
