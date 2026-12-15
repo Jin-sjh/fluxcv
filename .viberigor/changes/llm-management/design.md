@@ -42,7 +42,7 @@
   - 测试：新增 `tests/test_llm_gateway.py`、`tests/test_llm_usage.py`；`tests/conftest.py` 增加网络守卫；`tests/test_characterization.py` 中涉及配置提交的用例按新契约调整（见 Compatibility）。
   - 文档：`backend/API.md` 更新配置接口和连接测试。
 - **Upstream / downstream and interfaces**:
-  - 对外接口：`POST /api/config` 请求体去掉 `api_key`（以及 `base_url` 写入，见决定 6 和 Open Questions）；`GET /api/config` 的 `has_api_key` 保留；`POST /api/test-connection` 请求体去掉 `api_key`、`base_url`、`model`，只测服务端配置。
+  - 对外接口：`POST /api/config` 请求体去掉 `api_key`（以及 `base_url` 写入，见决定 6）；`GET /api/config` 的 `has_api_key` 保留；`POST /api/test-connection` 请求体去掉 `api_key`、`base_url`、`model`，只测服务端配置。
   - 业务接口（resume-selection、gap-fill、resume-gen、optimization、data-entry）的请求、响应、错误码不变。
 - **Existing data and state**:
   - `.env` 格式不变；已有的 `FLUXCV_API_KEY` 继续读取。
@@ -109,7 +109,7 @@
 
 - 业务接口的请求、响应、错误码、测试断言不变。`call_llm` 的签名不变。
 - 超时和尝试次数：各用途保持现在的实际行为；原来无总超时的几处会被加上上限（上表），这是对单次调用可见的变化，已确认。
-- 配置接口的契约变化：`POST /api/config` 请求体去掉 `api_key`（以及 base_url 写入，待确认）；`POST /api/test-connection` 去掉 `api_key`、`base_url`、`model`。`GET /api/config` 不变。
+- 配置接口的契约变化：`POST /api/config` 请求体去掉 `api_key`（以及 base_url 写入，已确认改为只读）；`POST /api/test-connection` 去掉 `api_key`、`base_url`、`model`。`GET /api/config` 不变。
 - 测试：`test_characterization.py` 的连接测试只 POST `{"model": ...}`，额外字段被 pydantic 忽略，可以保留；"未提供 API 密钥"的断言保持成立。没有测试提交 `POST /api/config`。
 - 旧部署：`.env` 不变，服务端行为不变。
 
