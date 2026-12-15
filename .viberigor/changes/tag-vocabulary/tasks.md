@@ -6,14 +6,14 @@
 
 ## 1. 词表与归一（纯函数）
 
-- [ ] 1.1 词表数据与启动校验
+- [x] 1.1 词表数据与启动校验
   - Files: `backend/app/modules/tag_vocabulary/__init__.py`（新建）、`backend/app/modules/tag_vocabulary/vocabulary.json`（新建）、`backend/app/modules/tag_vocabulary/vocabulary.py`（新建）、`backend/tests/test_tag_vocabulary.py`（新建）
   - Steps:
     - 先写测试：加载内置词表后，能力域 id 唯一；每个技能和工具的能力域存在；标准标签和别名大小写不敏感地唯一；别名只指向一个标准标签；校验失败（用临时 JSON 构造的坏词表，如能力域不存在、别名冲突）抛出 `VocabularyError`，错误信息包含出错的标签名。
     - 实现 `load_vocabulary(path)` 和 `validate(vocab)`；`vocabulary.json` 按门禁确认后的内容写入。
     - 测试内置词表本身通过校验（这是启动时真正检查的数据）。
   - Verify: `pytest -q tests/test_tag_vocabulary.py -k vocabulary` 通过；全量测试通过
-  - **门禁**：开始本任务前确认词表 ❓ 项。
+  - **门禁**：已由用户确认（按新分类定稿）。
 
 - [ ] 1.2 标签归一函数
   - Files: `backend/app/modules/tag_vocabulary/normalize.py`（新建）、`backend/tests/test_tag_vocabulary.py`
