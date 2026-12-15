@@ -32,14 +32,11 @@ export class APIError extends Error {
 /** Every request goes through here: caller headers merged, admin token last so callers cannot override it. */
 async function send(path: string, options?: RequestInit): Promise<Response> {
   const { headers: callerHeaders, ...rest } = options ?? {};
-  return fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: {
-      "Content-Type": "application/json",
-      ...(callerHeaders as Record<string, string> | undefined),
-      ...adminHeaders(),
-    },
-  });
+  // Normalise through Headers so a caller may pass a plain object, a Headers instance or pairs.
+  const headers = new Headers({ "Content-Type": "application/json" });
+  new Headers(callerHeaders).forEach((value, key) => headers.set(key, value));
+  Object.entries(adminHeaders()).forEach(([key, value]) => headers.set(key, value));
+  return fetch(`${API_BASE}${path}`, { ...rest, headers });
 }
 
 async function toAPIError(res: Response): Promise<APIError> {

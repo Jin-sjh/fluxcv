@@ -46,9 +46,9 @@ class AdminTokenInvalid(FluxCVException):
 
 
 def _presented_token(request: Request) -> str:
-    """Token from X-Admin-Token, or from Authorization: Bearer when that header is absent."""
+    """Token from X-Admin-Token; Authorization: Bearer is used when that header is absent or blank."""
     value: Optional[str] = request.headers.get(TOKEN_HEADER)
-    if value is None:
+    if not (value or "").strip():
         auth = request.headers.get("Authorization", "")
         if auth[:7].lower() == "bearer ":
             value = auth[7:]
