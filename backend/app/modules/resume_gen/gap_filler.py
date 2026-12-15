@@ -70,18 +70,17 @@ class GapFiller:
         user_input: str
     ) -> StarExperience:
         """填补 Gap，提取 STAR 结构"""
-        from app.services.llm_service import create_instructor_response_async
+        from app.services import llm_gateway
         
         print(f"[INFO] Filling gap for skill: {gap_skill}")
         
-        return await create_instructor_response_async(
-            response_model=StarExperience,
-            messages=[{
+        return await llm_gateway.structured(
+            "gap_star", StarExperience,
+            [{
                 "role": "system",
                 "content": f"用户需要补充 '{gap_skill}' 相关的经历。请从用户的描述中提取 STAR 结构。请以JSON格式输出，包含以下字段：situation, task, action, result, tags。"
             }, {
                 "role": "user",
                 "content": user_input
             }],
-            temperature=0.2,
         )

@@ -28,35 +28,18 @@ class JDParser:
     """JD 解析引擎"""
 
     @staticmethod
-    def parse(jd_text: str) -> JDAnalysisResult:
-        """解析 JD 文本 (同步版本)"""
-        from app.services.llm_service import create_instructor_response
-        
-        print("[INFO] Parsing JD...")
-        
-        return create_instructor_response(
-            response_model=JDAnalysisResult,
-            messages=[
-                {"role": "system", "content": JD_ANALYSIS_PROMPT},
-                {"role": "user", "content": f"请分析以下职位描述：\n\n{jd_text}"}
-            ],
-            temperature=0.2,
-        )
-
-    @staticmethod
     async def parse_async(jd_text: str) -> JDAnalysisResult:
         """解析 JD 文本 (异步版本)"""
-        from app.services.llm_service import create_instructor_response_async
+        from app.services import llm_gateway
         
         print("[INFO] Parsing JD (async)...")
         
-        return await create_instructor_response_async(
-            response_model=JDAnalysisResult,
-            messages=[
+        return await llm_gateway.structured(
+            "jd_analysis", JDAnalysisResult,
+            [
                 {"role": "system", "content": JD_ANALYSIS_PROMPT},
                 {"role": "user", "content": f"请分析以下职位描述：\n\n{jd_text}"}
             ],
-            temperature=0.2,
         )
 
     @staticmethod

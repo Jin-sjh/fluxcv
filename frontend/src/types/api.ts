@@ -26,7 +26,6 @@ export type {
   ModelConfig,
   ModelConfigRequest,
   ModelConfigResponse,
-  TestConnectionRequest,
   GapFillRequest,
   GapFillResponse,
   OptimizationRequest,

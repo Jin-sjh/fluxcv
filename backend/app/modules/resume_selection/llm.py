@@ -15,7 +15,8 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.exceptions import LLMException, ResumeSelectionException
-from app.services.llm_service import create_instructor_response_async
+from app.services import llm_gateway
+from app.services.llm_gateway import GatewayError
 
 logger = logging.getLogger(__name__)
 
@@ -52,14 +53,22 @@ def _classify(exc: Exception) -> ResumeSelectionException:
     return _failed("upstream_error")
 
 
+async def create_instructor_response_async(response_model, messages, max_retries, purpose):
+    """Structured call through the gateway; ``max_retries`` is the attempt limit."""
+    return await llm_gateway.structured(
+        purpose, response_model, messages, max_attempts=max_retries)
+
+
 async def call_llm(response_model: Type[T], messages: List[dict],
-                   max_retries: int = MAX_ATTEMPTS, timeout: float = CALL_TIMEOUT_SECONDS) -> T:
+                   max_retries: int = MAX_ATTEMPTS, timeout: float = CALL_TIMEOUT_SECONDS,
+                   purpose: str = "resume_selection") -> T:
     if not settings.FLUXCV_API_KEY:
         raise _not_configured()
     try:
         return await asyncio.wait_for(
             create_instructor_response_async(
-                response_model=response_model, messages=messages, max_retries=max_retries),
+                response_model=response_model, messages=messages,
+                max_retries=max_retries, purpose=purpose),
             timeout=timeout,
         )
     except asyncio.TimeoutError:
@@ -67,6 +76,11 @@ async def call_llm(response_model: Type[T], messages: List[dict],
         raise _failed("timeout")
     except ResumeSelectionException:
         raise
+    except GatewayError as exc:
+        if exc.kind == "not_configured":
+            raise _not_configured()
+        logger.error("LLM call failed: %s", exc.kind)
+        raise _failed(exc.kind)
     except Exception as exc:  # the original text goes to the log only
         logger.error("LLM call failed: %s", exc)
         raise _classify(exc)

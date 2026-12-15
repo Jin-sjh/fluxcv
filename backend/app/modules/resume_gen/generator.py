@@ -69,8 +69,7 @@ class ResumeGenerator:
         top_k: int = 5
     ) -> ResumeContent:
         """生成简历"""
-        from app.services.llm_service import get_async_openai_client
-        from app.config import settings
+        from app.services import llm_gateway
         import json
 
         print("[INFO] Generating resume...")
@@ -140,18 +139,16 @@ class ResumeGenerator:
 
 请生成JSON格式的简历内容，确保所有字段都正确填充。"""
 
-            client = get_async_openai_client()
-            
-            response = await client.chat.completions.create(
-                model=settings.DEFAULT_MODEL,
-                messages=[
+            content = await llm_gateway.text(
+                "resume_tailor",
+                [
                     {"role": "system", "content": AGENT_B_TAILOR_PROMPT},
                     {"role": "user", "content": resume_prompt}
                 ],
                 temperature=0.3,
-                response_format={"type": "json_object"}
+                json_mode=True,
             )
-            resume_json = json.loads(response.choices[0].message.content)
+            resume_json = json.loads(content)
             print(f"[INFO] Resume generated successfully with match_score: {resume_json.get('match_score', 'N/A')}")
 
         except Exception as e:

@@ -12,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { SecretInput } from "@/components/ui/secret-input";
 import { Input } from "@/components/ui/input";
 import {
   Settings,
@@ -26,12 +25,9 @@ import {
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 
-export interface ModelConfig {
-  apiKey: string;
-  baseUrl: string;
-  defaultModel: string;
-  instructorModel: string;
-}
+import type { ModelConfig } from "@/types";
+
+export type { ModelConfig };
 
 interface ModelConfigModalProps {
   open: boolean;
@@ -62,14 +58,9 @@ export function ModelConfigModal({
     setTestMessage("");
   }, [config, open]);
 
-  const handleFieldChange = (field: keyof ModelConfig, value: string) => {
-    let finalValue = value;
-    
-    if (field === "apiKey" && value === "********") {
-      finalValue = "";
-    }
-    
-    const newConfig = { ...localConfig, [field]: finalValue };
+  // Only model names are editable here. The key and base URL are server settings.
+  const handleFieldChange = (field: "defaultModel" | "instructorModel", value: string) => {
+    const newConfig = { ...localConfig, [field]: value };
     setLocalConfig(newConfig);
     setHasChanges(true);
     setTestResult(null);
@@ -82,18 +73,7 @@ export function ModelConfigModal({
     setTestMessage("");
 
     try {
-      const testConfig = localConfig.apiKey === "********" 
-        ? {
-            base_url: localConfig.baseUrl,
-            model: localConfig.defaultModel,
-          }
-        : {
-            api_key: localConfig.apiKey,
-            base_url: localConfig.baseUrl,
-            model: localConfig.defaultModel,
-          };
-
-      const data = await apiClient.testConnection(testConfig as any);
+      const data = await apiClient.testConnection();
 
       if (data.success) {
         setTestResult("success");
@@ -113,20 +93,8 @@ export function ModelConfigModal({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      if (localConfig.apiKey === "********") {
-        const backendConfig = await apiClient.getModelConfig();
-        if (backendConfig && backendConfig.success && backendConfig.config) {
-          const configToSave = {
-            ...localConfig,
-            apiKey: "",
-          };
-          await onSave(configToSave);
-          onOpenChange(false);
-        }
-      } else {
-        await onSave(localConfig);
-        onOpenChange(false);
-      }
+      await onSave(localConfig);
+      onOpenChange(false);
     } catch (error) {
       setTestResult("error");
       setTestMessage(`保存失败: ${error instanceof Error ? error.message : "未知错误"}`);
@@ -144,7 +112,7 @@ export function ModelConfigModal({
             模型 API 配置
           </DialogTitle>
           <DialogDescription>
-            配置 AI 模型的 API 密钥和端点，支持 OpenAI 兼容的 API 服务
+            配置 AI 模型名称，支持 OpenAI 兼容的 API 服务
           </DialogDescription>
         </DialogHeader>
 
@@ -156,8 +124,8 @@ export function ModelConfigModal({
                 <p className="font-medium mb-1">配置说明</p>
                 <ul className="list-disc list-inside space-y-1 text-xs">
                   <li>支持任意 OpenAI 兼容格式的 API 服务</li>
-                  <li>配置优先从后端读取，也可手动填写</li>
-                  <li>API 密钥仅保存在本地，不会上传到服务器</li>
+                  <li>API 密钥和端点只在服务器的 .env 中设置，页面不接收也不保存密钥</li>
+                  <li>这里修改的是模型名称，保存后立即生效</li>
                 </ul>
               </div>
             </div>
@@ -169,12 +137,12 @@ export function ModelConfigModal({
                 <Key className="w-4 h-4" />
                 API 密钥
               </label>
-              <SecretInput
-                placeholder="sk-..."
-                value={localConfig.apiKey}
-                onChange={(value) => handleFieldChange("apiKey", value)}
-                showCopyButton
-              />
+              <p className="text-sm">
+                {localConfig.hasApiKey ? "服务器已配置" : "服务器未配置"}
+              </p>
+              <p className="text-xs text-slate-500">
+                在服务器的 .env 中设置 FLUXCV_API_KEY，页面不显示也不接收密钥
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -182,13 +150,9 @@ export function ModelConfigModal({
                 <Globe className="w-4 h-4" />
                 API 端点 (Base URL)
               </label>
-              <Input
-                placeholder="https://api.openai.com/v1"
-                value={localConfig.baseUrl}
-                onChange={(e) => handleFieldChange("baseUrl", e.target.value)}
-              />
+              <Input value={localConfig.baseUrl} disabled readOnly />
               <p className="text-xs text-slate-500">
-                例如: https://api.openai.com/v1, https://api.minimaxi.com/v1
+                在服务器的 .env 中设置 FLUXCV_BASE_URL（只读）
               </p>
             </div>
 
@@ -263,7 +227,7 @@ export function ModelConfigModal({
           <Button
             variant="outline"
             onClick={handleTestConnection}
-            disabled={isTesting || !localConfig.baseUrl}
+            disabled={isTesting}
           >
             {isTesting ? (
               <>
