@@ -7,7 +7,6 @@ LLM 调用封装。
   details 只给失败类别，上游的原始错误文本只写日志，不返回给调用方。
 """
 
-import asyncio
 import logging
 from typing import List, Type, TypeVar
 
@@ -16,6 +15,7 @@ from pydantic import BaseModel
 from app.config import settings
 from app.exceptions import LLMException, ResumeSelectionException
 from app.services import llm_gateway
+from app.services import llm_redact
 from app.services.llm_gateway import GatewayError
 
 logger = logging.getLogger(__name__)
@@ -53,10 +53,10 @@ def _classify(exc: Exception) -> ResumeSelectionException:
     return _failed("upstream_error")
 
 
-async def create_instructor_response_async(response_model, messages, max_retries, purpose):
-    """Structured call through the gateway; ``max_retries`` is the attempt limit."""
+async def create_instructor_response_async(response_model, messages, max_retries, purpose, timeout):
+    """Structured call through the gateway; the timeout is the total budget."""
     return await llm_gateway.structured(
-        purpose, response_model, messages, max_attempts=max_retries)
+        purpose, response_model, messages, max_attempts=max_retries, timeout=timeout)
 
 
 async def call_llm(response_model: Type[T], messages: List[dict],
@@ -65,15 +65,10 @@ async def call_llm(response_model: Type[T], messages: List[dict],
     if not settings.FLUXCV_API_KEY:
         raise _not_configured()
     try:
-        return await asyncio.wait_for(
-            create_instructor_response_async(
-                response_model=response_model, messages=messages,
-                max_retries=max_retries, purpose=purpose),
-            timeout=timeout,
-        )
-    except asyncio.TimeoutError:
-        logger.error("LLM call timed out after %ss", timeout)
-        raise _failed("timeout")
+        # The gateway owns the timeout, so a timed-out call is recorded as "timeout".
+        return await create_instructor_response_async(
+            response_model=response_model, messages=messages,
+            max_retries=max_retries, purpose=purpose, timeout=timeout)
     except ResumeSelectionException:
         raise
     except GatewayError as exc:
@@ -81,6 +76,6 @@ async def call_llm(response_model: Type[T], messages: List[dict],
             raise _not_configured()
         logger.error("LLM call failed: %s", exc.kind)
         raise _failed(exc.kind)
-    except Exception as exc:  # the original text goes to the log only
-        logger.error("LLM call failed: %s", exc)
+    except Exception as exc:  # the original text goes to the log only, redacted
+        logger.error("LLM call failed: %s", llm_redact.redact(str(exc)))
         raise _classify(exc)

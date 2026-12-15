@@ -8,6 +8,7 @@ import json
 import logging
 import types
 
+import openai
 import pytest
 from pydantic import BaseModel
 
@@ -228,7 +229,7 @@ def test_text_sync_uses_purpose_timeout_and_single_attempt(env, monkeypatch):
     out = llm_gateway.text_sync("semantic_match", [{"role": "system", "content": "s"},
                                                   {"role": "user", "content": "u"}])
     assert out == "0.8"
-    assert seen["timeout"] == 45
+    assert 0 < seen["timeout"] <= 45   # remaining share of the purpose deadline
     assert comp.calls[0]["temperature"] == 0.1
     assert len(comp.calls) == 1
     assert env.pauses == []
@@ -309,3 +310,82 @@ def test_total_timeout_includes_backoff_wait(env, monkeypatch):
     assert e.value.kind == "timeout"
     assert len(comp.calls) == 1
     assert _usage_rows(env)[-1]["outcome"] == "timeout"
+
+
+# ----- review fixes: deadlines, SDK timeouts, sync not-configured, overrides -----
+
+def _sdk_timeout():
+    import httpx as _h
+    return openai.APITimeoutError(request=_h.Request("POST", "http://x.invalid/v1"))
+
+
+def test_sdk_timeout_is_classified_as_timeout_not_upstream(env, monkeypatch):
+    comp = _use_async(monkeypatch, [_sdk_timeout()])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "timeout"
+    assert len(comp.calls) == 2            # still retried within the purpose's attempts
+    assert _usage_rows(env)[-1]["outcome"] == "timeout"
+
+
+def test_sync_sdk_timeout_is_classified_as_timeout(env, monkeypatch):
+    client, comp, _ = _sync_client(_sdk_timeout())
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    with pytest.raises(GatewayError) as e:
+        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+    assert e.value.kind == "timeout"
+    assert _usage_rows(env)[-1]["outcome"] == "timeout"
+
+
+def test_sync_not_configured_is_logged_as_failure_not_ok(env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    with pytest.raises(GatewayError) as e:
+        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+    assert e.value.kind == "not_configured"
+    assert _usage_rows(env)[-1]["outcome"] == "not_configured"
+
+
+def test_sync_deadline_covers_backoff(env, monkeypatch):
+    monkeypatch.setenv("LLM_PURPOSE_SEMANTIC_MATCH_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("LLM_PURPOSE_SEMANTIC_MATCH_TIMEOUT", "1")
+    client, comp, _ = _sync_client(RuntimeError("down"))
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    monkeypatch.setattr(llm_gateway, "_backoff", lambda i: 5)   # backoff longer than the deadline
+    with pytest.raises(GatewayError) as e:
+        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+    assert e.value.kind == "timeout"
+    assert len(comp.calls) == 1            # no sleep past the deadline, no further attempt
+    assert env.pauses == []
+
+
+def test_override_validation_rejects_zero_attempts(env, monkeypatch):
+    with pytest.raises(ValueError):
+        asyncio.run(llm_gateway.structured("resume_selection", Out,
+                                           [{"role": "user", "content": "x"}], max_attempts=0))
+    assert _usage_rows(env) == []          # rejected before any call is started
+
+
+def test_timeout_override_applies_to_one_call(env, monkeypatch):
+    async def hang():
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(llm_gateway, "_pause_async", lambda s: asyncio.sleep(0))
+    comp = _use_async(monkeypatch, [hang])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out,
+                                           [{"role": "user", "content": "x"}], timeout=0.05))
+    assert e.value.kind == "timeout" and len(comp.calls) == 1
+
+
+def test_validate_all_rejects_bad_env_at_startup(monkeypatch):
+    from app.services.llm_purposes import validate_all
+    monkeypatch.setenv("LLM_PURPOSE_GAP_FILL_TIMEOUT", "-1")
+    with pytest.raises(ValueError):
+        validate_all()
+    monkeypatch.delenv("LLM_PURPOSE_GAP_FILL_TIMEOUT")
+    validate_all()
+
+
+def test_failure_text_hides_upstream_wording():
+    assert llm_gateway.failure_text(GatewayError("upstream_error", "secret sk-1")) == "AI 服务调用失败"
+    assert "secret" not in llm_gateway.failure_text(GatewayError("upstream_error", "secret sk-1"))
