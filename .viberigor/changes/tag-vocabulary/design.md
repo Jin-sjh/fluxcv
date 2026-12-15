@@ -33,7 +33,7 @@
   - 新增 `backend/app/routes/tags.py`，挂在 `/api` 下（`routes/__init__.py` 注册）。
   - 修改 `backend/app/modules/point_library/service.py`：
     - `_load` 对缺失的新键补默认值（`custom_tags`、`pending_tags`），老文件照常读；
-    - `_add_point`、`update_point`、`add_suggested_points` 调用归一；
+    - `_add_point`、`update_point`、`add_suggested_points`、`rollback` 调用归一（回滚恢复的历史标签也经归一，见规格）；迁移（`point_library/migration.py`）经 `PointCreate` 进入 `_add_point`，自动归一；
     - `list_points` 的 `tag` 过滤先把查询词归一；
     - 新增 `custom_tags`、`pending_tags`、`resolve_pending`、`add_custom_tag`、`tag_overview` 方法。
   - `backend/API.md`：新增一节。
