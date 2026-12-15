@@ -89,3 +89,43 @@
 修复后的验证：后端 `pytest -q tests` 822 passed（修复前 819，新增 3）；前端 `tsc --noEmit` 0 错误，`next lint` 0 错误。这次修复后没有重新做浏览器检查（前端改动仅限请求头合并与 storage 监听，类型检查与 lint 已覆盖），若需要可以补做。
 
 审查 agent 指出 `tasks.md` 与 `verification.md` 有未提交的修改：这是本阶段的记录更新（4.2 暂缓标记与本记录），属于预期内改动，已一并提交。
+
+## QA
+
+浏览器（Claude Browser 面板，静态构建托管在 localhost:3000，后端在 localhost:8000，令牌已设置）实测：
+- 无令牌点击“测试API”：页面显示后端返回的 401 消息，令牌输入框打开。
+- 保存令牌 `e2e-…`：localStorage 写入 `fluxcv_admin_token`，清除按钮出现；再次点击“测试API”，请求通过鉴权，页面显示后端自己的结果“未提供 API 密钥”（未调用 LLM）。
+- 清除令牌：localStorage 为空，下一次请求再次打开输入框。
+- 503：派发 `fluxcv:admin-token-unconfigured` 事件后显示配置提示条，没有输入框（事件模拟，见未覆盖范围）。
+- 两个并发 401：只打开一个输入框。
+未做：审查修复（请求头合并、storage 监听）之后的浏览器复测。
+
+## 验收条件
+
+对应 `proposal.md` 的 11 条验收条件：
+
+| 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
+|---|---|---|
+| 1. 除开放清单外每个 /api 路由无令牌返回 401 | `test_every_api_route_requires_token_except_open_list`（遍历真实路由表）通过 | 满足 |
+| 2. 两种请求头通过，错误令牌 401，常量时间比较 | `test_x_admin_token_header_accepted`、`test_bearer_token_accepted`、`test_wrong_token_returns_401`；比较用 `hmac.compare_digest`（`app/security.py`） | 满足 |
+| 3. 未配置返回 503，启动时警告 | `test_unset_token_returns_503_even_with_a_token`、`test_startup_warns_without_token_and_not_the_value`；curl 8001 返回 503 `ADMIN_TOKEN_NOT_CONFIGURED` | 满足 |
+| 4. 开放接口无需令牌，其余需要 | `test_open_routes_work_without_token`；curl：/api/health、/api/tags/vocabulary 200，/api/profiles 401 | 满足 |
+| 5. CORS 由 CORS_ORIGINS 决定，不返回凭证 | `test_cors_default_origins_are_local_only`、`test_cors_allowed_origin_is_echoed`、`test_cors_foreign_origin_not_allowed`、`test_cors_never_allows_credentials`；curl：localhost:3000 获准，qoder.com 不获准 | 满足 |
+| 6. 令牌不出现在响应或日志 | `test_token_not_echoed_in_responses`、`test_auth_failures_logged_as_warning_without_token` | 满足 |
+| 7. 前端 401 弹框、保存到 localStorage、自动附带、可清除 | 浏览器 QA 各项（见上） | 满足（无自动化测试，见规格一致性 WARNING） |
+| 8. 前端类型检查与 lint 不新增错误，build 通过 | `tsc --noEmit` 0 错误（基线 0）；`next lint` 0 错误；`npm run build` 退出码 0 | 满足（build 产物按规则还原，未提交，见 4.2 暂缓） |
+| 9. 后端全量测试通过；测试固定令牌，不读写 backend/data，不调用真实 LLM | `pytest -q tests`：822 passed；`conftest.py` 的 DATA_DIR 指向临时目录并断言；`_no_network` 夹具阻止真实 HTTP | 满足 |
+| 10. API.md 与 .env.example 写明鉴权与 CORS | `grep` 两个文件均有 `FLUXCV_ADMIN_TOKEN`、`CORS_ORIGINS`；API.md 含开放清单与错误码 | 满足 |
+| 11. issues.md 中 I-003 按结果更新 | `.viberigor/issues.md` I-003 状态已改为“已修复（api-access-control）”；I-004、I-005、I-006 已在阶段 1 更新 | 满足 |
+
+## 未覆盖的范围
+
+- **审查意见 2（未决）**：无令牌且 JSON 体畸形的 POST 返回 422 `json_invalid`，而不是 401。规格只覆盖空请求体，此行为符合规格，未泄露数据。可选方案：(a) 接受并记录为已知行为；(b) 在请求体解析前鉴权（需要中间件，偏离设计）。等待用户决定。
+- **审查意见 4（不处理）**：401 响应没有 `WWW-Authenticate` 头。规格未要求。
+- **前端自动化测试**：规格第 6–10 条没有自动化测试（前端无测试框架）。
+- **503 的浏览器路径**：通过事件模拟，没有用真实的未配置后端在页面中触发（前端构建时固定指向 localhost:8000）。
+- **导出按钮**：requestBlob 的错误路径没有浏览器验证（I-005 的导出接口仍缺失，会 404）。
+- **性能与依赖安全**：没有做性能基准，没有做依赖漏洞扫描（本变更没有新增依赖）。
+- **frontend/dist**：未提交（4.2 暂缓，等部署方式确定）。
+- **审查修复后的浏览器复测**：未做，类型检查与 lint 已覆盖。
+- **提交钩子**：`tools/git-hooks` 未在本克隆启用（`git config core.hooksPath tools/git-hooks`）；提交信息已手工检查通过。
