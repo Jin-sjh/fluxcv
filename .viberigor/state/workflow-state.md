@@ -395,3 +395,5 @@
 
 - `2026-12-15` `S12-1`：核实结果：I-005 中 `/api/profiles` 已存在，仅剩 `export-pdf` 与 `export` 两个接口缺失；I-006 由 llm-management 修复；I-004 因模型名每次调用读取而失效；I-003 的密钥改写已不存在，剩余 CORS 与无鉴权。用户确认范围为完整 I-003 并给出鉴权方式（`FLUXCV_ADMIN_TOKEN`，请求头或 Bearer，前端输入一次后本地保存）。写好 proposal.md，待确认 A（读取接口是否鉴权）、B（未配置时关闭式）、C（令牌存 localStorage 还是 sessionStorage）、D（单一共享令牌）。
 - `2026-12-15` `S12-1` 续：用户确认 A 读取接口也加鉴权、B 未配置时 503、C 令牌存 localStorage、D 单一共享令牌。proposal.md 已按此修订（受保护范围为全部 /api 路由，开放清单为 /api/health、/api/tags/vocabulary、/api/scenarios）。
+- `2026-12-15` `S12-2`：阶段 2 方案完成（待确认）：design.md 写好，含备选方案（依赖 / 中间件 / IP 放行，选依赖）、修改点、接口与数据影响、技术决策、兼容与发布顺序、回归范围、回退方式、三个 L3 检查点。独立工程评审（只读）给出 11 条意见，其中 5 条为重要项，已全部吸收：路由顺序、请求头合并与 requestBlob 错误路径、compare_digest 字节比较、覆盖测试改用 app.router.routes、发布顺序。连接测试基地址保持不变，I-007 另行处理。待用户确认后进阶段 3。
+- `2026-12-15` `S12-3`：按用户要求修订设计，不推迟技术债：I-007 由本变更关闭（统一为 `NEXT_PUBLIC_API_URL`，resume 页连接测试迁移到 api-client，同步 .env.example、API_ENCRYPTION_DEPLOYMENT_FIX.md、rules/scopes/frontend.md、overview.md）；11 条评审意见全部处理（只有第 3 条原先推迟，现已解决；第 9、10 条的未验证项已核实）。待用户最终确认后提交设计并进阶段 3。

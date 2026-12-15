@@ -77,7 +77,7 @@
 
 ## I-007 前端环境变量：api-client 读 `NEXT_PUBLIC_API_URL`，`.env.example` 只给出 `NEXT_PUBLIC_API_BASE_URL`
 
-- 状态：待提交
+- 状态：待处理：由变更 `api-access-control` 关闭（设计已定：统一为 `NEXT_PUBLIC_API_URL`，resume 页连接测试迁移到 api-client）
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`frontend/.env.example:5`、`:9`；api-client 见 `frontend/dist/static/chunks/app/page.js`（`const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"`）；`frontend/src/app/resume/page.tsx:251` 用的是 `NEXT_PUBLIC_API_BASE_URL`
