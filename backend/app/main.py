@@ -42,9 +42,12 @@ app = FastAPI(
 )
 
 from app.services.llm_purposes import validate_all  # noqa: E402
+from app.modules.tag_vocabulary.vocabulary import validate_vocabulary_at_startup  # noqa: E402
 
 # Fail at startup if an LLM_PURPOSE_* override is invalid.
 validate_all()
+# Fail at startup if the built-in tag vocabulary is malformed.
+validate_vocabulary_at_startup()
 
 app.add_middleware(
     CORSMiddleware,

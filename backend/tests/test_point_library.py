@@ -243,8 +243,8 @@ def test_service_human_edits_ai_point(svc, uid):
 def test_service_human_edit_keeps_human_source_and_clears_metric(svc, uid):
     project = _project(svc, uid)
     point = _point(svc, uid, project.id, metric="DAU 800+")
-    updated = svc.update_point(uid, point.id, PointUpdate(metric=None, tags=["新"]))
-    assert updated.source == "human" and updated.metric is None and updated.tags == ["新"]
+    updated = svc.update_point(uid, point.id, PointUpdate(metric=None, tags=["Python"]))
+    assert updated.source == "human" and updated.metric is None and updated.tags == ["Python"]
     assert updated.line == point.line
 
 
@@ -401,11 +401,11 @@ def test_service_version_conflict(svc, uid):
 
 def test_service_rollback_restores_content(svc, uid):
     a, b = _project(svc, uid, "A"), _project(svc, uid, "B")
-    point = _point(svc, uid, a.id, line="v1", tags=["t1"], metric="m1")
+    point = _point(svc, uid, a.id, line="v1", tags=["Python"], metric="m1")
     svc.update_point(uid, point.id, PointUpdate(line="v2", tags=["t2"], metric=None, project_id=b.id))
     _status(svc, uid, point.id, "lock")
     rolled = svc.rollback(uid, point.id, RollbackRequest(version=1))
-    assert (rolled.line, rolled.tags, rolled.metric, rolled.project_id) == ("v1", ["t1"], "m1", a.id)
+    assert (rolled.line, rolled.tags, rolled.metric, rolled.project_id) == ("v1", ["Python"], "m1", a.id)
     assert rolled.status == "locked" and rolled.version == 4
     history = svc.get_history(uid, point.id)
     assert [h.version for h in history] == [1, 2, 3, 4] and history[-1].action == "rollback"

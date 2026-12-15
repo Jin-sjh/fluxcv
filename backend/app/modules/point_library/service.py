@@ -12,6 +12,15 @@ from typing import List, Optional, Tuple
 
 from app.database import Database
 from app.exceptions import PointLibraryException
+from app.modules.tag_vocabulary.migration import build_plan, fingerprint
+from app.modules.tag_vocabulary.normalize import canonicalize, normalize_tags
+from app.modules.tag_vocabulary.pending import (
+    custom_tags,
+    drop_point_pending,
+    ensure_tag_state,
+    set_point_pending,
+)
+from app.modules.tag_vocabulary.vocabulary import get_vocabulary, normalize_key
 from app.models import (
     ExperiencePoint,
     PointCreate,
@@ -78,7 +87,14 @@ class PointLibraryService:
     # ------------------------------------------------------------ storage
 
     def _load(self, user_id: str) -> dict:
-        return Database.load_point_library(user_id) or _empty_library(user_id)
+        data = Database.load_point_library(user_id) or _empty_library(user_id)
+        ensure_tag_state(data)
+        return data
+
+    @staticmethod
+    def _normalize(data: dict, tags: List[str]) -> Tuple[List[str], List[str]]:
+        """标签归一：返回 (保留的标签, 待归位的原始标签)。"""
+        return normalize_tags(tags, get_vocabulary(), custom_tags(data))
 
     def _save(self, user_id: str, data: dict) -> None:
         Database.save_point_library(user_id, data)
@@ -163,7 +179,10 @@ class PointLibraryService:
             points = [p for p in points if p.project_id == project_id]
         tag = (tag or "").strip()
         if tag:
-            points = [p for p in points if tag in p.tags]
+            wanted = self._normalize(self._load(user_id), [tag])[0]
+            if not wanted:
+                return []
+            points = [p for p in points if wanted[0] in p.tags]
         return points
 
     def get_point(self, user_id: str, point_id: str) -> ExperiencePoint:
@@ -201,11 +220,12 @@ class PointLibraryService:
         else:
             status, source = request.status or "confirmed", "human"
         now = _now()
+        kept, pending = self._normalize(data, request.tags)
         point = ExperiencePoint(
             id=_new_id(),
             project_id=request.project_id,
             line=request.line,
-            tags=request.tags,
+            tags=kept,
             metric=request.metric,
             status=status,
             source=source,
@@ -214,7 +234,9 @@ class PointLibraryService:
             created_at=now,
             updated_at=now,
         )
-        return self._record(data, point, request.actor, action)
+        self._record(data, point, request.actor, action)
+        set_point_pending(data, point.id, pending)
+        return point
 
     def add_suggested_points(
         self, user_id: str, requests: List[PointCreate]
@@ -287,6 +309,9 @@ class PointLibraryService:
         if not changes:
             # Nothing to change: not a write, so no new version and no change of source.
             return point
+        pending: Optional[List[str]] = None
+        if "tags" in changes:
+            changes["tags"], pending = self._normalize(data, changes["tags"])
         source = self._source_after_human_write(point) if request.actor == "human" else point.source
         updated = point.model_copy(update={
             **changes,
@@ -296,6 +321,8 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, request.actor, "update")
+        if pending is not None:
+            set_point_pending(data, point_id, pending)
         self._save(user_id, data)
         return updated
 
@@ -306,6 +333,7 @@ class PointLibraryService:
             raise _protected(point.id, "ai_not_allowed")
         del data["points"][point_id]
         data["history"].pop(point_id, None)
+        drop_point_pending(data, point_id)
         self._save(user_id, data)
 
     # ------------------------------------------------------------ status, history, rollback
@@ -345,6 +373,8 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, "human", request.action)
+        if request.action == "archive":
+            drop_point_pending(data, point_id)
         self._save(user_id, data)
         return updated
 
@@ -374,6 +404,7 @@ class PointLibraryService:
             )
         self._require_project(data, target.snapshot.project_id)
         content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
+        content["tags"], pending = self._normalize(data, content["tags"])
         updated = point.model_copy(update={
             **content,
             "source": self._source_after_human_write(point),
@@ -382,5 +413,139 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, "human", "rollback")
+        set_point_pending(data, point_id, pending)
         self._save(user_id, data)
         return updated
+
+    # ------------------------------------------------------------ tags
+
+    def get_tag_state(self, user_id: str) -> dict:
+        """用户的自定义标签与待归位清单（只读）。"""
+        data = self._load(user_id)
+        custom = [{"name": name, "domain": domain} for name, domain in custom_tags(data).items()]
+        pending = [
+            {"raw": entry["raw"], "point_count": len(entry["point_ids"])}
+            for entry in data["pending_tags"].values()
+        ]
+        return {"custom": custom, "pending": pending}
+
+    def add_custom_tag(self, user_id: str, name: str, domain: str) -> dict:
+        """新增自定义标签。已存在同名（同能力域）时幂等返回；能力域不同则冲突。"""
+        vocab = get_vocabulary()
+        if vocab.domain_name(domain) is None:
+            raise PointLibraryException(
+                message=f"Unknown domain: {domain}",
+                code="UNKNOWN_DOMAIN",
+                status_code=422,
+                details={"domain": domain},
+            )
+        if vocab.canonical(name) is not None:
+            raise PointLibraryException(
+                message=f"Tag {name} already exists in the vocabulary",
+                code="TAG_CONFLICT",
+                status_code=409,
+                details={"name": name},
+            )
+        data = self._load(user_id)
+        key = normalize_key(name)
+        for existing, existing_domain in custom_tags(data).items():
+            if normalize_key(existing) == key:
+                if existing_domain != domain:
+                    raise PointLibraryException(
+                        message=f"Custom tag {existing} already exists in domain {existing_domain}",
+                        code="TAG_CONFLICT",
+                        status_code=409,
+                        details={"name": existing, "domain": existing_domain},
+                    )
+                return {"name": existing, "domain": existing_domain}
+        data["custom_tags"][name] = domain
+        self._save(user_id, data)
+        return {"name": name, "domain": domain}
+
+    def resolve_pending_tag(self, user_id: str, raw: str, target: str) -> None:
+        """把待归位的原始标签归入目标标签：关联点加上目标标签、版本加 1、记历史，再删除待归位记录。
+        已归档或已删除的关联点跳过。"""
+        data = self._load(user_id)
+        key = normalize_key(raw)
+        entry = data["pending_tags"].get(key)
+        if entry is None:
+            raise PointLibraryException(
+                message=f"Pending tag not found: {raw}",
+                code="PENDING_NOT_FOUND",
+                status_code=404,
+                details={"raw": raw},
+            )
+        resolved = canonicalize(target, get_vocabulary(), custom_tags(data))
+        if resolved is None:
+            raise PointLibraryException(
+                message=f"Unknown target tag: {target}",
+                code="UNKNOWN_TAG",
+                status_code=422,
+                details={"target": target},
+            )
+        for point_id in list(entry["point_ids"]):
+            stored = data["points"].get(point_id)
+            if stored is None:
+                continue
+            point = ExperiencePoint(**stored)
+            if point.status == "archived" or resolved in point.tags:
+                continue
+            updated = point.model_copy(update={
+                "tags": [*point.tags, resolved],
+                "source": self._source_after_human_write(point),
+                "version": point.version + 1,
+                "updated_by": "human",
+                "updated_at": _now(),
+            })
+            self._record(data, updated, "human", "tag_resolve")
+        del data["pending_tags"][key]
+        self._save(user_id, data)
+
+    def preview_tag_migration(self, user_id: str) -> dict:
+        """迁移计划与指纹（只读，不写任何文件）。"""
+        data = self._load(user_id)
+        plan = build_plan(data, get_vocabulary(), custom_tags(data))
+        return {"fingerprint": fingerprint(data), **plan}
+
+    def confirm_tag_migration(self, user_id: str, expected_fingerprint: str) -> dict:
+        """按预览的计划迁移：指纹不一致返回 STALE_PLAN；先备份，备份失败则不写入；再逐点写入并记历史。"""
+        data = self._load(user_id)
+        if fingerprint(data) != expected_fingerprint:
+            raise PointLibraryException(
+                message="The point library changed after the preview; preview again",
+                code="STALE_PLAN",
+                status_code=409,
+            )
+        plan = build_plan(data, get_vocabulary(), custom_tags(data))
+        if not plan["mapped"] and not plan["pending"]:
+            return {"migrated_points": 0, "pending_tags": 0, "backup": None}
+        try:
+            backup = Database.backup_point_library(user_id)
+        except OSError as exc:
+            raise PointLibraryException(
+                message="Backup before tag migration failed; nothing was changed",
+                code="BACKUP_FAILED",
+                status_code=500,
+                details={"reason": type(exc).__name__},
+            ) from exc
+        raws_by_point: Dict[str, List[str]] = {}
+        for entry in plan["pending"]:
+            for point_id in entry["point_ids"]:
+                raws_by_point.setdefault(point_id, []).append(entry["raw"])
+        for change in plan["mapped"]:
+            point = ExperiencePoint(**data["points"][change["point_id"]])
+            updated = point.model_copy(update={
+                "tags": change["to"],
+                "source": self._source_after_human_write(point),
+                "version": point.version + 1,
+                "updated_by": "human",
+                "updated_at": _now(),
+            })
+            self._record(data, updated, "human", "tag_migration")
+            set_point_pending(data, point.id, raws_by_point.get(point.id, []))
+        self._save(user_id, data)
+        return {
+            "migrated_points": len(plan["mapped"]),
+            "pending_tags": len(plan["pending"]),
+            "backup": backup,
+        }

@@ -12,6 +12,7 @@ from app.routes.resume_structure import router as resume_structure_router
 from app.routes.resume_selection import router as resume_selection_router
 from app.routes.resume_export import router as resume_export_router
 from app.routes.gap_fill import router as gap_fill_router
+from app.routes.tags import router as tags_router
 from app.routes.resume_snapshot import router as resume_snapshot_router
 from app.routes.data_entry import data_entry_router
 from app.routes.resume_gen import resume_gen_router
@@ -29,5 +30,6 @@ api_router.include_router(resume_selection_router, prefix="/api", tags=["resume-
 api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-snapshot"])
 api_router.include_router(resume_export_router, prefix="/api", tags=["resume-export"])
 api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"])
+api_router.include_router(tags_router, prefix="/api/tags", tags=["tags"])
 
 __all__ = ["api_router"]
