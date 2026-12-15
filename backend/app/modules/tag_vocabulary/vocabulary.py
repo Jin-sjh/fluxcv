@@ -110,3 +110,15 @@ def load_vocabulary(path: Path = BUILTIN_VOCABULARY_PATH) -> Vocabulary:
     except (OSError, json.JSONDecodeError) as exc:
         raise _fail(f"词表无法读取: {exc}") from exc
     return _build(doc)
+
+
+def resolve_domain(text: str, vocab: Vocabulary, custom: Dict[str, str]) -> Optional[str]:
+    """标签 → 所属能力域 id。标准标签和别名取词表中的能力域，自定义标签取创建时指定的能力域，未知返回 None。"""
+    domain = vocab.domain_of(text)
+    if domain is not None:
+        return domain
+    key = normalize_key(text)
+    for name, custom_domain in custom.items():
+        if normalize_key(name) == key:
+            return custom_domain
+    return None

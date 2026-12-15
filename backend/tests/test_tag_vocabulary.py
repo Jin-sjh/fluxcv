@@ -110,3 +110,25 @@ def test_unknown_kind_is_rejected(tmp_path):
     path = _write(tmp_path, _doc([{"name": "SQL", "domain": "tech", "kind": "job", "aliases": []}]))
     with pytest.raises(VocabularyError, match="SQL"):
         load_vocabulary(path)
+
+
+def test_resolve_domain_for_standard_and_alias():
+    from app.modules.tag_vocabulary.vocabulary import resolve_domain
+
+    vocab = load_vocabulary(BUILTIN_VOCABULARY_PATH)
+    assert resolve_domain("前端开发", vocab, {}) == "tech"
+    assert resolve_domain("数据驱动", vocab, {}) == "data"
+
+
+def test_resolve_domain_for_custom_tag():
+    from app.modules.tag_vocabulary.vocabulary import resolve_domain
+
+    vocab = load_vocabulary(BUILTIN_VOCABULARY_PATH)
+    assert resolve_domain("内部工具", vocab, {"内部工具": "tech"}) == "tech"
+
+
+def test_resolve_domain_unknown_returns_none():
+    from app.modules.tag_vocabulary.vocabulary import resolve_domain
+
+    vocab = load_vocabulary(BUILTIN_VOCABULARY_PATH)
+    assert resolve_domain("区块链", vocab, {}) is None
