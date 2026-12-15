@@ -24,7 +24,7 @@ def _library(uid):
     """A library with two projects: p1 has a confirmed, a suggested and an archived point."""
     p1 = service.create_project(uid, ProjectCreate(name="数据平台", organization="某公司", type="work"))
     p2 = service.create_project(uid, ProjectCreate(name="学生会", type="campus"))
-    confirmed = service.create_point(uid, PointCreate(project_id=p1.id, line="搭建日报看板", tags=["数据"]))
+    confirmed = service.create_point(uid, PointCreate(project_id=p1.id, line="搭建日报看板", tags=["数据分析"]))
     suggested = service.create_point(uid, PointCreate(project_id=p1.id, line="整理需求文档", actor="ai"))
     archived = service.create_point(uid, PointCreate(project_id=p1.id, line="负责活动执行"))
     service.change_status(uid, archived.id, StatusChange(action="archive"))
@@ -51,12 +51,12 @@ def test_line_key_folds_whitespace_and_case():
 def test_adds_suggested_ai_points_with_history():
     uid = _uid()
     p1, *_ = _library(uid)
-    created, skipped = service.add_suggested_points(uid, [_ai(p1.id, "带领 3 人团队上线看板", ["数据"]), _ai(p1.id, "推动流程优化")])
+    created, skipped = service.add_suggested_points(uid, [_ai(p1.id, "带领 3 人团队上线看板", ["数据分析"]), _ai(p1.id, "推动流程优化")])
     assert skipped == [] and len(created) == 2
     for point in created:
         assert (point.status, point.source, point.version, point.updated_by) == ("suggested", "ai", 1, "ai")
         assert point.project_id == p1.id and point.metric is None
-    assert created[0].tags == ["数据"]
+    assert created[0].tags == ["数据分析"]
     data = _json(uid)
     for point in created:
         assert data["points"][point.id]["status"] == "suggested"

@@ -1,0 +1,218 @@
+"""标签迁移：计划、指纹、预览与确认（任务 4.1–4.3）"""
+
+import copy
+import uuid
+
+import pytest
+
+from app import database
+from app.database import Database
+from app.models import PointCreate, ProjectCreate, StatusChange
+from app.modules.point_library import PointLibraryService
+from app.modules.tag_vocabulary.migration import build_plan, fingerprint
+from app.modules.tag_vocabulary.vocabulary import load_vocabulary
+
+VOCAB = load_vocabulary()
+
+
+def _point(pid, tags, status="confirmed", line=None, version=1, ts="2026-01-01T00:00:00+00:00"):
+    return {
+        "id": pid, "project_id": "p1", "line": line or f"描述 {pid}", "tags": list(tags), "metric": None,
+        "status": status, "source": "human", "version": version, "updated_by": "human",
+        "created_at": ts, "updated_at": ts, "archived_from": None,
+    }
+
+
+def _data(*points, custom=None, pending=None):
+    return {
+        "points": {p["id"]: p for p in points},
+        "custom_tags": custom or {},
+        "pending_tags": pending or {},
+        "history": {}, "projects": {},
+    }
+
+
+# ---------------------------------------------------------------- 4.1 计划与指纹（纯函数）
+
+def test_plan_classifies_mapped_pending_and_unchanged():
+    data = _data(
+        _point("a", ["数据驱动", "Python"]),       # 别名映射 -> 映射
+        _point("b", ["区块链"]),                  # 未知 -> 待归位
+        _point("c", ["Python"]),                  # 已是标准 -> 不变
+    )
+    plan = build_plan(data, VOCAB, {})
+    assert plan["mapped"] == [
+        {"point_id": "a", "from": ["数据驱动", "Python"], "to": ["数据分析", "Python"]},
+        {"point_id": "b", "from": ["区块链"], "to": []},  # 未知标签从点上移走
+    ]
+    assert plan["pending"] == [{"raw": "区块链", "point_ids": ["b"]}]
+    assert plan["unchanged"] == 1
+
+
+def test_plan_point_with_pending_is_in_both_lists_when_tags_change():
+    data = _data(_point("a", ["数据驱动", "区块链"]))
+    plan = build_plan(data, VOCAB, {})
+    assert plan["mapped"] == [{"point_id": "a", "from": ["数据驱动", "区块链"], "to": ["数据分析"]}]
+    assert plan["pending"] == [{"raw": "区块链", "point_ids": ["a"]}]
+
+
+def test_plan_skips_archived_points():
+    data = _data(_point("a", ["区块链"], status="archived"))
+    plan = build_plan(data, VOCAB, {})
+    assert plan == {"tags": [], "mapped": [], "pending": [], "unchanged": 0}
+
+
+def test_plan_uses_custom_tags():
+    data = _data(_point("a", ["内部工具"]))
+    plan = build_plan(data, VOCAB, {"内部工具": "tech"})
+    assert plan["mapped"] == [] and plan["pending"] == [] and plan["unchanged"] == 1
+
+
+def test_plan_does_not_mutate_input():
+    data = _data(_point("a", ["区块链"]))
+    before = copy.deepcopy(data)
+    build_plan(data, VOCAB, {})
+    assert data == before
+
+
+def test_fingerprint_ignores_timestamps_and_history():
+    first = _data(_point("a", ["Python"], ts="2026-01-01T00:00:00+00:00"))
+    second = _data(_point("a", ["Python"], ts="2030-05-05T10:00:00+00:00"))
+    second["history"] = {"a": [{"version": 1}]}
+    assert fingerprint(first) == fingerprint(second)
+
+
+def test_fingerprint_changes_when_tags_or_points_change():
+    base = _data(_point("a", ["Python"]))
+    changed_tags = _data(_point("a", ["数据驱动"]))
+    added_point = _data(_point("a", ["Python"]), _point("b", ["SQL"]))
+    assert fingerprint(base) != fingerprint(changed_tags)
+    assert fingerprint(base) != fingerprint(added_point)
+
+
+def test_fingerprint_is_stable_for_same_content():
+    assert fingerprint(_data(_point("a", ["Python"]))) == fingerprint(_data(_point("a", ["Python"])))
+
+
+# ---------------------------------------------------------------- 4.2 / 4.3 接口与写入
+
+@pytest.fixture
+def svc():
+    return PointLibraryService()
+
+
+@pytest.fixture
+def uid():
+    return f"tagm_{uuid.uuid4().hex[:10]}"
+
+
+@pytest.fixture
+def project(svc, uid):
+    return svc.create_project(uid, ProjectCreate(name="项目甲")).id
+
+
+def _raw_bytes(uid):
+    return (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes()
+
+
+def _backups(uid):
+    folder = database.DATA_DIR / "point_library" / "backups"
+    return sorted(folder.glob(f"{uid}-*.json")) if folder.exists() else []
+
+
+def _legacy_point(svc, uid, project, tags):
+    """用不做归一的方式写入带有旧标签的点（模拟归一规则上线前的数据）。版本 1 的历史快照同步改成旧标签。"""
+    point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事"))
+    data = Database.load_point_library(uid)
+    data["points"][point.id]["tags"] = list(tags)
+    data["history"][point.id][0]["snapshot"]["tags"] = list(tags)
+    Database.save_point_library(uid, data)
+    return point.id
+
+
+def test_preview_returns_plan_and_fingerprint_without_writing(client, svc, uid, project):
+    _legacy_point(svc, uid, project, ["区块链", "数据驱动"])
+    before = _raw_bytes(uid)
+    response = client.post(f"/api/tags/{uid}/migration/preview")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["fingerprint"] and len(body["fingerprint"]) == 64
+    assert body["pending"][0]["raw"] == "区块链"
+    assert body["mapped"][0]["to"] == ["数据分析"]
+    assert _raw_bytes(uid) == before
+
+
+def test_confirm_stale_plan_is_rejected_and_nothing_written(client, svc, uid, project):
+    point_id = _legacy_point(svc, uid, project, ["区块链"])
+    fp = client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+    svc.create_point(uid, PointCreate(project_id=project, line="新增的点", tags=["Python"]))
+    before = _raw_bytes(uid)
+    response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 409
+    assert response.json()["code"] == "STALE_PLAN"
+    assert _raw_bytes(uid) == before
+    assert _backups(uid) == []
+    assert svc.get_point(uid, point_id).version == 1
+
+
+def test_confirm_writes_backup_then_migrates(client, svc, uid, project):
+    point_id = _legacy_point(svc, uid, project, ["区块链", "数据驱动"])
+    original = _raw_bytes(uid)
+    fp = client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+    response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 200, response.text
+    backups = _backups(uid)
+    assert len(backups) == 1 and backups[0].read_bytes() == original
+    migrated = svc.get_point(uid, point_id)
+    assert migrated.tags == ["数据分析"]
+    assert migrated.version == 2
+    history = svc.get_history(uid, point_id)
+    assert history[-1].action == "tag_migration"
+    assert history[-1].snapshot.tags == ["数据分析"]
+    assert history[0].snapshot.tags == ["区块链", "数据驱动"]
+    assert client.get(f"/api/tags/{uid}").json()["pending"] == [{"raw": "区块链", "point_count": 1}]
+
+
+def test_confirm_with_no_changes_writes_nothing(client, svc, uid, project):
+    point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事", tags=["Python"]))
+    fp = client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+    response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 200, response.text
+    assert svc.get_point(uid, point.id).version == 1
+    assert _backups(uid) == []
+
+
+def test_backup_failure_aborts_migration(client, svc, uid, project, monkeypatch):
+    point_id = _legacy_point(svc, uid, project, ["区块链"])
+    before = _raw_bytes(uid)
+    fp = client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+
+    def broken(user_id):
+        raise OSError("backup folder is read-only")
+
+    monkeypatch.setattr(database.Database, "backup_point_library", staticmethod(broken))
+    response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 500
+    assert response.json()["code"] == "BACKUP_FAILED"
+    assert _raw_bytes(uid) == before
+    assert svc.get_point(uid, point_id).version == 1
+
+
+def test_archived_points_are_not_migrated(client, svc, uid, project):
+    point_id = _legacy_point(svc, uid, project, ["区块链"])
+    svc.change_status(uid, point_id, StatusChange(action="archive"))
+    fp = client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+    response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 200, response.text
+    assert svc.get_point(uid, point_id).tags == ["区块链"]
+
+
+def test_plan_reports_result_per_raw_tag():
+    data = _data(
+        _point("a", ["数据驱动", "Python"]),
+        _point("b", ["区块链", "Python"]),
+    )
+    tags = {t["raw"]: t for t in build_plan(data, VOCAB, {})["tags"]}
+    assert tags["数据驱动"] == {"raw": "数据驱动", "result": "mapped", "to": "数据分析", "point_count": 1}
+    assert tags["Python"] == {"raw": "Python", "result": "standard", "to": "Python", "point_count": 2}
+    assert tags["区块链"] == {"raw": "区块链", "result": "pending", "to": None, "point_count": 1}

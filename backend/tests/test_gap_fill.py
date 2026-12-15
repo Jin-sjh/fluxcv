@@ -572,7 +572,7 @@ def test_route_answer_enough_stores_suggested_points(client, monkeypatch):
     uid, pid = _gap_user(client)
     before = json.loads(_lib_bytes(uid))
     fake = FakeGapLLM(monkeypatch, answer=_enough(
-        {"line": "带领 3 人团队，转化率提升 30%", "tags": ["数据分析", "增长"]},
+        {"line": "带领 3 人团队，转化率提升 30%", "tags": ["数据分析", "用户运营"]},
         {"line": "搭建转化漏斗", "tags": []}))
     resp = _post_a(client, uid, _abody(pid))
     body = resp.json()
@@ -580,7 +580,7 @@ def test_route_answer_enough_stores_suggested_points(client, monkeypatch):
     assert [p["line"] for p in body["points"]] == ["带领 3 人团队，转化率提升 30%", "搭建转化漏斗"]
     for point in body["points"]:
         assert (point["status"], point["source"], point["project_id"], point["version"]) == ("suggested", "ai", pid, 1)
-    assert body["points"][0]["tags"] == ["数据分析", "增长"]
+    assert body["points"][0]["tags"] == ["数据分析", "用户运营"]
     assert fake.calls[0][0] is LLMGapAnswer
     # stored, with a create entry in the history; existing points and history untouched
     listed = client.get(f"/api/points/{uid}").json()
