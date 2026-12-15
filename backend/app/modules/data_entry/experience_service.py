@@ -74,7 +74,7 @@ class ExperienceService:
     @staticmethod
     async def structure_experience(raw_input: str) -> StarExperience:
         """将原始描述结构化（AI处理）"""
-        from app.services.llm_service import create_instructor_response_async
+        from app.services import llm_gateway
         
         prompt = f"""将以下经历描述转换为 STAR 结构：
 
@@ -89,8 +89,7 @@ class ExperienceService:
 - tags: 相关技能标签（3-5个）
 """
         
-        return await create_instructor_response_async(
-            response_model=StarExperience,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.2,
+        return await llm_gateway.structured(
+            "experience_structuring", StarExperience,
+            [{"role": "user", "content": prompt}],
         )

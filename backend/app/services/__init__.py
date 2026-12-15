@@ -1,23 +1,24 @@
 """
 Services Package
+
+The gateway is the public entry point for LLM calls. ``reset_clients`` is
+kept for the test setup and for configuration changes.
 """
 
-from .llm_service import (
-    OpenAICompatibleClient,
-    get_llm_client,
-    get_async_openai_client,
-    get_sync_openai_client,
-    reset_clients,
-    create_instructor_response,
-    create_instructor_response_async,
+from .llm_gateway import (
+    GatewayError,
+    structured,
+    text,
+    text_sync,
+    check_connection,
 )
+from .llm_service import reset_clients
 
 __all__ = [
-    "OpenAICompatibleClient",
-    "get_llm_client",
-    "get_async_openai_client",
-    "get_sync_openai_client",
+    "GatewayError",
+    "structured",
+    "text",
+    "text_sync",
+    "check_connection",
     "reset_clients",
-    "create_instructor_response",
-    "create_instructor_response_async",
 ]

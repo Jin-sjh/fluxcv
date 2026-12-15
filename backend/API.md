@@ -532,6 +532,41 @@ SQL、Python
 
 注意：请求体校验（422）在用户 id 校验（400）之前，所以用户 id 和请求体都不合法时返回 422。任何失败都不写点库。
 
+## 13. 模型配置与大模型调用
+
+所有大模型调用经过统一网关 `app/services/llm_gateway.py`。API 密钥和端点只从服务端环境变量读取（`FLUXCV_API_KEY`、`FLUXCV_BASE_URL`），接口和日志不返回密钥。
+
+#### GET /api/config
+
+返回 `{success, config: {base_url, default_model, instructor_model, has_api_key}}`。`has_api_key` 只是布尔值。
+
+#### POST /api/config
+
+请求体只接收模型名（`default_model` 必填，`instructor_model` 可选）。`api_key` 和 `base_url` 会被忽略，不写入 `.env`。`.env` 中已有的 `FLUXCV_API_KEY`、`FLUXCV_BASE_URL` 行保持不变。
+
+#### POST /api/test-connection
+
+无请求体，测试服务端当前配置。返回 `{success, error?, response?, model_used?}`。未配置密钥时 `error` 为“未提供 API 密钥”。
+
+#### 用途表与用量
+
+每次调用声明一个用途，超时、最多尝试次数和温度取自用途表。可用环境变量覆盖：`LLM_PURPOSE_<用途>_TIMEOUT`、`LLM_PURPOSE_<用途>_MAX_ATTEMPTS`、`LLM_PURPOSE_<用途>_TEMPERATURE`（用途名大写，如 `LLM_PURPOSE_RESUME_SELECTION_TIMEOUT`）。非法值启动时拒绝。
+
+| 用途 | 模型 | 超时 | 最多尝试 | 温度 |
+|---|---|---|---|---|
+| resume_selection | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
+| gap_fill | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
+| point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 |
+| experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
+| jd_analysis | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
+| gap_star | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
+| semantic_match | DEFAULT_MODEL | 45 秒 | 1 | 0.1 |
+| resume_tailor | DEFAULT_MODEL | 120 秒 | 1 | 0.3 |
+| optimization | DEFAULT_MODEL | 120 秒 | 1 | 0.3 |
+| connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
+
+每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、token 数，以及 token 数是否为估算。文件不含提示词、回答或密钥，已加入 `.gitignore`。
+
 ## 环境变量配置
 
 创建 `.env` 文件：
