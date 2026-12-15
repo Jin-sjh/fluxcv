@@ -128,6 +128,24 @@ def test_bearer_token_accepted(token_set, raw_client):
     assert resp.status_code == 200
 
 
+def test_blank_x_admin_token_falls_back_to_bearer(token_set, raw_client):
+    resp = raw_client.get(
+        "/api/profiles",
+        headers={"X-Admin-Token": "", "Authorization": f"Bearer {TOKEN}"},
+    )
+    assert resp.status_code == 200
+
+
+def test_wrong_bearer_alone_returns_401(token_set, raw_client):
+    resp = raw_client.get("/api/profiles", headers={"Authorization": "Bearer nope"})
+    assert resp.status_code == 401
+
+
+def test_blank_bearer_value_returns_401(token_set, raw_client):
+    resp = raw_client.get("/api/profiles", headers={"Authorization": "Bearer "})
+    assert resp.status_code == 401
+
+
 def test_non_ascii_token_is_401_not_500(token_set, raw_client):
     # Raw UTF-8 bytes on the wire: Starlette decodes them as latin-1 (see app/security.py).
     resp = raw_client.get("/api/profiles", headers={b"x-admin-token": "令牌".encode("utf-8")})
