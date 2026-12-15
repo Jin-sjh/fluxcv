@@ -89,7 +89,7 @@
 
 ## I-008 前端仓库页：链接到不存在的 `/jd-input` 页面
 
-- 状态：待提交
+- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
 - 严重程度：低
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`frontend/src/app/warehouse/page.tsx:573`、`:597`
@@ -125,7 +125,7 @@
 
 ## I-011 后端档案：数据文件缺少 basic_info 或 skills 不是列表时，读取档案返回 500
 
-- 状态：待提交
+- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-structure 阶段 5 代码审查，提交 6bd7294
 - 位置：`backend/app/modules/data_entry/profile_service.py` 的 `get_profile`（basic_info、skills、honors 的解析）
@@ -151,7 +151,7 @@
 
 ## I-013 存储：用户 id 区分大小写，但文件名在 Windows/macOS 上不区分，"Alice" 和 "alice" 会共用同一个文件
 
-- 状态：待提交
+- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
 - 严重程度：中（仅限大小写不敏感的文件系统）
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查，提交 6bfcb7b
 - 位置：`backend/app/database.py` 的 `validate_user_id`、`_resumes_path`、`_point_library_path`，以及 `user_{id}.json`
@@ -162,7 +162,7 @@
 
 ## I-014 校验：INVALID_USER_ID 的错误详情原样回显整个用户 id
 
-- 状态：待提交
+- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查
 - 位置：`backend/app/database.py` 的 `validate_user_id`
