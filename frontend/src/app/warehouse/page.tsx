@@ -570,11 +570,6 @@ export default function WarehousePage() {
                       </div>
 
                       <div className="flex flex-col gap-2 ml-4">
-                        <Link href={`/jd-input?edit=${jd.id}`}>
-                          <Button variant="outline" size="sm">
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                        </Link>
                         <Button 
                           variant="outline" 
                           size="sm" 
@@ -593,13 +588,6 @@ export default function WarehousePage() {
                 <Card className="p-12 text-center">
                   <FileSearch className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                   <h3 className="text-lg font-semibold text-slate-700 mb-2">暂无JD记录</h3>
-                  <p className="text-slate-500 mb-4">去录入JD，生成针对性简历</p>
-                  <Link href="/jd-input">
-                    <Button className="bg-blue-600 hover:bg-blue-700">
-                      <Plus className="w-4 h-4 mr-2" />
-                      录入JD
-                    </Button>
-                  </Link>
                 </Card>
               )}
             </div>
