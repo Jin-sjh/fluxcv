@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：9
 - 分支：main
-- 当前阶段与步骤：执行段 9 阶段 7 完成：已归档到 .viberigor/changes/archive/2026-12-14-gap-fill/，执行段关闭
+- 当前阶段与步骤：执行段 13（L1，清理失效入口）已完成，未提交；核心先行方案见 docs/ideas/fluxcv-core-first.md
 - 当前需求及其目录：PRD 重构变更 6“Gap 补点追问”；`.viberigor/changes/gap-fill/`
 - 本任务起点提交与最近一次提交：任务起点 149a3e6（origin/main，PR #7 合并后）
 - 阻塞与所需输入：无；用户在 GitHub 创建 PR（分支 feat/gap-fill 已推送，归档提交未推送）；I-002 到 I-011、I-013、I-014 用户选择全部暂缓
@@ -400,3 +400,34 @@
 - `2026-12-15` `S12-4`：阶段 2 设计已确认并提交（8c0a7ea）。阶段 3 完成：规格增量 `specs/api-access-control/spec.md`（ADDED，10 个需求，覆盖令牌、503、开放接口、输出脱敏、CORS、前端存取与提示、地址统一）；`tasks.md` 共 4 组 14 个任务，每个任务有 Files、Steps、Verify、Depends on，依赖均排在前面，无循环。design.md 无会改变实现的未决问题。等待用户确认后进阶段 4（开发）。
 - `2026-12-15` `S12-5`：阶段 4–6 完成：实现与测试（0060355、3731f24、5f83d08、c9272ae）；独立审查 6 条逐条核实处理；鉴权前置网关（用户决定）；PR #12 合并为 d94c02e；范围外问题 I-008 #13、I-011 #14、I-013 #15、I-014 #16 已提交。`frontend/dist` 按用户决定暂缓（任务 4.2 未勾）。
 - `2026-12-15` `S12-6`：阶段 7 完成：knowledge.md 写好（含项目级建议待用户审核）；正式规格已同步并核对一致；变更目录归档到 `.viberigor/changes/archive/2026-12-15-api-access-control/`。执行段 12 关闭。当前摘要：下一个任务回到阶段 1。
+
+## 执行段 13
+
+- 类型：任务
+- 目标与范围：核心先行方案（`docs/ideas/fluxcv-core-first.md`）的变更 1“清理失效入口”：移除旧页面中调用不存在接口的导出按钮，删除只为它们存在的 `handleExport` 及其导入，删除 `/warehouse` 中指向 `/jd-input` 的两处链接；不改后端，不改 api-client
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 前端局部删除；R1 删除失效入口，可回退）
+- 开始时间：2026-12-15
+- 结束时间：2026-12-15
+
+验收条件：`resume/page.tsx` 不再调用 `/api/resume/export` 与 `/api/resume/export-pdf`；`warehouse/page.tsx` 不再含 `/jd-input`；`tsc --noEmit` 无错误；`npm run lint` 对改动文件无新消息。
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S13-1 | 任务 | 删除 5 处导出按钮（页面 PDF、AI 评价旁 PDF、3 个小按钮 PDF/Word/MD）、`handleExport` 及导入的 `Download` | 主执行者直接做 | 已完成 | `resume/page.tsx` 中 `handleExport`、`apiClient.export*` 调用全部移除；`FileText`、`Education`、`ResumeContent` 仍在使用，保留 | — |
+| S13-2 | 任务 | 删除 `/warehouse` 中 JD 编辑链接和空状态的“录入JD”按钮及文案 | 主执行者直接做 | 已完成 | `warehouse/page.tsx` 无 `/jd-input`；`Edit2`、`Plus` 仍在其他位置使用 | — |
+| S13-3 | 任务 | 复测 tsc 与 lint | 主执行者直接做 | 已完成 | `npx tsc --noEmit` 退出码 0，0 个 `error TS`；`npm run lint` 退出码 0，改动文件无消息（`onboarding` 的既有 warning 不在范围） | — |
+
+### 事件历史
+
+- `2026-12-15` `S13-1`：确认 5 处导出按钮都调用不存在的接口（`/api/resume/export` 与 `/api/resume/export-pdf` 后端无路由），`handleExport` 只为它们服务。用脚本按标记删除函数体（文件为 CRLF），删除后移除无用导入。
+- `2026-12-15` `S13-2`：`/warehouse` 的两处 `/jd-input` 链接删除，同时删除空状态里对应的文案。
+- `2026-12-15` `S13-3`：tsc 与 lint 通过。未在浏览器中运行页面，未运行 `npm run build`，`frontend/dist` 未改动。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S13-1 至 S13-3。
+- 剩余事项：`api-client.ts` 中 `exportPdf`、`exportResume` 仍在，已无调用方，待变更 2 一并处理；所有改动未提交。
+- 下次从哪里开始：变更 2“核心工作区”起草提案（需要确认 `api-client.ts` 与旧版本的差异，见前端目录规则）。
