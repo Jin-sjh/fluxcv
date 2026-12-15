@@ -46,7 +46,7 @@
   - Depends on: 2.1
   - Steps:
     - 先写测试，覆盖规格的每个场景：
-      - 新建点：标签“数据分析”保存为“数据驱动”；“区块链”不保存到点上，记入待归位；响应中的标签与保存的一致。
+      - 新建点：标签“数据驱动”（别名）保存为“数据分析”；“区块链”不保存到点上，记入待归位；响应中的标签与保存的一致。
       - 修改点：标签改为 `["区块链", "Python"]` 后点上只有“Python”，待归位更新；修改后点的旧待归位记录被移除。
       - AI 建议：`add_suggested_points` 的标签同样归一，待归位同步。
       - 回滚：历史版本的标签经归一；“区块链”进入待归位，不恢复到点上。
@@ -60,7 +60,7 @@
   - Files: `backend/app/modules/point_library/service.py`、`backend/app/modules/point_library/migration.py`、`backend/tests/test_tag_library_writes.py`
   - Depends on: 2.2
   - Steps:
-    - 先写测试：`list_points(tag="数据分析")` 返回标签为“数据驱动”的点；`tag` 为未知标签时返回空。迁移一条旧经历，标签 `["数据分析", "区块链"]` 归一后点上为 `["数据驱动"]`，“区块链”入待归位；旧数据文件迁移前后逐字节相同（沿用现有约束）。
+    - 先写测试：`list_points(tag="数据驱动")` 返回标签为“数据分析”的点；`tag` 为未知标签时返回空。迁移一条旧经历，标签 `["数据驱动", "区块链"]` 归一后点上为 `["数据分析"]`，“区块链”入待归位；旧数据文件迁移前后逐字节相同（沿用现有约束）。
     - 实现：`list_points` 对查询的 `tag` 先归一；迁移经 `_add_point` 自动归一，只需补充待归位同步的测试覆盖。
   - Verify: 新测试通过；`pytest -q tests/test_point_migration.py` 通过；全量测试通过
   - **检查点 1**：这一步完成后，把 `test_point_library.py`、`test_point_api.py`、`test_point_migration.py` 中因归一而改动的断言（若有）列给用户看，再继续。
