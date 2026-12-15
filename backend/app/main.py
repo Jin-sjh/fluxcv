@@ -12,6 +12,7 @@ from app.config import settings
 from app.utils import setup_logging, get_logger
 from app.exceptions import FluxCVException
 from app.routes import api_router
+from app.security import AdminTokenGate
 
 setup_logging(level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
@@ -51,6 +52,9 @@ from app.modules.tag_vocabulary.vocabulary import validate_vocabulary_at_startup
 validate_all()
 # Fail at startup if the built-in tag vocabulary is malformed.
 validate_vocabulary_at_startup()
+
+# Added before CORS so that CORS is the outer layer: its headers also reach the 401/503 responses.
+app.add_middleware(AdminTokenGate)
 
 app.add_middleware(
     CORSMiddleware,
