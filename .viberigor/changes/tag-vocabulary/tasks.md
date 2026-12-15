@@ -94,7 +94,7 @@
 
 ## 4. 迁移：预览与确认
 
-- [ ] 4.1 迁移计划与指纹（纯计算）
+- [x] 4.1 迁移计划与指纹（纯计算）
   - Files: `backend/app/modules/tag_vocabulary/migration.py`（新建）、`backend/tests/test_tag_migration.py`（新建）
   - Depends on: 2.3
   - Steps:
@@ -102,7 +102,7 @@
     - 实现 `build_plan(data, vocab) -> Plan` 和 `fingerprint(data) -> str`（去掉时间戳字段后规范化 JSON 的 sha256）。纯函数，不写文件。
   - Verify: `pytest -q tests/test_tag_migration.py -k plan` 通过；全量测试通过
 
-- [ ] 4.2 预览接口与备份
+- [x] 4.2 预览接口与备份
   - Files: `backend/app/modules/tag_vocabulary/migration.py`、`backend/app/routes/tags.py`、`backend/app/database.py`（只新增备份路径函数，不改现有函数）、`backend/tests/test_tag_migration.py`、`backend/tests/test_tag_routes.py`
   - Depends on: 4.1
   - Steps:
@@ -110,7 +110,7 @@
     - 实现预览，以及备份函数（复制点库文件到备份目录，目录不存在时创建；写入失败抛异常）。
   - Verify: `pytest -q tests/test_tag_migration.py -k "preview or backup"` 通过；全量测试通过
 
-- [ ] 4.3 确认迁移：指纹校验、备份、写入
+- [x] 4.3 确认迁移：指纹校验、备份、写入
   - Files: `backend/app/modules/tag_vocabulary/migration.py`、`backend/app/routes/tags.py`、`backend/tests/test_tag_migration.py`、`backend/tests/test_tag_routes.py`
   - Depends on: 4.2
   - Steps:

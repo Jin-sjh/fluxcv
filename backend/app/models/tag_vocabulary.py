@@ -34,3 +34,8 @@ class ResolveTagRequest(BaseModel):
     @classmethod
     def _target(cls, v):
         return _clean_text(v, "target")
+
+
+class MigrationConfirmRequest(BaseModel):
+    """确认迁移：必须带上预览返回的指纹"""
+    fingerprint: str
