@@ -60,6 +60,15 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", blocked)
 
 
+TEST_ADMIN_TOKEN = "test-admin-token-fixture"
+
+
+@pytest.fixture(autouse=True)
+def _admin_token(monkeypatch):
+    """Every test runs with a known admin token; the client below sends it."""
+    monkeypatch.setattr(settings, "FLUXCV_ADMIN_TOKEN", TEST_ADMIN_TOKEN)
+
+
 @pytest.fixture
 def client():
-    return TestClient(app)
+    return TestClient(app, headers={"X-Admin-Token": TEST_ADMIN_TOKEN})

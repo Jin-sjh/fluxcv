@@ -45,8 +45,12 @@ class Settings(BaseSettings):
     SUPABASE_URL: Optional[str] = Field(default=None, alias="SUPABASE_URL")
     SUPABASE_KEY: Optional[str] = Field(default=None, alias="SUPABASE_KEY")
     
+    # Admin token for every /api route except the open list (see app/security.py).
+    # Empty or whitespace-only means unset: protected routes then return 503.
+    FLUXCV_ADMIN_TOKEN: Optional[str] = Field(default=None, alias="FLUXCV_ADMIN_TOKEN")
+
     CORS_ORIGINS: str = Field(
-        default="http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005,https://qoder.com,https://aicoding.aicoding-agent",
+        default="http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005,http://127.0.0.1:3000",
         alias="CORS_ORIGINS"
     )
     

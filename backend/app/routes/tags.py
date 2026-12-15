@@ -13,10 +13,12 @@ from app.modules.point_library import PointLibraryService
 from app.modules.tag_vocabulary.vocabulary import get_vocabulary
 
 router = APIRouter()
+# Open routes (no admin token): see app/routes/__init__.py.
+public_router = APIRouter()
 service = PointLibraryService()
 
 
-@router.get("/vocabulary")
+@public_router.get("/vocabulary")
 async def vocabulary():
     """内置词表：能力域、标签（技能、工具）及别名"""
     vocab = get_vocabulary()
