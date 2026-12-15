@@ -13,7 +13,6 @@ import {
   Sparkles, 
   FileText, 
   Target, 
-  Download, 
   Wand2, 
   AlertCircle, 
   CheckCircle, 
@@ -548,61 +547,6 @@ export default function ResumePage() {
     handleGenerate();
   };
 
-  // 导出简历
-  const handleExport = async (format: "pdf" | "docx" | "markdown" = "pdf") => {
-    if (!currentUserId || !generatedResume) {
-      alert("请先生成简历");
-      return;
-    }
-    try {
-      let blob: Blob;
-      let filename: string;
-      
-      if (format === "pdf") {
-        blob = await apiClient.exportPdf(currentUserId, jdText, "standard");
-        filename = `resume_${generatedResume.name || currentUserId}.md`;
-      } else {
-        const resumeContent: ResumeContent = {
-          match_score: 0,
-          highlights: [],
-          generated_at: new Date().toISOString(),
-          basic_info: {
-            name: generatedResume.name,
-            phone: generatedResume.phone,
-            email: generatedResume.email
-          },
-          education: generatedResume.education as Education[],
-          experiences: generatedResume.experiences.map(exp => ({
-            type: exp.type || 'internship',
-            company: exp.company,
-            role: exp.role,
-            time: exp.time,
-            description: exp.description,
-            bullets: exp.bullets || []
-          })),
-          honors: generatedResume.honors,
-          skills: generatedResume.skills,
-        };
-        blob = await apiClient.exportResume(resumeContent, format, currentUserId);
-        
-        const ext = format === "markdown" ? "md" : format === "docx" ? "txt" : format;
-        filename = `resume_${generatedResume.name || currentUserId}.${ext}`;
-      }
-      
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (error) {
-      console.error("导出简历失败:", error);
-      alert(`导出失败: ${error instanceof Error ? error.message : "未知错误"}`);
-    }
-  };
-
   // 计算已完成任务数
   const completedTasksCount = resumeEvaluation?.tasks.filter(
     t => t.status === 'completed'
@@ -927,14 +871,6 @@ export default function ResumePage() {
                 >
                   <RefreshCw className="w-4 h-4" />
                   重新生成
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleExport("pdf")}
-                  className="gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  导出PDF
                 </Button>
               </div>
             </div>
@@ -1348,14 +1284,6 @@ export default function ResumePage() {
                         )}
                         AI评价简历
                       </Button>
-                      <Button 
-                        variant="outline" 
-                        onClick={() => handleExport("pdf")}
-                        className="w-full gap-2"
-                      >
-                        <Download className="w-4 h-4" />
-                        导出PDF
-                      </Button>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -1381,36 +1309,6 @@ export default function ResumePage() {
                         </Button>
                       )}
                       
-                      <div className="grid grid-cols-3 gap-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleExport("pdf")}
-                          className="gap-1"
-                        >
-                          <Download className="w-3 h-3" />
-                          PDF
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleExport("docx")}
-                          className="gap-1"
-                        >
-                          <FileText className="w-3 h-3" />
-                          Word
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleExport("markdown")}
-                          className="gap-1"
-                        >
-                          <FileText className="w-3 h-3" />
-                          MD
-                        </Button>
-                      </div>
-
                       <Button 
                         variant="outline" 
                         onClick={() => setGeneratedResume(null)}
