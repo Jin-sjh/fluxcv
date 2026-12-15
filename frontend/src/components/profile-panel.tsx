@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { BasicInfo, Education, Experience } from "@/types";
+import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
 
 interface ProfilePanelProps {
   basicInfo: BasicInfo;
@@ -41,7 +42,7 @@ interface ProfilePanelProps {
 }
 
 const DEGREES = ["高中", "大专", "本科", "硕士", "博士"];
-const EXP_TYPES = ["实习", "项目", "兼职", "社团", "科研"];
+const EXP_TYPES = EXPERIENCE_TYPE_OPTIONS;
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -146,7 +147,7 @@ export default function ProfilePanel({
       ...experiences,
       {
         id: `exp_${Date.now()}`,
-        type: "实习",
+        type: "internship",
         company: "",
         role: "",
         time: "",
@@ -379,19 +380,19 @@ export default function ProfilePanel({
                             className="w-full h-10 px-3 rounded-md border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                           >
                             {EXP_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
+                              <option key={t.value} value={t.value}>
+                                {t.label}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div className="flex-1">
                           <label className="block text-sm font-medium text-slate-700 mb-2">
-                            {exp.type === "实习" ? "公司/组织" : "项目名称"} <span className="text-red-500">*</span>
+                            {exp.type === "internship" ? "公司/组织" : "项目名称"} <span className="text-red-500">*</span>
                           </label>
                           <Input
                             placeholder={
-                              exp.type === "实习" ? "例如：字节跳动" : "例如：校园二手交易平台"
+                              exp.type === "internship" ? "例如：字节跳动" : "例如：校园二手交易平台"
                             }
                             value={exp.company}
                             onChange={(e) => updateExperience(index, "company", e.target.value)}

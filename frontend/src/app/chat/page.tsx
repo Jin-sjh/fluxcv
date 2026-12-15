@@ -8,31 +8,21 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { 
   Send, 
   Sparkles, 
   User, 
   CheckCircle, 
-  RotateCcw, 
   ChevronLeft, 
   Loader2,
   Bot,
-  AlertCircle,
-  Target,
-  MessageCircle,
   FileText,
-  TrendingUp,
-  Lightbulb,
-  ChevronRight,
   SkipForward,
   Award,
   Zap,
-  Clock,
-  CheckSquare,
   ArrowRight
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, } from "framer-motion";
 import Link from "next/link";
 import { apiClient } from "@/lib/api-client";
 import { loadUserData, saveUserData, getCurrentUserId } from "@/lib/storage";
@@ -78,7 +68,7 @@ export default function ChatPage() {
   const [isTyping, setIsTyping] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [userId, setUserId] = useState<string>("");
-  const [userData, setUserData] = useState<UserData | null>(null);
+  const [, setUserData] = useState<UserData | null>(null);
   const [session, setSession] = useState<ResumeOptimizationSession | null>(null);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isConfirmingCompletion, setIsConfirmingCompletion] = useState(false);
@@ -112,6 +102,7 @@ export default function ChatPage() {
   const loadData = async (uid: string) => {
     const data = await loadUserData(uid);
     setUserData(data);
+    if (!data) return;
 
     // 恢复优化会话
     if (data.optimization_session) {
@@ -257,7 +248,7 @@ export default function ChatPage() {
     setIsLoading(true);
 
     try {
-      const response = await apiClient.skipOptimizationTask(
+      await apiClient.skipOptimizationTask(
         session.session_id,
         currentTask.id
       );
@@ -303,98 +294,6 @@ export default function ChatPage() {
       console.error("跳过任务失败:", error);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  // 完成会话
-  const completeSession = async () => {
-    if (!session) return;
-
-    setIsLoading(true);
-
-    try {
-      const response = await apiClient.completeOptimizationSession({
-        session_id: session.session_id,
-        user_confirm: true
-      });
-
-      if (response.success) {
-        setOptimizationResult({
-          summary: response.summary,
-          improvements: response.improvements,
-          optimizedResume: response.optimized_resume
-        });
-        
-        // 更新会话状态
-        const updatedSession = {
-          ...session,
-          is_completed: true,
-          summary: response.summary,
-          optimization_plan: response.optimization_plan,
-          updated_at: new Date().toISOString()
-        };
-        
-        setSession(updatedSession);
-        setIsCompleted(true);
-        
-        // 保存优化后的简历
-        if (response.optimized_resume) {
-          await saveUserData(userId, {
-            optimization_session: updatedSession,
-            generated_resume: response.optimized_resume
-          });
-        } else {
-          await saveUserData(userId, { optimization_session: updatedSession });
-        }
-
-        // 添加完成消息
-        const completionMessage: ChatMessageExtended = {
-          id: `msg_${Date.now()}`,
-          role: 'assistant',
-          content: `✨ **优化完成！**\n\n📋 **优化总结：**\n${response.summary}\n\n🎯 **关键改进：**\n${response.improvements.map((imp, i) => `${i + 1}. ${imp}`).join('\n')}\n\n💡 你可以点击右侧的"查看优化后简历"按钮查看最终效果，或返回简历页面导出PDF。`,
-          timestamp: new Date().toISOString()
-        };
-        
-        setMessages(prev => [...prev, completionMessage]);
-      } else {
-        // 模拟完成
-        const mockImprovements = [
-          '补充了3个经历的数据量化描述',
-          '增加了JD关键词匹配度',
-          '优化了STAR法则表达',
-          '提升了整体内容质量'
-        ];
-        
-        setOptimizationResult({
-          summary: '通过对话优化，简历在数据量化、关键词匹配和表达质量方面都有明显提升。',
-          improvements: mockImprovements
-        });
-        
-        const updatedSession = {
-          ...session,
-          is_completed: true,
-          summary: '通过对话优化，简历在数据量化、关键词匹配和表达质量方面都有明显提升。',
-          updated_at: new Date().toISOString()
-        };
-        
-        setSession(updatedSession);
-        setIsCompleted(true);
-        await saveUserData(userId, { optimization_session: updatedSession });
-
-        const completionMessage: ChatMessageExtended = {
-          id: `msg_${Date.now()}`,
-          role: 'assistant',
-          content: `✨ **优化完成！**\n\n📋 **优化总结：**\n通过对话优化，简历在数据量化、关键词匹配和表达质量方面都有明显提升。\n\n🎯 **关键改进：**\n${mockImprovements.map((imp, i) => `${i + 1}. ${imp}`).join('\n')}\n\n💡 你可以点击右侧的"查看优化后简历"按钮查看最终效果，或返回简历页面导出PDF。`,
-          timestamp: new Date().toISOString()
-        };
-        
-        setMessages(prev => [...prev, completionMessage]);
-      }
-    } catch (error) {
-      console.error("完成会话失败:", error);
-    } finally {
-      setIsLoading(false);
-      setIsConfirmingCompletion(false);
     }
   };
 

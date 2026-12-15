@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Sparkles,
   User,
@@ -26,11 +25,22 @@ import {
   createNewUser,
   UserData,
 } from "@/lib/storage";
-import { apiClient, UserProfile, APIError } from "@/lib/api-client";
+import { apiClient, APIError } from "@/lib/api-client";
+import type { UserProfile } from "@/types";
+import { EXPERIENCE_TYPE_OPTIONS, normalizeExperienceType } from "@/lib/experience-type";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 
 const DEGREES = ["高中", "大专", "本科", "硕士", "博士"];
-const EXP_TYPES = ["实习", "项目", "兼职", "社团", "科研"];
+const EXP_TYPES = EXPERIENCE_TYPE_OPTIONS;
+
+interface ExpForm {
+  id?: string;
+  type: string;
+  company: string;
+  role: string;
+  time: string;
+  description: string;
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -49,9 +59,9 @@ export default function OnboardingPage() {
     { school: "", major: "", degree: "本科", time: "" },
   ]);
 
-  const [experiences, setExperiences] = useState([
+  const [experiences, setExperiences] = useState<ExpForm[]>([
     {
-      type: "实习",
+      type: "internship",
       company: "",
       role: "",
       time: "",
@@ -75,7 +85,7 @@ export default function OnboardingPage() {
 
   const loadUserDataFromStorage = async (uid: string) => {
     const data = await loadUserData(uid);
-    if (data.user_profile) {
+    if (data?.user_profile) {
       setBasicInfo(
         data.user_profile.basic_info || { name: "", phone: "", email: "" }
       );
@@ -87,7 +97,8 @@ export default function OnboardingPage() {
       setExperiences(
         data.user_profile.experiences?.length > 0
           ? data.user_profile.experiences.map((exp) => ({
-              type: exp.type || "实习",
+              id: exp.id,
+              type: normalizeExperienceType(exp.type),
               company: exp.company || "",
               role: exp.role || "",
               time: exp.time || "",
@@ -95,7 +106,7 @@ export default function OnboardingPage() {
             }))
           : [
               {
-                type: "实习",
+                type: "internship",
                 company: "",
                 role: "",
                 time: "",
@@ -124,7 +135,7 @@ export default function OnboardingPage() {
         education: education,
         experiences: experiences.map((exp) => ({
           id: exp.id || `exp_${Date.now()}`,
-          type: exp.type || "other",
+          type: normalizeExperienceType(exp.type),
           company: exp.company || "",
           role: exp.role || "",
           time: exp.time || "",
@@ -191,7 +202,7 @@ export default function OnboardingPage() {
       education,
       experiences: experiences.map((exp, idx) => ({
         id: `exp_${userId}_${idx}`,
-        type: exp.type || "other",
+        type: normalizeExperienceType(exp.type),
         company: exp.company || "",
         role: exp.role || "",
         time: exp.time || "",
@@ -238,7 +249,7 @@ export default function OnboardingPage() {
     setExperiences([
       ...experiences,
       {
-        type: "实习",
+        type: "internship",
         company: "",
         role: "",
         time: "",
@@ -296,7 +307,7 @@ export default function OnboardingPage() {
       setExperiences(
         userData.user_profile.experiences?.length > 0
           ? userData.user_profile.experiences.map((exp) => ({
-              type: exp.type || "实习",
+              type: normalizeExperienceType(exp.type),
               company: exp.company || "",
               role: exp.role || "",
               time: exp.time || "",
@@ -304,7 +315,7 @@ export default function OnboardingPage() {
             }))
           : [
               {
-                type: "实习",
+                type: "internship",
                 company: "",
                 role: "",
                 time: "",
@@ -555,16 +566,16 @@ export default function OnboardingPage() {
                               className="w-full h-9 px-2 rounded-md border border-slate-200 text-sm"
                             >
                               {EXP_TYPES.map((t) => (
-                                <option key={t} value={t}>{t}</option>
+                                <option key={t.value} value={t.value}>{t.label}</option>
                               ))}
                             </select>
                           </div>
                           <div className="col-span-2">
                             <label className="block text-xs font-medium text-slate-600 mb-1">
-                              {exp.type === "实习" ? "公司/组织 *" : "项目名称 *"}
+                              {exp.type === "internship" ? "公司/组织 *" : "项目名称 *"}
                             </label>
                             <Input
-                              placeholder={exp.type === "实习" ? "例如：字节跳动" : "例如：校园二手交易平台"}
+                              placeholder={exp.type === "internship" ? "例如：字节跳动" : "例如：校园二手交易平台"}
                               value={exp.company}
                               onChange={(e) =>
                                 updateExperience(index, "company", e.target.value)
