@@ -29,7 +29,7 @@
 
 ## I-003 后端安全：CORS 放开所有来源且允许凭证，未鉴权的 `POST /api/config` 可改写 `.env` 中的 API Key 和 Base URL
 
-- 状态：待处理：由变更 `api-access-control`（阶段 1 提案，L3）处理。已核实：写配置接口已不能修改密钥和地址（llm-management），剩余的是 CORS 放开和受保护接口无鉴权
+- 状态：已修复（api-access-control，feat/api-access-control）：受保护接口需要管理令牌（FLUXCV_ADMIN_TOKEN），未配置时 503；CORS 只允许 CORS_ORIGINS 中的来源，默认本地开发来源且不允许凭证；写配置接口不能修改密钥和地址（llm-management）
 - 严重程度：高
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`backend/app/main.py:43-44`；`backend/app/routes/config.py:138`、`:188`
