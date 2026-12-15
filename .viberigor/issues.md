@@ -162,7 +162,7 @@
 
 ## I-014 校验：INVALID_USER_ID 的错误详情原样回显整个用户 id
 
-- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
+- 状态：已提交（用户回报）：GitHub Issues #16（SinanHammer/fluxcv）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查
 - 位置：`backend/app/database.py` 的 `validate_user_id`
