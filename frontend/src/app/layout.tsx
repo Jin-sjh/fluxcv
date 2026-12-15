@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AdminTokenGate } from "@/components/admin-token-gate";
 
 export const metadata: Metadata = {
   title: "fluxCV (千面CV) - 智能简历助手",
@@ -15,6 +16,7 @@ export default function RootLayout({
     <html lang="zh-CN">
       <body className="antialiased bg-slate-50">
         {children}
+        <AdminTokenGate />
       </body>
     </html>
   );

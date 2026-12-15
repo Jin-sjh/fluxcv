@@ -2,34 +2,48 @@
 API Routes Package
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.security import require_admin_token
 
 from app.routes.chat import router as chat_router
 from app.routes.config import router as config_router
+from app.routes.config import public_router as config_public_router
 from app.routes.optimization import router as optimization_router
 from app.routes.point_library import router as point_library_router
 from app.routes.resume_structure import router as resume_structure_router
+from app.routes.resume_structure import public_router as resume_structure_public_router
 from app.routes.resume_selection import router as resume_selection_router
 from app.routes.resume_export import router as resume_export_router
 from app.routes.gap_fill import router as gap_fill_router
 from app.routes.tags import router as tags_router
+from app.routes.tags import public_router as tags_public_router
 from app.routes.resume_snapshot import router as resume_snapshot_router
 from app.routes.data_entry import data_entry_router
 from app.routes.resume_gen import resume_gen_router
 
 api_router = APIRouter()
 
-api_router.include_router(data_entry_router, prefix="/api", tags=["data-entry"])
-api_router.include_router(resume_gen_router, prefix="/api", tags=["resume-gen"])
-api_router.include_router(chat_router, prefix="/api", tags=["chat"])
-api_router.include_router(config_router, prefix="/api", tags=["config"])
-api_router.include_router(optimization_router, prefix="/api", tags=["optimization"])
-api_router.include_router(point_library_router, prefix="/api/points", tags=["point-library"])
-api_router.include_router(resume_structure_router, prefix="/api", tags=["resume-structure"])
-api_router.include_router(resume_selection_router, prefix="/api", tags=["resume-selection"])
-api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-snapshot"])
-api_router.include_router(resume_export_router, prefix="/api", tags=["resume-export"])
-api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"])
-api_router.include_router(tags_router, prefix="/api/tags", tags=["tags"])
+# Open routes (GET /api/health, /api/tags/vocabulary, /api/scenarios) take no token.
+# They are mounted before the protected routers that share their prefix, so that
+# /api/tags/vocabulary is not captured by tags_router's /{user_id} route.
+api_router.include_router(config_public_router, prefix="/api", tags=["config"])
+api_router.include_router(tags_public_router, prefix="/api/tags", tags=["tags"])
+api_router.include_router(resume_structure_public_router, prefix="/api", tags=["resume-structure"])
+
+# Every other /api route requires the admin token (app/security.py).
+_admin = [Depends(require_admin_token)]
+api_router.include_router(data_entry_router, prefix="/api", tags=["data-entry"], dependencies=_admin)
+api_router.include_router(resume_gen_router, prefix="/api", tags=["resume-gen"], dependencies=_admin)
+api_router.include_router(chat_router, prefix="/api", tags=["chat"], dependencies=_admin)
+api_router.include_router(config_router, prefix="/api", tags=["config"], dependencies=_admin)
+api_router.include_router(optimization_router, prefix="/api", tags=["optimization"], dependencies=_admin)
+api_router.include_router(point_library_router, prefix="/api/points", tags=["point-library"], dependencies=_admin)
+api_router.include_router(resume_structure_router, prefix="/api", tags=["resume-structure"], dependencies=_admin)
+api_router.include_router(resume_selection_router, prefix="/api", tags=["resume-selection"], dependencies=_admin)
+api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-snapshot"], dependencies=_admin)
+api_router.include_router(resume_export_router, prefix="/api", tags=["resume-export"], dependencies=_admin)
+api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"], dependencies=_admin)
+api_router.include_router(tags_router, prefix="/api/tags", tags=["tags"], dependencies=_admin)
 
 __all__ = ["api_router"]
