@@ -12,9 +12,11 @@ from app.modules.resume_structure.service import build_structure
 from app.modules.resume_structure.templates import get_templates
 
 router = APIRouter()
+# Open routes (no admin token): see app/routes/__init__.py.
+public_router = APIRouter()
 
 
-@router.get("/scenarios", response_model=List[ScenarioTemplate])
+@public_router.get("/scenarios", response_model=List[ScenarioTemplate])
 async def list_scenarios():
     """列出实习、校招、社招三种场景模板"""
     return list(get_templates().values())

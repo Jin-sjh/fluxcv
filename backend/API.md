@@ -6,6 +6,27 @@
 - **API 文档**: http://localhost:8000/docs (Swagger UI)
 - **健康检查**: http://localhost:8000/health
 
+## 鉴权（管理令牌）
+
+除下表列出的开放接口外，所有 `/api` 路由都需要管理令牌。令牌由服务端环境变量 `FLUXCV_ADMIN_TOKEN` 设定（见 `.env.example`）。
+
+- 请求头二选一：`X-Admin-Token: <令牌>` 或 `Authorization: Bearer <令牌>`。
+- 缺失或错误的令牌：HTTP 401，错误码 `UNAUTHORIZED`。
+- 服务端未设置（或只含空白）`FLUXCV_ADMIN_TOKEN`：受保护接口一律 HTTP 503，错误码 `ADMIN_TOKEN_NOT_CONFIGURED`，消息提示在服务端 `.env` 中配置后重启。服务启动时会输出一条警告。
+- 鉴权失败只记为 WARNING 日志，日志和响应都不包含令牌。
+
+开放接口（无需令牌）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 根路径健康检查 |
+| GET | `/api/health` | 健康检查 |
+| GET | `/api/tags/vocabulary` | 内置标签词表 |
+| GET | `/api/scenarios` | 简历场景模板 |
+| GET | `/docs`、`/redoc`、`/openapi.json` | 文档 |
+
+**跨域（CORS）**：只允许 `CORS_ORIGINS` 中列出的来源，默认为本地开发来源（`localhost:3000` 至 `3005`、`127.0.0.1:3000`）。不返回 `Access-Control-Allow-Credentials`。**注意**：旧版本默认包含 `qoder.com` 和 `aicoding.aicoding-agent`，新默认值已移除；依赖它们的部署必须显式设置 `CORS_ORIGINS`。
+
 ## 核心 API 端点
 
 ### 1. AI 对话 - 经历挖掘 (Agent A)

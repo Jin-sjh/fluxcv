@@ -15,6 +15,8 @@ from app.utils import get_logger, get_timestamp
 
 logger = get_logger(__name__)
 router = APIRouter()
+# Open routes (no admin token): see app/routes/__init__.py.
+public_router = APIRouter()
 
 
 # A model name is letters, digits and . _ : / - only. This also rejects newlines,
@@ -28,7 +30,7 @@ class ModelConfigRequest(BaseModel):
     instructor_model: Optional[str] = Field(default=None, pattern=MODEL_NAME_PATTERN)
 
 
-@router.get("/health")
+@public_router.get("/health")
 async def health_check():
     """Health check endpoint"""
     return {
