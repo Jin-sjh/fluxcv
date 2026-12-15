@@ -11,9 +11,13 @@ import hmac
 from typing import Optional
 
 from fastapi import Request
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.exceptions import FluxCVException
+from app.utils import get_logger
+
+logger = get_logger(__name__)
 
 TOKEN_HEADER = "X-Admin-Token"
 NOT_CONFIGURED_MESSAGE = "服务端未设置 FLUXCV_ADMIN_TOKEN，请在服务端 .env 中配置后重启"
@@ -67,3 +71,45 @@ async def require_admin_token(request: Request) -> None:
         presented.encode("utf-8"), expected.encode("utf-8")
     ):
         raise AdminTokenInvalid()
+
+
+# Requests that need no token: (method, path). Everything else is refused without a valid token.
+PUBLIC_REQUESTS = {
+    ("GET", "/health"),
+    ("GET", "/api/health"),
+    ("GET", "/api/tags/vocabulary"),
+    ("GET", "/api/scenarios"),
+    ("GET", "/docs"),
+    ("GET", "/docs/oauth2-redirect"),
+    ("GET", "/redoc"),
+    ("GET", "/openapi.json"),
+}
+
+
+class AdminTokenGate:
+    """
+    Outer ASGI gate: checks the admin token before routing and before the body is parsed.
+
+    Default deny: every HTTP request not in PUBLIC_REQUESTS needs a valid token, including
+    unknown paths. CORS preflight (OPTIONS) passes through to the CORS middleware. The route
+    dependency (require_admin_token) is still attached to each router as well.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] == "OPTIONS":
+            await self.app(scope, receive, send)
+            return
+        if (scope["method"], scope["path"]) in PUBLIC_REQUESTS:
+            await self.app(scope, receive, send)
+            return
+        try:
+            await require_admin_token(Request(scope))
+        except FluxCVException as exc:
+            logger.warning(f"FluxCVException: {exc.message} ({scope['method']} {scope['path']})")
+            response = JSONResponse(status_code=exc.status_code, content=exc.to_dict())
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)

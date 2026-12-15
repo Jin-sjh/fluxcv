@@ -129,3 +129,11 @@
 - **frontend/dist**：未提交（4.2 暂缓，等部署方式确定）。
 - **审查修复后的浏览器复测**：未做，类型检查与 lint 已覆盖。
 - **提交钩子**：`tools/git-hooks` 未在本克隆启用（`git config core.hooksPath tools/git-hooks`）；提交信息已手工检查通过。
+
+## 鉴权前置（用户决定，阶段 5 之后）
+
+- 新增 ASGI 外层 `AdminTokenGate`（`backend/app/security.py`），在路由与请求体解析之前检查令牌，默认拒绝；注册在 CORS 之前。
+- 新增测试：`test_malformed_json_without_token_returns_401_not_422`、`test_unknown_api_path_without_token_returns_401`、`test_401_from_gate_keeps_cors_header_for_allowed_origin`。
+- 全量后端测试：`pytest -q tests` 825 passed（上一次 822，新增 3）。
+- 第一次全量运行在工具的 120 秒限制处超时，原因未能确定：之后逐文件运行，所有文件都通过；随后的一次完整运行 19 秒完成，全部通过。超时没有再次出现，记录在此备查。
+- 用户决定：规格第 6–10 条（前端行为）以手工浏览器验证作为验收依据，本 PR 不引入前端测试框架。
