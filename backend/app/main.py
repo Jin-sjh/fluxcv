@@ -12,6 +12,7 @@ from app.config import settings
 from app.utils import setup_logging, get_logger
 from app.exceptions import FluxCVException
 from app.routes import api_router
+from app.security import AdminTokenGate
 
 setup_logging(level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
@@ -26,6 +27,9 @@ async def lifespan(app: FastAPI):
     # 场景模板配置无效时在这里抛出，服务不带着坏模板启动
     from app.modules.resume_structure.templates import get_templates
     logger.info(f"Scenario templates loaded: {', '.join(get_templates())}")
+    if not (settings.FLUXCV_ADMIN_TOKEN or "").strip():
+        # Protected routes return 503 until the token is set; the value is never logged.
+        logger.warning("FLUXCV_ADMIN_TOKEN is not set: all protected /api routes will return 503")
     
     yield
     
@@ -49,10 +53,13 @@ validate_all()
 # Fail at startup if the built-in tag vocabulary is malformed.
 validate_vocabulary_at_startup()
 
+# Added before CORS so that CORS is the outer layer: its headers also reach the 401/503 responses.
+app.add_middleware(AdminTokenGate)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -61,7 +68,9 @@ app.add_middleware(
 @app.exception_handler(FluxCVException)
 async def fluxcv_exception_handler(request: Request, exc: FluxCVException):
     """Handle custom exceptions"""
-    logger.error(f"FluxCVException: {exc.message}")
+    # Auth failures (app/security.py) set log_level="warning" so probes are not logged as errors.
+    log = logger.warning if getattr(exc, "log_level", "error") == "warning" else logger.error
+    log(f"FluxCVException: {exc.message}")
     return JSONResponse(
         status_code=getattr(exc, "status_code", 400),
         content=exc.to_dict()

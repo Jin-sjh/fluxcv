@@ -77,7 +77,7 @@ fluxCV（千面CV）：面向应届生的 AI 简历助手。用户录入个人�
 - **Supabase**：`SUPABASE_URL`、`SUPABASE_KEY` 齐全时创建客户端，但业务代码不使用。
 - **本地文件**：`backend/data/`（可由 `DATA_DIR` 改位置）；`backend/.env` 会被 `POST /api/config` 改写。
 - **其他后端变量**：`DEBUG`、`CORS_ORIGINS`（定义了但 `main.py` 未使用）、`BACKEND_URL`、`LOG_LEVEL`。
-- **前端变量**：`NEXT_PUBLIC_API_BASE_URL`（`.env.example` 和 `resume/page.tsx:251`）；api-client 实际读 `NEXT_PUBLIC_API_URL`，默认 `http://localhost:8000`（I-007）。
+- **前端变量**：`NEXT_PUBLIC_API_URL`（api-client 唯一读取点，默认 `http://localhost:8000`，I-007 已由 api-access-control 关闭）。
 - **浏览器存储**：localStorage `fluxcv_model_config`，以及 `lib/storage` 管理的当前用户和用户数据（键名未核实）。
 - `requirements.txt` 里的 `playwright`（PDF 生成）、`numpy`、`websockets`、`aiohttp` 在 `backend/app` 中的使用情况未核实。
 
