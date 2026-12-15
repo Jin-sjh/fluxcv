@@ -228,12 +228,7 @@ export default function ResumePage() {
     setConnectionMessage("");
     
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || ""}/api/test-connection`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      
-      const data = await response.json();
+      const data = await apiClient.testConnection();
       
       if (data.success) {
         setConnectionStatus("success");

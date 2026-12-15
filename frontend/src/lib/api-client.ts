@@ -7,45 +7,71 @@ import type {
   SendOptimizationMessageResponse,
   UserProfile,
 } from "@/types";
+import { adminHeaders } from "@/lib/admin-token";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+/** Window events the AdminTokenGate listens for (change api-access-control). */
+export const ADMIN_TOKEN_REQUIRED_EVENT = "fluxcv:admin-token-required";
+export const ADMIN_TOKEN_UNCONFIGURED_EVENT = "fluxcv:admin-token-unconfigured";
+const ADMIN_TOKEN_NOT_CONFIGURED_CODE = "ADMIN_TOKEN_NOT_CONFIGURED";
+
 export class APIError extends Error {
   status: number;
+  code?: string;
   details?: Record<string, unknown>;
-  constructor(status: number, message: string, details?: Record<string, unknown>) {
+  constructor(status: number, message: string, details?: Record<string, unknown>, code?: string) {
     super(message);
     this.name = "APIError";
     this.status = status;
     this.details = details;
+    this.code = code;
+  }
+}
+
+/** Every request goes through here: caller headers merged, admin token last so callers cannot override it. */
+async function send(path: string, options?: RequestInit): Promise<Response> {
+  const { headers: callerHeaders, ...rest } = options ?? {};
+  return fetch(`${API_BASE}${path}`, {
+    ...rest,
+    headers: {
+      "Content-Type": "application/json",
+      ...(callerHeaders as Record<string, string> | undefined),
+      ...adminHeaders(),
+    },
+  });
+}
+
+async function toAPIError(res: Response): Promise<APIError> {
+  const body = (await res.json().catch(() => ({}))) as {
+    message?: string;
+    detail?: string;
+    code?: string;
+    details?: Record<string, unknown>;
+  };
+  const message = body.message || body.detail || res.statusText || `HTTP ${res.status}`;
+  notifyAuthFailure(res.status, body.code);
+  return new APIError(res.status, message, body.details, body.code);
+}
+
+function notifyAuthFailure(status: number, code?: string): void {
+  if (typeof window === "undefined") return;
+  if (status === 401) {
+    window.dispatchEvent(new Event(ADMIN_TOKEN_REQUIRED_EVENT));
+  } else if (status === 503 && code === ADMIN_TOKEN_NOT_CONFIGURED_CODE) {
+    window.dispatchEvent(new Event(ADMIN_TOKEN_UNCONFIGURED_EVENT));
   }
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    ...options,
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new APIError(
-      res.status,
-      error.detail || error.message || `HTTP ${res.status}`,
-      error.details
-    );
-  }
+  const res = await send(path, options);
+  if (!res.ok) throw await toAPIError(res);
   return res.json();
 }
 
 async function requestBlob(path: string, options?: RequestInit): Promise<Blob> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    ...options,
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(error.detail || error.message || `HTTP ${res.status}`);
-  }
+  const res = await send(path, options);
+  if (!res.ok) throw await toAPIError(res);
   return res.blob();
 }
 
@@ -75,7 +101,13 @@ export const apiClient = {
     }),
 
   testConnection: () =>
-    request<{ success: boolean; response?: string; error?: string }>(
+    request<{
+      success: boolean;
+      response?: string;
+      error?: string;
+      model_used?: string;
+      config?: { base_url: string; model: string };
+    }>(
       "/api/test-connection",
       { method: "POST" }
     ),
