@@ -83,7 +83,7 @@ class ResumeCreateRequest(BaseModel):
 
     title: Optional[str] = None
     scenario: Optional[ScenarioKey] = None
-    jd: JDInput
+    jd: Optional[JDInput] = None
     selection: List[SelectionItem] = Field(..., min_length=1, max_length=MAX_SELECTION_PROJECTS)
 
     @field_validator("title")
