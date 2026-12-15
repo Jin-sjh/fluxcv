@@ -79,8 +79,8 @@ INSTRUCTOR_MODEL=gpt-4o-mini
 #### 解决方案
 创建了 `modelscope_repo/frontend/.env` 文件：
 ```env
-# 留空使用相对URL，前端将调用同源的后端
-NEXT_PUBLIC_API_BASE_URL=
+# 后端的公开地址（构建时写入产物，修改后需重新构建前端）
+NEXT_PUBLIC_API_URL=https://<后端公开地址>
 ```
 
 #### 问题3: CORS配置不完整
@@ -115,7 +115,8 @@ CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,https://*.modelscope.cn
    - [ ] 确认 `CORS_ORIGINS` 包含ModelScope域名
 
 2. **前端配置** ✅
-   - [ ] `modelscope_repo/frontend/.env` 中 `NEXT_PUBLIC_API_BASE_URL` 为空
+   - [ ] `modelscope_repo/frontend/.env` 中 `NEXT_PUBLIC_API_URL` 为后端的公开地址（不再使用 `NEXT_PUBLIC_API_BASE_URL`）
+   - [ ] 后端 `.env` 中已设置 `FLUXCV_ADMIN_TOKEN`，先部署后端，再部署前端
    - [ ] 前端已构建：`cd frontend && npm run build`
    - [ ] 构建输出在 `frontend/dist` 目录
 
@@ -196,7 +197,7 @@ python app.py
 
 ### 问题1: API调用失败 "Network Error"
 **检查**:
-- 前端 `NEXT_PUBLIC_API_BASE_URL` 是否正确（部署时应为空）
+- 前端 `NEXT_PUBLIC_API_URL` 是否指向后端的公开地址（不能为空，也不能是 localhost）
 - 后端是否正常启动
 - 浏览器控制台是否有CORS错误
 
