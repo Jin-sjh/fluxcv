@@ -28,9 +28,7 @@ import {
   BarChart3,
   Wifi,
   WifiOff,
-  ChevronLeft,
   Lightbulb,
-  Clock,
   ArrowRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -42,12 +40,8 @@ import type {
   JDAnalysisResponse, 
   ResumeContent, 
   ResumeEvaluation,
-  OptimizationTask,
-  ResumeOptimizationSession,
-  BasicInfo,
   Education,
-  Experience,
-} from "@/types";
+  } from "@/types";
 import {
   loadUserData,
   saveUserData,
@@ -94,21 +88,6 @@ const getCategoryLabel = (category: string) => {
   return labels[category] || category;
 };
 
-// 获取类别图标颜色
-const getCategoryIconColor = (category: string) => {
-  const colors: Record<string, string> = {
-    experience: 'text-blue-600',
-    skills: 'text-green-600',
-    education: 'text-purple-600',
-    format: 'text-gray-600',
-    keywords: 'text-orange-600',
-    quantification: 'text-red-600',
-    star_method: 'text-indigo-600',
-    jd_alignment: 'text-teal-600'
-  };
-  return colors[category] || 'text-slate-600';
-};
-
 export default function ResumePage() {
   const router = useRouter();
   const [currentUserId, setCurrentUserIdState] = useState<string>("");
@@ -121,7 +100,7 @@ export default function ResumePage() {
   const [isStartingOptimization, setIsStartingOptimization] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [showGapDialog, setShowGapDialog] = useState(false);
-  const [currentGap, setCurrentGap] = useState<string | null>(null);
+  const [currentGap] = useState<string | null>(null);
   const [generatedResume, setGeneratedResume] = useState<ReturnType<typeof formatResumeForDisplay> | null>(null);
   const [matchResult, setMatchResult] = useState<JDAnalysisResponse | null>(null);
   const [resumeEvaluation, setResumeEvaluation] = useState<ResumeEvaluation | null>(null);
@@ -138,7 +117,8 @@ export default function ResumePage() {
         let userId = getCurrentUserId();
         if (!userId) {
           const response = await apiClient.getAllProfiles();
-          if ("error" in response || !response.users || response.users.length === 0) {
+          const profiles: Array<{ user_id: string }> = Array.isArray(response?.profiles) ? response.profiles : [];
+          if (profiles.length === 0) {
             const newUserId = `user_${Math.random().toString(36).substring(2, 10)}`;
             await apiClient.updateProfile(newUserId, {
               user_id: newUserId,
@@ -150,8 +130,7 @@ export default function ResumePage() {
             });
             userId = newUserId;
           } else {
-            const profilesResponse = response as { users: Array<{ user_id: string }> };
-            userId = profilesResponse.users[0].user_id;
+            userId = profiles[0].user_id;
           }
           if (userId) {
             setCurrentUserId(userId);
@@ -175,6 +154,7 @@ export default function ResumePage() {
     try {
       const data = await loadUserData(userId);
       setUserData(data);
+      if (!data) return;
       
       // 恢复之前的JD
       if (data.jd_info?.content) {
@@ -194,6 +174,7 @@ export default function ResumePage() {
       // 恢复匹配结果
       if (data.match_result) {
         setMatchResult({
+          detailed_tasks: [],
           analysis: {
             keywords: data.match_result.keywords || [],
             hard_skills: data.match_result.matched_keywords || [],
@@ -206,7 +187,6 @@ export default function ResumePage() {
           keyword_score: data.match_result.score || 0,
           semantic_score: data.match_result.score || 0,
           match_details: [],
-          detailed_suggestions: data.match_result.detailed_suggestions || []
         });
         setShowAnalysis(true);
       }
@@ -291,6 +271,7 @@ export default function ResumePage() {
       if ("error" in result) {
         console.error("JD分析失败:", result.error);
         setMatchResult({
+          detailed_tasks: [],
           score: 72,
           keyword_score: 70,
           semantic_score: 75,
@@ -303,7 +284,6 @@ export default function ResumePage() {
           matched_skills: ["数据分析", "活动策划", "社群运营"],
           gaps: ["SQL", "用户增长"],
           match_details: [],
-          detailed_suggestions: [],
         });
       } else {
         setMatchResult(result);
@@ -315,7 +295,7 @@ export default function ResumePage() {
             keywords: result.analysis?.keywords || [],
             matched_keywords: result.matched_skills || [],
             unmatched_keywords: result.gaps || [],
-            detailed_suggestions: result.detailed_suggestions || []
+            detailed_suggestions: result.detailed_tasks || []
           }
         });
       }
@@ -337,8 +317,11 @@ export default function ResumePage() {
       if (result && typeof result === "object" && "error" in result) {
         console.error("生成简历失败:", (result as { error: string }).error);
         const fallbackResume: ResumeContent = {
+          match_score: 0,
+          highlights: [],
+          generated_at: new Date().toISOString(),
           basic_info: userData.user_profile?.basic_info,
-          education: (userData.user_profile?.education || []).map(edu => ({ ...edu })) as Record<string, unknown>[],
+          education: userData.user_profile?.education || [],
           experiences: (userData.user_profile?.experiences?.map(exp => ({
             type: exp.type,
             company: exp.company,
@@ -374,12 +357,15 @@ export default function ResumePage() {
     try {
       // 构建简历内容
       const resumeContent: ResumeContent = {
+        match_score: 0,
+        highlights: [],
+        generated_at: new Date().toISOString(),
         basic_info: {
           name: generatedResume.name,
           phone: generatedResume.phone,
           email: generatedResume.email
         },
-        education: generatedResume.education as Record<string, unknown>[],
+        education: generatedResume.education as Education[],
         experiences: generatedResume.experiences.map(exp => ({
           type: exp.type || 'internship',
           company: exp.company,
@@ -390,7 +376,6 @@ export default function ResumePage() {
         })),
         honors: generatedResume.honors,
         skills: generatedResume.skills,
-        generated_at: new Date().toISOString()
       };
 
       const response = await apiClient.evaluateResume({
@@ -418,10 +403,12 @@ export default function ResumePage() {
             experience_depth: 65
           },
           summary: "简历整体质量良好，但在经历深度和数据量化方面还有提升空间。",
-          suggestions: [
+          tasks: [
             {
               id: '1',
               category: 'quantification',
+              keywords: [],
+              follow_up_questions: [],
               priority: 'high',
               issue: '经历描述缺乏具体数据支撑',
               suggestion: '补充具体的数据指标，如用户数、转化率、增长率等',
@@ -432,6 +419,8 @@ export default function ResumePage() {
             {
               id: '2',
               category: 'star_method',
+              keywords: [],
+              follow_up_questions: [],
               priority: 'medium',
               issue: '项目描述未使用STAR法则',
               suggestion: '按照情境-任务-行动-结果的格式重新组织描述',
@@ -444,7 +433,8 @@ export default function ResumePage() {
               priority: 'medium',
               issue: '缺少JD中的核心关键词',
               suggestion: '在技能和经验部分增加"数据分析"、"SQL"等关键词',
-              related_jd_keywords: ['数据分析', 'SQL'],
+              keywords: ['数据分析', 'SQL'],
+              follow_up_questions: [],
               status: 'pending'
             }
           ],
@@ -502,12 +492,15 @@ export default function ResumePage() {
         }));
 
       const resumeContent: ResumeContent = {
+        match_score: 0,
+        highlights: [],
+        generated_at: new Date().toISOString(),
         basic_info: {
           name: generatedResume.name || '未命名',
           phone: generatedResume.phone || '',
           email: generatedResume.email || ''
         },
-        education: (generatedResume.education || []) as Record<string, unknown>[],
+        education: (generatedResume.education || []) as Education[],
         experiences: validExperiences,
         honors: (generatedResume.honors || []).filter((h: string) => h && h.trim()),
         skills: (generatedResume.skills || []).filter((s: string) => s && s.trim()),
@@ -575,12 +568,15 @@ export default function ResumePage() {
         filename = `resume_${generatedResume.name || currentUserId}.md`;
       } else {
         const resumeContent: ResumeContent = {
+          match_score: 0,
+          highlights: [],
+          generated_at: new Date().toISOString(),
           basic_info: {
             name: generatedResume.name,
             phone: generatedResume.phone,
             email: generatedResume.email
           },
-          education: generatedResume.education as Record<string, unknown>[],
+          education: generatedResume.education as Education[],
           experiences: generatedResume.experiences.map(exp => ({
             type: exp.type || 'internship',
             company: exp.company,
@@ -613,10 +609,10 @@ export default function ResumePage() {
   };
 
   // 计算已完成任务数
-  const completedTasksCount = resumeEvaluation?.suggestions.filter(
+  const completedTasksCount = resumeEvaluation?.tasks.filter(
     t => t.status === 'completed'
   ).length || 0;
-  const totalTasksCount = resumeEvaluation?.suggestions.length || 0;
+  const totalTasksCount = resumeEvaluation?.tasks.length || 0;
 
   if (isLoading) {
     return (
@@ -1168,7 +1164,7 @@ export default function ResumePage() {
                           </div>
 
                           <div className="space-y-3">
-                            {resumeEvaluation.suggestions.map((task, index) => (
+                            {resumeEvaluation.tasks.map((task, index) => (
                               <motion.div
                                 key={task.id}
                                 initial={{ opacity: 0, y: 10 }}
