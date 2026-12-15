@@ -137,3 +137,30 @@
 - 全量后端测试：`pytest -q tests` 825 passed（上一次 822，新增 3）。
 - 第一次全量运行在工具的 120 秒限制处超时，原因未能确定：之后逐文件运行，所有文件都通过；随后的一次完整运行 19 秒完成，全部通过。超时没有再次出现，记录在此备查。
 - 用户决定：规格第 6–10 条（前端行为）以手工浏览器验证作为验收依据，本 PR 不引入前端测试框架。
+
+## 交付
+
+变更说明（使用者视角）：
+- 后端的 `/api` 接口现在都需要管理令牌（`FLUXCV_ADMIN_TOKEN`，请求头 `X-Admin-Token` 或 `Authorization: Bearer`）。开放的只有 `/api/health`、`/api/tags/vocabulary`、`/api/scenarios`，以及根路径 `/health` 与文档页。
+- 未设置 `FLUXCV_ADMIN_TOKEN` 时，受保护接口返回 503，前端显示配置提示。
+- 跨域来源改由 `CORS_ORIGINS` 决定，默认只允许本地开发来源，不再允许凭证；默认值去掉了 `qoder.com` 和 `aicoding.aicoding-agent`。
+- 前端首次收到 401 时请求输入令牌，保存在本浏览器的 localStorage 中；可清除。
+- 环境变量统一为 `NEXT_PUBLIC_API_URL`，`NEXT_PUBLIC_API_BASE_URL` 不再被读取。
+
+升级时要注意：
+1. 先在后端设置 `FLUXCV_ADMIN_TOKEN`，再部署前端；顺序反了，前端会一直显示 503 配置提示。
+2. 依赖旧默认 CORS 来源的部署，必须显式设置 `CORS_ORIGINS`。
+3. 设置了 `NEXT_PUBLIC_API_BASE_URL` 的前端部署要改名为 `NEXT_PUBLIC_API_URL`，并指向后端的公开地址，然后重新构建。`NEXT_PUBLIC_*` 在构建时写入产物，改动后必须重新构建。
+4. `frontend/dist` 本次未提交（任务 4.2 暂缓，等部署方式确定）。
+
+| 步骤 | 状态 | 链接或说明 |
+|---|---|---|
+| 正式规格已同步 | 已完成（本地） | `.viberigor/specs/api-access-control/spec.md`：10 个需求、23 个场景 |
+| 提交 | 已完成（本地） | 分支 `feat/api-access-control`：8590663、8c0a7ea、04c4bbf、0060355、3731f24、5f83d08、362895b、c9272ae |
+| 推送 | 未做（等待用户当次同意） | — |
+| PR | 未做（等待用户当次同意） | — |
+| CI 与审批 | 未做（项目没有 CI） | — |
+| 合并 | 未做（等待用户当次同意） | — |
+| 发布及发布后验证 | 未做（等待部署方式确定） | — |
+
+范围外问题（问题清单中待提交的条目）：I-008、I-011、I-013、I-014。待 PR 开出后由用户逐条决定提交、暂缓或放弃。I-005 仍为部分修复（导出接口缺失），不在本变更范围内。
