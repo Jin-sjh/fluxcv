@@ -1,0 +1,409 @@
+{
+  "version": 2,
+  "domains": [
+    {
+      "id": "tech",
+      "name": "技术研发"
+    },
+    {
+      "id": "product",
+      "name": "产品"
+    },
+    {
+      "id": "design",
+      "name": "设计"
+    },
+    {
+      "id": "data",
+      "name": "数据分析"
+    },
+    {
+      "id": "operation",
+      "name": "运营"
+    },
+    {
+      "id": "marketing",
+      "name": "市场营销"
+    },
+    {
+      "id": "sales",
+      "name": "销售商务"
+    },
+    {
+      "id": "finance",
+      "name": "财务金融"
+    },
+    {
+      "id": "research",
+      "name": "科研教育"
+    },
+    {
+      "id": "publishing",
+      "name": "内容出版"
+    },
+    {
+      "id": "general",
+      "name": "通用素质"
+    }
+  ],
+  "tags": [
+    {
+      "name": "前端开发",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "全栈开发",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "组件开发",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "API设计",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "AI应用开发",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": [
+        "AI Coding工具开发"
+      ]
+    },
+    {
+      "name": "机器学习",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "深度学习",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "推荐系统",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "自然语言处理",
+      "domain": "tech",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "Python",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "TypeScript",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "React",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "Vue",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "Node.js",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "AI Coding工具",
+      "domain": "tech",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "产品设计",
+      "domain": "product",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "需求分析",
+      "domain": "product",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "竞品分析",
+      "domain": "product",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "用户研究",
+      "domain": "product",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "AI产品",
+      "domain": "product",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "Axure",
+      "domain": "product",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "交互设计",
+      "domain": "design",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "视觉设计",
+      "domain": "design",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "Figma",
+      "domain": "design",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "数据分析",
+      "domain": "data",
+      "kind": "skill",
+      "aliases": [
+        "数据驱动"
+      ]
+    },
+    {
+      "name": "数据可视化",
+      "domain": "data",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "SQL",
+      "domain": "data",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "Excel",
+      "domain": "data",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "用户运营",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "内容运营",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "产品运营",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "活动策划",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "社群运营",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "新媒体运营",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": [
+        "新媒体"
+      ]
+    },
+    {
+      "name": "文案写作",
+      "domain": "operation",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "小红书",
+      "domain": "operation",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "抖音",
+      "domain": "operation",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "公众号",
+      "domain": "operation",
+      "kind": "tool",
+      "aliases": []
+    },
+    {
+      "name": "营销策划",
+      "domain": "marketing",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "品牌推广",
+      "domain": "marketing",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "公共关系",
+      "domain": "marketing",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "销售管理",
+      "domain": "sales",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "客户开发",
+      "domain": "sales",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "商务拓展",
+      "domain": "sales",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "财务分析",
+      "domain": "finance",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "财务管理",
+      "domain": "finance",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "投行业务",
+      "domain": "finance",
+      "kind": "skill",
+      "aliases": [
+        "投行"
+      ]
+    },
+    {
+      "name": "尽职调查",
+      "domain": "finance",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "学术研究",
+      "domain": "research",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "论文写作",
+      "domain": "research",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "内容编辑",
+      "domain": "publishing",
+      "kind": "skill",
+      "aliases": [
+        "编辑"
+      ]
+    },
+    {
+      "name": "图书出版",
+      "domain": "publishing",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "团队协作",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "沟通能力",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "统筹",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "0-1",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "执行力",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    },
+    {
+      "name": "学习能力",
+      "domain": "general",
+      "kind": "skill",
+      "aliases": []
+    }
+  ]
+}
