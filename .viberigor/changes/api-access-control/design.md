@@ -35,6 +35,11 @@
 
 采用 1，并用覆盖测试检查“受保护路由数量 = 全部 `/api` 路由 − 三个开放接口”。
 
+## 修订记录（阶段 4 之后）
+
+- **鉴权前置于请求体解析**（用户决定）：路由依赖在 FastAPI 解析请求体之后才执行，畸形 JSON 会先得到 422。因此新增 ASGI 外层 `AdminTokenGate`（`app/security.py`），在路由和请求体解析之前检查令牌，采用默认拒绝：除 `PUBLIC_REQUESTS` 中的 (方法, 路径) 外，所有 HTTP 请求都需要令牌，包括不存在的路径。OPTIONS（CORS 预检）直接放行。路由上的 `require_admin_token` 依赖保留，作为每个路由器的显式声明。
+- 该网关注册在 CORS 之前，因此 CORS 是最外层，401/503 响应也带有允许来源的 CORS 头。
+
 ## Modification points
 
 后端：

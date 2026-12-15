@@ -157,6 +157,28 @@ def test_post_without_body_or_token_returns_401_not_422(token_set, raw_client):
     assert resp.status_code == 401
 
 
+def test_malformed_json_without_token_returns_401_not_422(token_set, raw_client):
+    # The token check runs before the body is parsed, so a broken body gets 401, not a validation error.
+    resp = raw_client.post(
+        "/api/experience/structure",
+        content=b"{bad",
+        headers={"Content-Type": "application/json"},
+    )
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "UNAUTHORIZED"
+
+
+def test_unknown_api_path_without_token_returns_401(token_set, raw_client):
+    # Default deny: an unknown path is not a way to probe for routes.
+    assert raw_client.get("/api/does-not-exist").status_code == 401
+
+
+def test_401_from_gate_keeps_cors_header_for_allowed_origin(token_set, raw_client):
+    resp = raw_client.get("/api/profiles", headers={"Origin": ALLOWED_ORIGIN})
+    assert resp.status_code == 401
+    assert resp.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+
+
 def test_trailing_slash_and_double_slash_do_not_bypass(token_set, raw_client):
     for url in ("/api/profiles/", "//api/profiles", "/api/profile/probe/"):
         resp = raw_client.get(url, follow_redirects=False)

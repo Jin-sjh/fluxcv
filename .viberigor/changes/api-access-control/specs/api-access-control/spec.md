@@ -29,6 +29,14 @@
 - **WHEN** 客户端不带令牌也不带请求体发送 `POST` 到受保护接口
 - **THEN** 返回 HTTP 401，而不是 422
 
+#### Scenario: 畸形请求体在鉴权前被拒绝
+- **WHEN** 客户端不带令牌，发送内容为非法 JSON 的 `POST` 到受保护接口
+- **THEN** 返回 HTTP 401，而不是请求体校验错误（422），且请求体不被解析
+
+#### Scenario: 未知路径默认拒绝
+- **WHEN** 客户端不带令牌请求一个不存在的 `/api` 路径
+- **THEN** 返回 HTTP 401，而不是 404
+
 ### Requirement: 未配置令牌时拒绝访问
 当服务端的 `FLUXCV_ADMIN_TOKEN` 未设置或为空白时，受保护接口 MUST 返回 HTTP 503，错误码为 `ADMIN_TOKEN_NOT_CONFIGURED`，消息说明需要在服务端配置该变量。服务端 SHALL 在启动时输出一条警告日志。
 
