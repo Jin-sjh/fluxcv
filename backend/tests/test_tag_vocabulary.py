@@ -132,3 +132,37 @@ def test_resolve_domain_unknown_returns_none():
 
     vocab = load_vocabulary(BUILTIN_VOCABULARY_PATH)
     assert resolve_domain("区块链", vocab, {}) is None
+
+
+def test_exact_duplicate_standard_name_is_rejected(tmp_path):
+    path = _write(
+        tmp_path,
+        _doc(
+            [
+                {"name": "Python", "domain": "tech", "kind": "tool", "aliases": []},
+                {"name": "Python", "domain": "data", "kind": "tool", "aliases": []},
+            ]
+        ),
+    )
+    with pytest.raises(VocabularyError, match="Python"):
+        load_vocabulary(path)
+
+
+def test_same_tag_may_list_its_own_name_as_alias(tmp_path):
+    path = _write(tmp_path, _doc([{"name": "Python", "domain": "tech", "kind": "tool", "aliases": ["python"]}]))
+    assert load_vocabulary(path).canonical("PYTHON") == "Python"
+
+
+def test_startup_check_refuses_a_malformed_builtin_vocabulary(tmp_path, monkeypatch):
+    from app.modules.tag_vocabulary import vocabulary as vocab_module
+
+    bad = _write(tmp_path, _doc([{"name": "SQL", "domain": "nope", "kind": "tool", "aliases": []}]))
+    monkeypatch.setattr(vocab_module, "BUILTIN_VOCABULARY_PATH", bad)
+    vocab_module.get_vocabulary.cache_clear()
+    try:
+        with pytest.raises(VocabularyError, match="SQL"):
+            vocab_module.validate_vocabulary_at_startup()
+    finally:
+        monkeypatch.undo()
+        vocab_module.get_vocabulary.cache_clear()
+    vocab_module.validate_vocabulary_at_startup()  # 恢复后的内置词表正常

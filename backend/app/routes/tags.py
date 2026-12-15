@@ -42,7 +42,7 @@ async def add_custom_tag(user_id: str, request: CustomTagRequest):
     return service.add_custom_tag(user_id, request.name, request.domain)
 
 
-@router.post("/{user_id}/pending/{raw}/resolve")
+@router.post("/{user_id}/pending/{raw:path}/resolve")
 async def resolve_pending(user_id: str, raw: str, request: ResolveTagRequest):
     """把待归位的原始标签归入目标标签"""
     service.resolve_pending_tag(user_id, raw, request.target)

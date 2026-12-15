@@ -170,3 +170,25 @@ def test_resolve_raw_with_space_in_url(client, svc, uid, project):
     response = client.post(f"/api/tags/{uid}/pending/{quote('区块 链')}/resolve", json={"target": "Python"})
     assert response.status_code == 200, response.text
     assert svc.get_point(uid, point.id).tags == ["Python"]
+
+
+def test_resolve_accepts_raw_containing_slash(client, svc, uid, project):
+    point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事", tags=["CI/CD"]))
+    assert _state(client, uid)["pending"] == [{"raw": "CI/CD", "point_count": 1}]
+    response = client.post(f"/api/tags/{uid}/pending/{quote('CI/CD', safe='')}/resolve", json={"target": "Python"})
+    assert response.status_code == 200, response.text
+    assert svc.get_point(uid, point.id).tags == ["Python"]
+    assert _state(client, uid)["pending"] == []
+
+
+def test_resolve_skips_deleted_point(client, svc, uid, project):
+    point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事", tags=["区块链"]))
+    other = svc.create_point(uid, PointCreate(project_id=project, line="另一件事", tags=["区块链"]))
+    data = Database.load_point_library(uid)
+    data["pending_tags"]["区块链"]["point_ids"].insert(0, "point-that-was-deleted")
+    Database.save_point_library(uid, data)
+    response = client.post(f"/api/tags/{uid}/pending/{quote('区块链')}/resolve", json={"target": "Python"})
+    assert response.status_code == 200, response.text
+    assert svc.get_point(uid, point.id).tags == ["Python"]
+    assert svc.get_point(uid, other.id).tags == ["Python"]
+    assert _state(client, uid)["pending"] == []
