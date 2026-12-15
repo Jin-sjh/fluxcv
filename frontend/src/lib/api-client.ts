@@ -1,3 +1,13 @@
+import type {
+  CompleteOptimizationSessionResponse,
+  CreateOptimizationSessionResponse,
+  JDAnalysisResponse,
+  ResumeContent,
+  ResumeEvaluateResponse,
+  SendOptimizationMessageResponse,
+  UserProfile,
+} from "@/types";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export class APIError extends Error {
@@ -9,20 +19,6 @@ export class APIError extends Error {
     this.status = status;
     this.details = details;
   }
-}
-
-export interface UserProfile {
-  basic_info: {
-    name: string;
-    phone: string;
-    email: string;
-    [key: string]: unknown;
-  };
-  education: unknown[];
-  honors: unknown[];
-  skills?: string[];
-  target_positions?: string[];
-  [key: string]: unknown;
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -86,77 +82,77 @@ export const apiClient = {
 
   // Profile
   getAllProfiles: () =>
-    request<{ profiles: any[] }>("/api/profiles"),
+    request<{ profiles: Array<{ user_id: string; [key: string]: unknown }> }>("/api/profiles"),
 
   getProfile: (userId: string) =>
-    request<any>(`/api/profile/${userId}`),
+    request<Record<string, unknown>>(`/api/profile/${userId}`),
 
-  updateProfile: (userId: string, profile: any) =>
-    request<any>(`/api/profile/${userId}`, {
+  updateProfile: (userId: string, profile: unknown) =>
+    request<Record<string, unknown>>(`/api/profile/${userId}`, {
       method: "POST",
       body: JSON.stringify(profile),
     }),
 
   deleteProfile: (userId: string) =>
-    request<any>(`/api/profile/${userId}`, { method: "DELETE" }),
+    request<Record<string, unknown>>(`/api/profile/${userId}`, { method: "DELETE" }),
 
   // Experience
   getExperiences: (userId: string) =>
-    request<any>(`/api/experience/${userId}`),
+    request<Record<string, unknown>>(`/api/experience/${userId}`),
 
-  addExperience: (userId: string, experience: any) =>
-    request<any>(`/api/experience/${userId}`, {
+  addExperience: (userId: string, experience: unknown) =>
+    request<Record<string, unknown>>(`/api/experience/${userId}`, {
       method: "POST",
       body: JSON.stringify(experience),
     }),
 
   deleteExperience: (userId: string, experienceId: string) =>
-    request<any>(`/api/experience/${userId}/${experienceId}`, {
+    request<Record<string, unknown>>(`/api/experience/${userId}/${experienceId}`, {
       method: "DELETE",
     }),
 
-  structureExperience: (data: any) =>
-    request<any>("/api/experience/structure", {
+  structureExperience: (data: unknown) =>
+    request<Record<string, unknown>>("/api/experience/structure", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   // Chat
-  extractStar: (data: any) =>
-    request<any>("/api/chat/extract-star", {
+  extractStar: (data: unknown) =>
+    request<Record<string, unknown>>("/api/chat/extract-star", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   // JD
   analyzeJd: (jdText: string, userId?: string) =>
-    request<any>("/api/jd/analyze", {
+    request<JDAnalysisResponse | { error: string }>("/api/jd/analyze", {
       method: "POST",
       body: JSON.stringify({ jd_text: jdText, user_id: userId }),
     }),
 
   // Match
-  matchExperiences: (data: any) =>
-    request<any>("/api/match/experiences", {
+  matchExperiences: (data: unknown) =>
+    request<Record<string, unknown>>("/api/match/experiences", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  matchSkills: (data: any) =>
-    request<any>("/api/match/skills", {
+  matchSkills: (data: unknown) =>
+    request<Record<string, unknown>>("/api/match/skills", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  matchComprehensive: (data: any) =>
-    request<any>("/api/match/comprehensive", {
+  matchComprehensive: (data: unknown) =>
+    request<Record<string, unknown>>("/api/match/comprehensive", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   // Resume
-  generateResume: (profile: any, jdText: string, userId?: string) =>
-    request<any>("/api/resume/generate", {
+  generateResume: (profile: UserProfile | unknown, jdText: string, userId?: string) =>
+    request<ResumeContent | { error: string }>("/api/resume/generate", {
       method: "POST",
       body: JSON.stringify({
         user_profile: profile,
@@ -165,58 +161,58 @@ export const apiClient = {
       }),
     }),
 
-  evaluateResume: (data: any) =>
-    request<any>("/api/resume/evaluate", {
+  evaluateResume: (data: unknown) =>
+    request<ResumeEvaluateResponse>("/api/resume/evaluate", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   // Gap
-  identifyGaps: (data: any) =>
-    request<any>("/api/gap/identify", {
+  identifyGaps: (data: unknown) =>
+    request<Record<string, unknown>>("/api/gap/identify", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  getGapQuestions: (data: any) =>
-    request<any>("/api/gap/questions", {
+  getGapQuestions: (data: unknown) =>
+    request<Record<string, unknown>>("/api/gap/questions", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  fillGap: (data: any) =>
-    request<any>("/api/gap/fill", {
+  fillGap: (data: unknown) =>
+    request<Record<string, unknown>>("/api/gap/fill", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   // Optimization
-  createOptimizationSession: (data: any) =>
-    request<any>("/api/optimization/session/create", {
+  createOptimizationSession: (data: unknown) =>
+    request<CreateOptimizationSessionResponse>("/api/optimization/session/create", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  sendOptimizationMessage: (data: any) =>
-    request<any>("/api/optimization/session/message", {
+  sendOptimizationMessage: (data: unknown) =>
+    request<SendOptimizationMessageResponse>("/api/optimization/session/message", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  completeOptimizationSession: (data: any) =>
-    request<any>("/api/optimization/session/complete", {
+  completeOptimizationSession: (data: unknown) =>
+    request<CompleteOptimizationSessionResponse>("/api/optimization/session/complete", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  skipOptimizationTask: (sessionId: string, data?: any) =>
-    request<any>(`/api/optimization/session/${sessionId}/skip`, {
+  skipOptimizationTask: (sessionId: string, data?: unknown) =>
+    request<Record<string, unknown>>(`/api/optimization/session/${sessionId}/skip`, {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   getOptimizationSession: (sessionId: string) =>
-    request<any>(`/api/optimization/session/${sessionId}`),
+    request<Record<string, unknown>>(`/api/optimization/session/${sessionId}`),
 
   // Export
   exportPdf: (userId: string, jdText: string, template?: string) =>
@@ -229,7 +225,7 @@ export const apiClient = {
       }),
     }),
 
-  exportResume: (resumeContent: any, format: string, userId?: string) =>
+  exportResume: (resumeContent: unknown, format: string, userId?: string) =>
     requestBlob("/api/resume/export", {
       method: "POST",
       body: JSON.stringify({

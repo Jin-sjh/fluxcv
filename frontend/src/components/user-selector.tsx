@@ -43,7 +43,6 @@ import {
   loadUserData,
   UserData,
 } from "@/lib/storage";
-import { apiClient } from "@/lib/api-client";
 
 interface UserSelectorProps {
   onUserChange?: (userId: string, userData: UserData) => void;
@@ -57,7 +56,7 @@ export function UserSelector({ onUserChange, currentUserId: propUserId }: UserSe
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
   const [newUserName, setNewUserName] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [, setIsLoading] = useState(false);
 
   // 加载用户列表
   useEffect(() => {
@@ -92,7 +91,7 @@ export function UserSelector({ onUserChange, currentUserId: propUserId }: UserSe
     setCurrentUserId(userId);
     setCurrentUserIdState(userId);
     const userData = await loadUserData(userId);
-    onUserChange?.(userId, userData);
+    if (userData) onUserChange?.(userId, userData);
     setIsOpen(false);
   };
 
@@ -310,7 +309,7 @@ export function UserSwitcher({ onUserChange }: { onUserChange?: (userId: string,
     setCurrentUserId(userId);
     setCurrentUserIdState(userId);
     const userData = await loadUserData(userId);
-    onUserChange?.(userId, userData);
+    if (userData) onUserChange?.(userId, userData);
   };
 
   const handleCreateUser = async () => {
