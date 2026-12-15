@@ -26,3 +26,12 @@
 | `tests/test_resume_snapshot.py`（754、759 行） | 新标签 → Python | 非词表标签 |
 
 `tests/test_gap_fill.py` 中其余的“增长”“数据”只出现在纯校验函数的测试里（不经过点库），保持不变。
+
+## 任务 3（接口）
+
+| 任务 | 命令 | 结果 |
+|---|---|---|
+| 3.1 查询接口 | `pytest -q tests/test_tag_routes.py -k "vocabulary or state"` | 先失败（路由不存在）→ 实现 `routes/tags.py` 并挂载 → 通过 |
+| 3.2 自定义标签 | `pytest -q tests/test_tag_routes.py -k custom` | 通过。实现选择：同名同能力域重复提交返回 200 幂等；同名不同能力域返回 409 `TAG_CONFLICT`（规格未写，设计按冲突处理） |
+| 3.3 待归位处理 | `pytest -q tests/test_tag_routes.py -k resolve` | 通过。归档时清单已移除该点，因此“跳过归档点”分支通过人为留下一条指向归档点的记录来覆盖（防御分支） |
+| 3 全量 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 773 passed |
