@@ -160,11 +160,9 @@ class EnhancedMatcher:
         jd_analysis: JDAnalysisResult
     ) -> Tuple[float, List[str]]:
         """计算语义相似度得分（使用LLM）"""
-        from app.services.llm_service import get_llm_client
+        from app.services import llm_gateway
         
         try:
-            llm = get_llm_client()
-            
             exp_text = f"{exp.company} - {exp.role}: {exp.raw_input}"
             if exp.star:
                 exp_text += f" {exp.star.situation} {exp.star.task} {exp.star.action} {exp.star.result}"
@@ -178,10 +176,13 @@ JD要求: {jd_requirements}
 
 返回JSON: {"score": 0-100, "matches": ["匹配项1", "匹配项2"]}"""
 
-            response = llm.generate(
-                prompt=prompt,
-                system_prompt="你是简历分析专家，判断经历与职位匹配度。只返回JSON。",
-                temperature=0.1
+            response = llm_gateway.text_sync(
+                "semantic_match",
+                [
+                    {"role": "system", "content": "你是简历分析专家，判断经历与职位匹配度。只返回JSON。"},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.1,
             )
             
             import json

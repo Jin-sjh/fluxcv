@@ -51,7 +51,8 @@ def _project_context(user_id: str, project_id: str) -> Tuple[Project, List[Exper
 async def ask(user_id: str, request: GapQuestionsRequest) -> GapQuestionsResponse:
     project, points = _project_context(user_id, request.project_id)
     reply = await call_llm(LLMGapQuestions,
-                           build_questions_messages(request.requirement, project, points, request.jd_text))
+                           build_questions_messages(request.requirement, project, points, request.jd_text),
+                           purpose="gap_fill")
     return GapQuestionsResponse(requirement=request.requirement, project_id=project.id,
                                 questions=clean_questions(reply.questions))
 
@@ -65,7 +66,8 @@ async def answer(user_id: str, request: GapAnswerRequest) -> GapAnswerResponse:
     reply: LLMGapAnswer = await call_llm(
         LLMGapAnswer,
         build_answer_messages(request.requirement, project, points, request.jd_text,
-                              request.history, request.answer))
+                              request.history, request.answer),
+        purpose="gap_fill")
     if not reply.enough:
         return _need_more(clean_follow_up(reply.follow_up), [])
 

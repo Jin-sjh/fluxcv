@@ -45,6 +45,21 @@ def _no_llm_key():
     reset_clients()
 
 
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    """Fail any test that sends a real HTTP request (the LLM SDK uses httpx).
+
+    The in-process TestClient uses its own transport and is not affected.
+    """
+    import httpx
+
+    def blocked(self, *args, **kwargs):
+        raise RuntimeError("network access is blocked in tests")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", blocked)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", blocked)
+
+
 @pytest.fixture
 def client():
     return TestClient(app)
