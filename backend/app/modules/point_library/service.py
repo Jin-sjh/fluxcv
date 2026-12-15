@@ -12,6 +12,14 @@ from typing import List, Optional, Tuple
 
 from app.database import Database
 from app.exceptions import PointLibraryException
+from app.modules.tag_vocabulary.normalize import normalize_tags
+from app.modules.tag_vocabulary.pending import (
+    custom_tags,
+    drop_point_pending,
+    ensure_tag_state,
+    set_point_pending,
+)
+from app.modules.tag_vocabulary.vocabulary import get_vocabulary
 from app.models import (
     ExperiencePoint,
     PointCreate,
@@ -78,7 +86,14 @@ class PointLibraryService:
     # ------------------------------------------------------------ storage
 
     def _load(self, user_id: str) -> dict:
-        return Database.load_point_library(user_id) or _empty_library(user_id)
+        data = Database.load_point_library(user_id) or _empty_library(user_id)
+        ensure_tag_state(data)
+        return data
+
+    @staticmethod
+    def _normalize(data: dict, tags: List[str]) -> Tuple[List[str], List[str]]:
+        """标签归一：返回 (保留的标签, 待归位的原始标签)。"""
+        return normalize_tags(tags, get_vocabulary(), custom_tags(data))
 
     def _save(self, user_id: str, data: dict) -> None:
         Database.save_point_library(user_id, data)
@@ -163,7 +178,10 @@ class PointLibraryService:
             points = [p for p in points if p.project_id == project_id]
         tag = (tag or "").strip()
         if tag:
-            points = [p for p in points if tag in p.tags]
+            wanted = self._normalize(self._load(user_id), [tag])[0]
+            if not wanted:
+                return []
+            points = [p for p in points if wanted[0] in p.tags]
         return points
 
     def get_point(self, user_id: str, point_id: str) -> ExperiencePoint:
@@ -201,11 +219,12 @@ class PointLibraryService:
         else:
             status, source = request.status or "confirmed", "human"
         now = _now()
+        kept, pending = self._normalize(data, request.tags)
         point = ExperiencePoint(
             id=_new_id(),
             project_id=request.project_id,
             line=request.line,
-            tags=request.tags,
+            tags=kept,
             metric=request.metric,
             status=status,
             source=source,
@@ -214,7 +233,9 @@ class PointLibraryService:
             created_at=now,
             updated_at=now,
         )
-        return self._record(data, point, request.actor, action)
+        self._record(data, point, request.actor, action)
+        set_point_pending(data, point.id, pending)
+        return point
 
     def add_suggested_points(
         self, user_id: str, requests: List[PointCreate]
@@ -287,6 +308,9 @@ class PointLibraryService:
         if not changes:
             # Nothing to change: not a write, so no new version and no change of source.
             return point
+        pending: Optional[List[str]] = None
+        if "tags" in changes:
+            changes["tags"], pending = self._normalize(data, changes["tags"])
         source = self._source_after_human_write(point) if request.actor == "human" else point.source
         updated = point.model_copy(update={
             **changes,
@@ -296,6 +320,8 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, request.actor, "update")
+        if pending is not None:
+            set_point_pending(data, point_id, pending)
         self._save(user_id, data)
         return updated
 
@@ -306,6 +332,7 @@ class PointLibraryService:
             raise _protected(point.id, "ai_not_allowed")
         del data["points"][point_id]
         data["history"].pop(point_id, None)
+        drop_point_pending(data, point_id)
         self._save(user_id, data)
 
     # ------------------------------------------------------------ status, history, rollback
@@ -345,6 +372,8 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, "human", request.action)
+        if request.action == "archive":
+            drop_point_pending(data, point_id)
         self._save(user_id, data)
         return updated
 
@@ -374,6 +403,7 @@ class PointLibraryService:
             )
         self._require_project(data, target.snapshot.project_id)
         content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
+        content["tags"], pending = self._normalize(data, content["tags"])
         updated = point.model_copy(update={
             **content,
             "source": self._source_after_human_write(point),
@@ -382,5 +412,6 @@ class PointLibraryService:
             "updated_at": _now(),
         })
         self._record(data, updated, "human", "rollback")
+        set_point_pending(data, point_id, pending)
         self._save(user_id, data)
         return updated
