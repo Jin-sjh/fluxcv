@@ -11,9 +11,9 @@ each lookup, and invalid values raise ``ValueError``.
 from __future__ import annotations
 
 import os
-from typing import Dict, Literal
+from typing import Dict, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 
 class UnknownPurposeError(KeyError):
@@ -75,3 +75,23 @@ def get_purpose(name: str) -> Purpose:
         return Purpose(**values)
     except Exception as exc:  # pydantic ValidationError -> plain ValueError
         raise ValueError(f"invalid LLM purpose config for {name}: {exc}") from exc
+
+
+def with_overrides(purpose: Purpose, *, max_attempts: Optional[int] = None,
+                   timeout: Optional[float] = None) -> Purpose:
+    """A per-call copy with validated overrides. Invalid values raise ValueError."""
+    data = purpose.model_dump()
+    if max_attempts is not None:
+        data["max_attempts"] = max_attempts
+    if timeout is not None:
+        data["timeout"] = timeout
+    try:
+        return Purpose(**data)
+    except ValidationError as exc:
+        raise ValueError(f"invalid override for {purpose.name}: {exc}") from exc
+
+
+def validate_all() -> None:
+    """Check every purpose with the current environment. Call at startup."""
+    for name in _DEFAULTS:
+        get_purpose(name)

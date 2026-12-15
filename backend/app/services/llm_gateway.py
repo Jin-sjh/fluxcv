@@ -18,12 +18,14 @@ import json
 import time
 from typing import Any, Callable, List, Optional, Type, TypeVar
 
+import httpx
+import openai
 from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 from app.exceptions import LLMException
 from app.services import llm_service
-from app.services.llm_purposes import Purpose, get_purpose
+from app.services.llm_purposes import Purpose, get_purpose, with_overrides
 from app.services.llm_redact import redact
 from app.services.llm_usage import record as record_usage
 from app.utils import get_logger
@@ -38,6 +40,24 @@ KIND_UPSTREAM = "upstream_error"
 KIND_INVALID = "invalid_output"
 
 BACKOFF_SECONDS = (2, 4)
+
+# SDK-level timeouts; these are classified as ``timeout``, not ``upstream_error``.
+_TIMEOUT_ERRORS = (openai.APITimeoutError, httpx.TimeoutException)
+
+# Fixed, user-facing text for each failure kind (never upstream text).
+FAILURE_TEXT = {
+    KIND_NOT_CONFIGURED: "未配置 API 密钥",
+    KIND_TIMEOUT: "AI 调用超时",
+    KIND_UPSTREAM: "AI 服务调用失败",
+    KIND_INVALID: "AI 返回内容格式不正确",
+}
+
+
+def failure_text(exc: BaseException) -> str:
+    """Text safe to show a user for a failed call (no upstream wording)."""
+    if isinstance(exc, GatewayError):
+        return FAILURE_TEXT.get(exc.kind, "AI 调用失败")
+    return str(exc)
 
 
 class GatewayError(Exception):
@@ -155,46 +175,48 @@ def _request_kwargs(purpose: Purpose, model: str, messages: List[dict],
 
 async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any],
                      temperature, max_tokens, json_mode: bool,
-                     max_attempts: Optional[int] = None):
-    purpose = get_purpose(name)  # raises UnknownPurposeError / ValueError
-    if max_attempts is not None:
-        purpose = purpose.model_copy(update={"max_attempts": max_attempts})
+                     max_attempts: Optional[int] = None, timeout: Optional[float] = None):
+    purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
     call = _Call(purpose, messages)
     outcome = "ok"
-    try:
-        async def attempts_loop():
-            last: Optional[GatewayError] = None
-            for i in range(purpose.max_attempts):
-                call.attempts = i + 1
-                try:
-                    client = _async_client()
-                    kwargs = _request_kwargs(purpose, call.model, messages, temperature,
-                                             max_tokens, json_mode)
-                    response = await client.chat.completions.create(**kwargs)
-                    call.take_usage(response)
-                    content = response.choices[0].message.content or ""
-                    call.completion_text = content
-                    return parse(content)
-                except GatewayError as exc:
-                    if exc.kind == KIND_NOT_CONFIGURED:
-                        raise  # no point retrying without a key
-                    last = exc
-                    _log_failure(name, i + 1, exc)
-                except Exception as exc:  # SDK or transport failure
-                    last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
-                    _log_failure(name, i + 1, exc)
-                if i < purpose.max_attempts - 1:
-                    await _pause_async(_backoff(i))
-            raise last
 
-        try:
-            return await asyncio.wait_for(attempts_loop(), timeout=purpose.timeout)
-        except asyncio.TimeoutError as exc:
-            outcome = KIND_TIMEOUT
-            raise GatewayError(KIND_TIMEOUT) from exc
-        except GatewayError as exc:
-            outcome = exc.kind
-            raise
+    async def attempts_loop():
+        last: Optional[GatewayError] = None
+        for i in range(purpose.max_attempts):
+            call.attempts = i + 1
+            try:
+                client = _async_client()
+                kwargs = _request_kwargs(purpose, call.model, messages, temperature,
+                                         max_tokens, json_mode)
+                response = await client.chat.completions.create(**kwargs)
+                call.take_usage(response)
+                content = response.choices[0].message.content or ""
+                call.completion_text = content
+                return parse(content)
+            except GatewayError as exc:
+                if exc.kind == KIND_NOT_CONFIGURED:
+                    raise  # no point retrying without a key
+                last = exc
+                _log_failure(name, i + 1, exc)
+            except _TIMEOUT_ERRORS as exc:
+                last = GatewayError(KIND_TIMEOUT)
+                _log_failure(name, i + 1, exc)
+            except Exception as exc:  # SDK or transport failure
+                last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
+                _log_failure(name, i + 1, exc)
+            if i < purpose.max_attempts - 1:
+                await _pause_async(_backoff(i))
+        raise last
+
+    try:
+        # The purpose timeout is the total budget: attempts, SDK waits and backoff.
+        return await asyncio.wait_for(attempts_loop(), timeout=purpose.timeout)
+    except asyncio.TimeoutError as exc:
+        outcome = KIND_TIMEOUT
+        raise GatewayError(KIND_TIMEOUT) from exc
+    except GatewayError as exc:
+        outcome = exc.kind
+        raise
     except asyncio.CancelledError:
         outcome = "cancelled"
         raise
@@ -205,16 +227,17 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
 async def structured(name: str, response_model: Type[T], messages: List[dict], *,
                      temperature: Optional[float] = None,
                      max_tokens: Optional[int] = None,
-                     max_attempts: Optional[int] = None) -> T:
+                     max_attempts: Optional[int] = None,
+                     timeout: Optional[float] = None) -> T:
     """Structured (JSON) output parsed into ``response_model``.
 
-    ``max_attempts`` overrides the purpose's attempt limit for this call only.
+    ``max_attempts`` and ``timeout`` override the purpose for this call only.
     """
     return await _run_async(
         name, messages,
         parse=lambda content: _parse_structured(content, response_model),
         temperature=temperature, max_tokens=max_tokens, json_mode=False,
-        max_attempts=max_attempts,
+        max_attempts=max_attempts, timeout=timeout,
     )
 
 
@@ -229,16 +252,23 @@ async def text(name: str, messages: List[dict], *, temperature: Optional[float] 
 
 def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] = None,
               json_mode: bool = False) -> str:
-    """Synchronous plain-text reply, for synchronous call chains."""
+    """Synchronous plain-text reply, for synchronous call chains.
+
+    The purpose timeout is a deadline shared by all attempts and backoff waits.
+    """
     purpose = get_purpose(name)
     call = _Call(purpose, messages)
     outcome = "ok"
+    deadline = time.monotonic() + purpose.timeout
     try:
         last: Optional[GatewayError] = None
         for i in range(purpose.max_attempts):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise GatewayError(KIND_TIMEOUT)
             call.attempts = i + 1
             try:
-                client = _sync_client().with_options(timeout=purpose.timeout)
+                client = _sync_client().with_options(timeout=remaining)
                 kwargs = _request_kwargs(purpose, call.model, messages, temperature, None, json_mode)
                 response = client.chat.completions.create(**kwargs)
                 call.take_usage(response)
@@ -250,13 +280,21 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
                     raise
                 last = exc
                 _log_failure(name, i + 1, exc)
+            except _TIMEOUT_ERRORS as exc:
+                last = GatewayError(KIND_TIMEOUT)
+                _log_failure(name, i + 1, exc)
             except Exception as exc:
                 last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
                 _log_failure(name, i + 1, exc)
             if i < purpose.max_attempts - 1:
-                _pause_sync(_backoff(i))
-        outcome = last.kind
+                wait = _backoff(i)
+                if time.monotonic() + wait >= deadline:
+                    raise GatewayError(KIND_TIMEOUT)
+                _pause_sync(wait)
         raise last
+    except GatewayError as exc:
+        outcome = exc.kind
+        raise
     finally:
         call.finish(outcome)
 
