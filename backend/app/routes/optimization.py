@@ -10,8 +10,7 @@ from datetime import datetime
 import uuid
 import json
 
-from app.services import get_async_openai_client
-from app.config import settings
+from app.services import llm_gateway
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -274,17 +273,14 @@ async def evaluate_resume(request: ResumeEvaluateRequest):
 
 请给出详细的评估和优化建议。请务必以JSON格式返回结果。"""
         
-        client = get_async_openai_client()
-        response = await client.chat.completions.create(
-            model=settings.DEFAULT_MODEL,
-            messages=[
+        content = await llm_gateway.text(
+            "optimization",
+            [
                 {"role": "system", "content": EVALUATION_SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt}
             ],
             temperature=0.3,
         )
-        
-        content = response.choices[0].message.content
         logger.info(f"AI评估原始结果: {content[:500] if content else 'None'}...")
         
         if not content:
@@ -500,17 +496,14 @@ async def send_optimization_message(request: SendOptimizationMessageRequest):
 
 请根据用户提供的补充信息，生成优化后的内容，并解释优化效果。如果用户表示不需要修改或想跳过，请确认并提示可以继续下一个任务。"""
             
-            client = get_async_openai_client()
-            ai_response = await client.chat.completions.create(
-                model=settings.DEFAULT_MODEL,
-                messages=[
+            ai_content = await llm_gateway.text(
+                "optimization",
+                [
                     {"role": "system", "content": OPTIMIZATION_CHAT_SYSTEM_PROMPT},
                     {"role": "user", "content": optimization_prompt}
                 ],
-                temperature=0.5
+                temperature=0.5,
             )
-            
-            ai_content = ai_response.choices[0].message.content
             logger.info(f"AI优化回复: {ai_content[:300]}...")
             
             if "跳过" in request.user_message or "不需要" in request.user_message or "没有" in request.user_message:
@@ -653,18 +646,15 @@ async def complete_optimization_session(request: CompleteOptimizationSessionRequ
 
 请生成优化后的完整简历，包含所有改进。"""
         
-        client = get_async_openai_client()
-        response = await client.chat.completions.create(
-            model=settings.DEFAULT_MODEL,
-            messages=[
+        content = await llm_gateway.text(
+            "optimization",
+            [
                 {"role": "system", "content": COMPLETE_SESSION_SYSTEM_PROMPT},
                 {"role": "user", "content": complete_prompt}
             ],
             temperature=0.3,
-            response_format={"type": "json_object"}
+            json_mode=True,
         )
-        
-        content = response.choices[0].message.content
         logger.info(f"AI完成会话结果: {content[:500]}...")
         
         result = json.loads(content)

@@ -110,7 +110,6 @@ from .common import (
     OptimizationResponse,
     ModelConfigRequest,
     ModelConfigResponse,
-    TestConnectionRequest,
 )
 from .optimization import (
     FollowUpQuestion,
@@ -208,7 +207,6 @@ __all__ = [
     "OptimizationResponse",
     "ModelConfigRequest",
     "ModelConfigResponse",
-    "TestConnectionRequest",
     # Optimization models
     "FollowUpQuestion",
     "EvaluationSummary",

@@ -70,8 +70,6 @@ export const apiClient = {
     }>("/api/config"),
 
   updateModelConfig: (data: {
-    api_key: string;
-    base_url: string;
     default_model: string;
     instructor_model: string;
   }) =>
@@ -80,14 +78,10 @@ export const apiClient = {
       body: JSON.stringify(data),
     }),
 
-  testConnection: (data: {
-    api_key?: string;
-    base_url: string;
-    model: string;
-  }) =>
+  testConnection: () =>
     request<{ success: boolean; response?: string; error?: string }>(
       "/api/test-connection",
-      { method: "POST", body: JSON.stringify(data) }
+      { method: "POST" }
     ),
 
   // Profile
