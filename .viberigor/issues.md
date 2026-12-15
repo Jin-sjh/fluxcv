@@ -125,7 +125,7 @@
 
 ## I-011 后端档案：数据文件缺少 basic_info 或 skills 不是列表时，读取档案返回 500
 
-- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
+- 状态：已提交（用户回报）：GitHub Issues #14（SinanHammer/fluxcv）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-structure 阶段 5 代码审查，提交 6bd7294
 - 位置：`backend/app/modules/data_entry/profile_service.py` 的 `get_profile`（basic_info、skills、honors 的解析）
