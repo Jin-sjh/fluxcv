@@ -1010,3 +1010,25 @@ def test_malformed_top_level_file_is_not_treated_as_empty_or_overwritten(client)
     with pytest.raises(Exception):
         _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
     assert path.read_text(encoding="utf-8") == "[]"
+
+
+# ---------------------------------------------------------------- 无 JD 保存（change core-workspace）
+
+
+def test_model_create_accepts_missing_jd():
+    request = ResumeCreateRequest(selection=[{"project_id": "p-1", "point_ids": ["pt-1"]}])
+    assert request.jd is None
+
+
+def test_create_without_jd_returns_201_with_empty_jd_fields(client):
+    uid = _uid()
+    made = _user(client, uid, _PROJECTS)
+    body = _http_body(made, [(0, [0, 1])])
+    body.pop("jd")
+    resp = client.post(f"/api/resumes/{uid}", json=body)
+    assert resp.status_code == 201, resp.text
+    snap = resp.json()
+    assert snap["status"] == "draft"
+    assert (snap["jd"]["company"], snap["jd"]["position"], snap["jd"]["text"]) == ("", "", "")
+    assert snap["title"] == "未命名简历"
+    assert snap["modules"]

@@ -68,12 +68,16 @@ async def create(user_id: str, request: ResumeCreateRequest) -> ResumeSnapshot:
     # 以下到写文件之间没有 await
     data = _load(user_id)
     now = _now()
+    # jd 可省略（决定 E）：省略时岗位与 JD 文本显式为空，不访问 None 的属性
+    company, position, text = (
+        (request.jd.company, request.jd.position, request.jd.text) if request.jd else ("", "", "")
+    )
     snapshot = ResumeSnapshot(
         id=str(uuid.uuid4()),
-        title=request.title or default_title(request.jd.company, request.jd.position),
+        title=request.title or default_title(company, position),
         status="draft",
         scenario=structure.scenario,
-        jd=SnapshotJD(company=request.jd.company, position=request.jd.position, text=request.jd.text),
+        jd=SnapshotJD(company=company, position=position, text=text),
         modules=modules,
         applied_to=None,
         created_at=now,
