@@ -431,3 +431,25 @@
 - 已交付范围与证据：见步骤表 S13-1 至 S13-3。
 - 剩余事项：`api-client.ts` 中 `exportPdf`、`exportResume` 仍在，已无调用方，待变更 2 一并处理；所有改动未提交。
 - 下次从哪里开始：变更 2“核心工作区”起草提案（需要确认 `api-client.ts` 与旧版本的差异，见前端目录规则）。
+
+## 执行段 14
+
+- 类型：任务
+- 目标与范围：核心先行方案的变更 2“核心工作区”：录入写点库、手动选点、快照、导出（Markdown 与纯文本）；不依赖 AI，不改后端
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；`.viberigor/changes/core-workspace/`
+- 任务等级（L0–L4）：L3（C3 新页面并改录入为写点库，涉及三组接口；R3 写入用户点库与快照，含个人信息）
+- 开始时间：2026-12-15
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S14-1 | 1 需求与分级 | 确定范围、列验收条件、列待确认决定，写 proposal.md，用户确认 | vr-spec-propose | 进行中 | `.viberigor/changes/core-workspace/proposal.md`（8 条验收，新能力 core-workspace，4 项待确认决定 A–D）；已核对快照创建不依赖 AI 选点、`title` 可选、无 JD 必填 | 等用户确认提案与决定 A–D |
+
+### 事件历史
+
+- `2026-12-15` `S14-1`：核对 git：`fdc6509`、`75f65c1` 存在，工作树除 `frontend/dist` 外干净。读快照路由与模型，确认手动选点可直接创建快照。写 proposal.md，决定 A–D 待用户确认。
+- `2026-12-15` `S14-1`：用户确认提案与决定 A–D（A1、B 手动触发、C confirmed、D 默认标题）。阶段 2 核对时发现 `ResumeCreateRequest.jd` 为必填，`jd.text` 不能为空，推翻了阶段 1 中“无 JD 也能创建快照”的结论。阻塞：待决定 E（快照是否允许无 JD）。阶段 2 暂停。
+- `2026-12-15` `S14-2`：用户决定 E：允许无 JD。提案修订：后端 `jd` 改为可选，`resume-snapshot` 增加 MODIFIED；默认标题后端不改，前端生成“日期 + 序号”（决定 D）。写 design.md（9 项决策、CP1–CP3、回退方式）。已派全新上下文子 agent 做工程评审（只读），结果待返回。
+- `2026-12-15` `S14-2`：工程评审（全新上下文子 agent，只读）：6 条，属实的有 5 条。最严重：导出取值错误（设计写 `markdown`/`markup` 字段，实际为 `markup|text` 与 `content`）；`jd` 为空时 `create` 会访问 None，需显式处理；录入遗漏项目 404；投递需 UI 补岗位；规格标题应为“保存简历”，增量规格文件尚不存在。已在 design.md 全部修正（8 处替换，断言逐处唯一）。阶段 2 待用户确认设计。
+- `2026-12-15` `S14-3`：阶段 2 设计确认。阶段 3 完成：增量规格 `specs/resume-snapshot/spec.md`（MODIFIED “保存简历”，整段复制后改写 `jd` 可选，新增 2 个无 JD 场景）与 `specs/core-workspace/spec.md`（ADDED 7 条需求）；`tasks.md` 共 4 组、20 项，每项有 Files、Steps、Verify、Depends on；标题序号规则定为 `YYYY-MM-DD #N`（N 为当天该用户快照数加一）。等待用户确认规格与任务。
