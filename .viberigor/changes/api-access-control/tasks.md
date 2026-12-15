@@ -80,7 +80,7 @@
   - Verify: `grep -rn "NEXT_PUBLIC_API_BASE_URL" --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=dist --exclude-dir=.git .` 只剩 `.viberigor/changes/` 与 `.viberigor/issues.md` 中描述历史的文字。
   - Depends on: 3.4
 
-- [ ] 4.2 前端构建与提交 dist
+- [ ] 4.2 前端构建与提交 dist（暂缓：构建已通过，dist 不提交，等部署方式确定后处理，由用户决定）
   - Files: `frontend/dist/`
   - Steps: 在 `frontend` 下执行 `npm run build`；确认 `dist` 与新环境变量一致；`dist` 作为单独的 `build(frontend)` 提交，不混入功能提交。
   - Verify: `npm run build` 退出码 0；`git status` 显示 `dist` 的改动只出现在该提交中。

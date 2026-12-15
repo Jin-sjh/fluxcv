@@ -34,9 +34,15 @@ export function AdminTokenGate() {
     const onUnconfigured = () => setUnconfigured(true);
     window.addEventListener(ADMIN_TOKEN_REQUIRED_EVENT, onRequired);
     window.addEventListener(ADMIN_TOKEN_UNCONFIGURED_EVENT, onUnconfigured);
+    // Another tab may save or clear the token; keep the clear button in step.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === "fluxcv_admin_token") setHasToken(getAdminToken() !== null);
+    };
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener(ADMIN_TOKEN_REQUIRED_EVENT, onRequired);
       window.removeEventListener(ADMIN_TOKEN_UNCONFIGURED_EVENT, onUnconfigured);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 

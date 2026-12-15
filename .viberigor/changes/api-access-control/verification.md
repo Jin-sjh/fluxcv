@@ -32,3 +32,60 @@
 - `frontend/dist` 未提交。规则要求在部署方式确认（architecture.md 待确认问题 2）之前不提交构建产物，而任务 4.2 的验证要求单独提交。这一项需要用户决定；在决定前，4.2 保持未勾选。
 - 未覆盖：导出 PDF / 导出简历的 requestBlob 错误路径未在浏览器中验证（接口 I-005 仍缺失，导出按钮会 404）。
 - 未覆盖：浏览器中的 503 提示是通过派发事件模拟的，没有用不带令牌的后端在页面里真实触发；前端构建时写死了 localhost:8000，无法在不重建的情况下指向 8001。
+
+## 规格一致性
+
+检查对象：`specs/api-access-control/spec.md` 的 10 个需求，对照 `tasks.md` 与代码、测试。规格一致性检查只看测试是否存在，不运行测试；下面的“证据”是实际运行的结果。
+
+| 需求 | 代码位置 | 自动化测试 | 其他证据 | 结论 |
+|---|---|---|---|---|
+| 受保护接口需要令牌 | `app/security.py`、`app/routes/__init__.py` | `test_every_api_route_requires_token_except_open_list`、`test_missing_token_returns_401`、`test_wrong_token_returns_401`、`test_x_admin_token_header_accepted`、`test_bearer_token_accepted`、`test_post_without_body_or_token_returns_401_not_422`、`test_trailing_slash_and_double_slash_do_not_bypass` | curl：无令牌 401，两种请求头 200 | 一致 |
+| 未配置令牌时拒绝访问 | `app/security.py`、`app/main.py`（启动警告） | `test_unset_token_returns_503_even_with_a_token`、`test_blank_token_counts_as_unset`、`test_startup_warns_without_token_and_not_the_value` | curl：8001 返回 503 ADMIN_TOKEN_NOT_CONFIGURED | 一致 |
+| 公开接口保持开放 | `app/routes/config.py`、`tags.py`、`resume_structure.py`（public_router） | `test_open_routes_work_without_token`、`test_vocabulary_not_shadowed_by_user_route` | curl：/api/health、/api/tags/vocabulary 200 | 一致 |
+| 令牌不出现在输出中 | `app/main.py`（日志级别）、`app/security.py` | `test_token_not_echoed_in_responses`、`test_auth_failures_logged_as_warning_without_token` | — | 一致 |
+| 跨域来源由配置决定 | `app/config.py`、`app/main.py` | `test_cors_default_origins_are_local_only`、`test_cors_allowed_origin_is_echoed`、`test_cors_foreign_origin_not_allowed`、`test_cors_never_allows_credentials` | curl：localhost:3000 获准，https://qoder.com 不获准 | 一致 |
+| 前端保存并附带令牌 | `frontend/src/lib/admin-token.ts`、`api-client.ts` | 无（前端没有测试框架） | 浏览器：保存后请求通过；清除后 401 | 一致（无自动化测试，见下） |
+| 前端在 401 时请求输入令牌 | `admin-token-gate.tsx` | 无 | 浏览器：401 弹出；两个并发 401 只开一个框 | 一致（无自动化测试） |
+| 前端在 503 时显示配置提示 | `admin-token-gate.tsx`、`api-client.ts` | 无 | 浏览器：派发事件后只显示提示条、不开框（事件模拟，见未覆盖范围） | 一致（无自动化测试） |
+| 前端可以清除令牌 | `admin-token-gate.tsx`、`admin-token.ts` | 无 | 浏览器：清除后 localStorage 为空，下一次请求再次弹框 | 一致（无自动化测试） |
+| 前端后端地址统一 | `api-client.ts`、`resume/page.tsx`、`.env.example` | 无 | grep：`src` 中无 `NEXT_PUBLIC_API_BASE_URL`；浏览器：连接测试请求发往 localhost:8000 并附带令牌 | 一致（无自动化测试） |
+
+**WARNING（留待用户确认）**：规格的第 6–10 条（前端行为）没有自动化测试。原因：`frontend/` 没有测试框架（package.json 无 test 脚本），为它引入测试框架超出本变更范围；这些行为已用浏览器实测。是否接受这一点，由用户确认；若要求补测试，需要新增一个前端测试任务。
+
+**SUGGESTION**：`api-client.ts` 中请求头合并对 `Headers` 实例的支持有限（当前按普通对象展开）。本项目所有调用方都传普通对象，不影响当前行为。
+
+## 回归验证
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+| 静态检查（前端） | `cd frontend && npx tsc --noEmit -p tsconfig.json` | 0 错误（基线 0） | 无 | 无 |
+| 静态检查（前端） | `cd frontend && npx next lint` | 0 错误；2 个 exhaustive-deps 警告（基线相同） | 无 | 2 个警告（chat、onboarding，既有） |
+| 静态检查（后端） | 由 pytest 收集阶段覆盖（所有模块可导入） | 通过 | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 819 passed（基线 799，新增 20） | 无 | 无 |
+| 集成 | 同上（含 TestClient 的路由、CORS、启动钩子） | 通过 | 无 | 无 |
+| 兼容性回归 | 既有 799 项测试在加入令牌夹具后全部通过；`test_characterization.py` 通过 | 通过 | 无 | 无 |
+| 兼容性回归（有意行为变化） | 受保护接口对无令牌请求返回 401/503，这是 proposal 中标注的 **BREAKING** 变化，不计为回归 | — | — | — |
+| 构建 | `cd frontend && npm run build` | 退出码 0 | 无 | 无 |
+| 端到端 | 见 3.3、3.4、4.3 的浏览器与 curl 记录 | 通过 | 无 | 无 |
+| 性能与安全 | 令牌比较使用 `hmac.compare_digest`；CORS 收窄；鉴权失败不记 ERROR | 通过（代码与测试） | 无 | 未做性能基准与依赖漏洞扫描（见未覆盖范围） |
+| 提交信息 | `sh tools/check-commit-msg.sh --range 04c4bbf..HEAD` 与 `--range 8590663~1..HEAD` | 退出码 0，全部通过 | 无 | 无 |
+| 钩子与 CI | `tools/git-hooks` 存在，本克隆未设置 `core.hooksPath`；项目没有 CI | 未运行 hook（需每个克隆执行 `git config core.hooksPath tools/git-hooks`）；提交检查已手工运行 | — | — |
+
+后端全量测试 819 项全部通过，没有新增失败，也没有历史遗留失败。
+
+## 审查
+
+审查范围：04c4bbf..HEAD，只读，由独立审查 agent 执行（运行了 `test_admin_auth.py` 与一个 TestClient 探测脚本）。审查结论中没有重要（important）问题。逐条核实：
+
+| 意见 | 来源 | 核实 | 处理 |
+|---|---|---|---|
+| 1. `X-Admin-Token: ""` 加正确的 Bearer 返回 401，Bearer 回退不生效 | 审查 | 属实（`_presented_token` 只在请求头缺失时回退） | 已修复：空白的 X-Admin-Token 也回退到 Bearer；新增 `test_blank_x_admin_token_falls_back_to_bearer`、`test_wrong_bearer_alone_returns_401`、`test_blank_bearer_value_returns_401` |
+| 2. 无令牌且 JSON 体畸形时返回 422 `json_invalid`，而不是 401 | 审查 | 属实；规格的场景只覆盖空请求体，本行为符合规格，但会在鉴权前返回校验细节，未泄露数据 | **待用户决定**，见“未覆盖的范围”：可接受并记录，或改为在请求体解析前鉴权（需要中间件，与设计不一致） |
+| 3. api-client 对 `Headers` 实例或成对数组的调用方请求头会丢弃 | 审查 | 属实，但当前没有调用方传 headers | 已修复：请求头统一经 `Headers` 合并，支持对象、`Headers` 实例与成对数组 |
+| 4. 401 响应没有 `WWW-Authenticate` 头 | 审查 | 属实（RFC 7235 建议，规格未要求） | 不处理：规格未要求，记录为已知差异 |
+| 5. 令牌在其他标签页变化后，门控的“清除”按钮状态不同步 | 审查 | 属实（状态只在挂载时读取） | 已修复：监听 `storage` 事件，同步 `hasToken`；请求本身每次都读 localStorage，本来就正确 |
+| 6. CORS 默认值收窄是有意的行为变化 | 审查 | 符合规格与提案（BREAKING） | 无需处理；`.env.example` 与 API.md 已说明 |
+
+修复后的验证：后端 `pytest -q tests` 822 passed（修复前 819，新增 3）；前端 `tsc --noEmit` 0 错误，`next lint` 0 错误。这次修复后没有重新做浏览器检查（前端改动仅限请求头合并与 storage 监听，类型检查与 lint 已覆盖），若需要可以补做。
+
+审查 agent 指出 `tasks.md` 与 `verification.md` 有未提交的修改：这是本阶段的记录更新（4.2 暂缓标记与本记录），属于预期内改动，已一并提交。
