@@ -174,7 +174,7 @@ class EnhancedMatcher:
 经历: {exp_text[:200]}
 JD要求: {jd_requirements}
 
-返回JSON: {"score": 0-100, "matches": ["匹配项1", "匹配项2"]}"""
+返回JSON: {{"score": 0-100, "matches": ["匹配项1", "匹配项2"]}}"""
 
             response = llm_gateway.text_sync(
                 "semantic_match",
