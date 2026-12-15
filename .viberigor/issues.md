@@ -1,7 +1,7 @@
 # 范围外问题
 
-提交方式：未设置
-提交位置：未设置
+提交方式：手工
+提交位置：GitHub Issues（SinanHammer/fluxcv）
 
 ## I-001 前端源码：`src/lib` 下的 api-client、storage、crypto 被根 `.gitignore` 忽略，仓库里缺失
 
