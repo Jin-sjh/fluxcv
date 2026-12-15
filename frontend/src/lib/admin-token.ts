@@ -1,0 +1,45 @@
+/**
+ * Admin token for the backend's protected /api routes (change api-access-control).
+ * Saved once in localStorage by the user; attached to every api-client request.
+ */
+
+const STORAGE_KEY = "fluxcv_admin_token";
+
+export function getAdminToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(STORAGE_KEY)?.trim();
+    return value ? value : null;
+  } catch {
+    return null; // storage blocked (e.g. privacy mode)
+  }
+}
+
+export function setAdminToken(token: string): void {
+  if (typeof window === "undefined") return;
+  const value = token.trim();
+  try {
+    if (value) {
+      window.localStorage.setItem(STORAGE_KEY, value);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // storage blocked: the token simply will not persist
+  }
+}
+
+export function clearAdminToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // nothing to clear
+  }
+}
+
+/** Header to attach to a protected request: {} when no token is saved. */
+export function adminHeaders(): Record<string, string> {
+  const token = getAdminToken();
+  return token ? { "X-Admin-Token": token } : {};
+}

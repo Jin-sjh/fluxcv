@@ -13,7 +13,7 @@
 
 ## 后端地址
 
-- api-client 读 `NEXT_PUBLIC_API_URL`，未设置时用 `http://localhost:8000`；只有 `app/resume/page.tsx` 的测试连接读 `NEXT_PUBLIC_API_BASE_URL`，为空时用同源相对路径。`.env.example` 只写了后者（I-007）。新代码统一经 api-client 发请求，不再直接读环境变量拼地址，也不写死 `localhost`。
+- 后端地址只用 `NEXT_PUBLIC_API_URL`（未设置时 `http://localhost:8000`），由 api-client 读取。`app/resume/page.tsx` 的连接测试也经 api-client 发出（I-007 已由 api-access-control 关闭）。新代码不再直接读环境变量拼地址，也不写死 `localhost`。
 
 ## 组件与类型
 
