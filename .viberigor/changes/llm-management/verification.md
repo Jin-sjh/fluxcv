@@ -123,3 +123,61 @@ backend/data 无改动。
 - 全量 `pytest -q tests`：720 passed。
 - `compileall` 通过。
 - 前端没有再改动，之前的 Lint 和类型检查结果仍然有效。
+
+## 交付
+
+### 变更说明（本项目没有 CHANGELOG，记在这里）
+
+- 统一大模型调用：新增网关 `app/services/llm_gateway.py`，所有调用经它，统一超时、重试、失败分类、用量记录和日志脱敏。
+- 用途配置：10 个用途，每个的模型、超时、尝试次数、温度有默认值，可用 `LLM_PURPOSE_*` 环境变量覆盖；非法值启动时报错。
+- 用量：每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`（不含提示词、回答和密钥），已加入 `.gitignore`。
+- 密钥：只从服务端环境变量读取。`POST /api/config` 只接收模型名（字母、数字和 `._:/-`），不再写入密钥或端点；`POST /api/test-connection` 无请求体，只测服务端配置。
+- 删除无调用方的旧代码：`generate_stream`、`generate_async`、`generate_json`、`generate_json_async`、同步的 `create_instructor_response`、`get_llm_client`、`OpenAICompatibleClient`、`JDParser.parse`（同步）。
+- 前端：配置弹窗改为只读显示服务端是否已配置密钥，端点只读，只能改模型名；浏览器不再保存密钥，旧的 localStorage 副本在加载时删除。
+- 对外变化：
+  - `POST /api/config` 与 `POST /api/test-connection` 的请求体少了 `api_key`、`base_url`、`model`（前端已同步）。
+  - 优化与简历生成的错误文字由原始异常改为固定中文提示（见审查记录）。
+  - 原来没有总超时的几处调用（数据录入、JD 解析、gap_star、简历生成、优化）现在有 120 秒上限。
+
+### 规格同步
+
+- 新建主规格 `.viberigor/specs/llm-management/spec.md`：8 条需求，20 个场景（由增量规格原样合并，因为这是新能力，只有 ADDED）。
+- 自检：无增量标题残留；每条需求有 SHALL 或 MUST 和至少一个场景；需求名不重复。
+
+### PR 描述
+
+标题：`refactor(llm): 统一大模型网关、用途配置与用量记录`
+
+正文：
+```
+## 变更内容
+- 新增 LLM 网关（超时、重试、失败分类、用量记录、日志脱敏），所有业务调用经它
+- 用途配置 10 个，可用环境变量覆盖；非法值启动时报错
+- 用量记录追加到 DATA_DIR/llm_usage.jsonl，不含提示词、回答和密钥
+- 密钥只从服务端读取；配置接口不再接收密钥和端点；测试连接只测服务端配置
+- 删除无调用方的旧 LLM 方法
+- 前端配置弹窗改为只读服务端状态，不再保存密钥
+
+## 对外变化
+- POST /api/config、POST /api/test-connection 请求体字段减少（前端已同步）
+- 优化与简历生成的错误文字改为固定中文提示
+- 原无总超时的调用加了 120 秒上限
+
+## 验证
+- 后端全量 pytest 720 passed（基线 658）；LLM 全部打桩，网络请求被守卫阻断
+- 独立审查 8 条，已修 7 条，1 条为有意变化
+- 前端：Lint 涉及文件 41→40，类型检查错误数与基线相同；未运行 build
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+### 范围外问题
+
+- 新记 I-015：`frontend/src/lib/crypto.ts` 已无引用，待决定删除。
+- I-002 到 I-011、I-013、I-014 仍是“全部暂缓”（用户之前的决定）。本变更的语义匹配路径仍受 I-002 影响，修它时需要补这条路径的测试。
+- 待用户决定：是否把这些问题提交到问题跟踪系统。
+
+### 提交与推送
+
+- 本地提交：9009f9c 之后的 6 个提交，最新为阶段 5 记录。
+- 尚未创建分支，尚未推送。推送与开 PR 需要你明确同意。
