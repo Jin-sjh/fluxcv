@@ -12,14 +12,14 @@ from typing import List, Optional, Tuple
 
 from app.database import Database
 from app.exceptions import PointLibraryException
-from app.modules.tag_vocabulary.normalize import normalize_tags
+from app.modules.tag_vocabulary.normalize import canonicalize, normalize_tags
 from app.modules.tag_vocabulary.pending import (
     custom_tags,
     drop_point_pending,
     ensure_tag_state,
     set_point_pending,
 )
-from app.modules.tag_vocabulary.vocabulary import get_vocabulary
+from app.modules.tag_vocabulary.vocabulary import get_vocabulary, normalize_key
 from app.models import (
     ExperiencePoint,
     PointCreate,
@@ -415,3 +415,87 @@ class PointLibraryService:
         set_point_pending(data, point_id, pending)
         self._save(user_id, data)
         return updated
+
+    # ------------------------------------------------------------ tags
+
+    def get_tag_state(self, user_id: str) -> dict:
+        """用户的自定义标签与待归位清单（只读）。"""
+        data = self._load(user_id)
+        custom = [{"name": name, "domain": domain} for name, domain in custom_tags(data).items()]
+        pending = [
+            {"raw": entry["raw"], "point_count": len(entry["point_ids"])}
+            for entry in data["pending_tags"].values()
+        ]
+        return {"custom": custom, "pending": pending}
+
+    def add_custom_tag(self, user_id: str, name: str, domain: str) -> dict:
+        """新增自定义标签。已存在同名（同能力域）时幂等返回；能力域不同则冲突。"""
+        vocab = get_vocabulary()
+        if vocab.domain_name(domain) is None:
+            raise PointLibraryException(
+                message=f"Unknown domain: {domain}",
+                code="UNKNOWN_DOMAIN",
+                status_code=422,
+                details={"domain": domain},
+            )
+        if vocab.canonical(name) is not None:
+            raise PointLibraryException(
+                message=f"Tag {name} already exists in the vocabulary",
+                code="TAG_CONFLICT",
+                status_code=409,
+                details={"name": name},
+            )
+        data = self._load(user_id)
+        key = normalize_key(name)
+        for existing, existing_domain in custom_tags(data).items():
+            if normalize_key(existing) == key:
+                if existing_domain != domain:
+                    raise PointLibraryException(
+                        message=f"Custom tag {existing} already exists in domain {existing_domain}",
+                        code="TAG_CONFLICT",
+                        status_code=409,
+                        details={"name": existing, "domain": existing_domain},
+                    )
+                return {"name": existing, "domain": existing_domain}
+        data["custom_tags"][name] = domain
+        self._save(user_id, data)
+        return {"name": name, "domain": domain}
+
+    def resolve_pending_tag(self, user_id: str, raw: str, target: str) -> None:
+        """把待归位的原始标签归入目标标签：关联点加上目标标签、版本加 1、记历史，再删除待归位记录。
+        已归档或已删除的关联点跳过。"""
+        data = self._load(user_id)
+        key = normalize_key(raw)
+        entry = data["pending_tags"].get(key)
+        if entry is None:
+            raise PointLibraryException(
+                message=f"Pending tag not found: {raw}",
+                code="PENDING_NOT_FOUND",
+                status_code=404,
+                details={"raw": raw},
+            )
+        resolved = canonicalize(target, get_vocabulary(), custom_tags(data))
+        if resolved is None:
+            raise PointLibraryException(
+                message=f"Unknown target tag: {target}",
+                code="UNKNOWN_TAG",
+                status_code=422,
+                details={"target": target},
+            )
+        for point_id in list(entry["point_ids"]):
+            stored = data["points"].get(point_id)
+            if stored is None:
+                continue
+            point = ExperiencePoint(**stored)
+            if point.status == "archived" or resolved in point.tags:
+                continue
+            updated = point.model_copy(update={
+                "tags": [*point.tags, resolved],
+                "source": self._source_after_human_write(point),
+                "version": point.version + 1,
+                "updated_by": "human",
+                "updated_at": _now(),
+            })
+            self._record(data, updated, "human", "tag_resolve")
+        del data["pending_tags"][key]
+        self._save(user_id, data)

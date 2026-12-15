@@ -67,7 +67,7 @@
 
 ## 3. 自定义标签、待归位与查询接口
 
-- [ ] 3.1 词表查询与用户标签清单接口
+- [x] 3.1 词表查询与用户标签清单接口
   - Files: `backend/app/routes/tags.py`（新建）、`backend/app/routes/__init__.py`、`backend/tests/test_tag_routes.py`（新建）
   - Depends on: 2.3
   - Steps:
@@ -75,7 +75,7 @@
     - 实现路由；路由只做参数接收和调用，逻辑在服务中；挂在 `/api` 下。
   - Verify: `pytest -q tests/test_tag_routes.py -k "vocabulary or list"` 通过；全量测试通过
 
-- [ ] 3.2 新增自定义标签
+- [x] 3.2 新增自定义标签
   - Files: `backend/app/modules/tag_vocabulary/custom.py`（新建）、`backend/app/routes/tags.py`、`backend/tests/test_tag_routes.py`
   - Depends on: 3.1
   - Steps:
@@ -83,7 +83,7 @@
     - 实现 `add_custom_tag`，写入点库文件的 `custom_tags`（经点库服务的原子写入）。
   - Verify: `pytest -q tests/test_tag_routes.py -k custom` 通过；全量测试通过
 
-- [ ] 3.3 处理待归位标签
+- [x] 3.3 处理待归位标签
   - Files: `backend/app/modules/tag_vocabulary/pending.py`（新建）、`backend/app/routes/tags.py`、`backend/tests/test_tag_routes.py`
   - Depends on: 3.2
   - Steps:
