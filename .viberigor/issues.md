@@ -89,7 +89,7 @@
 
 ## I-008 前端仓库页：链接到不存在的 `/jd-input` 页面
 
-- 状态：已提交（用户回报，2026-12-15）：GitHub Issues，编号待补（已知 #16，对应条目待用户确认）
+- 状态：已提交（用户回报）：GitHub Issues #13（SinanHammer/fluxcv）
 - 严重程度：低
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`frontend/src/app/warehouse/page.tsx:573`、`:597`
