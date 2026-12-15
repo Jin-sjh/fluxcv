@@ -58,3 +58,14 @@
 3. 确认：200，迁移 1 个点，待归位 1 条，备份 `user_demo_001-20261215T024459701964Z.json`。
 4. 重复确认同一指纹：409 STALE_PLAN。
 5. 迁移后该点标签为 `数据分析`，版本 2，历史动作为 `migrate`、`tag_migration`；清单显示区块链 1 个点。
+
+## 任务 5（文档与回归）
+
+| 任务 | 命令或检查 | 结果 |
+|---|---|---|
+| 5.1 API 文档 | 新增 `backend/API.md` 第 14 节（6 个接口、错误码、两处有意的行为变化） | `/api/tags` 出现 7 次 |
+| 5.1 前端 | `git diff 954e33e..HEAD -- frontend` | 无改动。本变更没有前端接入，`frontend/src/types/` 与 api-client 不需要同步 |
+| 5.2 全量测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 787 passed（基线 720，新增 67） |
+| 5.2 编译 | `python -m compileall -q app tests` | 通过 |
+| 5.2 数据目录 | `git status --short backend/data` | 无输出，`backend/data` 未改动 |
+| 5.2 LLM 客户端 | 在 `tag_vocabulary/`、`routes/tags.py`、`point_library/` 中搜索 `OpenAI(`、`AsyncOpenAI(`、`chat.completions` | 0 处 |
