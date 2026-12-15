@@ -41,6 +41,11 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+from app.services.llm_purposes import validate_all  # noqa: E402
+
+# Fail at startup if an LLM_PURPOSE_* override is invalid.
+validate_all()
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

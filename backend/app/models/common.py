@@ -44,9 +44,7 @@ class GapFillResponse(BaseModel):
 
 
 class ModelConfigRequest(BaseModel):
-    """Model configuration request"""
-    api_key: str = Field(..., description="API密钥")
-    base_url: str = Field(..., description="API端点URL")
+    """Model names only; the API key and base URL are server settings"""
     default_model: str = Field(..., description="默认模型")
     instructor_model: Optional[str] = Field(default=None, description="结构化输出模型")
 
@@ -56,13 +54,6 @@ class ModelConfigResponse(BaseModel):
     success: bool
     message: str
     config: Optional[dict] = None
-
-
-class TestConnectionRequest(BaseModel):
-    """Test connection request"""
-    api_key: Optional[str] = None
-    base_url: str
-    model: str
 
 
 class OptimizationRequest(BaseModel):
