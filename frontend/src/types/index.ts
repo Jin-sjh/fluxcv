@@ -27,7 +27,7 @@ export interface StarExperience {
 
 export interface Experience {
   id: string;
-  type: 'internship' | 'project' | 'campus' | 'other';
+  type: 'internship' | 'project' | 'work' | 'campus' | 'research' | 'other';
   company: string;
   role: string;
   time: string;

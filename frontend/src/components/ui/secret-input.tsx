@@ -23,7 +23,7 @@ export function SecretInput({
 }: SecretInputProps) {
   const [showSecret, setShowSecret] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [cursorPosition, setCursorPosition] = useState(0);
+  const [, setCursorPosition] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const displayValue = showSecret ? value : value ? "*".repeat(value.length) : "";
