@@ -111,3 +111,10 @@
 
 - `git status --short backend/data`：无输出。
 - 本阶段的修复提交在 `feat/tag-vocabulary`，未推送。
+
+### 别名方向的决定（用户确认）
+
+用户确认：词表按定稿，“数据分析”为标准标签，“数据驱动”为别名。据此修改：
+- 增量规格：`tag-vocabulary` 的别名归一场景，`experience-point-library` 的新建归一场景与标签过滤场景，方向改为“数据驱动 → 数据分析”。
+- `tasks.md` 任务 2.2 与 2.3 的描述；`proposal.md` 的别名表说明。
+- 代码与测试本来就按定稿词表实现，无需改动。全量测试仍为 793 passed。
