@@ -41,7 +41,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
         em: ({ children }) => (
           <em className="italic text-slate-600">{children}</em>
         ),
-        code: ({ className, children, ...props }) => {
+        code: ({ className, children }) => {
           const match = /language-(\w+)/.exec(className || '');
           const isInline = !match;
           

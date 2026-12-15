@@ -17,7 +17,7 @@
 
 ## I-002 后端匹配：语义打分的 prompt f-string 抛 ValueError，语义得分恒为 0
 
-- 状态：待提交
+- 状态：已修复：prompt 中 JSON 示例的花括号转义（enhanced_matcher.py），有测试 tests/test_fixes_batch.py
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`backend/app/modules/resume_gen/enhanced_matcher.py:179`（`_calculate_semantic_score`）
@@ -101,7 +101,7 @@
 
 ## I-009 前端 `src/lib`：恢复出的 storage.ts、api-client.ts 比页面使用的版本旧，接口对不上
 
-- 状态：待提交
+- 状态：已修复：storage.ts 改为再导出 @/types 的共享类型，函数全部 async、按页面用法合并保存；api-client 去掉旧 UserProfile；经历类型统一为后端 ProjectType 枚举并兼容旧中文标签；删除三份损坏的残留 profile-panel 文件后类型检查 0 错误，next lint 0 错误，build 通过，浏览器内各页无运行时报错
 - 严重程度：高
 - 发现于：2026-12-12，任务 S3（恢复 src/lib，L1），提交 e955033 加工作区改动
 - 位置：`frontend/src/lib/storage.ts`、`frontend/src/lib/api-client.ts`；调用方 `frontend/src/app/chat/page.tsx`、`onboarding/page.tsx`、`resume/page.tsx`、`warehouse/page.tsx`、`frontend/src/components/user-selector.tsx`、`profile-panel.tsx`
@@ -113,7 +113,7 @@
 
 ## I-010 后端存储：用户数据文件名直接由 URL 里的 user_id 拼成，未校验，可路径穿越
 
-- 状态：待提交
+- 状态：已修复：旧存储路径入口先校验 user_id（database.py），非法 id 不触碰文件，有测试
 - 严重程度：中
 - 发现于：2026-12-12，变更 experience-point-library 阶段 2 设计评审，提交 424a7b9
 - 位置：`backend/app/database.py` 的 `_save_user_data`、`Database.delete_user`（`user_{user_id}.json` 拼接）；调用方 `/api/profile/{user_id}`、`/api/experience/{user_id}`
@@ -173,7 +173,7 @@
 
 ## I-015 前端：`src/lib/crypto.ts` 在模型配置改为服务端存储后已无引用
 
-- 状态：待提交
+- 状态：已修复：frontend/src/lib/crypto.ts 已删除（无引用）
 - 严重程度：低
 - 发现于：2026-12-15，变更 llm-management 阶段 5 独立代码审查
 - 位置：`frontend/src/lib/crypto.ts`
