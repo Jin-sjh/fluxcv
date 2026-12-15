@@ -79,7 +79,8 @@ def _build(doc: dict) -> Vocabulary:
 
     tags = []
     index: Dict[str, Tuple[Tag, str]] = {}
-    for item in doc.get("tags") or []:
+    owners: Dict[str, int] = {}  # 比较键 -> 定义它的条目序号（同名的两条定义也算重复）
+    for position, item in enumerate(doc.get("tags") or []):
         name = str(item.get("name", "")).strip()
         if not name:
             raise _fail(f"标签缺少名称: {item!r}")
@@ -96,9 +97,10 @@ def _build(doc: dict) -> Vocabulary:
             if not text:
                 raise _fail(f"标签 {name} 含有空别名")
             key = normalize_key(text)
-            owner = index.get(key)
-            if owner is not None and owner[0].name != name:
-                raise _fail(f"{text!r} 同时属于标签 {owner[0].name} 和 {name}")
+            owner = owners.get(key)
+            if owner is not None and owner != position:
+                raise _fail(f"{text!r} 被定义了两次（{index[key][0].name} 与 {name}）")
+            owners[key] = position
             index[key] = (tag, text)
 
     return Vocabulary(version=version, domains=domains, tags=tuple(tags), _index=index)
@@ -111,6 +113,11 @@ def load_vocabulary(path: Path = BUILTIN_VOCABULARY_PATH) -> Vocabulary:
     except (OSError, json.JSONDecodeError) as exc:
         raise _fail(f"词表无法读取: {exc}") from exc
     return _build(doc)
+
+
+def validate_vocabulary_at_startup() -> None:
+    """启动时调用：内置词表有结构错误时直接抛出 VocabularyError，服务不启动。"""
+    get_vocabulary()
 
 
 def resolve_domain(text: str, vocab: Vocabulary, custom: Dict[str, str]) -> Optional[str]:

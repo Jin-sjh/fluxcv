@@ -1,7 +1,6 @@
 """标签迁移：计划、指纹、预览与确认（任务 4.1–4.3）"""
 
 import copy
-import json
 import uuid
 
 import pytest
@@ -60,7 +59,7 @@ def test_plan_point_with_pending_is_in_both_lists_when_tags_change():
 def test_plan_skips_archived_points():
     data = _data(_point("a", ["区块链"], status="archived"))
     plan = build_plan(data, VOCAB, {})
-    assert plan == {"mapped": [], "pending": [], "unchanged": 0}
+    assert plan == {"tags": [], "mapped": [], "pending": [], "unchanged": 0}
 
 
 def test_plan_uses_custom_tags():
@@ -206,3 +205,14 @@ def test_archived_points_are_not_migrated(client, svc, uid, project):
     response = client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
     assert response.status_code == 200, response.text
     assert svc.get_point(uid, point_id).tags == ["区块链"]
+
+
+def test_plan_reports_result_per_raw_tag():
+    data = _data(
+        _point("a", ["数据驱动", "Python"]),
+        _point("b", ["区块链", "Python"]),
+    )
+    tags = {t["raw"]: t for t in build_plan(data, VOCAB, {})["tags"]}
+    assert tags["数据驱动"] == {"raw": "数据驱动", "result": "mapped", "to": "数据分析", "point_count": 1}
+    assert tags["Python"] == {"raw": "Python", "result": "standard", "to": "Python", "point_count": 2}
+    assert tags["区块链"] == {"raw": "区块链", "result": "pending", "to": None, "point_count": 1}

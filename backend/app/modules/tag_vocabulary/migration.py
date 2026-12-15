@@ -13,19 +13,35 @@ import hashlib
 import json
 from typing import Dict, List, Mapping
 
-from app.modules.tag_vocabulary.normalize import normalize_tags
+from app.modules.tag_vocabulary.normalize import canonicalize, normalize_tags
 from app.modules.tag_vocabulary.vocabulary import Vocabulary, normalize_key
 
 
 def build_plan(data: dict, vocab: Vocabulary, custom: Mapping[str, str]) -> dict:
     mapped: List[dict] = []
     pending: Dict[str, dict] = {}
+    per_tag: Dict[str, dict] = {}  # 比较键 -> 每个原始标签的结果（已是标准 / 映射 / 待归位）
     unchanged = 0
     for point in data["points"].values():
         if point["status"] == "archived":
             continue
         old = list(point["tags"])
         kept, raws = normalize_tags(old, vocab, custom)
+        for raw in old:
+            text = " ".join(str(raw).split())
+            if not text:
+                continue
+            resolved = canonicalize(text, vocab, custom)
+            if resolved is None:
+                result = "pending"
+            elif resolved == text:
+                result = "standard"
+            else:
+                result = "mapped"
+            entry = per_tag.setdefault(normalize_key(text), {
+                "raw": text, "result": result, "to": resolved, "point_count": 0,
+            })
+            entry["point_count"] += 1
         if kept != old:
             mapped.append({"point_id": point["id"], "from": old, "to": kept})
         for raw in raws:
@@ -34,6 +50,7 @@ def build_plan(data: dict, vocab: Vocabulary, custom: Mapping[str, str]) -> dict
         if kept == old and not raws:
             unchanged += 1
     return {
+        "tags": list(per_tag.values()),
         "mapped": mapped,
         "pending": list(pending.values()),
         "unchanged": unchanged,

@@ -614,6 +614,8 @@ SQL、Python
 
 `POST /api/tags/{user_id}/pending/{raw}/resolve`，请求体 `{"target": "Python"}`
 
+`raw` 可以含斜杠（如 `CI/CD`），调用时需要做 URL 编码，斜杠编码为 `%2F`。
+
 - `target` 必须是标准标签、别名（解析为标准标签）或该用户的自定义标签，否则 422 `UNKNOWN_TAG`。
 - `raw` 不在待归位清单中：404 `PENDING_NOT_FOUND`。
 - 对关联的每个点：加入 `target`（去重），版本号加 1，历史操作为 `tag_resolve`。已归档的点跳过。之后该原始标签从清单中移除。
@@ -629,13 +631,18 @@ SQL、Python
 ```json
 {
   "fingerprint": "sha256 十六进制串",
+  "tags": [
+    {"raw": "数据驱动", "result": "mapped", "to": "数据分析", "point_count": 1},
+    {"raw": "Python", "result": "standard", "to": "Python", "point_count": 9},
+    {"raw": "区块链", "result": "pending", "to": null, "point_count": 1}
+  ],
   "mapped": [{"point_id": "…", "from": ["数据驱动", "区块链"], "to": ["数据分析"]}],
   "pending": [{"raw": "区块链", "point_ids": ["…"]}],
   "unchanged": 9
 }
 ```
 
-`mapped` 列出标签有变化的点（包括因未知标签被移走的点）；`pending` 按原始标签汇总。`fingerprint` 由点的内容、自定义标签和待归位清单计算，不含时间戳和历史。
+`tags` 按原始标签给出结果：`standard`（已是标准标签或自定义标签）、`mapped`（映射到标准标签）、`pending`（进入待归位），并统计受影响的点数。`mapped` 列出标签有变化的点（包括因未知标签被移走的点）；`pending` 按原始标签汇总。`fingerprint` 由点的内容、自定义标签和待归位清单计算，不含时间戳和历史。
 
 ### 14.6 标签迁移：确认
 
