@@ -22,7 +22,7 @@ supabase = None
 
 if settings.has_supabase:
     try:
-        from supabase import create_client, Client
+        from supabase import create_client
         supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_KEY)
         logger.info("Supabase client initialized")
     except ImportError as e:
@@ -75,6 +75,7 @@ def _save_to_file(filename: str, data: dict):
 
 def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict = None):
     """Save user data to user_*.json file"""
+    validate_user_id(user_id)
     if user_id.startswith("user_"):
         filename = f"{user_id}.json"
     else:
@@ -372,6 +373,12 @@ class Database:
     async def delete_user(user_id: str) -> bool:
         """Delete user and all associated data"""
         import traceback
+        try:
+            validate_user_id(user_id)
+        except PointLibraryException:
+            # 非法 id 不触碰任何文件（I-010），与既有行为一致地视为无事可做
+            logger.warning(f"delete_user ignored invalid user id: {user_id!r}")
+            return True
         logger.info(f"delete_user called for {user_id}")
         
         # Check and fix profiles

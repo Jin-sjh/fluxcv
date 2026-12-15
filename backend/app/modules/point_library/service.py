@@ -460,6 +460,9 @@ class PointLibraryService:
                 return {"name": existing, "domain": existing_domain}
         data["custom_tags"][name] = domain
         self._save(user_id, data)
+        # 同名的待归位记录随之归入这个自定义标签
+        if key in data["pending_tags"]:
+            self.resolve_pending_tag(user_id, name, name)
         return {"name": name, "domain": domain}
 
     def resolve_pending_tag(self, user_id: str, raw: str, target: str) -> None:
