@@ -366,3 +366,4 @@
 
 - `2026-12-14 23:20` `S10-1`：另一会话转达"先做 llm-management"。读了 `services/llm_service.py`、`resume_selection/llm.py`、各调用点和 `routes/config.py`，发现 7 处以上的调用点、两条重试路径、配置接口会把密钥写进 `.env`。写好提案，3 个问题等用户回答。
 - `2026-12-15 09:17` `S10-2`：用户确认 9 个决定。写 design.md，独立评审提出 13 条（重要 8），已修订：用途表 10 个（偏离决定 8，已确认）、超时和尝试次数按现行为、base_url 只读、日志脱敏、测试 patch 兼容、text_sync 超时、用量 try/finally、.gitignore。用户确认 4 个待定项。
+- `2026-12-15 09:24` `S10-3`：用户确认设计，进阶段 3。写增量规格 specs/llm-management/spec.md（8 条需求、20 个场景）和 tasks.md（5 组、14 个任务，含 3 个检查点）。
