@@ -5,6 +5,7 @@
 """
 
 import json
+from functools import lru_cache
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -122,3 +123,9 @@ def resolve_domain(text: str, vocab: Vocabulary, custom: Dict[str, str]) -> Opti
         if normalize_key(name) == key:
             return custom_domain
     return None
+
+
+@lru_cache(maxsize=1)
+def get_vocabulary() -> Vocabulary:
+    """应用内共享的内置词表（首次使用时加载并校验）。"""
+    return load_vocabulary(BUILTIN_VOCABULARY_PATH)

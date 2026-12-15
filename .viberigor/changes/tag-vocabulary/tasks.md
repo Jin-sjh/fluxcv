@@ -33,7 +33,7 @@
 
 ## 2. 点库写入路径接入归一
 
-- [ ] 2.1 点库文件的兼容读取与待归位维护
+- [x] 2.1 点库文件的兼容读取与待归位维护
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_tag_library_writes.py`（新建）
   - Depends on: 1.2
   - Steps:
@@ -41,7 +41,7 @@
     - 实现：`_load` 对缺失键补默认值；新增 `_sync_pending(data, point_id, pending_raw_tags)`：先从所有待归位记录中删除该点的 id，再按新的待归位标签添加记录；清空的原始标签记录被删除。
   - Verify: 新测试通过；`pytest -q tests/test_point_library.py tests/test_point_api.py` 通过（它们读的是旧格式文件，验证兼容）；全量测试通过
 
-- [ ] 2.2 新建、修改、AI 建议、回滚写入归一
+- [x] 2.2 新建、修改、AI 建议、回滚写入归一
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_tag_library_writes.py`
   - Depends on: 2.1
   - Steps:
@@ -56,7 +56,7 @@
   - Verify: 新测试通过；`pytest -q tests/test_point_library.py tests/test_point_api.py tests/test_point_migration.py` 通过；全量测试通过
   - 若已有测试断言的标签文字因归一而变化：在 `design.md` 说明并更新测试数据，不放宽断言。
 
-- [ ] 2.3 标签过滤归一与旧经历迁移归一
+- [x] 2.3 标签过滤归一与旧经历迁移归一
   - Files: `backend/app/modules/point_library/service.py`、`backend/app/modules/point_library/migration.py`、`backend/tests/test_tag_library_writes.py`
   - Depends on: 2.2
   - Steps:

@@ -751,12 +751,12 @@ def _pt(snapshot, point_id):
 def test_sync_refreshes_changed_points_and_project_fields(client):
     uid, made, snap = _create_resume(client)
     p0 = made[0]["points"][0]
-    assert client.patch(f"/api/points/{uid}/{p0}", json={"line": "新的原文", "tags": ["新标签"]}).status_code == 200
+    assert client.patch(f"/api/points/{uid}/{p0}", json={"line": "新的原文", "tags": ["Python"]}).status_code == 200
     assert client.patch(f"/api/points/{uid}/projects/{made[0]['id']}", json={"name": "改名公司", "role": "新角色"}).status_code == 200
     result = _sync(uid, snap.id)
     assert result.unsynced_points == [] and result.dropped_modules == []
     point = _pt(result.resume, p0)
-    assert (point["line"], point["tags"], point["version"]) == ("新的原文", ["新标签"], 2)
+    assert (point["line"], point["tags"], point["version"]) == ("新的原文", ["Python"], 2)
     project = next(m for m in result.resume.modules if m.key == "internship_experience").content[0]["project"]
     assert (project["name"], project["role"], project["type"]) == ("改名公司", "新角色", "internship")
     assert result.resume.updated_at > snap.updated_at and result.resume.status == "draft"
