@@ -29,7 +29,7 @@
 
 ## I-003 后端安全：CORS 放开所有来源且允许凭证，未鉴权的 `POST /api/config` 可改写 `.env` 中的 API Key 和 Base URL
 
-- 状态：待提交
+- 状态：待处理：由变更 `api-access-control`（阶段 1 提案，L3）处理。已核实：写配置接口已不能修改密钥和地址（llm-management），剩余的是 CORS 放开和受保护接口无鉴权
 - 严重程度：高
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`backend/app/main.py:43-44`；`backend/app/routes/config.py:138`、`:188`
@@ -41,7 +41,7 @@
 
 ## I-004 后端配置：`POST /api/config` 声称“立即生效”，但已缓存的 LLM 客户端不会重建
 
-- 状态：待提交
+- 状态：已失效（2026-12-15 核实）：模型名每次调用时从 settings 读取，立即生效；缓存的客户端只保存密钥和地址，而 API 已不能修改这两项，不会出现陈旧客户端
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`backend/app/routes/config.py:138`；`backend/app/services/llm_service.py:398-457`
@@ -53,7 +53,7 @@
 
 ## I-005 前后端接口：前端调用的 `/api/profiles`、`/api/resume/export`、`/api/resume/export-pdf` 在后端不存在
 
-- 状态：待提交
+- 状态：部分已修复（2026-12-15 核实）：`/api/profiles` 等接口已存在。仍缺少 `POST /api/resume/export-pdf` 和 `POST /api/resume/export`，简历页的导出按钮会返回 404。修复留待单独的变更
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：前端调用见 `frontend/dist/static/chunks/app/page.js`（开发构建里的 api-client 源码，源文件缺失见 I-001）；页面 `frontend/src/app/resume/page.tsx:140`、`:574`、`:595`；后端路由 `backend/app/routes/`
@@ -65,7 +65,7 @@
 
 ## I-006 前端模型配置：API Key 可能以明文写入 localStorage，且被打印到控制台
 
-- 状态：待提交
+- 状态：已修复（llm-management）：前端不再保存密钥，启动时删除旧版本留下的副本；`useModelConfig` 不输出配置到控制台（2026-12-15 核实）
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`frontend/src/hooks/useModelConfig.ts:168`（`updateConfig` 直接写入 `newConfig`）、`:54`、`:78`、`:89`（`console.log` 输出配置）
