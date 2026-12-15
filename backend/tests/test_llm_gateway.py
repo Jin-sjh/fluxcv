@@ -293,3 +293,19 @@ def test_no_business_module_builds_or_calls_a_client():
         if pattern.search(path.read_text(encoding="utf-8")):
             offenders.append(str(path.relative_to(app_dir)))
     assert offenders == []
+
+
+def test_total_timeout_includes_backoff_wait(env, monkeypatch):
+    """The purpose timeout covers the pause between attempts, not only requests."""
+    monkeypatch.setenv("LLM_PURPOSE_RESUME_SELECTION_TIMEOUT", "0.1")
+
+    async def long_pause(seconds):
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(llm_gateway, "_pause_async", long_pause)
+    comp = _use_async(monkeypatch, [RuntimeError("boom")])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "timeout"
+    assert len(comp.calls) == 1
+    assert _usage_rows(env)[-1]["outcome"] == "timeout"
