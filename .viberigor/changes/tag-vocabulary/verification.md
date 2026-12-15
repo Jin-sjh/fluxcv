@@ -35,3 +35,26 @@
 | 3.2 自定义标签 | `pytest -q tests/test_tag_routes.py -k custom` | 通过。实现选择：同名同能力域重复提交返回 200 幂等；同名不同能力域返回 409 `TAG_CONFLICT`（规格未写，设计按冲突处理） |
 | 3.3 待归位处理 | `pytest -q tests/test_tag_routes.py -k resolve` | 通过。归档时清单已移除该点，因此“跳过归档点”分支通过人为留下一条指向归档点的记录来覆盖（防御分支） |
 | 3 全量 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 773 passed |
+
+## 任务 4（迁移）
+
+| 任务 | 命令 | 结果 |
+|---|---|---|
+| 4.1 计划与指纹 | `pytest -q tests/test_tag_migration.py -k "plan or fingerprint"` | 先失败（模块不存在）→ 实现纯函数 → 通过 |
+| 4.2 预览与备份 | `pytest -q tests/test_tag_migration.py -k preview` | 通过；预览前后点库文件逐字节相同 |
+| 4.3 确认迁移 | `pytest -q tests/test_tag_migration.py` | 14 passed。覆盖：指纹不一致 409 STALE_PLAN 且不写入；备份失败 500 BACKUP_FAILED 且不写入；无变化不写备份；归档点不迁移；迁移后历史保留旧标签 |
+| 4 全量 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 787 passed |
+
+实现选择（规格未明确，记录在此）：
+- 归档点不参与迁移（归档点不能修改，与点库规则一致）。
+- 含未知标签的点，未知标签从点上移走，因此它同时出现在 `mapped`（from/to）和 `pending` 中。
+- 备份失败返回 500 `BACKUP_FAILED`，原因只给异常类型名，不给路径。
+
+### 检查点 3（演示数据副本）
+
+在 `scratchpad/tag-cp/data` 上执行（复制自 `backend/data/user_demo_001.json`，`DATA_DIR` 指向副本，未改动 `backend/data`）：
+1. 先迁移到点库（10 个点，9 个不变）；人为给第一个点加入别名“数据驱动”和未知标签“区块链”（模拟归一规则上线前的数据）。
+2. 预览：1 个点映射（`数据驱动、区块链` → `数据分析`），待归位 1 条（区块链，1 个点），不变 9 个；预览前后文件未变。
+3. 确认：200，迁移 1 个点，待归位 1 条，备份 `user_demo_001-20261215T024459701964Z.json`。
+4. 重复确认同一指纹：409 STALE_PLAN。
+5. 迁移后该点标签为 `数据分析`，版本 2，历史动作为 `migrate`、`tag_migration`；清单显示区块链 1 个点。
