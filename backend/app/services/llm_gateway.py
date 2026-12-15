@@ -1,0 +1,304 @@
+"""
+LLM gateway: the only way business code calls a language model.
+
+Every call names a purpose (see ``llm_purposes``). The gateway applies the
+purpose's total timeout and attempt limit, classifies failures into four
+kinds (``not_configured``, ``timeout``, ``upstream_error``,
+``invalid_output``), logs with secrets redacted, and appends one usage line
+per call. The API key is only read from server settings.
+
+Clients are looked up on ``llm_service`` at call time, so tests can stub
+them there.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from typing import Any, Callable, List, Optional, Type, TypeVar
+
+import httpx
+import openai
+from pydantic import BaseModel, ValidationError
+
+from app.config import settings
+from app.exceptions import LLMException
+from app.services import llm_service
+from app.services.llm_purposes import Purpose, get_purpose, with_overrides
+from app.services.llm_redact import redact
+from app.services.llm_usage import record as record_usage
+from app.utils import get_logger
+
+logger = get_logger(__name__)
+
+T = TypeVar("T", bound=BaseModel)
+
+KIND_NOT_CONFIGURED = "not_configured"
+KIND_TIMEOUT = "timeout"
+KIND_UPSTREAM = "upstream_error"
+KIND_INVALID = "invalid_output"
+
+BACKOFF_SECONDS = (2, 4)
+
+# SDK-level timeouts; these are classified as ``timeout``, not ``upstream_error``.
+_TIMEOUT_ERRORS = (openai.APITimeoutError, httpx.TimeoutException)
+
+# Fixed, user-facing text for each failure kind (never upstream text).
+FAILURE_TEXT = {
+    KIND_NOT_CONFIGURED: "未配置 API 密钥",
+    KIND_TIMEOUT: "AI 调用超时",
+    KIND_UPSTREAM: "AI 服务调用失败",
+    KIND_INVALID: "AI 返回内容格式不正确",
+}
+
+
+def failure_text(exc: BaseException) -> str:
+    """Text safe to show a user for a failed call (no upstream wording)."""
+    if isinstance(exc, GatewayError):
+        return FAILURE_TEXT.get(exc.kind, "AI 调用失败")
+    return str(exc)
+
+
+class GatewayError(Exception):
+    """A classified LLM failure. ``kind`` is one of the four KIND_* values.
+
+    ``detail`` is the upstream message after redaction. It is for routes that
+    map it to friendly text; it is never put in ``details`` and never logged raw.
+    """
+
+    def __init__(self, kind: str, detail: str = ""):
+        super().__init__(kind)
+        self.kind = kind
+        self.detail = detail
+
+
+async def _pause_async(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
+def _pause_sync(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _backoff(attempt_index: int) -> float:
+    """Seconds to wait after failed attempt ``attempt_index`` (0-based)."""
+    return BACKOFF_SECONDS[min(attempt_index, len(BACKOFF_SECONDS) - 1)]
+
+
+def _async_client():
+    """The client, or not_configured. The client getter owns the key check."""
+    try:
+        return llm_service.get_async_openai_client()
+    except LLMException as exc:
+        raise GatewayError(KIND_NOT_CONFIGURED) from exc
+
+
+def _sync_client():
+    try:
+        return llm_service.get_sync_openai_client()
+    except LLMException as exc:
+        raise GatewayError(KIND_NOT_CONFIGURED) from exc
+
+
+def _model_name(purpose: Purpose) -> str:
+    if purpose.model == "instructor":
+        return settings.INSTRUCTOR_MODEL
+    return settings.DEFAULT_MODEL
+
+
+def _messages_text(messages: List[dict]) -> str:
+    return "\n".join(str(m.get("content", "")) for m in messages)
+
+
+def _log_failure(purpose: str, attempt: int, exc: BaseException) -> None:
+    logger.warning("LLM %s attempt %d failed: %s", purpose, attempt,
+                   redact(f"{type(exc).__name__}: {exc}"))
+
+
+class _Call:
+    """Mutable state for one gateway call, used to write the usage line."""
+
+    def __init__(self, purpose: Purpose, messages: List[dict]):
+        self.purpose = purpose
+        self.model = _model_name(purpose)
+        self.prompt_text = _messages_text(messages)
+        self.attempts = 0
+        self.prompt_tokens: Optional[int] = None
+        self.completion_tokens: Optional[int] = None
+        self.completion_text = ""
+
+    def take_usage(self, response: Any) -> None:
+        usage = getattr(response, "usage", None)
+        if usage is None:
+            return
+        self.prompt_tokens = getattr(usage, "prompt_tokens", None)
+        self.completion_tokens = getattr(usage, "completion_tokens", None)
+
+    def finish(self, outcome: str) -> None:
+        record_usage(
+            purpose=self.purpose.name,
+            model=self.model,
+            attempts=self.attempts,
+            outcome=outcome,
+            prompt_tokens=self.prompt_tokens,
+            completion_tokens=self.completion_tokens,
+            prompt_text=self.prompt_text,
+            completion_text=self.completion_text,
+        )
+
+
+def _parse_structured(content: str, response_model: Type[T]) -> T:
+    if not content:
+        raise GatewayError(KIND_INVALID)
+    try:
+        data = json.loads(llm_service.extract_json_from_content(content))
+        return response_model(**data)
+    except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+        raise GatewayError(KIND_INVALID) from exc
+
+
+def _request_kwargs(purpose: Purpose, model: str, messages: List[dict],
+                    temperature: Optional[float], max_tokens: Optional[int],
+                    json_mode: bool) -> dict:
+    kwargs = {
+        "model": model,
+        "messages": messages,
+        "temperature": purpose.temperature if temperature is None else temperature,
+    }
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+    return kwargs
+
+
+async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any],
+                     temperature, max_tokens, json_mode: bool,
+                     max_attempts: Optional[int] = None, timeout: Optional[float] = None):
+    purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
+    call = _Call(purpose, messages)
+    outcome = "ok"
+
+    async def attempts_loop():
+        last: Optional[GatewayError] = None
+        for i in range(purpose.max_attempts):
+            call.attempts = i + 1
+            try:
+                client = _async_client()
+                kwargs = _request_kwargs(purpose, call.model, messages, temperature,
+                                         max_tokens, json_mode)
+                response = await client.chat.completions.create(**kwargs)
+                call.take_usage(response)
+                content = response.choices[0].message.content or ""
+                call.completion_text = content
+                return parse(content)
+            except GatewayError as exc:
+                if exc.kind == KIND_NOT_CONFIGURED:
+                    raise  # no point retrying without a key
+                last = exc
+                _log_failure(name, i + 1, exc)
+            except _TIMEOUT_ERRORS as exc:
+                last = GatewayError(KIND_TIMEOUT)
+                _log_failure(name, i + 1, exc)
+            except Exception as exc:  # SDK or transport failure
+                last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
+                _log_failure(name, i + 1, exc)
+            if i < purpose.max_attempts - 1:
+                await _pause_async(_backoff(i))
+        raise last
+
+    try:
+        # The purpose timeout is the total budget: attempts, SDK waits and backoff.
+        return await asyncio.wait_for(attempts_loop(), timeout=purpose.timeout)
+    except asyncio.TimeoutError as exc:
+        outcome = KIND_TIMEOUT
+        raise GatewayError(KIND_TIMEOUT) from exc
+    except GatewayError as exc:
+        outcome = exc.kind
+        raise
+    except asyncio.CancelledError:
+        outcome = "cancelled"
+        raise
+    finally:
+        call.finish(outcome)
+
+
+async def structured(name: str, response_model: Type[T], messages: List[dict], *,
+                     temperature: Optional[float] = None,
+                     max_tokens: Optional[int] = None,
+                     max_attempts: Optional[int] = None,
+                     timeout: Optional[float] = None) -> T:
+    """Structured (JSON) output parsed into ``response_model``.
+
+    ``max_attempts`` and ``timeout`` override the purpose for this call only.
+    """
+    return await _run_async(
+        name, messages,
+        parse=lambda content: _parse_structured(content, response_model),
+        temperature=temperature, max_tokens=max_tokens, json_mode=False,
+        max_attempts=max_attempts, timeout=timeout,
+    )
+
+
+async def text(name: str, messages: List[dict], *, temperature: Optional[float] = None,
+               max_tokens: Optional[int] = None, json_mode: bool = False) -> str:
+    """Plain-text reply. An empty reply is returned as ``""``; callers decide."""
+    return await _run_async(
+        name, messages, parse=lambda content: content,
+        temperature=temperature, max_tokens=max_tokens, json_mode=json_mode,
+    )
+
+
+def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] = None,
+              json_mode: bool = False) -> str:
+    """Synchronous plain-text reply, for synchronous call chains.
+
+    The purpose timeout is a deadline shared by all attempts and backoff waits.
+    """
+    purpose = get_purpose(name)
+    call = _Call(purpose, messages)
+    outcome = "ok"
+    deadline = time.monotonic() + purpose.timeout
+    try:
+        last: Optional[GatewayError] = None
+        for i in range(purpose.max_attempts):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise GatewayError(KIND_TIMEOUT)
+            call.attempts = i + 1
+            try:
+                client = _sync_client().with_options(timeout=remaining)
+                kwargs = _request_kwargs(purpose, call.model, messages, temperature, None, json_mode)
+                response = client.chat.completions.create(**kwargs)
+                call.take_usage(response)
+                content = response.choices[0].message.content or ""
+                call.completion_text = content
+                return content
+            except GatewayError as exc:
+                if exc.kind == KIND_NOT_CONFIGURED:
+                    raise
+                last = exc
+                _log_failure(name, i + 1, exc)
+            except _TIMEOUT_ERRORS as exc:
+                last = GatewayError(KIND_TIMEOUT)
+                _log_failure(name, i + 1, exc)
+            except Exception as exc:
+                last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
+                _log_failure(name, i + 1, exc)
+            if i < purpose.max_attempts - 1:
+                wait = _backoff(i)
+                if time.monotonic() + wait >= deadline:
+                    raise GatewayError(KIND_TIMEOUT)
+                _pause_sync(wait)
+        raise last
+    except GatewayError as exc:
+        outcome = exc.kind
+        raise
+    finally:
+        call.finish(outcome)
+
+
+async def check_connection(messages: List[dict]) -> str:
+    """Connection test using the ``connection_test`` purpose (30 s, 1 attempt, temperature 0)."""
+    return await text("connection_test", messages, max_tokens=10)

@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from app.models import ResumeGenerateRequest, ResumeGenerateResponse
 from app.modules.data_entry import ProfileService
 from app.modules.resume_gen import ResumeGenerator, JDParser
+from app.services.llm_gateway import failure_text
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -48,4 +49,4 @@ async def generate_resume(request: ResumeGenerateRequest):
         raise
     except Exception as e:
         logger.error(f"Resume generation failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Resume generation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Resume generation failed: {failure_text(e)}")
