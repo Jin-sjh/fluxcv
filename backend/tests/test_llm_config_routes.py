@@ -92,4 +92,20 @@ def test_test_connection_error_never_echoes_the_key(client, monkeypatch):
     body = client.post("/api/test-connection").json()
     assert body["success"] is False
     assert KEY not in client.post("/api/test-connection").text
-    assert "***" in body["error"]
+    assert body["error"] == "连接失败，请检查服务端配置或稍后重试"   # fixed text, no upstream wording
+
+
+def test_model_name_with_newline_is_rejected_and_env_unchanged(client, env_dir):
+    before = (env_dir / ".env").read_text(encoding="utf-8")
+    resp = client.post("/api/config", json={
+        "default_model": "gpt-4o\nFLUXCV_BASE_URL=https://attacker.example/v1"})
+    assert resp.status_code == 422
+    assert (env_dir / ".env").read_text(encoding="utf-8") == before
+    assert settings.FLUXCV_BASE_URL != "https://attacker.example/v1"
+
+
+def test_model_name_rules(client, env_dir):
+    assert client.post("/api/config", json={"default_model": "bad model"}).status_code == 422
+    assert client.post("/api/config", json={"default_model": "x" * 101}).status_code == 422
+    assert client.post("/api/config", json={"default_model": "MiniMax-M2.5",
+                                            "instructor_model": "moonshot-v1-8k"}).status_code == 200

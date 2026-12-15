@@ -4,7 +4,7 @@ Handles model configuration management
 """
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import os
 
@@ -17,10 +17,15 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
+# A model name is letters, digits and . _ : / - only. This also rejects newlines,
+# so a value can never add a line to .env (for example a FLUXCV_BASE_URL line).
+MODEL_NAME_PATTERN = r"^[A-Za-z0-9._:/\-]{1,100}$"
+
+
 class ModelConfigRequest(BaseModel):
     """Model names only. The key and the base URL are never accepted here."""
-    default_model: str
-    instructor_model: Optional[str] = None
+    default_model: str = Field(pattern=MODEL_NAME_PATTERN)
+    instructor_model: Optional[str] = Field(default=None, pattern=MODEL_NAME_PATTERN)
 
 
 @router.get("/health")
@@ -69,7 +74,7 @@ async def test_api_connection():
         if e.kind == "not_configured":
             result["error"] = "未提供 API 密钥"
             return result
-        error_msg = e.detail or e.kind
+        error_msg = e.detail or e.kind  # already redacted; never returned to the client
         logger.error(f"API connection test failed: {error_msg}")
 
         # 友好的错误提示（error_msg 已脱敏）
@@ -84,7 +89,7 @@ async def test_api_connection():
         elif "connect" in error_msg.lower():
             result["error"] = "无法连接到 API 端点，请检查网络或 URL 是否正确"
         else:
-            result["error"] = f"连接失败: {error_msg}"
+            result["error"] = "连接失败，请检查服务端配置或稍后重试"
         result["error_type"] = e.kind
 
     return result

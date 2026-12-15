@@ -75,3 +75,28 @@ def test_gap_fill_call_llm_uses_gap_fill_purpose(usage, monkeypatch):
     out = asyncio.run(call_llm(M, [{"role": "user", "content": "x"}], purpose="gap_fill"))
     assert out.value == 3
     assert usage() == ["gap_fill"]
+
+
+def test_resume_selection_timeout_is_recorded_as_timeout(usage, monkeypatch):
+    """The gateway owns the budget, so a timed-out call is recorded as timeout."""
+    import pytest as _pt
+    from pydantic import BaseModel
+    from app.exceptions import ResumeSelectionException
+    from app.modules.resume_selection.llm import call_llm
+
+    class M(BaseModel):
+        value: int
+
+    async def create(**kwargs):
+        await asyncio.sleep(10)
+
+    client = types.SimpleNamespace(chat=types.SimpleNamespace(
+        completions=types.SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: client)
+    with _pt.raises(ResumeSelectionException) as err:
+        asyncio.run(call_llm(M, [{"role": "user", "content": "x"}], timeout=0.05))
+    assert err.value.details == {"reason": "timeout"}
+    assert usage() == ["resume_selection"]
+    import json as _j
+    p = settings.DATA_DIR / "llm_usage.jsonl"
+    assert _j.loads(p.read_text(encoding="utf-8").splitlines()[-1])["outcome"] == "timeout"

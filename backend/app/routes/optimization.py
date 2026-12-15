@@ -11,6 +11,7 @@ import uuid
 import json
 
 from app.services import llm_gateway
+from app.services.llm_gateway import failure_text
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -335,14 +336,14 @@ async def evaluate_resume(request: ResumeEvaluateRequest):
                 format_score=70,
                 experience_depth=70
             ),
-            summary=f"评估过程中出现错误: {str(e)}",
+            summary=f"评估过程中出现错误: {failure_text(e)}",
             tasks=[],
             evaluated_at=datetime.now().isoformat()
         )
         return ResumeEvaluateResponse(
             success=False,
             evaluation=default_evaluation,
-            error=str(e)
+            error=failure_text(e)
         )
 
 
@@ -418,7 +419,7 @@ async def create_optimization_session(request: CreateOptimizationSessionRequest)
         return CreateOptimizationSessionResponse(
             success=False,
             session=None,
-            error=str(e)
+            error=failure_text(e)
         )
 
 
@@ -571,7 +572,7 @@ async def send_optimization_message(request: SendOptimizationMessageRequest):
         logger.error(f"发送优化消息失败: {e}")
         return SendOptimizationMessageResponse(
             success=False,
-            error=str(e)
+            error=failure_text(e)
         )
 
 
@@ -691,7 +692,7 @@ async def complete_optimization_session(request: CompleteOptimizationSessionRequ
             success=False,
             summary="",
             optimization_plan="",
-            error=str(e)
+            error=failure_text(e)
         )
 
 
@@ -736,7 +737,7 @@ async def skip_optimization_task(session_id: str, request: SkipOptimizationTaskR
         }
 
     except Exception as e:
-        return {"success": False, "error": str(e)}
+        return {"success": False, "error": failure_text(e)}
 
 
 @router.get("/optimization/session/{session_id}")
