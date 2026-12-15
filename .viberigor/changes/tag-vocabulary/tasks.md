@@ -125,7 +125,7 @@
 
 ## 5. 文档与回归
 
-- [ ] 5.1 API 文档
+- [x] 5.1 API 文档
   - Files: `backend/API.md`
   - Depends on: 4.3
   - Steps:
@@ -135,7 +135,7 @@
   - Verify: `grep -n "tags/" backend/API.md` 能找到 6 个接口；`git diff --stat` 中只有 API.md 和后端文件
   - No test needed: 文档变更
 
-- [ ] 5.2 全量回归与数据目录检查
+- [x] 5.2 全量回归与数据目录检查
   - Files: 无代码改动
   - Depends on: 5.1
   - Steps:
