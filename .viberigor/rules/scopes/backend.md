@@ -21,6 +21,7 @@
 ## 接口
 
 - 改动 `/api` 下已有接口的路径、参数或响应结构，属于公共契约变更，同步核对 `frontend/src/types/`、api-client 和调用方。`backend/API.md` 已过时，以代码为准；改到的接口顺带更新该文件。
+- 鉴权（管理令牌）：`/api` 默认需要管理令牌，只有 `app/security.py` 的 `PUBLIC_REQUESTS` 列出的 (方法, 路径) 可以不带令牌。鉴权必须在请求体解析之前完成：`AdminTokenGate` 是 ASGI 外层网关，默认拒绝，路由上的 `require_admin_token` 依赖只作为声明。不要只靠路由依赖做访问控制（依赖在请求体解析之后执行，畸形 JSON 会先得到 422）。新增开放接口时，同时更新 `PUBLIC_REQUESTS`、开放路由器和 `backend/API.md`；新增路由时，测试应覆盖无令牌、畸形请求体和不存在的路径三种情况。
 
 ## 测试
 
