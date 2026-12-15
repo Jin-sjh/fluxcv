@@ -7,6 +7,8 @@ Also supports file-based persistence for local development
 import os
 import re
 import json
+import shutil
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 
@@ -228,6 +230,23 @@ class Database:
     def save_point_library(user_id: str, data: dict) -> None:
         """Atomically replace a user's point library file"""
         _atomic_write_json(_point_library_path(user_id), data)
+
+    @staticmethod
+    def backup_point_library(user_id: str) -> Optional[str]:
+        """Copy the user's point library file into the backups folder before a migration.
+
+        Returns the backup file name, or None when the user has no point library file.
+        Raises OSError when the copy fails; the caller must then not write anything.
+        """
+        source = _point_library_path(user_id)
+        if not source.exists():
+            return None
+        folder = source.parent / "backups"
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        target = folder / f"{user_id}-{stamp}.json"
+        shutil.copyfile(source, target)
+        return target.name
 
     @staticmethod
     def delete_point_library(user_id: str) -> bool:

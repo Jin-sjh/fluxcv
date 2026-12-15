@@ -567,6 +567,113 @@ SQL、Python
 
 每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、token 数，以及 token 数是否为估算。文件不含提示词、回答或密钥，已加入 `.gitignore`。
 
+## 14. 标签词表
+
+标签词表是随代码发布的产品数据：能力域按企业招聘的职能大类划分（11 类），每个标签（技能或工具）挂在一个能力域下，并可有别名。点库的标签写入经过归一：别名和大小写、空白变体归为标准标签；词表外的标签不保存到点上，记入该用户的**待归位**清单，由用户处理。
+
+所有接口在 `/api/tags` 下。用户 id 规则同点库（`INVALID_USER_ID`，400）。
+
+### 14.1 查询内置词表
+
+`GET /api/tags/vocabulary`
+
+```json
+{
+  "version": 2,
+  "domains": [{"id": "tech", "name": "技术研发"}],
+  "tags": [{"name": "数据分析", "domain": "data", "kind": "skill", "aliases": ["数据驱动"]}]
+}
+```
+
+`kind` 为 `skill`（技能）或 `tool`（工具）。
+
+### 14.2 查询用户的自定义标签与待归位清单
+
+`GET /api/tags/{user_id}`
+
+```json
+{
+  "custom": [{"name": "内部工具", "domain": "tech"}],
+  "pending": [{"raw": "区块链", "point_count": 2}]
+}
+```
+
+`pending.point_count` 为仍关联该原始标签的点数。用户从未写入过点库时返回空列表（200）。
+
+### 14.3 新增自定义标签
+
+`POST /api/tags/{user_id}/custom`，请求体 `{"name": "内部工具", "domain": "tech"}`
+
+- `domain` 必须是内置能力域 id，否则 422 `UNKNOWN_DOMAIN`。
+- `name` 归一后与标准标签或别名相同，409 `TAG_CONFLICT`。
+- 同名、同能力域的重复提交返回 200（幂等）；同名、不同能力域返回 409 `TAG_CONFLICT`。
+
+响应：`{"name": "内部工具", "domain": "tech"}`。自定义标签参与归一和检索，不进入内置词表。
+
+### 14.4 处理待归位标签
+
+`POST /api/tags/{user_id}/pending/{raw}/resolve`，请求体 `{"target": "Python"}`
+
+`raw` 可以含斜杠（如 `CI/CD`），调用时需要做 URL 编码，斜杠编码为 `%2F`。
+
+- `target` 必须是标准标签、别名（解析为标准标签）或该用户的自定义标签，否则 422 `UNKNOWN_TAG`。
+- `raw` 不在待归位清单中：404 `PENDING_NOT_FOUND`。
+- 对关联的每个点：加入 `target`（去重），版本号加 1，历史操作为 `tag_resolve`。已归档的点跳过。之后该原始标签从清单中移除。
+
+响应：`{"success": true}`
+
+### 14.5 标签迁移：预览
+
+`POST /api/tags/{user_id}/migration/preview`
+
+只计算计划，不写任何文件。归档点不参与迁移。
+
+```json
+{
+  "fingerprint": "sha256 十六进制串",
+  "tags": [
+    {"raw": "数据驱动", "result": "mapped", "to": "数据分析", "point_count": 1},
+    {"raw": "Python", "result": "standard", "to": "Python", "point_count": 9},
+    {"raw": "区块链", "result": "pending", "to": null, "point_count": 1}
+  ],
+  "mapped": [{"point_id": "…", "from": ["数据驱动", "区块链"], "to": ["数据分析"]}],
+  "pending": [{"raw": "区块链", "point_ids": ["…"]}],
+  "unchanged": 9
+}
+```
+
+`tags` 按原始标签给出结果：`standard`（已是标准标签或自定义标签）、`mapped`（映射到标准标签）、`pending`（进入待归位），并统计受影响的点数。`mapped` 列出标签有变化的点（包括因未知标签被移走的点）；`pending` 按原始标签汇总。`fingerprint` 由点的内容、自定义标签和待归位清单计算，不含时间戳和历史。
+
+### 14.6 标签迁移：确认
+
+`POST /api/tags/{user_id}/migration/confirm`，请求体 `{"fingerprint": "…"}`
+
+- 指纹与当前数据不一致：409 `STALE_PLAN`，不写入，需重新预览。
+- 没有需要迁移的内容：返回 `{"migrated_points": 0, "pending_tags": 0, "backup": null}`，不写入。
+- 有内容需要迁移：先把点库文件复制到 `DATA_DIR/point_library/backups/{user_id}-{UTC 时间}.json`。备份失败返回 500 `BACKUP_FAILED`，不写入任何内容。备份成功后，被映射的点版本号加 1，历史操作为 `tag_migration`，历史保留迁移前的标签；待归位写入清单。
+
+响应：`{"migrated_points": 1, "pending_tags": 1, "backup": "user_demo_001-20261215T024459701964Z.json"}`
+
+回滚某个用户的迁移：把备份文件覆盖回 `DATA_DIR/point_library/{user_id}.json`。
+
+### 有意的行为变化（相对点库接口）
+
+- 点库写入（新建、修改、AI 建议、回滚、旧经历迁移）时，词表外的标签不再保存在点的 `tags` 中，而是进入待归位清单。接口的请求和响应结构不变。
+- 点库的标签过滤（`tag` 参数）先经过归一，别名可以命中标准标签。
+- 旧数据文件不会被改动，直到用户确认迁移。
+
+### 错误码汇总
+
+| 错误码 | HTTP | 场景 |
+|---|---|---|
+| `INVALID_USER_ID` | 400 | 用户 id 不合法 |
+| `UNKNOWN_DOMAIN` | 422 | 自定义标签的能力域不存在 |
+| `UNKNOWN_TAG` | 422 | 待归位处理的目标不是已知标签 |
+| `TAG_CONFLICT` | 409 | 自定义标签与标准标签、别名或其他能力域的自定义标签冲突 |
+| `PENDING_NOT_FOUND` | 404 | 原始标签不在待归位清单中 |
+| `STALE_PLAN` | 409 | 迁移指纹与当前数据不一致 |
+| `BACKUP_FAILED` | 500 | 迁移前备份失败 |
+
 ## 环境变量配置
 
 创建 `.env` 文件：
