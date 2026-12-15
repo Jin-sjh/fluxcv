@@ -12,6 +12,7 @@ from typing import List, Optional, Tuple
 
 from app.database import Database
 from app.exceptions import PointLibraryException
+from app.modules.tag_vocabulary.migration import build_plan, fingerprint
 from app.modules.tag_vocabulary.normalize import canonicalize, normalize_tags
 from app.modules.tag_vocabulary.pending import (
     custom_tags,
@@ -499,3 +500,52 @@ class PointLibraryService:
             self._record(data, updated, "human", "tag_resolve")
         del data["pending_tags"][key]
         self._save(user_id, data)
+
+    def preview_tag_migration(self, user_id: str) -> dict:
+        """迁移计划与指纹（只读，不写任何文件）。"""
+        data = self._load(user_id)
+        plan = build_plan(data, get_vocabulary(), custom_tags(data))
+        return {"fingerprint": fingerprint(data), **plan}
+
+    def confirm_tag_migration(self, user_id: str, expected_fingerprint: str) -> dict:
+        """按预览的计划迁移：指纹不一致返回 STALE_PLAN；先备份，备份失败则不写入；再逐点写入并记历史。"""
+        data = self._load(user_id)
+        if fingerprint(data) != expected_fingerprint:
+            raise PointLibraryException(
+                message="The point library changed after the preview; preview again",
+                code="STALE_PLAN",
+                status_code=409,
+            )
+        plan = build_plan(data, get_vocabulary(), custom_tags(data))
+        if not plan["mapped"] and not plan["pending"]:
+            return {"migrated_points": 0, "pending_tags": 0, "backup": None}
+        try:
+            backup = Database.backup_point_library(user_id)
+        except OSError as exc:
+            raise PointLibraryException(
+                message="Backup before tag migration failed; nothing was changed",
+                code="BACKUP_FAILED",
+                status_code=500,
+                details={"reason": type(exc).__name__},
+            ) from exc
+        raws_by_point: Dict[str, List[str]] = {}
+        for entry in plan["pending"]:
+            for point_id in entry["point_ids"]:
+                raws_by_point.setdefault(point_id, []).append(entry["raw"])
+        for change in plan["mapped"]:
+            point = ExperiencePoint(**data["points"][change["point_id"]])
+            updated = point.model_copy(update={
+                "tags": change["to"],
+                "source": self._source_after_human_write(point),
+                "version": point.version + 1,
+                "updated_by": "human",
+                "updated_at": _now(),
+            })
+            self._record(data, updated, "human", "tag_migration")
+            set_point_pending(data, point.id, raws_by_point.get(point.id, []))
+        self._save(user_id, data)
+        return {
+            "migrated_points": len(plan["mapped"]),
+            "pending_tags": len(plan["pending"]),
+            "backup": backup,
+        }
