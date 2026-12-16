@@ -54,7 +54,7 @@
   - Steps: 先确保项目存在；提交失败时显示后端返回的错误
   - Verify: 录入后点库新增对应记录（在副本上验证，见 4.1）
   - Depends on: 3.1
-- [ ] 3.3 “迁移旧档案”按钮：仅在用户点击时调用 `POST /api/points/{user_id}/migrate`
+- [x] 3.3 “迁移旧档案”按钮：仅在用户点击时调用 `POST /api/points/{user_id}/migrate`
   - Files: 工作区页面
   - Steps: 不在挂载时调用；显示迁移结果计数
   - Verify: 打开页面不产生请求（浏览器网络记录确认）
