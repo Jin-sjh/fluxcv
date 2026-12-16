@@ -79,7 +79,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`
   - Depends on: 2.1
 
-- [ ] 2.3 实现 JD 匹配选点组件
+- [x] 2.3 实现 JD 匹配选点组件
   - Files: `frontend/src/app/workspace/jd-match-panel.tsx`（新建）
   - Steps:
     - 实现 JD 文本（本地去空白非空、≤10000 字）与场景 select（不指定/校招 `campus_recruit`/实习 `internship`/社招 `social_recruit`；不指定不发送 `scenario`），调用 `selectPointsByJd`。
