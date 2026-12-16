@@ -17,6 +17,7 @@ import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
 import type { ExperiencePoint, Project } from "@/types";
 import { errorMessage } from "./errors";
 import { PointEntry } from "./point-entry";
+import { PointSelector, isSelectablePoint } from "./point-selector";
 
 type TabKey = "entry" | "select" | "snapshot" | "export";
 
@@ -52,6 +53,7 @@ export default function WorkspacePage() {
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
 
   const refreshLibrary = useCallback(async (uid: string) => {
     setLibraryLoading(true);
@@ -76,6 +78,10 @@ export default function WorkspacePage() {
     setUserId(uid);
     void refreshLibrary(uid);
   }, [refreshLibrary]);
+
+  const validSelectedIds = points
+    .filter((point) => selectedPointIds.includes(point.id) && isSelectablePoint(point))
+    .map((point) => point.id);
 
   const selectTab = (value: string) => {
     if (!isTabKey(value)) return;
@@ -145,15 +151,19 @@ export default function WorkspacePage() {
           </TabsContent>
 
           <TabsContent value="select">
-            <Card>
-              <CardHeader>
-                <CardTitle>手动选点</CardTitle>
-                <CardDescription>按项目查看点库中的点，勾选要放进简历的点。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">还没有可选择的点。</p>
-              </CardContent>
-            </Card>
+            <PointSelector
+              projects={projects}
+              points={points}
+              loading={libraryLoading}
+              error={libraryError}
+              selectedPointIds={validSelectedIds}
+              onSelectionChange={setSelectedPointIds}
+              onRetry={() => {
+                if (userId) void refreshLibrary(userId);
+              }}
+              onGoEntry={() => selectTab("entry")}
+              onGoSnapshot={() => selectTab("snapshot")}
+            />
           </TabsContent>
 
           <TabsContent value="snapshot">

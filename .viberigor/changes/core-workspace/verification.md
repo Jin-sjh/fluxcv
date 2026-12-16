@@ -18,6 +18,7 @@
 | 3.1 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`cd frontend && npm run build`（之后还原并清理 `frontend/dist`） | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告，新文件 `workspace/page.tsx` 无消息；build 退出码 0，静态导出含 `/workspace` 路由 | 新页面 `frontend/src/app/workspace/page.tsx`，四个标签入口（`?tab=entry/select/snapshot/export`），各入口为空状态、无 AI 入口；未做真实浏览器访问，由静态构建产物确认路由生成 |
 | 3.2 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `point-entry.tsx` 的请求体（`createProject` 全部字段、`createPoint` 的 `project_id`/`line`/`tags`/`metric`/`status: "confirmed"`）与 `backend/app/models/point.py` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告，改动文件无消息 | 录入入口先建/选项目再提交点；失败保留输入并显示 `APIError.message`（含项目 404）；不写旧档案。实际写入点库的验证留到 4.1 演示数据副本上执行 |
 | 3.3 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`grep -n "migratePoints\|useEffect\|handleMigrate" workspace/{point-entry.tsx,page.tsx}` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告；`migratePoints` 只在 `handleMigrate` 内，`point-entry.tsx` 无 `useEffect` | 按钮文案“迁移旧档案”，成功后显示 `projects_created`/`points_created`/`skipped_experiences` 并刷新点库；挂载时只有项目/点列表 GET，无迁移请求。真实网络记录留到 4.1 |
+| 3.4 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `point-selector.tsx` 的可选状态集合与 `page.tsx` 的 `validSelectedIds` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 按项目分组展示点；`isSelectablePoint` 只允许 `confirmed`/`locked`，其他状态复选框 `disabled`；选择结果只保存点 id（不含 JD），由 `page.tsx` 传入快照入口。不填 JD 提交选择的实际验证在 3.5/4.1 |
 
 ## 规格一致性
 
