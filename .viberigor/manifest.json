@@ -26,7 +26,7 @@
     ".viberigor/workflow/templates/baseline-template.md": "sha256:21ef43da9e56f870676ac5800ad1dee91ac53472d4f974d425f4b52e39465417",
     ".viberigor/workflow/templates/pr-template.md": "sha256:1c65887f184ed0b75ffec550f98a5bfd3c0a8b8c6dfcdc5b1985db9760175cae",
     ".viberigor/workflow/templates/overview-template.md": "sha256:34e713ae2ae2e557c67f131cac5ab0bf29119a16c4dc3ffe6fea38c62e794185",
-    ".viberigor/rules/project.md": "sha256:bf4dfa73f8680d9220f0fd730b6b3e4b3d189a70085f577308a89bfa0958c901",
+    ".viberigor/rules/project.md": "sha256:76580af9af89657b4539aa7c737f78e9cf61f159e125c1db09c00fcf4d5f8c57",
     ".viberigor/rules/scopes/backend.md": "sha256:c1d33e6974759b2796047398f8038906613c3947749f6b2002bbf127ed089143",
     ".viberigor/rules/scopes/frontend.md": "sha256:730277e7942d20d75370f85565e87f1aa7b3fdec39ffcd5f6fe8416fee60179b",
     ".viberigor/rules/topics/git-workflow.md": "sha256:a53882632ab60806235ed73aae51b88443150057d2956d541bd361388bdd20c4",

@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 18（已关闭）
+- 活跃执行段：执行段 19（已关闭）
 - 分支：main
-- 当前阶段与步骤：执行段 18（升级 VibeRigor 0.6.0 → 1.0.0，目标 Agent 由 Claude Code 切换为 Trae）已完成
+- 当前阶段与步骤：执行段 19（L1 文档刷新：按当前代码与正式规格重写项目概况、架构、术语表，并修正规则过期说明）已完成
 - 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
-- 本任务起点提交与最近一次提交：执行段 17 合并 `49c88eb`；执行段 18 升级改动提交见执行段 18（用户要求由本次升级一并提交）
+- 本任务起点提交与最近一次提交：任务起点 `a5afeab`；执行段 19 提交见执行段 19（`docs(project): 刷新项目概况、架构与术语表`）
 - 阻塞与所需输入：无
 - 下一动作：下一个任务从阶段 1 开始
 - 最后更新时间：2026-12-16
@@ -678,3 +678,25 @@
 - `2026-12-16` `S18-3`：先运行 `npx --yes skills remove vr-context-engineering --agent trae -y` 确认可用，再批量移除其余 30 个旧名条目；`skills-lock.json` 余 35 条、`.trae/skills/` 35 个目录。规则只换名并补规则维护条目；`rules/scopes/backend.md`、`rules/scopes/frontend.md` 无旧名引用，保留原内容并在 manifest 中按现状重新登记。
 - `2026-12-16` `S18-4`：重新生成 `engineering.md`、`engine.md`，更新 `verification-template.md`；新建 `.trae/rules/viberigor.md` 并删除 `CLAUDE.md`；`manifest.json` 的 targets 从 `claude-code`/`CLAUDE.md` 改为 `trae`/`.trae/rules/viberigor.md`。
 - `2026-12-16` `S18-5`：`manifest.mjs record` 登记 10 个键、`forget` 移除 3 个旧键、`stamp` 写 1.0.0；`verify` 16 项全部 ok、`version` 的 step 为 none；执行段 18 关闭，按用户要求提交迁移改动。
+
+## 执行段 19
+
+- 类型：任务（L1 文档刷新）
+- 目标与范围：按当前代码与 `.viberigor/specs/` 正式规格重写 `.viberigor/artifacts/project/context/overview.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`.viberigor/artifacts/project/architecture/domain-model.md`，清理旧核心工作区之前的页面/接口/术语；同步删去 `.viberigor/rules/project.md` 中“三份文档为 2026-12-11 快照、部分已过期”的说明并重新登记哈希。不改业务代码。
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：L1（只改项目资料与规则说明，不改代码或契约）
+- 开始时间：2026-12-16
+- 结束时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S19-1 | 直接修改 | 核对当前代码布局、路由、鉴权、LLM 网关、存储与正式规格，重写三份项目资料 | vr-domain-model（术语格式）、vr-onboard（受管文件核对） | 已完成 | `context/overview.md`（按模板：项目定位、技术栈、目录地图、运行测试、核心业务链路、外部依赖、未验证事项）；`architecture/architecture.md`（按模板：选型、模块、数据流、实体关系、接口契约、工程约定、测试策略、兼容与决策）；`architecture/domain-model.md`（按 `## Language` 格式重写术语，含点库、标签词表、快照、工作区 AI，移除旧概念）；删去 `rules/project.md` 过期说明 | 登记哈希 |
+| S19-2 | 验证与提交 | 登记受管文件哈希、核对清单、提交 | vr-onboard、vr-git | 已完成 | `node .trae/skills/vr-onboard/scripts/manifest.mjs record .viberigor/rules/project.md` 输出 recorded；`verify` 16 项全部 ok；`git diff --check` 与提交信息 hook 通过；按 `docs(project): 刷新项目概况、架构与术语表` 提交 | 执行段关闭 |
+
+### 事件历史
+
+- `2026-12-16` `S19-1`：依据 `main`（`a5afeab`）代码与 13 个正式规格核对页面（`/`、`/workspace`）、后端路由与默认拒绝鉴权、点库/快照文件存储、LLM 网关 5 个用途、场景模板与标签词表等事实；按三份模板/格式说明重写项目概况、架构与术语表，并在未验证事项中保留部署方式、历史文档过期、已知缺陷与审计缺口。
+- `2026-12-16` `S19-1`：更新 `.viberigor/rules/project.md` 全局约束中项目资料的权威说明，保留“与代码或正式规格冲突时以代码和 specs 为准”；未改业务代码。
+- `2026-12-16` `S19-2`：`manifest.mjs record` 重新登记 `rules/project.md` 哈希，`verify` 全部 ok；提交本次文档刷新，执行段 19 关闭。
