@@ -178,7 +178,7 @@
 | 变更说明 | 已写入 | 见本节“规格同步”“变更说明” |
 | 本地提交 | 阶段 6 同步提交 | 正式规格、规格变更/设计/任务措辞、`verification.md` 与执行记录 |
 | 推送 | 已推送 | 新建分支 `feat/workspace-ai` 并推送至 `origin/feat/workspace-ai` |
-| PR | 已创建（待合并） | https://github.com/SinanHammer/fluxcv/pull/21 （base `main`，head `feat/workspace-ai`，作者 Jin-sjh） |
-| 合并 | 未做 | 等待用户当次明确同意 |
+| PR | 已合并 | https://github.com/SinanHammer/fluxcv/pull/21 （base `main`，head `feat/workspace-ai`，作者 Jin-sjh） |
+| 合并 | 已合并 | 以 Merge commit `ef7310b` 合入 `main`；`git merge-base --is-ancestor 0676b9e origin/main` 通过 |
 | 发布 | 未做 | 本项目无发布步骤，等待用户确认 |
 | 范围外问题 | 无新增待提交条目 | 本次未新增范围外问题；既有 I-016 已于 #19 提交，不属于本变更 |
