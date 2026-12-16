@@ -59,6 +59,7 @@ export function ModelConfigModal({
   config,
   isLoaded,
   onSave,
+  onClearKey,
 }: ModelConfigModalProps) {
   const [draft, setDraft] = useState<ConfigDraft>(() => draftFromConfig(config));
   const [apiKeyInput, setApiKeyInput] = useState("");
@@ -68,6 +69,8 @@ export function ModelConfigModal({
   const [isSaving, setIsSaving] = useState(false);
   const [actionError, setActionError] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
 
   const configRef = useRef(config);
   configRef.current = config;
@@ -90,6 +93,8 @@ export function ModelConfigModal({
     setTestResult(null);
     setTestMessage("");
     setActionError("");
+    setShowClearConfirm(false);
+    setIsClearing(false);
   }, [open]);
 
   useEffect(() => {
@@ -128,6 +133,8 @@ export function ModelConfigModal({
     setTestResult(null);
     setTestMessage("");
     setActionError("");
+    setShowClearConfirm(false);
+    setIsClearing(false);
     userEditedRef.current = false;
     onOpenChange(false);
   };
@@ -186,6 +193,27 @@ export function ModelConfigModal({
     }
   };
 
+  const handleClearKey = async () => {
+    setIsClearing(true);
+    clearTransientFeedback();
+
+    try {
+      await onClearKey();
+      setApiKeyInput("");
+      setShowClearConfirm(false);
+      const current = configRef.current;
+      setHasChanges(
+        draft.baseUrl !== current.baseUrl ||
+          draft.defaultModel !== current.defaultModel ||
+          draft.instructorModel !== current.instructorModel
+      );
+    } catch {
+      setActionError("清除 API 密钥失败，请稍后重试");
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
@@ -234,6 +262,58 @@ export function ModelConfigModal({
               <p className="text-xs text-slate-500">
                 输入的新密钥只保存到服务器 .env，保存或测试后不在页面保留
               </p>
+              {config.hasApiKey && (
+                <div className="space-y-2">
+                  {!showClearConfirm ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-red-600 border-red-200 hover:text-red-700"
+                      onClick={() => {
+                        setActionError("");
+                        setShowClearConfirm(true);
+                      }}
+                      disabled={isClearing}
+                    >
+                      清除 API 密钥
+                    </Button>
+                  ) : (
+                    <div className="rounded-md border border-red-200 bg-red-50 p-3 space-y-2">
+                      <p className="text-sm text-red-700">
+                        确认清除服务器上已保存的 API 密钥？清除后将无法调用模型，需要重新填写密钥。
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowClearConfirm(false)}
+                          disabled={isClearing}
+                        >
+                          取消
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={handleClearKey}
+                          disabled={isClearing}
+                        >
+                          {isClearing ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              清除中...
+                            </>
+                          ) : (
+                            "确认清除"
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">

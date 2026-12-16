@@ -47,7 +47,7 @@
   - Steps: Key 与 Base URL 改为可编辑（Key 用 `Input type="password"`、`autoComplete="new-password"`，永不回显，状态显示已配置/未配置）；打开时从服务端配置初始化草稿并清空 Key/测试结果/错误/确认状态；`isLoaded` 为 false 且用户未编辑时在配置到达后同步一次草稿，用户编辑后不再覆盖；任何字段变化（含仅填 Key）置 `hasChanges` 并清空旧测试结果；关闭/取消清空 Key 草稿与临时状态；测试连接发送草稿 `api_key?`、`base_url`、`model` 且不保存；保存仅在 Key 非空时发送 `api_key`，`instructor_model` 留空发送默认模型，成功后用服务端配置更新并关闭，失败显示可读错误并保留草稿
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增；`npm run build` 通过后还原 `frontend/dist`
   - Depends on: 2.2
-- [ ] 2.4 弹窗清除 Key 的内联二次确认
+- [x] 2.4 弹窗清除 Key 的内联二次确认
   - Files: `frontend/src/components/model-config-modal.tsx`
   - Steps: 已配置时显示“清除 API 密钥”，点击后内联显示确认说明与“确认清除/取消”；取消只收起确认不发请求；确认调用清除接口，成功更新 `hasApiKey` 为 false、清空 Key 草稿并保留 Base URL 与模型草稿；失败显示固定错误
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增；`npm run build` 通过后还原 `frontend/dist`
