@@ -145,7 +145,7 @@
   - Verify: 浏览器 QA 逐项通过并在 `verification.md` 记录证据；`git status --short -- backend/.env backend/data frontend/dist` 无改动
   - Depends on: 2.7
 
-- [ ] 3.2 CP3 全量集成检查、验收 1–10 映射并等待确认
+- [x] 3.2 CP3 全量集成检查、验收 1–10 映射并等待确认
   - Files: `.viberigor/changes/workspace-ai/verification.md`、`.viberigor/state/workflow-state.md`
   - Steps:
     - 运行全量后端测试与前端类型检查、lint、build；构建后还原清理 `frontend/dist` 并确认无 diff。
