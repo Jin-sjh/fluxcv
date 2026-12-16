@@ -450,6 +450,7 @@
 | S14-4 续2 | 4 开发 | 任务 1.5 全量后端测试，CP1 停下 | vr-implement | 已完成（待用户确认 CP1） | 全量 828 passed、0 失败；CP1 恢复点 9c9dc21 | 等用户确认 CP1 后进前端任务 2.1 |
 | S14-4 续3 | 4 开发 | 任务 2.1 前端类型对照 | vr-implement | 已完成 | `types/index.ts` 新增点库、快照、导出类型，`ResumeCreateRequest.jd` 可选；tsc 退出码 0；lint 0 错误（2 个既有警告） | 任务 2.2 新增 api-client 方法 |
 | S14-4 续4 | 4 开发 | 任务 2.2 api-client 新方法 | vr-implement | 已完成 | 新增点库、快照、导出方法，已有签名未改；tsc 退出码 0；lint 0 错误；URL 与后端路由一致 | 任务 3.1 工作区页面骨架（CP2） |
+| S14-4 续5 | 4 开发 | 任务 3.1 工作区页面骨架 | vr-implement | 已完成 | 新建 `frontend/src/app/workspace/page.tsx`，四个独立标签入口与空状态，无 AI 入口；tsc 0 错误、lint 新文件无消息；`npm run build` 生成 `/workspace` 静态页后已还原 `frontend/dist` | 任务 3.2 录入与任务 3.3 迁移按钮 |
 
 ### 事件历史
 
@@ -462,3 +463,4 @@
 - `2026-12-16` `S14-4`：任务 1.5 全量后端测试 `cd backend && ./venv/Scripts/python -m pytest -q tests` 结果为 828 passed、0 失败；CP1 完成（恢复点 `9c9dc21`），停下等用户确认后再做任务 2.1。
 - `2026-12-16` `S14-4`：用户确认 CP1，继续任务 2.1、2.2。安装前端依赖（`npm ci`，此前 `node_modules` 不存在）；在 `frontend/src/types/index.ts` 按后端模型新增 `Project`、`ExperiencePoint`、`ProjectCreate`、`PointCreate`、`MigrationResult`、`ResumeCreateRequest`（`jd` 可选）、`ResumeSnapshot`、`ResumeSummary`、`ResumeModule`、`ResumeExport` 等类型。`npx tsc --noEmit` 退出码 0；`npm run lint` 0 错误、2 个既有警告。
 - `2026-12-16` `S14-4`：任务 2.2 在 `frontend/src/lib/api-client.ts` 新增 10 个方法：`listProjects`、`createProject`、`listPoints`、`createPoint`、`migratePoints`、`createResumeSnapshot`、`listResumeSnapshots`、`getResumeSnapshot`、`deleteResumeSnapshot`、`exportResumeSnapshot`（返回响应 `content`）。已有方法签名未改；URL 与 `point_library.py`、`resume_snapshot.py`、`resume_export.py` 路由一致；tsc 退出码 0，lint 0 错误、2 个既有警告。
+- `2026-12-16` `S14-4`：任务 3.1 新建 `frontend/src/app/workspace/page.tsx`，四个标签入口（录入、手动选点、快照、导出）与空状态，支持 `?tab=` 直达，无 AI 入口。tsc 退出码 0、lint 新文件无消息；`npm run build` 退出码 0 并生成 `/workspace` 静态路由，随后已还原并清理 `frontend/dist`。

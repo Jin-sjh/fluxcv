@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Download,
+  FilePlus,
+  FileText,
+  ListChecks,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+type TabKey = "entry" | "select" | "snapshot" | "export";
+
+const TABS: ReadonlyArray<{ value: TabKey; label: string; icon: typeof FilePlus }> = [
+  { value: "entry", label: "录入", icon: FilePlus },
+  { value: "select", label: "手动选点", icon: ListChecks },
+  { value: "snapshot", label: "快照", icon: FileText },
+  { value: "export", label: "导出", icon: Download },
+];
+
+function isTabKey(value: string | null): value is TabKey {
+  return value !== null && TABS.some((tab) => tab.value === value);
+}
+
+function readTabFromUrl(): TabKey {
+  if (typeof window === "undefined") return "entry";
+  const value = new URLSearchParams(window.location.search).get("tab");
+  return isTabKey(value) ? value : "entry";
+}
+
+export default function WorkspacePage() {
+  const [activeTab, setActiveTab] = useState<TabKey>("entry");
+
+  useEffect(() => {
+    setActiveTab(readTabFromUrl());
+  }, []);
+
+  const selectTab = (value: string) => {
+    if (!isTabKey(value)) return;
+    setActiveTab(value);
+    const url = new URL(window.location.href);
+    if (value === "entry") {
+      url.searchParams.delete("tab");
+    } else {
+      url.searchParams.set("tab", value);
+    }
+    window.history.replaceState(null, "", url.toString());
+  };
+
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold text-slate-900">核心工作区</h1>
+            <p className="text-sm text-slate-600">
+              录入经历、手动选点、创建简历快照，并导出 Markdown 或纯文本。
+            </p>
+          </div>
+          <Link href="/">
+            <Button variant="outline" size="sm" className="gap-2">
+              <ArrowLeft className="w-4 h-4" />
+              返回首页
+            </Button>
+          </Link>
+        </header>
+
+        <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
+          <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+
+          <TabsContent value="entry">
+            <Card>
+              <CardHeader>
+                <CardTitle>录入</CardTitle>
+                <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-slate-600">还没有录入内容。</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="select">
+            <Card>
+              <CardHeader>
+                <CardTitle>手动选点</CardTitle>
+                <CardDescription>按项目查看点库中的点，勾选要放进简历的点。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-slate-600">还没有可选择的点。</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="snapshot">
+            <Card>
+              <CardHeader>
+                <CardTitle>快照</CardTitle>
+                <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-slate-600">还没有快照。</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="export">
+            <Card>
+              <CardHeader>
+                <CardTitle>导出</CardTitle>
+                <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-slate-600">还没有可导出的快照。</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </main>
+  );
+}
