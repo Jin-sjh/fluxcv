@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：14
+- 活跃执行段：15
 - 分支：main
-- 当前阶段与步骤：执行段 14（L3，core-workspace）阶段 7 完成并归档，执行段已关闭；PR #18 已合并（`33656ec`）
-- 当前需求及其目录：无进行中变更；core-workspace 已归档至 `.viberigor/changes/archive/2026-12-16-core-workspace/`
-- 本任务起点提交与最近一次提交：任务起点 `75f65c1`；最近提交 `fab9262`（阶段 7 归档提交见事件记录）
-- 阻塞与所需输入：无；本地阶段 6–7 交付/归档提交尚未推送（推送需用户同意）；规格一致性 W1–W3 已作为未解决项确认；`I-016` 已提交 #19
-- 下一动作：下一个任务回到阶段 1；本地提交推送需另行征求同意
+- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 2 方案设计进行中；阶段 1 提案已确认
+- 当前需求及其目录：`.viberigor/changes/model-config/`
+- 本任务起点提交与最近一次提交：任务起点 `e733d5b`；最近提交 `e733d5b`
+- 阻塞与所需输入：无
+- 下一动作：调研现状、写 `design.md` 并做工程评审
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -490,3 +490,26 @@
 - `2026-12-16` `S14-6`：用户确认阶段 5（W1–W3 作为未解决项确认），进入阶段 6。规格同步：`core-workspace` 新建正式规格（Purpose 暂为 `TBD`，待用户提供），`resume-snapshot` 按 MODIFIED “保存简历”整块替换并保留原有场景、新增 2 个无 JD 场景；`verification.md` 写入变更说明并更新交付状态。下一步等待用户提供 Purpose 并同意推送与开 PR。
 - `2026-12-16` `S14-6`：用户在最终 HEAD 复跑验证：后端 828 passed、`tsc --noEmit` 0 错误、`npm run lint` 0 错误 2 个既有警告，`frontend/dist` 已还原干净。用户确认推送并开 PR、账号用 Jin-sjh、Purpose 采用候选文案；已补齐 `core-workspace` 正式规格 Purpose（65eb1b3），新建 `feat/core-workspace` 分支并推送，PR #18 创建（作者 Jin-sjh，标题 `feat(core-workspace): 新增核心工作区并允许快照省略 JD`），项目无 CI。用户确认提交 `I-016`、用 Merge commit 合并 PR #18 并保留远端分支：`I-016` 已提交为 GitHub Issue #19；PR #18 已合并为 `33656ec`，`git merge-base --is-ancestor 65eb1b3 origin/main` 输出 `merged`，远端 `feat/core-workspace` 保留，本地 `main` 已快进到 `33656ec`。`verification.md` 交付与 `issues.md` 状态已回写，阶段 6 完成。
 - `2026-12-16` `S14-7`：写 `knowledge.md`（modules/tags 已填，记录可选 `jd` 契约链、前端测试缺口 W1–W3、审查意见最小复现、正式规格 Purpose 经验）。归档核对：需求目录文件齐全，任务 17/17 完成，正式规格 `core-workspace` 与 `resume-snapshot` 均判定已一致（已同步）；目标目录未占用，用 `git mv` 将需求目录移至 `.viberigor/changes/archive/2026-12-16-core-workspace/`，原位置已不存在；执行段 14 关闭，阶段 7 完成。
+- `2026-12-16` `S14-7`：用户要求推送本地 `main` 的 3 个提交，已推送 `33656ec..e733d5b`（`ccbee37`、`fab9262`、`e733d5b`），`main` 与 `origin/main` 一致。
+
+## 执行段 15
+
+- 类型：任务
+- 目标与范围：核心先行方案的变更 3“模型配置（变更 A）”：写入 Key、Base URL、模型名，测试连接，清除 Key（二次确认）；范围与冲突待用户确认
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；`.viberigor/changes/model-config/`（待创建）
+- 任务等级（L0–L4）：拟 L3（预计修改 `llm-management` 正式规格、配置接口与前端弹窗，涉及密钥与公共契约；待阶段 1 确认）
+- 开始时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S15-1 | 1 需求与分级 | 确认范围、列验收条件、列待确认决定，写 proposal.md，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/model-config/change.yaml`、`.viberigor/changes/model-config/proposal.md`（8 条验收，Modified `llm-management` 密钥边界，决定 A–E）；已核对 `backend/app/routes/config.py`、`backend/app/config.py`、`frontend/src/components/model-config-modal.tsx` 与 `frontend/src/hooks/useModelConfig.ts`；用户已确认提案与范围 | 进入阶段 2 |
+| S15-2 | 2 方案 | 调研相关代码与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-codebase-design；按需接口设计/安全 | 进行中 | — | 调研现状与写方案 |
+
+### 事件历史
+
+- `2026-12-16` `S15-1`：用户要求进入阶段 1。按核心先行计划下一项拟定“模型配置（变更 A）”，核对现状：`POST /api/config` 仅接受模型名并写 `.env`，`POST /api/test-connection` 忽略请求体只测服务端配置，前端弹窗中 Key/Base URL 只读；与变更 A 的范围存在规格冲突，先按需求澄清一次问一个问题。
+- `2026-12-16` `S15-1`：用户裁决规格冲突：改回可写，受 `FLUXCV_ADMIN_TOKEN` 保护的配置接口可接收并写入后端 `.env`，密钥不回显、不写日志，同步修改 `llm-management` 正式规格。用户确认测试连接测当前弹窗表单值，不保存、不落盘。
+- `2026-12-16` `S15-1`：用户确认需求澄清清单与假设（Key 留空保存不覆盖、清除 Key 二次确认、保留默认/结构化输出两个模型、测试用当前表单默认模型、入口仍为现有弹窗且旧页面保留）。创建 `.viberigor/changes/model-config/change.yaml` 与 `proposal.md`，等用户确认。阶段 1 暂不提交规划产物，待确认后再提交。
+- `2026-12-16` `S15-1`：用户确认提案范围与验收条件。提交阶段 1 规划产物与执行记录，进入阶段 2 方案设计。
