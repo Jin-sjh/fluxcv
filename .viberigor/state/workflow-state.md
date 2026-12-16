@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：15
 - 分支：main
-- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 2 方案设计进行中；阶段 1 提案已确认
+- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 2 方案设计：design.md 已按首轮工程评审意见修订，待复查与用户确认
 - 当前需求及其目录：`.viberigor/changes/model-config/`
-- 本任务起点提交与最近一次提交：任务起点 `e733d5b`；最近提交 `e733d5b`
+- 本任务起点提交与最近一次提交：任务起点 `e733d5b`；最近提交 `389f69b`（design.md 修订未提交）
 - 阻塞与所需输入：无
-- 下一动作：调研现状、写 `design.md` 并做工程评审
+- 下一动作：复查修订后的 `design.md`，通过后请用户确认阶段 2 方案
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -505,7 +505,7 @@
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S15-1 | 1 需求与分级 | 确认范围、列验收条件、列待确认决定，写 proposal.md，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/model-config/change.yaml`、`.viberigor/changes/model-config/proposal.md`（8 条验收，Modified `llm-management` 密钥边界，决定 A–E）；已核对 `backend/app/routes/config.py`、`backend/app/config.py`、`frontend/src/components/model-config-modal.tsx` 与 `frontend/src/hooks/useModelConfig.ts`；用户已确认提案与范围 | 进入阶段 2 |
-| S15-2 | 2 方案 | 调研相关代码与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-codebase-design；按需接口设计/安全 | 进行中 | — | 调研现状与写方案 |
+| S15-2 | 2 方案 | 调研相关代码与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-codebase-design；按需接口设计/安全 | 进行中 | `.viberigor/changes/model-config/design.md`（Context、影响分析、7 项决策、兼容、回归、回退、CP1–CP3）；已完成首轮独立工程评审并逐条修订，待复查与用户确认 | 复查修订后的 design.md 后提交阶段 2 门禁 |
 
 ### 事件历史
 
@@ -513,3 +513,4 @@
 - `2026-12-16` `S15-1`：用户裁决规格冲突：改回可写，受 `FLUXCV_ADMIN_TOKEN` 保护的配置接口可接收并写入后端 `.env`，密钥不回显、不写日志，同步修改 `llm-management` 正式规格。用户确认测试连接测当前弹窗表单值，不保存、不落盘。
 - `2026-12-16` `S15-1`：用户确认需求澄清清单与假设（Key 留空保存不覆盖、清除 Key 二次确认、保留默认/结构化输出两个模型、测试用当前表单默认模型、入口仍为现有弹窗且旧页面保留）。创建 `.viberigor/changes/model-config/change.yaml` 与 `proposal.md`，等用户确认。阶段 1 暂不提交规划产物，待确认后再提交。
 - `2026-12-16` `S15-1`：用户确认提案范围与验收条件。提交阶段 1 规划产物与执行记录，进入阶段 2 方案设计。
+- `2026-12-16` `S15-2`：完成现状调研并写出 `design.md`（7 项决策）。首轮 L3 独立工程评审（全新上下文子 agent）返回 P1–P15：2 项必须解决（前端 `tsc` 检查不完整、校验异常通路可能回显 Key）与多项建议（`.env` 路径分叉、`instructor_model` 缺省旧语义、清除匹配与注释行、回退说明、实际 503/降级行为、测试请求字段、弹窗状态机、临时文件权限/清理、Base URL 日志表述、畸形 JSON 描述、DELETE 兼容、测试隔离）。已逐条对照代码核实并在 `design.md` 修订。复查（全新上下文子 agent）确认 P1–P15 均已解决，另提 3 项新发现：结构化输出模型留空保存与旧行为矛盾、浏览器 QA 需同时隔离 `DATA_DIR`、清除 Key 时须清空进程环境变量。已全部修订（留空发送默认模型、CP2/验证同时隔离数据副本、清除同步清理 `os.environ`），待用户确认阶段 2 方案。
