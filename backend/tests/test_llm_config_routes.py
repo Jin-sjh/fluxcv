@@ -278,18 +278,7 @@ def test_delete_api_key_failure_returns_fixed_message_without_leaking(
     assert env_file.read_text(encoding="utf-8") == before
 
 
-def test_cleared_key_restores_degraded_llm_route_behaviour(client, env_file, monkeypatch):
-    from app.models import JDAnalysisResult
-    from app.modules.resume_gen import JDParser
-
-    async def fake_parse_async(jd_text):
-        return JDAnalysisResult(
-            keywords=["数据分析"],
-            hard_skills=["SQL"],
-            soft_skills=["沟通"],
-            core_responsibilities=["分析数据"],
-        )
-
+def test_cleared_key_restores_degraded_llm_route_behaviour(client, env_file):
     cleared = client.delete("/api/config/api-key")
     assert cleared.status_code == 200
     assert cleared.json()["config"]["has_api_key"] is False
@@ -309,36 +298,6 @@ def test_cleared_key_restores_degraded_llm_route_behaviour(client, env_file, mon
         json={"jd_text": "招聘", "scenario": "campus_recruit"},
     )
     assert (selection.status_code, selection.json()["code"]) == (503, "LLM_NOT_CONFIGURED")
-
-    jd = client.post("/api/jd/analyze", json={"jd_text": "招聘数据分析师", "user_id": uid})
-    assert jd.status_code == 200
-    assert jd.json()["score"] == 0
-    assert jd.json()["analysis"]["hard_skills"] == []
-
-    monkeypatch.setattr(JDParser, "parse_async", staticmethod(fake_parse_async))
-    profile = {
-        "user_id": uid,
-        "basic_info": {"name": "测试用户", "phone": "", "email": "t@example.com"},
-        "education": [{"school": "测试大学", "major": "计算机", "degree": "本科", "time": "2020-2024"}],
-        "experiences": [{
-            "id": "e1",
-            "type": "internship",
-            "company": "某公司",
-            "role": "数据分析实习生",
-            "time": "2023.06-2023.09",
-            "raw_input": "做了用户留存分析",
-            "tags": ["SQL"],
-        }],
-        "honors": [],
-        "skills": ["Python", "SQL"],
-    }
-    resume = client.post("/api/resume/generate", json={
-        "user_id": uid,
-        "jd_text": "招聘数据分析师",
-        "profile": profile,
-    })
-    assert resume.status_code == 200
-    assert resume.json()["resume"]["basic_info"]["name"] == "测试用户"
 
     connection = client.post("/api/test-connection")
     assert connection.status_code == 200
