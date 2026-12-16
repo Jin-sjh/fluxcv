@@ -35,7 +35,7 @@
 - 人工直接录入仍默认 `confirmed`；本变更不改变现有人工新建接口的默认状态。
 - 所有 LLM 调用继续经 `app/services/llm_gateway.py`；未配置 Key 返回 503 `LLM_NOT_CONFIGURED`，上游/输出失败返回 502 `LLM_FAILED`；响应、错误、日志、用量记录不出现密钥或上游原文。
 - `/api/*`（除公开配置健康接口）继续要求 `FLUXCV_ADMIN_TOKEN` 管理令牌；接口错误与脱敏行为不变。
-- 本变更不删除或修改旧页面、旧接口、旧前端调用及其测试；旧入口在下一个清理变更中处理。
+- 除本变更明确修复的 `POST /api/experience/structure`、前端 `structureExperience` 及其测试外，本变更不删除或修改旧页面、旧接口、旧前端调用及其测试；旧入口在下一个清理变更中处理。
 
 ## Acceptance Criteria
 
@@ -65,6 +65,7 @@
 
 ### Modified Capabilities
 - `core-workspace`: 修改“无 Key 时工作区可用”需求：保留无 Key 时隐藏 AI 入口、不报错、核心流程可用；配置 Key 后工作区提供 AI 增强区域（具体交互归入 `workspace-ai`）。
+- `llm-management`: 修改“现有行为不变”需求，补充 `POST /api/experience/structure` 按本变更契约调整的例外；密钥边界、用途配置与统一调用入口不变。
 
 ## Source
 
