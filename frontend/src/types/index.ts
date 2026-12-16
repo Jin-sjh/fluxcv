@@ -549,3 +549,159 @@ export interface CompleteOptimizationSessionResponse {
 }
 
 export type OptimizationSuggestion = OptimizationTask;
+
+// ============================================
+// 点库、简历快照与导出（对照 backend/app/models/point.py、resume_snapshot.py、resume_export.py）
+// ============================================
+
+export type ProjectType = 'internship' | 'work' | 'project' | 'campus' | 'research' | 'other';
+
+export type PointStatus = 'draft' | 'suggested' | 'confirmed' | 'locked' | 'archived';
+
+export type PointSource = 'ai' | 'human' | 'ai_edited_by_human';
+
+export type Actor = 'human' | 'ai';
+
+export type CreatableStatus = 'draft' | 'confirmed' | 'locked';
+
+export interface Project {
+  id: string;
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  type: ProjectType;
+  source_experience_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectCreate {
+  name: string;
+  organization?: string;
+  role?: string;
+  time?: string;
+  type?: ProjectType;
+}
+
+export interface ExperiencePoint {
+  id: string;
+  project_id: string;
+  line: string;
+  tags: string[];
+  metric?: string | null;
+  status: PointStatus;
+  source: PointSource;
+  version: number;
+  updated_by: Actor;
+  created_at: string;
+  updated_at: string;
+  archived_from?: PointStatus | null;
+}
+
+export interface PointCreate {
+  project_id: string;
+  line: string;
+  tags?: string[];
+  metric?: string | null;
+  status?: CreatableStatus;
+  actor?: Actor;
+}
+
+export interface MigrationResult {
+  projects_created: number;
+  points_created: number;
+  skipped_experiences: number;
+}
+
+export type ScenarioKey = 'internship' | 'campus_recruit' | 'social_recruit';
+
+export type ResumeStatus = 'draft' | 'submitted' | 'archived';
+
+export interface JDInput {
+  company?: string;
+  position?: string;
+  text: string;
+}
+
+export interface SelectionItem {
+  project_id: string;
+  point_ids: string[];
+}
+
+export interface ResumeCreateRequest {
+  title?: string;
+  scenario?: ScenarioKey;
+  jd?: JDInput;
+  selection: SelectionItem[];
+}
+
+export interface SnapshotJD {
+  company: string;
+  position: string;
+  text: string;
+}
+
+export interface AppliedRecord {
+  company: string;
+  position: string;
+  applied_at: string;
+  channel: string;
+}
+
+export type ModuleKey =
+  | 'basic_info'
+  | 'job_intention'
+  | 'self_evaluation'
+  | 'education'
+  | 'internship_experience'
+  | 'work_experience'
+  | 'project_experience'
+  | 'campus_experience'
+  | 'research_experience'
+  | 'other_experience'
+  | 'skills'
+  | 'certificates'
+  | 'honors';
+
+export interface ResumeModule {
+  key: ModuleKey;
+  title: string;
+  content: unknown;
+}
+
+export interface ResumeSnapshot {
+  id: string;
+  title: string;
+  status: ResumeStatus;
+  scenario: ScenarioKey;
+  jd: SnapshotJD;
+  modules: ResumeModule[];
+  applied_to?: AppliedRecord | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SummaryJD {
+  company: string;
+  position: string;
+}
+
+export interface ResumeSummary {
+  id: string;
+  title: string;
+  status: ResumeStatus;
+  scenario: ScenarioKey;
+  jd: SummaryJD;
+  applied_to?: AppliedRecord | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ExportFormat = 'markup' | 'text';
+
+export interface ResumeExport {
+  resume_id: string;
+  format: ExportFormat;
+  content: string;
+}
