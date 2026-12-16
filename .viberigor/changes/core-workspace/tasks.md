@@ -31,7 +31,7 @@
 
 ## 2. 前端：类型与接口
 
-- [ ] 2.1 类型：快照请求的 `jd` 改为可选；点库（`ProjectCreate`、`PointCreate`）、快照、导出（`ResumeExport`）的类型与后端模型对照
+- [x] 2.1 类型：快照请求的 `jd` 改为可选；点库（`ProjectCreate`、`PointCreate`）、快照、导出（`ResumeExport`）的类型与后端模型对照
   - Files: `frontend/src/types/`
   - Steps: 以 `backend/app/models/` 为准手工对照，不做生成
   - Verify: `npx tsc --noEmit` 无新增错误
