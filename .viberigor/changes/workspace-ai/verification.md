@@ -135,8 +135,9 @@
 | [SUGGESTION][引入] `backend/tests/test_experience_structure.py:177` 成功路径只断言旧经历列表不变，未断言点库不新增；场景「JSON 请求返回项目与多条点草稿」THEN 同时要求“点库与旧档案不新增记录”，代码确实不写点库但缺对应断言。 | 子 agent 第 1 轮 #5 | 不处理：该路由与 service 路径没有点库写入调用，CP3 QA 已核对点库文件哈希不变；补断言属测试加强，不影响验收结论，可后续补强 |
 | [SUGGESTION][引入] `frontend/src/app/workspace/import-panel.tsx:59-60` 重试对账 `lineKey` 用 `toLowerCase()`，后端 `backend/app/modules/point_library/service.py:42-44` 用 `casefold()`，非 ASCII 行的重试对账与后端去重口径可能不一致。 | 子 agent 第 1 轮 #6 | 不处理：中文与 ASCII 场景一致，差异仅特殊 Unicode 大小写折叠（JS 无内置 casefold）；不影响本变更规格场景与验收，可后续统一 |
 | [SUGGESTION][引入] `frontend/src/app/workspace/ai-errors.ts`（提交 afd2a67）未列入 `tasks.md:73` 等任务 2.2/2.3/2.4 的 Files；verification.md 2.2 已说明为共享 503/502/422 固定错误映射，属必要抽取，无行为偏差。 | 子 agent 第 1 轮 #7 | 不处理：已在任务 2.2“任务验证”备注说明为同行为共享文件，行为归属明确，无需回改 `tasks.md` |
+| 无新问题 | 子 agent 第 2 轮 #0 | 第 2 轮独立审查仅核对 `1b30fee..82a0d81`：`backend/API.md:350` metric 说明与 `_clean_metric` 及规格一致；`verification.md` 新增各节与实际事实一致、W1/W2 均标未解决且行号准确；`workflow-state.md` S16-5 与事件准确；提交仅改 3 个文档文件，未触碰代码、`backend/data`、`backend/.env`、`frontend/dist`。无新问题 |
 
-子 agent 第 1 轮门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 5 条。W1/W2 未解决并等待用户确认；S3 已修复，其余 4 条 SUGGESTION 不处理并写明理由。
+子 agent 第 1 轮门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 5 条；第 2 轮门禁提示：CRITICAL 0 条、WARNING 0 条、SUGGESTION 0 条。W1/W2 未解决并等待用户确认；S3 已修复（`82a0d81`），其余 4 条 SUGGESTION 不处理并写明理由。
 
 ## QA
 
