@@ -86,3 +86,12 @@ def reset_clients():
     global _async_client, _sync_client
     _async_client = None
     _sync_client = None
+
+
+def create_async_client(api_key: str, base_url: Optional[str] = None) -> AsyncOpenAI:
+    """Build a one-off async client for a transient connection test."""
+    return AsyncOpenAI(
+        api_key=api_key,
+        base_url=base_url or settings.FLUXCV_BASE_URL,
+        max_retries=0,
+    )

@@ -19,7 +19,7 @@
   - Steps: 先更新/新增失败测试，再实现路由级 `APIRoute` 子类把 `RequestValidationError` 映射为 422 固定中文消息（不含 `input`），保存接口调用 1.2 模型与 1.1 服务并返回含 `has_api_key` 的配置，新增 `DELETE /api/config/api-key` 幂等清除，连接测试接口接收可选请求体；保存/清除失败返回固定文案，不返回 `str(e)`、不记录异常原文或请求体；无请求体/空请求体保留原连接测试路径；删除旧测试中“忽略 `api_key`/`base_url`/请求体”的假设并更新断言。保留 `GET /api/config` 字段与 `test_test_connection_without_key_reports_error` 行为
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_config_routes.py tests/test_admin_auth.py tests/test_characterization.py` 通过；新路由无令牌 401，畸形 JSON/缺字段/非法字段的 422 无输入回显
   - Depends on: 1.1、1.2
-- [ ] 1.4 临时连接测试：网关独立客户端、模型覆盖与临时密钥脱敏
+- [x] 1.4 临时连接测试：网关独立客户端、模型覆盖与临时密钥脱敏
   - Files: `backend/app/services/llm_service.py`、`backend/app/services/llm_gateway.py`、`backend/app/services/llm_redact.py`、`backend/tests/test_llm_gateway.py`、`backend/tests/test_llm_redact.py`、（如需要）`backend/tests/test_llm_config_routes.py`
   - Steps: 先写失败测试，覆盖：无请求体仍走缓存客户端；提供任一临时字段时经网关使用一次性 `AsyncOpenAI(max_retries=0)`，不修改 `settings`/缓存/文件，测试后关闭客户端；临时 `base_url`、`model` 覆盖生效；临时 Key（含非 `sk-` 形态）在 `GatewayError.detail`、失败日志、响应、用量记录中均不出现；保存路径校验失败/写盘失败的响应与日志也不出现 Key；`connection_test` 超时/单次尝试/用量记录保持。再实现 `llm_service` 临时客户端构造、网关临时参数与 `extra_secrets`、脱敏函数扩展
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_gateway.py tests/test_llm_redact.py tests/test_llm_config_routes.py` 通过

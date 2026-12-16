@@ -97,31 +97,46 @@ async def health_check():
 
 @router.post("/test-connection")
 async def test_api_connection(request: Optional[TestConnectionRequest] = None):
-    """Test the server's LLM configuration. The request body is optional."""
+    """Test LLM configuration, optionally with unsaved temporary values."""
     logger.debug("test_api_connection called")
+
+    temp_key = request.api_key if request else None
+    temp_base_url = request.base_url if request else None
+    temp_model = request.model if request else None
+    transient = any(v is not None for v in (temp_key, temp_base_url, temp_model))
+    effective_key = temp_key or settings.FLUXCV_API_KEY
+    effective_base_url = temp_base_url or settings.FLUXCV_BASE_URL
+    effective_model = temp_model or settings.DEFAULT_MODEL
 
     result = {
         "success": False,
         "timestamp": get_timestamp(),
         "config": {
-            "base_url": settings.FLUXCV_BASE_URL,
-            "model": settings.DEFAULT_MODEL,
+            "base_url": effective_base_url,
+            "model": effective_model,
         },
         "error": None
     }
 
-    if not settings.FLUXCV_API_KEY:
+    if not effective_key:
         result["error"] = "未提供 API 密钥"
         return result
 
     try:
-        reply = await llm_gateway.check_connection(
-            [{"role": "user", "content": "Hello, this is a connection test. Please respond with 'OK'."}]
-        )
+        messages = [{"role": "user", "content": "Hello, this is a connection test. Please respond with 'OK'."}]
+        if transient:
+            reply = await llm_gateway.check_connection(
+                messages,
+                api_key=effective_key,
+                base_url=effective_base_url,
+                model=effective_model,
+            )
+        else:
+            reply = await llm_gateway.check_connection(messages)
         if reply:
             result["success"] = True
             result["response"] = "连接成功"
-            result["model_used"] = settings.DEFAULT_MODEL
+            result["model_used"] = effective_model
         else:
             result["error"] = "API 返回空响应"
 
@@ -129,8 +144,8 @@ async def test_api_connection(request: Optional[TestConnectionRequest] = None):
         if e.kind == "not_configured":
             result["error"] = "未提供 API 密钥"
             return result
-        error_msg = e.detail or e.kind  # already redacted; never returned to the client
-        logger.error(f"API connection test failed: {error_msg}")
+        error_msg = e.detail or e.kind
+        logger.error("API connection test failed: %s", e.kind)
 
         # 友好的错误提示（error_msg 已脱敏）
         if e.kind == "timeout":
@@ -138,7 +153,7 @@ async def test_api_connection(request: Optional[TestConnectionRequest] = None):
         elif "401" in error_msg or "Unauthorized" in error_msg:
             result["error"] = "API 密钥无效或已过期"
         elif "404" in error_msg or "model" in error_msg.lower():
-            result["error"] = f"模型 '{settings.DEFAULT_MODEL}' 不存在或不可用"
+            result["error"] = f"模型 '{effective_model}' 不存在或不可用"
         elif "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
             result["error"] = "连接超时，请检查 API 端点是否正确"
         elif "connect" in error_msg.lower():
