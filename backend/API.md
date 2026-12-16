@@ -347,7 +347,7 @@
 ```
 
 - `project.name` 非空；`type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值归为 `other`。
-- `points` 最多 10 条，`line` 非空且不超过 2000 字；`tags` 最多 5 个、每个最多 20 字；`metric` 为空或不超过 100 字时为 `null`。空白、重复或格式不合格的单条点会被丢弃；没有有效项目或没有有效点按 `invalid_output` 失败。
+- `points` 最多 10 条，`line` 非空且不超过 2000 字；`tags` 最多 5 个、每个最多 20 字；`metric` 为空或超过 100 字时为 `null`。空白、重复或格式不合格的单条点会被丢弃；没有有效项目或没有有效点按 `invalid_output` 失败。
 - 文本中的换行和制表符折成空格，其他控制字符去掉。
 
 **错误**:

@@ -55,3 +55,98 @@
 - **CP1（后端抽取接口与点库流程）**：代码恢复点 `26dbe9b`（任务 1.4 提交；包含 1.1–1.4 全部后端代码与测试，本检查点文档提交不改变代码）。全量后端 `933 passed, 1 skipped`；`backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动。等待用户确认后进入 CP2 前端任务 2.1。
 - **CP2（前端 AI 增强接入与构建）**：代码恢复点 `a727990`（任务 2.6 提交；包含 2.1–2.6 全部前端代码与测试相关记录，本检查点文档提交不改变代码）。`npx tsc --noEmit` 0 错误；`npm run lint` 0 错误、2 个既有警告（`chat/page.tsx:100`、`onboarding/page.tsx:229`）；`npm run build` 成功（10 个静态页，`/workspace` 19.7 kB / 158 kB），构建产物已还原清理（dist 状态为空）；全量后端 `933 passed, 1 skipped`；`backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动。等待用户确认后进入 CP3 浏览器 QA。
 - **CP3（浏览器 QA、验收映射与收尾）**：代码恢复点 `a727990`（3.1/3.2 仅更新流程文档，代码与 CP2 相同；任务 3.1 提交 `fea8cfd`，任务 3.2 文档提交见执行记录）。浏览器 QA 覆盖验收 1–7 全部场景；后端全量 `933 passed, 1 skipped`；前端 `npx tsc --noEmit` 0 错误、`npm run lint` 0 错误 2 个既有警告、`npm run build` 成功（10 个静态页，`/workspace` 19.7 kB / 158 kB）并已还原清理 `frontend/dist`；验收 1–10 全部通过；真实 `backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动。等待用户确认后进入阶段 5。
+
+## 规格一致性
+
+检查时间：2026-12-16　轮次：第 1 轮
+改动范围：`5866629..1b30fee`，共 23 个文件（+2956/-64）
+检查方式：按 `vr-spec-verify` 逐条对照（只读阅读与搜索，未运行测试）
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 14 | 14 | 0 | 0 | 0 |
+| 需求（新增、修改） | 9 | 9 | 0 | 0 | 0 |
+| 需求（删除） | 0 | 0 | 0 | 不适用：本变更无删除类需求 | 0 |
+| 需求（改名） | 0 | 0 | 0 | 不适用：本变更无改名类需求 | 0 |
+| 场景 | 37 | 7 | 30 | 0 | 0 |
+| 设计决定 | 8 | 8 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+逐类说明：
+- 任务：`tasks.md` 14/14 已勾选，1.1–3.2 在“任务验证”均有通过记录；`Files` 外的 `ai-errors.ts` 已在任务 2.2 备注说明为同行为共享文件。
+- 需求：新增 `workspace-ai` 7 条需求与修改 `core-workspace`、`llm-management` 2 条需求均有对应实现：抽取模型/清洗/异常与路由在 `backend/app/models/experience_structure.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/app/routes/data_entry/experience.py`、`backend/app/exceptions.py`；入口探测、四子区、令牌事件在 `frontend/src/app/workspace/page.tsx`、`ai-panel.tsx`、`admin-token.ts`、`admin-token-gate.tsx`；导入/JD/缺口/草稿审阅在对应 `*-panel.tsx`、`ai-errors.ts` 与 `api-client.ts`/`types/index.ts`；`llm-management` 的接口例外与 `backend/API.md:319-359` 同步，旧 `/api/gap/*` 前端方法与既有后端接口未删除或改行为。
+- 场景：37 个场景（`workspace-ai` 32、`core-workspace` 2、`llm-management` 3）均能在代码中找到对应条件分支。后端 8 个场景（抽取接口 5、`llm-management` 3）有自动化测试；其中“抽取接口错误分类与不泄露”的日志断言只查密钥未查上游原文，见 W1。29 个前端/界面场景（入口显示与令牌生命周期、导入预览保存、JD 匹配带入、缺口多轮追问、草稿审阅与错误映射及 `core-workspace` 2 场景）无仓库内自动化断言，由 CP3 临时环境浏览器 QA 覆盖，见 W2。
+- 设计决定：D1–D8 逐项核对均采用 `design.md` 写明的做法，未采用放弃选项（不新增前端测试框架、不新增批量保存接口、不复用旧 `call_llm`、不保留 `{success,structured}` 包装等）；D2 的日志脱敏口径与既有网关行为冲突见 W1。
+- 规格外行为：反向核对未发现需要回写规格的规格外对外行为；新增前端类型、API 方法、窗口事件均服务于规格场景，`backend/API.md` 已更新抽取接口契约。
+
+### CRITICAL
+
+无
+
+### WARNING
+
+- **W1（归因：待用户裁决，规格/设计与既有网关日志口径冲突）** `backend/app/services/llm_gateway.py:114-116` 的 `_log_failure` 会把异常文本经 `llm_redact.redact` 后写入日志；当上游错误含非密钥原文时该原文进入日志（如 `test_experience_structure.py:310-328` 的 `marker`），测试仅断言 `key not in caplog.text`。这与 `specs/workspace-ai/spec.md:52` 场景“日志不包含密钥或上游原文”、`design.md:70,171` 及 `tasks.md:27` 的 `caplog` 断言不一致；而正式规格 `.viberigor/specs/llm-management/spec.md:93` 写的是“原始上游文字 MUST NOT 放进异常的 details，只写日志”，网关现有行为遵循后者。修法二选一：A）保持现有网关行为，后续由用户确认把 `workspace-ai` 规格/设计/风险措辞改为“响应与错误详情不含上游原文，日志经脱敏仅不含密钥”（推荐，改动仅措辞、不影响其他 LLM 调用）；B）改网关所有用途只记录分类/异常类型不记录上游文本，并同步修改 `llm-management` 正式规格与既有断言。本阶段未改代码或规格，等待用户确认口径。
+- **W2（归因：实现/设计 D8 已知取舍）** `frontend/src/app/workspace/*-panel.tsx`、`page.tsx`、`ai-errors.ts` 及 `core-workspace` 的 29 个界面场景没有仓库内自动化断言，仅有 CP3 浏览器 QA 证据。`design.md:122-130`（D8）已明确项目无前端自动化测试框架并将前端场景交给 CP3 浏览器走查；如新增前端测试框架超出本变更范围。处理：记为未解决 WARNING，由用户在阶段 5 门禁确认接受“浏览器 QA 证据 + 无自动化断言”的取舍。
+
+### SUGGESTION
+
+无（审查意见中的 `backend/API.md:350` `metric` 文案笔误已在本阶段修正为“为空或超过 100 字时为 `null`”，见“审查”表 S3）。
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL；2 个 WARNING（W1 日志/规格口径冲突待用户裁决、W2 前端场景无自动化断言按 D8 取舍待用户确认）；无未核实项。本检查未运行测试，验收证据见本文件后续各节。
+
+## 回归验证
+
+失败项逐个对照测试基线，标明是新增还是历史遗留。
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`git diff --check 5866629..1b30fee` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告（`frontend/src/app/chat/page.tsx:100`、`frontend/src/app/onboarding/page.tsx:229`）；`git diff --check` 退出码 0；后端无 lint/类型检查配置 | 无 | lint 2 个既有警告；`baseline.md` 中历史前端 tsc/lint 失败已由后续提交清零，本次以实际输出为准 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 933 passed、1 skipped（31.98s） | 无 | 1 skipped 为 Windows 不适用的 POSIX 文件权限位用例，非失败 |
+| 集成 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（含 `test_experience_structure.py`、`test_workspace_ai_flow.py`、`test_llm_call_sites.py`、`test_llm_gateway.py`、`test_admin_auth.py`、`test_characterization.py` 等） | 933 passed、1 skipped；抽取接口契约/清洗/错误分类/令牌校验、点库草稿与确认流程、网关密钥脱敏、既有特征测试全部通过 | 无 | 无（W1 日志原文口径未作为失败计入，见规格一致性 W1） |
+| 兼容性回归 | 全量 `pytest -q tests`；`cd frontend && npm run build`（之后 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist`）；`git status --short -- frontend/dist backend/.env backend/.env.local backend/data` | 全量测试通过；build 退出码 0，生成 10 个静态页（`/`、`/_not-found`、`/chat`、`/onboarding`、`/resume`、`/warehouse`、`/workspace` 等，`/workspace` 19.7 kB / 158 kB）；还原清理后受保护路径无输出，真实 `backend/.env` 不存在（仅 `.env.example`）；旧 `/api/gap/*` 方法保留，旧页面/接口/测试未改行为 | 无 | 无 |
+| 端到端 | 任务 3.1 临时环境浏览器 QA（`FLUXCV_ENV_FILE`、临时 `DATA_DIR` 副本、本地 OpenAI 兼容桩与静态前端，见“CP3 浏览器 QA 证据”与“QA”） | 验收 1–7 全部场景通过，错误 DOM/响应无测试密钥、上游原文或 `[object Object]`；阶段 5 修复仅涉及 `backend/API.md` 一处文案，未改运行时代码/前端，QA 结论仍适用 | 无 | 无 |
+| 性能与安全 | `git diff 5866629..1b30fee --stat -- backend/requirements* backend/pyproject.toml frontend/package.json frontend/package-lock.json`；全量 pytest 的 401/503/502、令牌门禁、密钥脱敏断言；受保护路径状态检查 | 依赖清单无改动；新路由无令牌 401、无 Key 503、上游失败 502 固定 details 断言通过；响应与错误详情无密钥/上游原文；临时 env/data 隔离，真实 `.env`/`backend/data/`/`frontend/dist` 无改动；无新增性能目标 | 无 | W1 既有网关脱敏后的非密钥上游原文进入日志；基线记录的依赖漏洞未重跑 `npm audit`（本次未改依赖） |
+| 提交信息 | `sh tools/check-commit-msg.sh --range 5866629..1b30fee`；阶段 5 记录/修复提交后复跑 `--range 1b30fee..HEAD` | 修复前范围退出码 0、无错误输出；阶段 5 记录提交后复查通过（见执行记录） | 无 | 无 |
+
+没有运行的类别写明原因。
+
+- CI：项目没有配置 CI（无 `.github/workflows`），不适用。
+- Git hook：本克隆 `core.hooksPath` 未设置（未修改 git 配置），已运行等效的提交信息检查命令并记录在上表。
+- 基线说明：`baseline.md` 记录的前端 tsc/lint 已知失败已由后续历史提交修复而过期，本次以实际命令结果为准；后端跳过用例与基线一致。
+
+## 审查
+
+审查范围 `5866629..1b30fee`（第 1 轮）；修复范围 `1b30fee..HEAD`（第 2 轮，`backend/API.md` 文案修正与阶段 5 验证记录）。审查者均为全新上下文的子 agent（只读，未建 worktree、未运行测试、未改文件）。
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+| [WARNING][引入] `backend/tests/test_experience_structure.py:328` 场景「抽取接口错误分类与不泄露」要求日志不含密钥或上游原文，tasks 1.2 也要求 `caplog` 不含上游原文；测试却只断言 `key not in caplog.text`。实际上游异常路径会经 `backend/app/services/llm_gateway.py:114`（存量 `_log_failure`）记录脱敏后的上游错误文本，测试 marker `https://upstream.example/secret-path` 会进入日志（密钥已脱敏），与规格字面及 llm-management“原始上游文字只写日志”存在冲突；需明确口径，或改日志并补 `marker not in caplog.text`。 | 子 agent 第 1 轮 #1 | 成立（规格/设计与既有网关日志口径冲突）；未改代码或规格：网关日志行为为存量且 `llm-management` 正式规格写明原始上游文字只写日志，改网关会影响所有 LLM 调用。已记为规格一致性 W1 未解决，等待用户选择口径（推荐保留现有网关行为并调整 `workspace-ai` 规格/设计措辞；或改网关日志策略并同步规格与测试） |
+| [WARNING][引入] `frontend/src/app/workspace/*-panel.tsx`、`page.tsx:118` 前端新增/修改的全部场景（导入预览取消/部分保存重试、JD 带入排除、缺口多轮 `history`≤6、无变化确认不发 PATCH、令牌保存/清除重探、错误不泄露等）无自动化断言，仅靠 verification.md 浏览器 QA 记录证明；D8 已按项目无前端测试框架取舍，验收 8 的“导入保存与取消”后端测试同样无法证明取消不写库，按口径属“场景缺能证明的测试”。 | 子 agent 第 1 轮 #2 | 成立（按 D8 已知取舍）；不新增前端测试框架（超出本变更范围且 `design.md:122-130` 已放弃）；CP3 浏览器 QA 已对应用例留有 DOM/请求/哈希证据。记为规格一致性 W2 未解决，由用户在阶段 5 门禁确认接受该取舍 |
+| [SUGGESTION][引入] `backend/API.md:350` “`metric` 为空或不超过 100 字时为 `null`”与实现相反：`experience_service.py` 的 `_clean_metric` 是空或**超过** 100 字变 `null`、≤100 保留，文档需改为“为空或超过 100 字”。 | 子 agent 第 1 轮 #3 | 成立，已修复：本阶段修正 `backend/API.md:350` 为“`metric` 为空或超过 100 字时为 `null`”，与 `experience_service.py` `_clean_metric` 及规格一致 |
+| [SUGGESTION][引入] `backend/app/modules/data_entry/experience_service.py:22-23` 跨模块导入 `point_library.service.line_key` 与 `resume_selection.prompts` 私有 `_block/_clean`；L2 分层规定 modules 只依赖 models/database/services/utils（prompts 有 gap_fill 先例，`line_key` 无）。另 `:248-249` 的 `except Exception`+`_classify` 兜底：网关已把异常统一为 `GatewayError`，此分支基本不可达，会把自身程序错误误报为 502 且重复一份提示词分类。 | 子 agent 第 1 轮 #4 | 不处理：`_block/_clean` 沿用 `gap_fill` 既有提示词约定，复用 `line_key` 避免重复实现去重口径；兜底分支保留脱敏日志与错误分类且不外泄细节，当前无行为偏差，留待后续模块重构整理 |
+| [SUGGESTION][引入] `backend/tests/test_experience_structure.py:177` 成功路径只断言旧经历列表不变，未断言点库不新增；场景「JSON 请求返回项目与多条点草稿」THEN 同时要求“点库与旧档案不新增记录”，代码确实不写点库但缺对应断言。 | 子 agent 第 1 轮 #5 | 不处理：该路由与 service 路径没有点库写入调用，CP3 QA 已核对点库文件哈希不变；补断言属测试加强，不影响验收结论，可后续补强 |
+| [SUGGESTION][引入] `frontend/src/app/workspace/import-panel.tsx:59-60` 重试对账 `lineKey` 用 `toLowerCase()`，后端 `backend/app/modules/point_library/service.py:42-44` 用 `casefold()`，非 ASCII 行的重试对账与后端去重口径可能不一致。 | 子 agent 第 1 轮 #6 | 不处理：中文与 ASCII 场景一致，差异仅特殊 Unicode 大小写折叠（JS 无内置 casefold）；不影响本变更规格场景与验收，可后续统一 |
+| [SUGGESTION][引入] `frontend/src/app/workspace/ai-errors.ts`（提交 afd2a67）未列入 `tasks.md:73` 等任务 2.2/2.3/2.4 的 Files；verification.md 2.2 已说明为共享 503/502/422 固定错误映射，属必要抽取，无行为偏差。 | 子 agent 第 1 轮 #7 | 不处理：已在任务 2.2“任务验证”备注说明为同行为共享文件，行为归属明确，无需回改 `tasks.md` |
+
+子 agent 第 1 轮门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 5 条。W1/W2 未解决并等待用户确认；S3 已修复，其余 4 条 SUGGESTION 不处理并写明理由。
+
+## QA
+
+阶段 5 复核任务 3.1 的 CP3 浏览器 QA 证据：临时 `FLUXCV_ENV_FILE`、临时 `DATA_DIR` 副本、本地 OpenAI 兼容桩与临时构建的 `frontend/dist` 静态服务；验收 1–7 的请求体、页面展示、错误 DOM/不泄露、点库/旧档案哈希与清理核对记录见本文件“CP3 浏览器 QA 证据”。阶段 5 审查修复仅改 `backend/API.md` 一处文档文案，未改前端或运行时实现，QA 结论继续适用；阶段 5 重新运行 tsc/lint/build/pytest 均通过且 `frontend/dist` 已还原清理。验收 1–10 对应证据见“验收条件映射（proposal.md 1–10）”。
+
+## 未覆盖的范围
+
+- 前端无自动化测试框架，29 个界面场景由 CP3 临时环境浏览器 QA 覆盖，未新增前端单测/E2E 自动化（design D8）；未做跨浏览器（仅本次内置浏览器）、读屏/高对比度/键盘逐项无障碍专项与移动端布局验证。
+- 浏览器 QA 与后端测试使用本地 OpenAI 兼容桩或打桩，未连接真实上游 LLM；真实模型输出质量、网络抖动与超时未验证。
+- 当前为 Windows 环境，`test_atomic_write_uses_restricted_temp_permissions`（POSIX 权限位）被跳过，未在本机实测。
+- 未在真实 `backend/.env` 或真实 `backend/data/` 上执行验证（按要求只用临时副本）；`backend/data/` 演示数据与旧档案仅哈希核对未修改。
+- 未重跑 `npm audit`；依赖清单本次无改动，基线记录的依赖漏洞属历史遗留。
+- 日志口径 W1 与前端场景无自动化断言 W2 为未解决 WARNING，等待阶段 5 门禁用户确认。
