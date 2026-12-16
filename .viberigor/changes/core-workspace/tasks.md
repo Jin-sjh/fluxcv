@@ -19,7 +19,7 @@
   - Steps: 在构造 `SnapshotJD` 前分支；不改 `default_title`
   - Verify: 1.1 的测试通过；带 `jd` 的快照结果与改动前一致
   - Depends on: 1.2
-- [ ] 1.4 更新快照接口说明：`jd` 可省略，省略时字段为空
+- [x] 1.4 更新快照接口说明：`jd` 可省略，省略时字段为空
   - Files: `backend/API.md`（快照接口章节）
   - Steps: 只改 `jd` 相关的描述与示例
   - Verify: `grep -n "jd" backend/API.md` 在快照章节中体现可选

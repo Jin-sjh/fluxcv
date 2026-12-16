@@ -417,10 +417,12 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 {
   "title": "可选，默认“公司 · 岗位”，都没有则为“未命名简历”",
   "scenario": "internship | campus_recruit | social_recruit，可省略，省略时取档案的默认场景",
-  "jd": {"company": "可选", "position": "可选", "text": "必填，去掉首尾空白后非空，最长 10000"},
+  "jd": {"company": "可选", "position": "可选", "text": "提供 jd 时必填，去掉首尾空白后非空，最长 10000"},
   "selection": [{"project_id": "...", "point_ids": ["...", "..."]}]
 }
 ```
+
+`jd` 可省略；省略时快照的 `jd.company`、`jd.position`、`jd.text` 均为空字符串。
 
 `selection` 是前端传来的最终选择（1–50 个项目，每个 1–200 个点），后端不再自己选。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
 
