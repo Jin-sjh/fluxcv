@@ -21,6 +21,7 @@
 | 3.4 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `point-selector.tsx` 的可选状态集合与 `page.tsx` 的 `validSelectedIds` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 按项目分组展示点；`isSelectablePoint` 只允许 `confirmed`/`locked`，其他状态复选框 `disabled`；选择结果只保存点 id（不含 JD），由 `page.tsx` 传入快照入口。不填 JD 提交选择的实际验证在 3.5/4.1 |
 | 3.5 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `snapshot-panel.tsx` 请求体（`title`/`scenario`/`selection`，无 `jd`）与 `backend/app/models/resume_snapshot.py`；核对默认标题生成（本地日期 + 当天快照数 + 1） | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 新增 `workspace/snapshot-panel.tsx` 与 `page.tsx` 快照列表加载；创建请求不带 `jd`、带选定 `scenario`；标题留空用 `YYYY-MM-DD #N`，可修改；支持列表、查看详情（`getResumeSnapshot`）、确认后删除并刷新。真实 201 响应与标题结果在 4.1 副本上验证 |
 | 3.6 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `export-panel.tsx` 的格式映射与 `api-client.exportResumeSnapshot` 返回值 | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 新增 `workspace/export-panel.tsx` 并接入导出入口；`markup`→`.md`、`text`→`.txt`，Blob 内容直接使用接口返回的 `content`；只提供这两种格式，无 PDF/Word 入口。实际下载文件与响应逐字对比在 4.1 副本上验证 |
+| 3.7 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`cd frontend && npm run build`（之后还原并清理 `frontend/dist`）；`grep -rni "AI\|LLM\|JD 匹配\|智能" frontend/src/app/workspace` | tsc 退出码 0、0 个错误；lint 退出码 0、0 个错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），改动文件无消息；build 退出码 0，生成 `/workspace` 静态路由；grep 仅命中 `detail`/`main`/`wait` 等无关子串，无 AI 入口 | CP2 通过。已还原并清理 `frontend/dist`；`sh tools/check-commit-msg.sh --range 75f65c1..HEAD` 无错误输出 |
 
 ## 规格一致性
 
