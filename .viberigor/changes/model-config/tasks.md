@@ -65,7 +65,7 @@
   - Steps: `API.md` 更新保存/连接测试/清除接口的请求字段、校验、错误格式、响应与 422 固定消息，删除“忽略 Key/Base URL/请求体”的旧描述；`.env.example` 增加可选 `FLUXCV_ENV_FILE` 注释及页面可写入/可清除密钥的说明，不写真实密钥示例
   - Verify: `grep -n "api-key\|test-connection\|FLUXCV_ENV_FILE" backend/API.md backend/.env.example` 与实现契约一致
   - No test needed: 仅文档与示例注释，行为由 1.3–1.5 与 2.5 测试证明
-- [ ] 3.2 验收 1–8 逐条取证
+- [x] 3.2 验收 1–8 逐条取证
   - Files: `.viberigor/changes/model-config/verification.md`
   - Steps: 对照 `proposal.md` 验收条件 1–8，逐条记录对应测试名、命令输出或浏览器走查证据；补充模拟重启（新格式 `.env` 按启动逻辑读回）与整组后端测试通过数；检查 `git status` 无 `.env`、`backend/data/`、`frontend/dist` 误改
   - Verify: 验收 1–8 每条都有可核对证据；后端全量 pytest 通过；前端各项检查与基线一致且 `frontend/dist` 已还原
