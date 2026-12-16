@@ -15,6 +15,7 @@
 | 1.5 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 828 通过、0 失败 | 改动前快照测试文件 97 + 新加 3 条；全量实际 828 通过。CP1 通过 |
 | 2.1 | `cd frontend && npx tsc --noEmit`；`npm run lint` | tsc 退出码 0、0 个错误；lint 0 个错误，2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），新增的 `types/index.ts` 无消息 | 按 `backend/app/models/point.py`、`resume_snapshot.py`、`resume_export.py` 手工对照新增类型；`ResumeCreateRequest.jd` 为可选 |
 | 2.2 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`grep -n "@router..." backend/app/routes/{point_library,resume_snapshot,resume_export}.py` 与 `grep -n "/api/points\|/api/resumes" frontend/src/lib/api-client.ts` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告；URL 与路由逐一一致（点库前缀 `/api/points`，快照/导出前缀 `/api`） | 新增 10 个方法（项目/点/迁移、快照增删查列、导出），已有方法签名未改；`exportResumeSnapshot` 返回响应 `content` |
+| 3.1 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`cd frontend && npm run build`（之后还原并清理 `frontend/dist`） | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告，新文件 `workspace/page.tsx` 无消息；build 退出码 0，静态导出含 `/workspace` 路由 | 新页面 `frontend/src/app/workspace/page.tsx`，四个标签入口（`?tab=entry/select/snapshot/export`），各入口为空状态、无 AI 入口；未做真实浏览器访问，由静态构建产物确认路由生成 |
 
 ## 规格一致性
 
