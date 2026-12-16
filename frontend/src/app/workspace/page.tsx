@@ -14,10 +14,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
-import type { ExperiencePoint, Project } from "@/types";
+import type { ExperiencePoint, Project, ResumeSummary, SelectionItem } from "@/types";
 import { errorMessage } from "./errors";
 import { PointEntry } from "./point-entry";
 import { PointSelector, isSelectablePoint } from "./point-selector";
+import { SnapshotPanel } from "./snapshot-panel";
 
 type TabKey = "entry" | "select" | "snapshot" | "export";
 
@@ -46,6 +47,19 @@ function ensureWorkspaceUserId(): string {
   return generated;
 }
 
+function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
+  const grouped = new Map<string, string[]>();
+  for (const point of points) {
+    const existing = grouped.get(point.project_id);
+    if (existing) {
+      existing.push(point.id);
+    } else {
+      grouped.set(point.project_id, [point.id]);
+    }
+  }
+  return Array.from(grouped, ([project_id, point_ids]) => ({ project_id, point_ids }));
+}
+
 export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<TabKey>("entry");
   const [userId, setUserId] = useState<string | null>(null);
@@ -54,6 +68,9 @@ export default function WorkspacePage() {
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
+  const [snapshots, setSnapshots] = useState<ResumeSummary[]>([]);
+  const [snapshotsLoading, setSnapshotsLoading] = useState(true);
+  const [snapshotsError, setSnapshotsError] = useState<string | null>(null);
 
   const refreshLibrary = useCallback(async (uid: string) => {
     setLibraryLoading(true);
@@ -72,16 +89,32 @@ export default function WorkspacePage() {
     }
   }, []);
 
+  const refreshSnapshots = useCallback(async (uid: string) => {
+    setSnapshotsLoading(true);
+    setSnapshotsError(null);
+    try {
+      const nextSnapshots = await apiClient.listResumeSnapshots(uid);
+      setSnapshots(nextSnapshots);
+    } catch (error) {
+      setSnapshotsError(errorMessage(error));
+    } finally {
+      setSnapshotsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     setActiveTab(readTabFromUrl());
     const uid = ensureWorkspaceUserId();
     setUserId(uid);
     void refreshLibrary(uid);
-  }, [refreshLibrary]);
+    void refreshSnapshots(uid);
+  }, [refreshLibrary, refreshSnapshots]);
 
-  const validSelectedIds = points
-    .filter((point) => selectedPointIds.includes(point.id) && isSelectablePoint(point))
-    .map((point) => point.id);
+  const selectedPoints = points.filter(
+    (point) => selectedPointIds.includes(point.id) && isSelectablePoint(point)
+  );
+  const validSelectedIds = selectedPoints.map((point) => point.id);
+  const selection = buildSelection(selectedPoints);
 
   const selectTab = (value: string) => {
     if (!isTabKey(value)) return;
@@ -167,15 +200,29 @@ export default function WorkspacePage() {
           </TabsContent>
 
           <TabsContent value="snapshot">
-            <Card>
-              <CardHeader>
-                <CardTitle>快照</CardTitle>
-                <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">还没有快照。</p>
-              </CardContent>
-            </Card>
+            {userId ? (
+              <SnapshotPanel
+                userId={userId}
+                selection={selection}
+                selectedPoints={selectedPoints}
+                snapshots={snapshots}
+                snapshotsLoading={snapshotsLoading}
+                snapshotsError={snapshotsError}
+                onRefreshSnapshots={() => refreshSnapshots(userId)}
+                onRetrySnapshots={() => void refreshSnapshots(userId)}
+                onGoSelect={() => selectTab("select")}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>快照</CardTitle>
+                  <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-slate-600">正在准备工作区…</p>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="export">
