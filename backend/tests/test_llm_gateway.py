@@ -195,6 +195,17 @@ def test_sdk_retries_are_disabled_on_clients(monkeypatch):
     llm_service.reset_clients()
 
 
+def test_transient_async_client_disables_sdk_retries():
+    temp_key = "plain-temp-key-no-sk-shape"
+    client = llm_service.create_async_client(temp_key, "https://temp.example/v1")
+    try:
+        assert client.api_key == temp_key
+        assert str(client.base_url).rstrip("/") == "https://temp.example/v1"
+        assert client.max_retries == 0
+    finally:
+        asyncio.run(client.close())
+
+
 # ----- synchronous path (semantic matching) -----
 
 class FakeSyncCompletions:
