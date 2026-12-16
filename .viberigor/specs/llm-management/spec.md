@@ -116,7 +116,7 @@ API 密钥 MUST 只保存在服务端 `.env`（或仅用于单次测试的临时
 - **THEN** 业务调用仍返回正常结果，只记录一条日志
 
 ### Requirement: 现有行为不变
-现有业务接口（resume-selection、gap-fill、resume-gen、optimization、data-entry）的请求、响应、错误码和测试断言 SHALL 保持不变；`call_llm` 的签名不变，只改为调用网关。`GET /api/config` 的响应结构不变。
+现有业务接口（resume-selection、gap-fill、resume-gen、optimization、data-entry 除 `POST /api/experience/structure` 外的接口）的请求、响应、错误码和测试断言 SHALL 保持不变；`POST /api/experience/structure` 按 `workspace-ai` 契约改为 JSON `{raw_input}` 并返回项目信息与多条点草稿；`call_llm` 的签名不变，只改为调用网关。密钥边界、模型用途配置与 `GET /api/config` 的响应结构不变。
 
 #### Scenario: 选点接口行为不变
 - **WHEN** 没有配置密钥时调用简历选点接口
@@ -125,6 +125,10 @@ API 密钥 MUST 只保存在服务端 `.env`（或仅用于单次测试的临时
 #### Scenario: 旧密钥继续有效
 - **WHEN** `.env` 中已有 `FLUXCV_API_KEY`
 - **THEN** 服务端继续使用它，无需迁移
+
+#### Scenario: 导入抽取接口按新契约
+- **WHEN** 调用 `POST /api/experience/structure` 并提交 JSON `{raw_input}`
+- **THEN** 按 `workspace-ai` 契约返回项目信息与多条点草稿；未配置密钥时返回 503 `LLM_NOT_CONFIGURED`，其余接口行为不变
 
 ### Requirement: 删除无调用方的旧方法
 `OpenAICompatibleClient` 的 `generate_stream`、`generate_async`、`generate_json`、`generate_json_async`，以及同步的 `JDParser.parse` SHALL 被删除；删除前 MUST 确认无调用方。

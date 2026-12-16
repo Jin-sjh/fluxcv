@@ -128,8 +128,8 @@
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
-| [WARNING][引入] `backend/tests/test_experience_structure.py:328` 场景「抽取接口错误分类与不泄露」要求日志不含密钥或上游原文，tasks 1.2 也要求 `caplog` 不含上游原文；测试却只断言 `key not in caplog.text`。实际上游异常路径会经 `backend/app/services/llm_gateway.py:114`（存量 `_log_failure`）记录脱敏后的上游错误文本，测试 marker `https://upstream.example/secret-path` 会进入日志（密钥已脱敏），与规格字面及 llm-management“原始上游文字只写日志”存在冲突；需明确口径，或改日志并补 `marker not in caplog.text`。 | 子 agent 第 1 轮 #1 | 成立（规格/设计与既有网关日志口径冲突）；未改代码或规格：网关日志行为为存量且 `llm-management` 正式规格写明原始上游文字只写日志，改网关会影响所有 LLM 调用。已记为规格一致性 W1 未解决，等待用户选择口径（推荐保留现有网关行为并调整 `workspace-ai` 规格/设计措辞；或改网关日志策略并同步规格与测试） |
-| [WARNING][引入] `frontend/src/app/workspace/*-panel.tsx`、`page.tsx:118` 前端新增/修改的全部场景（导入预览取消/部分保存重试、JD 带入排除、缺口多轮 `history`≤6、无变化确认不发 PATCH、令牌保存/清除重探、错误不泄露等）无自动化断言，仅靠 verification.md 浏览器 QA 记录证明；D8 已按项目无前端测试框架取舍，验收 8 的“导入保存与取消”后端测试同样无法证明取消不写库，按口径属“场景缺能证明的测试”。 | 子 agent 第 1 轮 #2 | 成立（按 D8 已知取舍）；不新增前端测试框架（超出本变更范围且 `design.md:122-130` 已放弃）；CP3 浏览器 QA 已对应用例留有 DOM/请求/哈希证据。记为规格一致性 W2 未解决，由用户在阶段 5 门禁确认接受该取舍 |
+| [WARNING][引入] `backend/tests/test_experience_structure.py:328` 场景「抽取接口错误分类与不泄露」要求日志不含密钥或上游原文，tasks 1.2 也要求 `caplog` 不含上游原文；测试却只断言 `key not in caplog.text`。实际上游异常路径会经 `backend/app/services/llm_gateway.py:114`（存量 `_log_failure`）记录脱敏后的上游错误文本，测试 marker `https://upstream.example/secret-path` 会进入日志（密钥已脱敏），与规格字面及 llm-management“原始上游文字只写日志”存在冲突；需明确口径，或改日志并补 `marker not in caplog.text`。 | 子 agent 第 1 轮 #1 | 成立（规格/设计与既有网关日志口径冲突）；未改代码或规格：网关日志行为为存量且 `llm-management` 正式规格写明原始上游文字只写日志，改网关会影响所有 LLM 调用。已记为规格一致性 W1 未解决，等待用户选择口径（推荐保留现有网关行为并调整 `workspace-ai` 规格/设计措辞；或改网关日志策略并同步规格与测试）。用户已确认采用方案 A，阶段 6 已同步规格/设计/任务措辞并合并进正式规格 |
+| [WARNING][引入] `frontend/src/app/workspace/*-panel.tsx`、`page.tsx:118` 前端新增/修改的全部场景（导入预览取消/部分保存重试、JD 带入排除、缺口多轮 `history`≤6、无变化确认不发 PATCH、令牌保存/清除重探、错误不泄露等）无自动化断言，仅靠 verification.md 浏览器 QA 记录证明；D8 已按项目无前端测试框架取舍，验收 8 的“导入保存与取消”后端测试同样无法证明取消不写库，按口径属“场景缺能证明的测试”。 | 子 agent 第 1 轮 #2 | 成立（按 D8 已知取舍）；不新增前端测试框架（超出本变更范围且 `design.md:122-130` 已放弃）；CP3 浏览器 QA 已对应用例留有 DOM/请求/哈希证据。记为规格一致性 W2 未解决，由用户在阶段 5 门禁确认接受该取舍。用户已确认接受 D8 取舍 |
 | [SUGGESTION][引入] `backend/API.md:350` “`metric` 为空或不超过 100 字时为 `null`”与实现相反：`experience_service.py` 的 `_clean_metric` 是空或**超过** 100 字变 `null`、≤100 保留，文档需改为“为空或超过 100 字”。 | 子 agent 第 1 轮 #3 | 成立，已修复：本阶段修正 `backend/API.md:350` 为“`metric` 为空或超过 100 字时为 `null`”，与 `experience_service.py` `_clean_metric` 及规格一致 |
 | [SUGGESTION][引入] `backend/app/modules/data_entry/experience_service.py:22-23` 跨模块导入 `point_library.service.line_key` 与 `resume_selection.prompts` 私有 `_block/_clean`；L2 分层规定 modules 只依赖 models/database/services/utils（prompts 有 gap_fill 先例，`line_key` 无）。另 `:248-249` 的 `except Exception`+`_classify` 兜底：网关已把异常统一为 `GatewayError`，此分支基本不可达，会把自身程序错误误报为 502 且重复一份提示词分类。 | 子 agent 第 1 轮 #4 | 不处理：`_block/_clean` 沿用 `gap_fill` 既有提示词约定，复用 `line_key` 避免重复实现去重口径；兜底分支保留脱敏日志与错误分类且不外泄细节，当前无行为偏差，留待后续模块重构整理 |
 | [SUGGESTION][引入] `backend/tests/test_experience_structure.py:177` 成功路径只断言旧经历列表不变，未断言点库不新增；场景「JSON 请求返回项目与多条点草稿」THEN 同时要求“点库与旧档案不新增记录”，代码确实不写点库但缺对应断言。 | 子 agent 第 1 轮 #5 | 不处理：该路由与 service 路径没有点库写入调用，CP3 QA 已核对点库文件哈希不变；补断言属测试加强，不影响验收结论，可后续补强 |
@@ -138,6 +138,8 @@
 | 无新问题 | 子 agent 第 2 轮 #0 | 第 2 轮独立审查仅核对 `1b30fee..82a0d81`：`backend/API.md:350` metric 说明与 `_clean_metric` 及规格一致；`verification.md` 新增各节与实际事实一致、W1/W2 均标未解决且行号准确；`workflow-state.md` S16-5 与事件准确；提交仅改 3 个文档文件，未触碰代码、`backend/data`、`backend/.env`、`frontend/dist`。无新问题 |
 
 子 agent 第 1 轮门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 5 条；第 2 轮门禁提示：CRITICAL 0 条、WARNING 0 条、SUGGESTION 0 条。W1/W2 未解决并等待用户确认；S3 已修复（`82a0d81`），其余 4 条 SUGGESTION 不处理并写明理由。
+
+阶段 5 门禁用户确认（2026-12-16）：W1 采用方案 A——保留既有网关日志行为，调整 `workspace-ai` 规格、设计、任务与风险措辞为“响应与错误详情不含密钥或上游原文，日志经脱敏不含密钥（非密钥上游文本按网关既有规则保留）”；W2 接受 D8 取舍，不新增前端测试框架，29 个界面场景由 CP3 浏览器 QA 证据覆盖。上述措辞修正已随阶段 6 同步落盘并合并进正式规格。
 
 ## QA
 
@@ -150,4 +152,33 @@
 - 当前为 Windows 环境，`test_atomic_write_uses_restricted_temp_permissions`（POSIX 权限位）被跳过，未在本机实测。
 - 未在真实 `backend/.env` 或真实 `backend/data/` 上执行验证（按要求只用临时副本）；`backend/data/` 演示数据与旧档案仅哈希核对未修改。
 - 未重跑 `npm audit`；依赖清单本次无改动，基线记录的依赖漏洞属历史遗留。
-- 日志口径 W1 与前端场景无自动化断言 W2 为未解决 WARNING，等待阶段 5 门禁用户确认。
+- 日志口径 W1 已由用户确认采用方案 A（规格/设计/任务措辞与正式规格已同步）；前端场景无自动化断言 W2 已由用户确认按 D8 取舍接受。
+
+## 交付
+
+### 规格同步
+
+阶段 6 将三个能力的规格变更合并进正式规格（`vr-spec-sync` 自检通过）：
+
+- `workspace-ai`：新建 [spec.md](../../../specs/workspace-ai/spec.md)，7 条需求、32 个场景。
+- `core-workspace`：合并“无 Key 时工作区可用”修改块，新增“配置 Key 后显示 AI 区域且核心流程可用”场景，原场景保留。
+- `llm-management`：合并“现有行为不变”修改块，新增“导入抽取接口按新契约”场景，原场景保留。
+
+### 变更说明
+
+- 改了什么：工作区在服务端配置 LLM Key 且用户保存管理令牌后显示可折叠的 AI 增强区域，提供 JD 匹配选点与带入、缺口多轮追问补点、导入抽取预览编辑保存、AI 草稿审阅与确认；`POST /api/experience/structure` 改为 JSON `{raw_input}`（禁止多余字段），返回项目信息与多条 `line/tags/metric` 草稿，并对 LLM 输出做宽松承接与清洗；新增对应前端 API 类型与方法，保留旧 `/api/gap/*` 与既有四个核心入口。
+- 使用影响：未配置 Key 时工作区行为不变且不显示 AI 入口或报错；配置 Key 后需使用管理令牌；AI 结果不直接写快照，导入保存为点库 `draft` 点，草稿需在 AI 草稿审阅中确认后才进入手动选点候选；失败时显示固定中文提示，不展示上游原文、密钥或 `[object Object]`。
+- 升级注意：`POST /api/experience/structure` 为 BREAKING 变更，旧的查询参数 `raw_input` 与旧单条 `StarExperience` 响应不再支持，外部调用方需改为 JSON 请求并读取项目 + 多条点草稿；需配置 `FLUXCV_API_KEY` 时 AI 能力才可用；无数据迁移、无新增依赖、无数据库结构变化。
+
+### 交付状态
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 正式规格 | 已同步 | 上述三份正式规格已落盘并随阶段 6 本地提交 |
+| 变更说明 | 已写入 | 见本节“规格同步”“变更说明” |
+| 本地提交 | 阶段 6 同步提交 | 正式规格、规格变更/设计/任务措辞、`verification.md` 与执行记录 |
+| 推送 | 未做 | 等待用户当次明确同意 |
+| PR | 未做 | 等待用户当次明确同意；PR 描述待用户同意时按项目 PR 模板提供 |
+| 合并 | 未做 | 等待用户当次明确同意 |
+| 发布 | 未做 | 本项目无发布步骤，等待用户确认 |
+| 范围外问题 | 无新增待提交条目 | 本次未新增范围外问题；既有 I-016 已于 #19 提交，不属于本变更 |
