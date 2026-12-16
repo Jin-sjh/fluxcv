@@ -48,7 +48,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_workspace_ai_flow.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 1.1
 
-- [ ] 1.5 CP1 后端集成检查并记录恢复点
+- [x] 1.5 CP1 后端集成检查并记录恢复点
   - Files: `.viberigor/changes/workspace-ai/verification.md`、`.viberigor/state/workflow-state.md`
   - Steps:
     - 运行全量后端测试并记录结果到 `verification.md` 的“任务验证”。

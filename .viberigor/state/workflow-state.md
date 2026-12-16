@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 后端抽取接口与点库流程
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 后端抽取接口与点库流程已完成，等待用户确认
 - 当前需求及其目录：`.viberigor/changes/workspace-ai/`
-- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 已提交；阶段 2 已提交 `0ee13ce`；阶段 3 规划产物已提交；阶段 4 任务 1.1–1.5 待执行
-- 阻塞与所需输入：CP1 完成后需用户确认；推送与开 PR 需用户授权
-- 下一动作：按 `tasks.md` 执行任务 1.1（抽取模型、宽松清洗与单测）
+- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 代码恢复点 `26dbe9b`
+- 阻塞与所需输入：CP1 已完成，等待用户确认后进入 CP2 前端；推送与开 PR 需用户授权
+- 下一动作：等待用户确认 CP1；确认后执行任务 2.1（前端类型、API 客户端与令牌事件）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -547,6 +547,7 @@
 | S16-1 | 1 需求与分级 | 确认拆分与导入抽取方案，核对现有接口/规格/前端缺口，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-ai/change.yaml`、`.viberigor/changes/workspace-ai/proposal.md`（10 条验收，新增 `workspace-ai`、修改 `core-workspace`，决定 A–E）；已核对 `frontend/src/app/workspace/page.tsx`、`frontend/src/lib/api-client.ts`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、现有 `resume-selection`/`gap-fill`/`core-workspace`/`experience-point-library` 正式规格；用户确认提案与假设 D/E | 提交阶段 1 规划产物，进入阶段 2 |
 | S16-2 | 2 方案 | 调研相关代码、正式规格与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-frontend、vr-interface-design、vr-security、vr-design-options、vr-critique | 已完成 | `.viberigor/changes/workspace-ai/design.md`（D1–D8、CP1–CP3、测试与验收映射）；`.viberigor/changes/workspace-ai/proposal.md` 补 `llm-management` 例外能力与旧接口表述限定；独立工程评审两轮（首轮 8 项必须解决，修订后复查 M1–M8 全部关闭，并按建议补测试断言/令牌探测/回调/D8 细节）；用户确认方案后提交 `0ee13ce` | 进入阶段 3 |
 | S16-3 | 3 规格与任务 | 写三个能力的规格变更与 `tasks.md`，用户确认后提交 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/workspace-ai/spec.md`（新能力 Purpose + 7 条 ADDED 需求）；`specs/core-workspace/spec.md`（MODIFIED“无 Key 时工作区可用”）；`specs/llm-management/spec.md`（MODIFIED“现有行为不变”，补抽取接口例外）；`tasks.md`（3 组 14 项，CP1 后端 1.1–1.5、CP2 前端 2.1–2.7、CP3 QA 3.1–3.2，每项含 Files/Steps/Verify/Depends on）；用户确认后提交并进入阶段 4 | 进入阶段 4，开始 CP1 |
+| S16-4 | 4 任务执行（CP1） | 按 `tasks.md` 完成任务 1.1–1.5：抽取模型/清洗/异常、路由顺序与 JSON 契约、API 文档、点库流程测试、CP1 全量检查与恢复点 | vr-implement | 已完成 | 任务 1.1–1.5 全部勾选；提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b` 及验证记录提交；新增/更新 `tests/test_experience_structure.py`、`tests/test_llm_call_sites.py`、`tests/test_workspace_ai_flow.py`；更新 `backend/app/models/experience_structure.py`、`backend/app/exceptions.py`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/API.md`；CP1 全量后端 `933 passed, 1 skipped`；`verification.md` 记录恢复点 `26dbe9b`；等待用户确认 | 用户确认 CP1 后进入 CP2 任务 2.1 |
 
 ### 事件历史
 
@@ -558,3 +559,4 @@
 - `2026-12-16` `S16-2`：用户确认方案。以 Jin-sjh 身份提交阶段 2 规划产物 `0ee13ce`（`docs(workspace-ai): 阶段 2 方案设计与工程评审`，3 个文件），进入阶段 3。
 - `2026-12-16` `S16-3`：完成三个能力规格变更与任务清单：`workspace-ai`（ADDED 7 条需求覆盖 AI 入口显示/隐藏、抽取 JSON 契约与清洗、导入预览保存与部分失败对账、JD 匹配带入、缺口多轮追问、草稿审阅确认、错误不泄露）、`core-workspace`（MODIFIED“无 Key 时工作区可用”，新增配置 Key 显示 AI 区域场景）、`llm-management`（MODIFIED“现有行为不变”，补抽取接口例外场景）；`tasks.md` 分 CP1 后端、CP2 前端、CP3 浏览器 QA 三组共 14 项，含验证命令、临时 env/data 隔离与 `frontend/dist` 还原要求。等待用户确认阶段 3 产物。
 - `2026-12-16` `S16-3`：用户确认规格变更与任务清单；提交阶段 3 规划产物与执行记录，进入阶段 4 按任务执行，开始 CP1 任务 1.1。
+- `2026-12-16` `S16-4`：任务 1.1 提交 `49a7583`，实现抽取模型、宽松清洗、异常与 service 调用，新增 17 测试，全量 `915 passed, 1 skipped`；任务 1.2 修复 `/structure` 被动态 `POST /{user_id}` 抢占与 JSON 契约/错误映射，新增路由测试先失败后通过，提交 `efbb39c`，全量 `928 passed, 1 skipped`；任务 1.3 更新 `backend/API.md` 抽取接口小节，提交 `044733e`；任务 1.4 新增 `tests/test_workspace_ai_flow.py` 锁定点库 draft/编辑/确认/保护/版本冲突行为，提交 `26dbe9b`；任务 1.5 全量后端 `933 passed, 1 skipped`，确认 `backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动，`verification.md` 记录 CP1 代码恢复点 `26dbe9b`。CP1 完成，等待用户确认后进入 CP2。
