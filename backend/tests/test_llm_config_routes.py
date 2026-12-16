@@ -253,9 +253,143 @@ def test_test_connection_without_body_uses_server_settings(client, env_file, mon
 
 def test_test_connection_without_server_key(client, env_file, monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    monkeypatch.setattr(
+        llm_service, "create_async_client",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not create client")),
+    )
     body = client.post("/api/test-connection", json={"model": "gpt-4o-mini"}).json()
     assert body["success"] is False
     assert body["error"] == "未提供 API 密钥"
+
+
+def _stub_temp_client(monkeypatch, reply=None, error=None, created=None, closed=None):
+    async def close():
+        if closed is not None:
+            closed.append(True)
+
+    async def completions_create(**kwargs):
+        if created is not None:
+            created["kwargs"] = kwargs
+        if error is not None:
+            raise error
+        msg = types.SimpleNamespace(content=reply or "OK")
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+    client = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=completions_create)),
+        close=close,
+    )
+
+    def create_client(api_key, base_url=None):
+        if created is not None:
+            created.update({"api_key": api_key, "base_url": base_url})
+        return client
+
+    monkeypatch.setattr(llm_service, "create_async_client", create_client)
+    return created, closed
+
+
+def test_test_connection_uses_unsaved_values_without_mutating_server_state(
+        client, env_file, monkeypatch):
+    before = env_file.read_text(encoding="utf-8")
+    created, closed = {}, []
+    _stub_temp_client(monkeypatch, reply="OK", created=created, closed=closed)
+    reset_calls = []
+    monkeypatch.setattr(llm_service, "reset_clients", lambda: reset_calls.append(True))
+    monkeypatch.setattr(
+        llm_service, "get_async_openai_client",
+        lambda: (_ for _ in ()).throw(AssertionError("must not use cached client")),
+    )
+    temp_key = "temp-key-123"
+    resp = client.post("/api/test-connection", json={
+        "api_key": temp_key,
+        "base_url": "https://temp.example/v1",
+        "model": "temp-model",
+    })
+    body = resp.json()
+    assert body["success"] is True
+    assert body["model_used"] == "temp-model"
+    assert body["config"] == {"base_url": "https://temp.example/v1", "model": "temp-model"}
+    assert temp_key not in resp.text
+    assert created["api_key"] == temp_key
+    assert created["base_url"] == "https://temp.example/v1"
+    assert created["kwargs"]["model"] == "temp-model"
+    assert created["kwargs"]["max_tokens"] == 10
+    assert created["kwargs"]["temperature"] == 0
+    assert closed == [True]
+    assert reset_calls == []
+    assert env_file.read_text(encoding="utf-8") == before
+    assert (settings.FLUXCV_API_KEY, settings.FLUXCV_BASE_URL, settings.DEFAULT_MODEL) == (
+        KEY, BASE_URL, "old-model")
+
+
+def test_test_connection_blank_temp_key_falls_back_to_saved_key(client, env_file, monkeypatch):
+    created, closed = {}, []
+    _stub_temp_client(monkeypatch, reply="OK", created=created, closed=closed)
+    resp = client.post("/api/test-connection", json={
+        "api_key": "   ",
+        "model": "temp-model",
+    })
+    body = resp.json()
+    assert body["success"] is True
+    assert body["model_used"] == "temp-model"
+    assert body["config"] == {"base_url": BASE_URL, "model": "temp-model"}
+    assert created["api_key"] == KEY
+    assert created["base_url"] == BASE_URL
+    assert created["kwargs"]["model"] == "temp-model"
+    assert closed == [True]
+    assert KEY not in resp.text
+
+
+def test_test_connection_temp_base_url_falls_back_to_saved_model(client, env_file, monkeypatch):
+    created, closed = {}, []
+    _stub_temp_client(monkeypatch, reply="OK", created=created, closed=closed)
+    resp = client.post("/api/test-connection", json={
+        "base_url": "https://temp.example/v1",
+    })
+    body = resp.json()
+    assert body["success"] is True
+    assert body["model_used"] == "old-model"
+    assert body["config"] == {"base_url": "https://temp.example/v1", "model": "old-model"}
+    assert created["api_key"] == KEY
+    assert created["base_url"] == "https://temp.example/v1"
+    assert created["kwargs"]["model"] == "old-model"
+    assert closed == [True]
+
+
+def test_test_connection_temp_key_failure_never_echoes_in_response_logs_or_usage(
+        client, env_file, monkeypatch, caplog):
+    temp_key = "plain-temp-secret-xyz"
+    created, closed = {}, []
+    _stub_temp_client(
+        monkeypatch,
+        error=RuntimeError(f"upstream rejected {temp_key}"),
+        created=created,
+        closed=closed,
+    )
+    before = env_file.read_text(encoding="utf-8")
+    caplog.set_level(logging.DEBUG)
+    resp = client.post("/api/test-connection", json={
+        "api_key": temp_key,
+        "base_url": "https://temp.example/v1",
+        "model": "temp-model",
+    })
+    body = resp.json()
+    assert body["success"] is False
+    assert body["error"] == "连接失败，请检查服务端配置或稍后重试"
+    assert temp_key not in resp.text
+    assert temp_key not in caplog.text
+    route_msgs = [r.getMessage() for r in caplog.records if r.name == "app.routes.config"]
+    assert not any("upstream rejected" in m for m in route_msgs)
+    assert any("upstream_error" in m for m in route_msgs)
+    usage_path = settings.DATA_DIR / "llm_usage.jsonl"
+    if usage_path.exists():
+        assert temp_key not in usage_path.read_text(encoding="utf-8")
+    assert closed == [True]
+    assert env_file.read_text(encoding="utf-8") == before
+    assert settings.FLUXCV_API_KEY == KEY
+    assert settings.FLUXCV_BASE_URL == BASE_URL
+    assert settings.DEFAULT_MODEL == "old-model"
 
 
 @pytest.mark.parametrize("payload, expected", [
