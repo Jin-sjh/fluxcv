@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：15
 - 分支：main
-- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 6 交付：PR #20 已创建，待用户确认合并
+- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 6 交付：PR #20 已合并（`3deac91`），阶段 6 完成，待用户确认进入阶段 7
 - 当前需求及其目录：`.viberigor/changes/model-config/`
-- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；阶段 6 规格同步提交 `75a11f6`（PR 交付记录随本次提交）
-- 阻塞与所需输入：无（合并、发布需用户在当前会话明确授权）
-- 下一动作：请用户审阅并确认是否合并 PR #20；合并、发布另行确认
+- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；阶段 6 记录提交 `7ae4fc4` 已随 PR #20 合并为 `3deac91`（阶段 6 收尾记录随后提交）
+- 阻塞与所需输入：无（推送本地收尾记录与发布需用户明确授权）
+- 下一动作：请用户确认阶段 6；确认后进入阶段 7（写 `knowledge.md` 并归档需求目录）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -509,7 +509,7 @@
 | S15-3 | 3 规格与任务 | 写 `llm-management` 规格变更与 `tasks.md`，用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/model-config/specs/llm-management/spec.md`（MODIFIED 密钥边界及 10 个场景）、`.viberigor/changes/model-config/tasks.md`（3 组 12 项：后端 5、前端 5、文档与收尾 2）；用户确认并提交 `8e05cd8` | 进入阶段 4 |
 | S15-4 | 4 开发 | 按 tasks.md 逐个任务（先红后绿）；CP1（1.5）、CP2（2.5）、CP3（3.2）停下确认 | vr-implement | 已完成 | 任务 1.1–1.5 已打勾并各有 `verification.md` 通过记录（提交 `fc7dde9`、`8953dbc`、`0328d10`、`f1a98c1`、`77c33c0`），全量后端 `pytest -q tests` 896 passed、1 skipped，CP1 恢复点 `77c33c0`；任务 2.1–2.5 已打勾并各有通过记录（提交 `ddf010c`、`a9d00ca`、`f584200`、`72b5d00`、`e73d3d7`），tsc 退出码 0、lint 0 错误（2 个既有警告）、build 退出码 0，临时 `.env`/`DATA_DIR` 副本下浏览器走查通过并还原 `frontend/dist`，CP2 恢复点 `e73d3d7`；任务 3.1–3.2 已打勾并各有通过记录（提交 `99a5b26`、`4044e99`），后端全量 896 passed、1 skipped，模拟重启保存/清除读回通过，tsc/lint/build 通过并还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动，CP3 恢复点 `4044e99`；用户已确认 CP1、CP2、CP3 | 进入阶段 5 |
 | S15-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review | 已完成 | `verification.md` 规格一致性：任务 12/12、修改需求 1/1、场景 10/10、设计决定 7/7 符合，无 CRITICAL、无 WARNING、1 条 SUGGESTION（baseline/design 的 243 语义错误前提已被 `4a5504d` 修复而过期）；独立审查（全新上下文子 agent 第 1 轮 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2（保存后缓存失效缺自动化证明、临时客户端未断言 `max_retries=0` 均以回归测试修复于 `9fdc692`）、SUGGESTION 5（1 条已补记录，4 条不处理并写明理由），第 2 轮复查 `ca67043..9fdc692` 无新问题；回归后端 898 passed、1 skipped，前端 tsc 0 错误、lint 0 错误 2 既有警告、build 通过并还原 `frontend/dist`，提交信息检查通过，无 CI 且 `core.hooksPath` 未配置；QA 任务 2.5 临时环境走查有效，验收 1–8 有证据；审查表、未覆盖范围、交付已填 | 等用户确认阶段 5 后进入阶段 6 |
-| S15-6 | 6 交付 | 规格同步、写变更说明、更新交付记录并提交 | vr-spec-sync、vr-git | 进行中（PR #20 已创建，待用户确认合并） | 正式规格 `.viberigor/specs/llm-management/spec.md` 合并/替换“密钥边界”（10 个场景），自检 8 条需求全部通过、其余 7 条未改动；`verification.md` 变更说明与交付表已更新；已推送分支 `feat/model-config` 并以 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20），提交信息检查 `origin/main..HEAD` 通过 | 等用户确认合并 PR #20 |
+| S15-6 | 6 交付 | 规格同步、写变更说明、更新交付记录并提交，推送并开 PR、合并 | vr-spec-sync、vr-git | 已完成 | 正式规格 `.viberigor/specs/llm-management/spec.md` 合并/替换“密钥边界”（10 个场景），自检 8 条需求全部通过、其余 7 条未改动；`verification.md` 变更说明与交付表已更新；以 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20），提交信息检查 `origin/main..HEAD` 通过；PR #20 已用 Merge commit 合并为 `3deac91`，远端分支 `feat/model-config` 保留，本地 `main` 已快进到 `3deac91` | 进入阶段 7（待用户确认） |
 
 ### 事件历史
 
@@ -528,3 +528,4 @@
 - `2026-12-16` `S15-5`：独立代码审查第 1 轮（全新上下文子 agent，只读，范围 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2、SUGGESTION 5。WARNING 1（保存后缓存失效/下一次调用新值缺自动化证明）与 WARNING 2（临时连接测试客户端未断言 `max_retries=0`）均以新增回归测试修复于 `9fdc692`：`backend/tests/test_llm_config_routes.py::test_post_config_resets_clients_so_next_call_uses_saved_values`、`backend/tests/test_llm_gateway.py::test_transient_async_client_disables_sdk_retries`；全量后端测试 898 passed、1 skipped。第 2 轮独立审查（新子 agent，只读，`ca67043..9fdc692`）无新问题，W1/W2 关闭；5 条 SUGGESTION 中验证记录 1 条已处理、4 条不处理并写明理由。QA 复用任务 2.5 临时环境浏览器走查证据（审查修复未改前端/运行时，阶段 5 复核 tsc/lint/build 通过）；`verification.md` 审查表、回归验证、未覆盖范围、交付与验收条件已补齐。阶段 5 完成，等待用户确认后进入阶段 6（推送与开 PR 需用户授权）。
 - `2026-12-16` `S15-6`：用户确认进入阶段 6。规格同步（vr-spec-sync）：定性 `llm-management` 为“合并”，将正式规格 `.viberigor/specs/llm-management/spec.md` 的“密钥边界”整块替换为规格变更的 10 个场景（新增保存配置写入密钥与地址、保存时密钥留空不覆盖、配置保存校验失败不落盘、清除密钥、弹窗清除密钥需要二次确认、弹窗不回显已有密钥、连接测试使用未保存的表单值、连接测试错误不回显密钥；改写日志中不出现密钥；保留配置读取接口不回显密钥；替换旧“配置接口不接收密钥”“连接测试只测服务端配置”），其余 7 条需求与 Purpose 未改动；自检通过（8 条需求均有 SHALL/MUST、场景 WHEN/GIVEN 与 THEN，无残留变更标题）。无阻塞项、无 TBD Purpose、无退役能力。`verification.md` 变更说明保留、交付表“正式规格已同步”改为已完成（本地），PR 仍为未创建。按提交约定本地提交阶段 6 文档；等用户授权推送与开 PR（默认 Jin-sjh），未推送、未开 PR、未合并、未发布。
 - `2026-12-16` `S15-6`：用户授权推送并创建 PR。新建分支 `feat/model-config` 并推送到 `origin/feat/model-config`；`sh tools/check-commit-msg.sh --range origin/main..HEAD` 通过；使用 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20，OPEN，MERGEABLE，base `main`，head `feat/model-config`）。`verification.md` 交付表 PR 行回写为已创建（待合并），更新执行记录并推送到同一分支；等用户确认是否合并（未合并、未发布）。
+- `2026-12-16` `S15-6`：用户确认合并 PR #20。使用 `gh pr merge 20 --merge` 以 Merge commit 合并为 `3deac91`（PR 状态 MERGED，作者 Jin-sjh），远端分支 `feat/model-config` 保留；本地 `main` 已快进到 `origin/main` 的 `3deac91`，`git merge-base --is-ancestor 7ae4fc4 origin/main` 通过。`verification.md` 交付表更新为正式规格已同步、PR 已合并、合并已合并；阶段 6 收尾记录本地提交，尚未推送（推送与发布需用户授权）。
