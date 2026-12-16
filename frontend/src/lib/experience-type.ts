@@ -1,9 +1,9 @@
 /**
  * 经历类型：存储值与后端 `ProjectType`（backend/app/models/point.py）一致，界面显示中文标签。
  */
-import type { Experience } from "@/types";
+import type { ProjectType } from "@/types";
 
-export type ExperienceType = Experience["type"];
+export type ExperienceType = ProjectType;
 
 export const EXPERIENCE_TYPE_OPTIONS: ReadonlyArray<{ value: ExperienceType; label: string }> = [
   { value: "internship", label: "实习" },
