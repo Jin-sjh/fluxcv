@@ -1,6 +1,6 @@
 # Git 工作流专题
 
-通用做法按 `vr-git-workflow-and-versioning`，本文只列 fluxCV 的约定和与它不同的地方。
+通用做法按 `vr-git`，本文只列 fluxCV 的约定和与它不同的地方。
 
 ## 提交信息
 

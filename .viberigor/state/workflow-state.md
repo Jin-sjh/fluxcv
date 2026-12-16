@@ -4,32 +4,62 @@
 
 ## 当前摘要
 
-- 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：执行段 17（已关闭）
+- 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
+- 活跃执行段：执行段 18（已关闭）
 - 分支：main
-- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 7 已完成：需求目录已归档，PR #22 已合并（`49c88eb`），本地 main 已同步
-- 当前需求及其目录：已归档至 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
-- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`；任务 1.1 `ea52513`、1.2 `0a3b2b1`、1.3 `d29e9ea`、2.1 `a9c8aa1`、2.2 `75ff94c`、3.1 `ad3df2b`、3.2 `af4613d`；阶段 4 代码恢复点 `75ff94c`；阶段 5 修复 `085865e`、`2d68d21`；阶段 6 规格同步 `177237c`；问题状态回写 `b7c1a24`；阶段 7 归档 `1deff65`；PR 合并 `49c88eb`
+- 当前阶段与步骤：执行段 18（升级 VibeRigor 0.6.0 → 1.0.0，目标 Agent 由 Claude Code 切换为 Trae）已完成
+- 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
+- 本任务起点提交与最近一次提交：执行段 17 合并 `49c88eb`；执行段 18 升级改动提交见执行段 18（用户要求由本次升级一并提交）
 - 阻塞与所需输入：无
 - 下一动作：下一个任务从阶段 1 开始
 - 最后更新时间：2026-12-16
 
 ## 安装结果
 
-安装方式：Skills CLI 复制安装到 `.claude/skills/`（`skills-lock.json` 来源 Jin-sjh/VibeRigor），装着的 `vr-onboard` 版本 0.6.0。
+安装方式：Skills CLI 复制安装到 `.trae/skills/`（`skills-lock.json` 来源 Jin-sjh/VibeRigor），装着的 `vr-onboard` 版本 1.0.0（2026-12-16 由 0.6.0 升级；旧名 Skill 的 31 个 lock 条目已移除，35 个目录与 `skills-lock.json` 一致）。
 
 | Skill | 结果（已安装／缺失） | 是否已实测（Agent 在会话里按名称加载过并照它执行过） | 备注 |
 |---|---|---|---|
-| vr-onboard | 已安装 | 已实测 | 本次接入按名称调用；但会话加载的是用户级 0.5.0 副本，正文与项目副本只在 Engine 一行和升级说明上不同，接入按项目副本 0.6.0 执行 |
-| vr-issue-capture | 已安装 | 已实测 | 2026-12-11 S2-1 按名称加载并照做（加载的是用户级副本，与项目副本内容相同） |
-| vr-workflow-setup | 已安装 | 待验证 | 接入时按文件路径读取，不算实测 |
-| vr-rule-system | 已安装 | 待验证 | 接入时按文件路径读取，不算实测 |
-| Engine 能力对照表中其余 34 个 Skill | 已安装 | 待验证 | 目录名与 `SKILL.md` 的 `name` 一致；`vr-spec-propose`、`vr-workflow-setup` 子目录完整 |
+| vr-onboard | 已安装 | 已实测 | 2026-12-16 升级在 Trae 会话按名称调用 |
+| vr-explore | 已安装 | 待验证 | 新名（旧名 vr-idea-refine、vr-spec-explore） |
+| vr-clarify | 已安装 | 待验证 | 新名（旧名 vr-grilling） |
+| vr-design-options | 已安装 | 待验证 | 新名（旧名 vr-brainstorming） |
+| vr-critique | 已安装 | 待验证 | 新名（旧名 vr-doubt-driven-development） |
+| vr-domain-model | 已安装 | 待验证 | 新名（旧名 vr-domain-modeling） |
+| vr-module-design | 已安装 | 待验证 | 新名（旧名 vr-codebase-design、vr-improve-codebase-architecture） |
+| vr-interface-design | 已安装 | 待验证 | 新名（旧名 vr-api-and-interface-design） |
+| vr-decision-record | 已安装 | 待验证 | 新名（旧名 vr-documentation-and-adrs） |
+| vr-official-docs | 已安装 | 待验证 | 新名（旧名 vr-source-driven-development） |
+| vr-spec-propose | 已安装 | 待验证 | 同名 Skill，沿用旧结论 |
+| vr-task-breakdown | 已安装 | 待验证 | 新名（旧名 vr-planning-and-task-breakdown） |
+| vr-spec-verify | 已安装 | 待验证 | 同名 Skill，沿用旧结论 |
+| vr-spec-sync | 已安装 | 待验证 | 同名 Skill，沿用旧结论 |
+| vr-spec-archive | 已安装 | 待验证 | 同名 Skill，沿用旧结论 |
+| vr-implement | 已安装 | 待验证 | 新名（旧名 vr-test-driven-development、vr-incremental-implementation） |
+| vr-debug | 已安装 | 待验证 | 新名（旧名 vr-systematic-debugging） |
+| vr-verify-done | 已安装 | 待验证 | 新名（旧名 vr-verification-before-completion） |
+| vr-issue-capture | 已安装 | 已实测 | 2026-12-11 S2-1 按名称加载并照做（同名 Skill，沿用旧结论） |
+| vr-frontend | 已安装 | 待验证 | 新名（旧名 vr-frontend-ui-engineering） |
+| vr-simplify | 已安装 | 待验证 | 新名（旧名 vr-code-simplification） |
+| vr-migration | 已安装 | 待验证 | 新名（旧名 vr-deprecation-and-migration） |
+| vr-performance | 已安装 | 待验证 | 新名（旧名 vr-performance-optimization） |
+| vr-security | 已安装 | 待验证 | 新名（旧名 vr-security-and-hardening） |
+| vr-ci-cd | 已安装 | 待验证 | 新名（旧名 vr-ci-cd-and-automation） |
+| vr-observability | 已安装 | 待验证 | 新名（旧名 vr-observability-and-instrumentation） |
+| vr-accessibility | 已安装 | 待验证 | 新名（旧名 vr-accessibility-engineering） |
+| vr-code-review | 已安装 | 待验证 | 新名（合并旧名 vr-requesting-code-review、vr-receiving-code-review、vr-code-review-and-quality） |
+| vr-browser-qa | 已安装 | 待验证 | 新名（旧名 vr-browser-testing-with-devtools） |
+| vr-git | 已安装 | 待验证 | 新名（旧名 vr-git-workflow-and-versioning） |
+| vr-launch | 已安装 | 待验证 | 新名（旧名 vr-shipping-and-launch） |
+| vr-codebase-scan | 已安装 | 待验证 | 1.0.0 新增 |
+| vr-test-baseline | 已安装 | 待验证 | 1.0.0 新增 |
+| vr-rule-system | 已安装 | 待验证 | 同名 Skill，沿用旧结论；旧名 vr-context-engineering 并入 |
+| vr-workflow-setup | 已安装 | 待验证 | 同名 Skill，沿用旧结论 |
 
 其他发现：
 
-- 用户级目录 `~/.claude/skills/` 里有与本体系全部同名的 `vr-*` Skill（旧版 0.5.0），可能让 Agent 加载到旧版。建议用户停用或卸载用户级副本，由用户决定。
-- 目标 Agent 有浏览器工具（Claude 桌面版内置浏览器），浏览器测试可用；`vr-browser-testing-with-devtools` 依赖的 chrome-devtools MCP 是否配置待验证。
+- 用户级技能目录检查：`~/.claude/skills` 不存在；`~/.trae-cn/skills`、`~/.trae/skills`、`~/.agents/skills`、`~/.codex/skills` 中未发现 `vr-*` 旧名或同名目录。
+- 目标 Agent Trae 支持项目级 Skill（`.trae/skills/`）和工作区规则（`.trae/rules/`）；当前会话提供浏览器工具（`browser` 相关工具），浏览器测试可作为 QA 方式。
 
 ## 执行段 1
 
@@ -621,3 +651,30 @@
 - `2026-12-16` `S17-6`：用户确认阶段 5 门禁（接受 W1 取舍），进入阶段 6。按 `vr-spec-sync` 同步两个能力：新建 `.viberigor/specs/legacy-cleanup/spec.md`；修改 `.viberigor/specs/llm-management/spec.md` 的 `统一调用入口`（同步路径场景改用保留用途）、`用途配置`（收窄为 5 个用途并新增退役用途拒绝场景）、`现有行为不变`（承诺范围限定为保留接口）。同步后自检通过；`verification.md` 的“交付”节写入变更说明、同步明细与交付状态（推送/PR/合并/发布未做）；更新验收条件第 9 条与 W1 表述。用户同意推送并开 PR；推送分支 `refactor/legacy-cleanup`（Jin-sjh HTTPS 凭据），创建 PR #22；I-017–I-019 经用户同意提交为 Issues #23–#25 并回写 `issues.md`（`b7c1a24`）。
 - `2026-12-16` `S17-7`：按经验记录模板写 `knowledge.md`（Next 14 lint 改写 tsconfig 的稳定修法、删除类需求的行为断言、交付后刷新基线）；`vr-spec-archive` 核对目录齐全、任务 7/7 完成、目标名空闲，判断 `legacy-cleanup` 与 `llm-management` 正式规格均已一致，用 `git mv` 归档到 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`；刷新 `baseline.md`；执行段 17 关闭。
 - `2026-12-16` `S17-7`：PR #22 由 Jin-sjh 合并（merge commit `49c88eb`），本地 `main` 快进同步到 `origin/main`；执行段 17 交付完成。
+
+## 执行段 18
+
+- 类型：升级
+- 目标与范围：VibeRigor 0.6.0 → 1.0.0；目标 Agent 由 Claude Code 切换为 Trae（技能目录 `.trae/skills/`、入口 `.trae/rules/viberigor.md`）；清理旧名 Skill；按用户要求提交本次迁移
+- 关联需求或任务编号、需求目录：无
+- 起止版本号：0.6.0 → 1.0.0（major，完整路径第 2–5 步）
+- 开始时间：2026-12-16
+- 结束时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S18-1 | 1 比对版本 | 确认 installed / recorded / step，读升级说明确定迁移事项 | vr-onboard | 已完成 | `installed 1.0.0`、`recorded 0.6.0`、`step major`；1.0.0 迁移事项 1–4 与“进行中的任务：无”；执行段 17 已关闭 | — |
+| S18-2 | 2 开始前检查 | 核对未提交改动与进行中任务、安装核对、登记升级执行段、重写安装结果表 | vr-onboard | 已完成 | `.viberigor/` 与入口文件无未提交改动（`.trae` 与 `skills-lock.json` 迁移改动属预期）；无进行中任务；`.trae/skills/` 35 个 Skill 名称与目录完整；用户级目录无 `vr-*` 冲突目录；安装结果表已按 1.0.0 重写 | — |
+| S18-3 | 3 迁移与清理 | 移除旧名 Skill；执行 1.0.0 迁移事项 1–2 | vr-onboard | 已完成 | `skills remove` 移除 31 个旧名 lock 条目，`skills-lock.json` 35 条与 `.trae/skills/` 35 个目录一致；`rules/project.md` 专题索引改 `vr-git`、`vr-simplify`、`vr-frontend`、`vr-interface-design`，规则维护补“规则与代码冲突先请人裁定”，目录索引加载方式改 Trae `.trae/rules/`；`topics/git-workflow.md` 改 `vr-git`；两 scope 文件无旧名、内容保留 | — |
+| S18-4 | 4 重新生成受管文件 | 按 vr-workflow-setup 重建流程正文、项目版 Engine、模板和入口；规则只做结构核对 | vr-workflow-setup、vr-rule-system | 已完成 | `workflow/engineering.md` 按 1.0.0 历史项目前置阶段与任务流程生成（保留项目命令表，删去新项目专属段落）；`workflow/engine.md` 按 1.0.0 对照表生成（技能路径 `.trae/skills/`，无缺失 Skill）；`templates/verification-template.md` 补无障碍句（prd/roadmap 模板仅新项目，未复制）；新建 `.trae/rules/viberigor.md` 受管区块，删除 `CLAUDE.md`；规则核对：固定章节齐全、索引覆盖目录规则与专题、相对链接可打开、引用无环 | — |
+| S18-5 | 5 登记并验收 | 登记哈希、stamp、逐项验收、关闭执行段、提交迁移 | vr-onboard | 已完成 | `manifest.mjs verify` 16 项受管文件全部 ok；`version` 的 step 为 none；`manifest.json` 的 targets 改为 `trae` / `.trae/rules/viberigor.md` 并 stamp `1.0.0`；`forget` 旧键 `CLAUDE.md#viberigor`、`.claude/rules/backend.md`、`.claude/rules/frontend.md`；用户明确要求升级改动一并提交 | 执行段关闭 |
+
+### 事件历史
+
+- `2026-12-16` `S18-1`：用户要求执行升级流程、把目标 Agent 切到 Trae 并提交迁移。`manifest.mjs version` 输出 installed 1.0.0 / recorded 0.6.0 / step major；1.0.0 升级说明含删除、改名与迁移事项，按完整路径执行；无进行中任务，满足升级条件。
+- `2026-12-16` `S18-2`：工作区未提交改动为 `.claude/` 与 `.trae/documents/` 删除、`.trae/skills/` 与 `.trae/rules/` 新增、`skills-lock.json` 修改，均属本次迁移与重装预期；`.viberigor/` 与 `CLAUDE.md` 无未提交改动。安装核对：`.trae/skills/` 35 个 Skill 的 `name` 与目录名一致，子目录完整；`~/.claude/skills` 不存在，其余用户级技能目录未发现 `vr-*` 旧名或同名目录。登记执行段 18 并重写安装结果表。
+- `2026-12-16` `S18-3`：先运行 `npx --yes skills remove vr-context-engineering --agent trae -y` 确认可用，再批量移除其余 30 个旧名条目；`skills-lock.json` 余 35 条、`.trae/skills/` 35 个目录。规则只换名并补规则维护条目；`rules/scopes/backend.md`、`rules/scopes/frontend.md` 无旧名引用，保留原内容并在 manifest 中按现状重新登记。
+- `2026-12-16` `S18-4`：重新生成 `engineering.md`、`engine.md`，更新 `verification-template.md`；新建 `.trae/rules/viberigor.md` 并删除 `CLAUDE.md`；`manifest.json` 的 targets 从 `claude-code`/`CLAUDE.md` 改为 `trae`/`.trae/rules/viberigor.md`。
+- `2026-12-16` `S18-5`：`manifest.mjs record` 登记 10 个键、`forget` 移除 3 个旧键、`stamp` 写 1.0.0；`verify` 16 项全部 ok、`version` 的 step 为 none；执行段 18 关闭，按用户要求提交迁移改动。
