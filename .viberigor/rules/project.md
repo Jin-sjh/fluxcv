@@ -58,6 +58,7 @@
 - 沉淀新规则时，AI 提出内容、适用范围、三层落位与验证方式，经人审核确认后写入。
 - 反复违反的 L3 规则评估提升到 L2 或 L1，L2 中能机械判定的评估提升到 L1。提升、迁移及原条目调整均提交审核。
 - 一条规范只保留一份权威正文。其他位置以索引或链接引用。
+- 工作中发现规则与代码不符或规则之间矛盾时，不自行选一边，停下列出双方和出处请人裁定，裁定后修正规则或把代码偏离记为待修。
 - L2、L3 规则尽量配上验证方式，完成任务时报告实际执行的命令与结果。
 - 每季度回顾规则，关注无人违反、已失效、重复或已被工具覆盖的条目。AI 提出保留、修订、提升或删除建议及依据，所有变动均经人审核确认后执行。
 
@@ -65,8 +66,8 @@
 
 | 适用路径 | 规则文件 | 加载方式 |
 |---|---|---|
-| `backend/**` | `.viberigor/rules/scopes/backend.md` | Claude Code 按路径自动加载（`.claude/rules/backend.md`） |
-| `frontend/**` | `.viberigor/rules/scopes/frontend.md` | Claude Code 按路径自动加载（`.claude/rules/frontend.md`） |
+| `backend/**` | `.viberigor/rules/scopes/backend.md` | Trae 自动加载（`.trae/rules/backend.md`） |
+| `frontend/**` | `.viberigor/rules/scopes/frontend.md` | Trae 自动加载（`.trae/rules/frontend.md`） |
 
 自动加载没有生效时：分析、设计、修改或审查代码前，按计划涉及的文件路径匹配上表，读取全部命中的规则；新增文件按计划落点匹配，移动文件按源和目标两个路径匹配；任务范围扩大时先补读，再继续。
 
@@ -74,10 +75,10 @@
 
 | 任务条件 | 专题文件 | 对应的 Skill | 读取时机 |
 |---|---|---|---|
-| 提交、分支、PR、合并、版本与发布 | `.viberigor/rules/topics/git-workflow.md` | `vr-git-workflow-and-versioning` | 提交、分支、PR、合并、版本与发布之前 |
-| 代码任务的设计 | 无专题文件，按 Skill 执行 | `vr-code-simplification` | 代码任务的设计阶段 |
-| 修改界面、组件、交互、状态或布局 | 无专题文件，按 Skill 执行；项目约定见前端目录规则 | `vr-frontend-ui-engineering` | 界面相关的设计与修改之前 |
-| 新增或修改 `/api` 接口、前后端数据结构 | 无专题文件，按 Skill 执行；项目约定见后端目录规则 | `vr-api-and-interface-design` | 接口、契约和系统边界的设计与修改之前 |
+| 提交、分支、PR、合并、版本与发布 | `.viberigor/rules/topics/git-workflow.md` | `vr-git` | 提交、分支、PR、合并、版本与发布之前 |
+| 代码任务的设计 | 无专题文件，按 Skill 执行 | `vr-simplify` | 代码任务的设计阶段 |
+| 修改界面、组件、交互、状态或布局 | 无专题文件，按 Skill 执行；项目约定见前端目录规则 | `vr-frontend` | 界面相关的设计与修改之前 |
+| 新增或修改 `/api` 接口、前后端数据结构 | 无专题文件，按 Skill 执行；项目约定见后端目录规则 | `vr-interface-design` | 接口、契约和系统边界的设计与修改之前 |
 
 ## 验证
 
