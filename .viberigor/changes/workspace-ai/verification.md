@@ -15,6 +15,7 @@
 | 1.5 | `cd backend && ./venv/Scripts/python -m pytest -q tests`；`git status --short -- backend/.env backend/.env.local backend/data frontend/dist`；核对状态与任务清单 | 全量 `933 passed, 1 skipped`；相关路径无改动输出；CP1 全部任务已勾选 | CP1 集成检查通过；跳过用例为既有 Windows 不适用 POSIX 权限用例；工作区仅保留与本任务无关的既有未提交改动，本段未暂存或提交它们 |
 | 2.1 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告 | 前端无自动化测试框架，按任务 Verify 以类型检查与 lint 验证；2 个警告为 `chat/page.tsx`、`onboarding/page.tsx` 的既有 `react-hooks/exhaustive-deps`，未新增警告/错误。新增 AI 请求/响应类型（`jd_text` 允许 `null | undefined`）、`updatePoint`/`changePointStatus`/`selectPointsByJd`/`askGapQuestions`/`submitGapAnswer`，保留旧 `/api/gap/*` 方法；`ADMIN_TOKEN_CHANGED_EVENT` 在保存与清除令牌后派发 |
 | 2.2 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告 | 新增 `import-panel.tsx`：原文校验与抽取、可编辑项目/点预览、增删点与放弃、保存前校验、先建项目再逐条建 `status=draft` 点（无 `actor`）、每步写入后刷新点库；部分失败锁定已保存行、重试先 `listPoints` 按 `project_id` + `line_key` 对账补存，部分保存后放弃提示已保存点保留。另因 2.3/2.4 需复用同一固定 AI 错误映射（503/502 按 reason、422 固定中文），新增 `ai-errors.ts`（任务 Files 外同一行为的必要共享文件） |
+| 2.3 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告 | 新增 `jd-match-panel.tsx`：JD 非空 ≤10000 与场景选择（不指定不发送 `scenario`）、只读展示要求/分组项目推荐点/未覆盖要求/提示码中文映射与警告、“带入选点”调用父级回调并按结果提示带入/排除或全部不可带入、未覆盖要求回调预填缺口追问。首次 lint 因变量名 `module` 触发 `@next/next/no-assign-module-variable` 1 错误，改名后重跑 0 错误 |
 
 ## 检查点
 

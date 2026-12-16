@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 已完成；CP2 任务 2.1–2.2 已完成，继续 2.3
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 已完成；CP2 任务 2.1–2.3 已完成，继续 2.4
 - 当前需求及其目录：`.viberigor/changes/workspace-ai/`
-- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 恢复点 `26dbe9b`；CP2 任务 2.1 提交 `cc136d3`，任务 2.2 完成待提交
+- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 恢复点 `26dbe9b`；CP2 任务 2.1 提交 `cc136d3`，任务 2.2 提交 `afd2a67`，任务 2.3 完成待提交
 - 阻塞与所需输入：无；推送与开 PR 需用户授权
-- 下一动作：执行任务 2.3（JD 匹配选点组件）
+- 下一动作：执行任务 2.4（缺口追问补点组件）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -562,3 +562,4 @@
 - `2026-12-16` `S16-4`：任务 1.1 提交 `49a7583`，实现抽取模型、宽松清洗、异常与 service 调用，新增 17 测试，全量 `915 passed, 1 skipped`；任务 1.2 修复 `/structure` 被动态 `POST /{user_id}` 抢占与 JSON 契约/错误映射，新增路由测试先失败后通过，提交 `efbb39c`，全量 `928 passed, 1 skipped`；任务 1.3 更新 `backend/API.md` 抽取接口小节，提交 `044733e`；任务 1.4 新增 `tests/test_workspace_ai_flow.py` 锁定点库 draft/编辑/确认/保护/版本冲突行为，提交 `26dbe9b`；任务 1.5 全量后端 `933 passed, 1 skipped`，确认 `backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动，`verification.md` 记录 CP1 代码恢复点 `26dbe9b`。CP1 完成，等待用户确认后进入 CP2。
 - `2026-12-16` `S16-4`：用户确认 CP1，继续 CP2。任务 2.1 补充前端 AI 响应类型、API 客户端方法（`updatePoint`/`changePointStatus`/`selectPointsByJd`/`askGapQuestions`/`submitGapAnswer`，保留旧 `/api/gap/*`）与 `ADMIN_TOKEN_CHANGED_EVENT` 派发；`npx tsc --noEmit` 退出码 0、0 错误，`npm run lint` 退出码 0、0 错误、2 个既有警告，`verification.md` 记录并勾选 2.1。
 - `2026-12-16` `S16-4`：任务 2.2 新增 `import-panel.tsx`（原文校验、抽取、可编辑预览、逐条 draft 保存、部分失败锁定与 `listPoints` 对账重试、放弃提示）与共享 `ai-errors.ts` 固定错误映射；tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.2。
+- `2026-12-16` `S16-4`：任务 2.3 新增 `jd-match-panel.tsx`（JD 与可选场景匹配、只读结果分区、提示码中文映射、带入选点回调结果提示、未覆盖要求补点预填）；修复变量名 `module` 触发的 lint 错误后 tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.3。
