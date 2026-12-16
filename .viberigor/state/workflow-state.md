@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 20（已关闭）
+- 活跃执行段：执行段 21（已关闭）
 - 分支：main
-- 当前阶段与步骤：执行段 20（L1 文档与首页文案更新：修复 I-017–I-019）已完成
+- 当前阶段与步骤：执行段 21（修正后端目录规则中 `backend/API.md` 已过时的表述）已完成
 - 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
-- 本任务起点提交与最近一次提交：任务起点 `f0c6101`；执行段 20 提交见执行段 20（`docs(project): 更新过期文档与首页文案`）
+- 本任务起点提交与最近一次提交：任务起点 `e1a5297`；执行段 21 提交见执行段 21（`docs(rules): 修正后端规则中 API.md 过时表述`）
 - 阻塞与所需输入：无
 - 下一动作：下一个任务从阶段 1 开始
 - 最后更新时间：2026-12-16
@@ -721,3 +721,22 @@
 
 - `2026-12-16` `S20-1`：核对 `backend/API.md`、`README.md`、`项目说明文档.md`、`frontend/src/app/page.tsx` 与 `backend/.env.example`，按当前实现重写过期内容；旧文档中的 `python main.py`、`OPENAI_KEY`、Instructor、Playwright PDF、Supabase 生产存储、已删页面 `/chat`/`/resume`/`/warehouse`/`jd-input` 及旧接口表均已替换为当前事实；首页保留营销结构，重写能力卡片、优势、对比表与使用流程。
 - `2026-12-16` `S20-2`：前端 lint、tsc、build 全部通过，build 后按前端目录规则还原清理 `frontend/dist`；`git status` 仅包含本次预期文件；更新问题清单与项目资料状态后提交，执行段 20 关闭。
+
+## 执行段 21
+
+- 类型：任务（L3/L2 规则说明同步）
+- 目标与范围：修复执行段 20 更新 `backend/API.md` 后 `.viberigor/rules/scopes/backend.md` 第 23 行仍写“`backend/API.md` 已过时”的过期表述；用户确认后改为“对应后端接口文档，改到的接口顺带更新该文件；与代码冲突时以代码为准”。不改其他规则与业务代码。
+- 关联需求或任务编号、需求目录：无（范围外问题 I-017 收尾）
+- 任务等级（L0–L4）：L0（只改规则措辞，同步受管哈希）
+- 开始时间：2026-12-16
+- 结束时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S21-1 | 规则同步与提交 | 修正 `backend.md` 表述，重新登记受管文件哈希并验证，提交一次 | vr-onboard、vr-rule-system | 已完成 | `.viberigor/rules/scopes/backend.md` 第 23 行更新；`manifest.mjs record` 输出 recorded，`verify` 16 项全部 ok；提交 `docs(rules): 修正后端规则中 API.md 过时表述` | 执行段关闭 |
+
+### 事件历史
+
+- `2026-12-16` `S21-1`：用户确认后修改 `.viberigor/rules/scopes/backend.md` 第 23 行；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 21 关闭。
