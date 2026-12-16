@@ -459,6 +459,7 @@
 | S14-4 续11 | 4 开发 | 任务 3.7 CP2 类型检查与 lint，CP2 停下 | vr-implement | 已完成（待用户确认 CP2） | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告，改动文件无消息；build 退出码 0 并生成 `/workspace` 静态路由，之后已还原并清理 `frontend/dist`；CP2 恢复点 a54bd12 | 等用户确认 CP2 后执行任务 4.1 端到端副本试跑 |
 | S14-4 续12 | 4 开发 | 任务 4.1 演示数据副本端到端试跑 | vr-implement | 已完成 | 副本 `backend/.cache/core-workspace-e2e-data` 启动后端（无 API Key）+ 前端 8010/3100，无头 Chrome 走通四个入口直达、录入、手动选点（草稿不可选）、无 JD 快照 `2026-12-16 #1`、Markdown/纯文本导出；导出 Blob 内容与接口响应逐字一致，控制台 0 错误，详见 `verification.md` QA | 任务 4.2 确认 `backend/data/` 与 `frontend/dist` 未改动 |
 | S14-4 续13 | 4 开发 | 任务 4.2 确认 `backend/data/` 与 `frontend/dist` 未被本变更改动 | vr-implement | 已完成 | `git status --short -- backend/data frontend/dist` 与 `git diff --stat -- backend/data frontend/dist` 均无输出；真实 `backend/data` 仅原有 6 个演示 JSON，副本顶层 6 个 JSON 试跑前后 sha256 一致；`next dev` 改动的 `frontend/dist` 已还原清理 | 任务 4.3 验收 1–10 逐条取证 |
+| S14-4 续14 | 4 开发 | 任务 4.3 验收 1–10 逐条取证，CP3 停下 | vr-implement | 已完成（待用户确认 CP3） | `verification.md` 验收条件表 1–10 均填证据并结论“通过”；CP3 恢复点见事件历史 | 等用户确认 CP3 后进入阶段 5 |
 
 ### 事件历史
 
@@ -480,3 +481,4 @@
 - `2026-12-16` `S14-4`：任务 3.7 CP2 检查：`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），改动文件无消息；`npm run build` 退出码 0 并生成 `/workspace` 静态路由，随后还原并清理 `frontend/dist`；工作区源码无 AI 入口；`sh tools/check-commit-msg.sh --range 75f65c1..HEAD` 无错误。CP2 完成（恢复点 `a54bd12`），停下等用户确认后再做任务 4.1。
 - `2026-12-16` `S14-4`：用户确认 CP2，继续任务 4.1–4.3。任务 4.1：复制演示数据到 git 忽略的 `backend/.cache/core-workspace-e2e-data`，以副本 `DATA_DIR`、无 `FLUXCV_API_KEY` 启动后端 8010，前端 `NEXT_PUBLIC_API_URL=http://localhost:8010 npx next dev -p 3100`，用无头 Chrome（CDP）完成直接入口检查、录入（1 项目 + 2 个 `confirmed` 点）、额外 draft 夹具验证不可选、选 1 个点创建无 JD 快照（默认标题 `2026-12-16 #1`，请求体无 `jd`，201，三个 jd 字段为空）、导出 Markdown `.md` 与纯文本 `.txt`；捕获 Blob 内容与接口响应逐字一致；无 Key 配置、无 AI 入口、控制台 0 错误、API 全 2xx。试跑期间 `next dev` 因 `distDir: dist` 改动过 `frontend/dist`，停服后已 `git restore` + `git clean` 还原；副本与真实 `backend/data` 顶层演示 JSON 哈希不变。结果记入 `verification.md`。
 - `2026-12-16` `S14-4`：任务 4.2：`git status --short -- backend/data frontend/dist` 与 `git diff --stat -- backend/data frontend/dist` 均无输出；真实 `backend/data` 未改，副本顶层 6 个演示 JSON sha256 与试跑前一致；`frontend/dist` 已还原清理，本变更未提交这两处的改动。
+- `2026-12-16` `S14-4`：任务 4.3：在 `verification.md` 的验收条件表逐条填入验收 1–10 的证据与结论（全部通过），引用 1.x–4.x 任务验证、QA 试跑记录与测试名。CP3 通过（4.1–4.3 完成），停下等用户确认后进入阶段 5。
