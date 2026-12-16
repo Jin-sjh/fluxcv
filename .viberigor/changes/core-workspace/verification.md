@@ -186,9 +186,9 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md` 新建（Purpose 已按用户确认补齐）；`.viberigor/specs/resume-snapshot/spec.md` 合并“保存简历” |
-| PR | 未创建 | 用户已同意，待执行推送并开 PR |
-| 合并 | 未合并 | 未开始 |
+| PR | 已合并 | https://github.com/SinanHammer/fluxcv/pull/18（作者 Jin-sjh，Merge commit，分支 `feat/core-workspace` 保留） |
+| 合并 | 已合并 | `33656ec`；`git merge-base --is-ancestor 65eb1b3 origin/main` 输出 `merged`；本地 `main` 已快进到 `33656ec` |
 | 发布 | 未发布 | 本变更未要求发布 |
 | 发布后验证 | 未执行 | 未发布 |
 
-本任务记下的范围外问题：`I-016`（前端 422 校验错误显示 `[object Object]`，状态：待提交）。
+本任务记下的范围外问题：`I-016`（前端 422 校验错误显示 `[object Object]`，状态：已提交 #19，https://github.com/SinanHammer/fluxcv/issues/19）。
