@@ -69,7 +69,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`
   - Depends on: 1.5
 
-- [ ] 2.2 实现导入抽取与预览保存组件
+- [x] 2.2 实现导入抽取与预览保存组件
   - Files: `frontend/src/app/workspace/import-panel.tsx`（新建）
   - Steps:
     - 实现原文输入（本地非空、≤10000 字校验）、调用 `structureExperience`、加载/错误状态、固定中文 503/502 提示（按 `reason` 区分 timeout/upstream_error/invalid_output）与 422 输入不符合要求提示，不展示上游原文/密钥/`[object Object]`。
