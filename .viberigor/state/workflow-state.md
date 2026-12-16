@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 17（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 1 提案已确认（两条假设均确认），进入阶段 2 方案设计
+- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 2 已确认，进入阶段 3 规格与任务
 - 当前需求及其目录：`.viberigor/changes/legacy-cleanup/`
-- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 1 规划产物本次提交
-- 阻塞与所需输入：阶段 2 门禁需用户确认 `design.md` 的影响分析、决策、兼容与回退
-- 下一动作：写 `design.md` 并交阶段 2 确认后进入阶段 3
+- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 1 规划产物提交 `1309ec1`
+- 阻塞与所需输入：阶段 3 门禁需用户确认规格变更（新增 `legacy-cleanup`、修改 `llm-management`）与 `tasks.md` 顺序
+- 下一动作：写阶段 3 规格变更与任务清单，交用户确认
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -593,9 +593,12 @@
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S17-1 | 1 需求与分级 | 核对旧页面/旧接口/测试/前端调用引用，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/change.yaml`、`.viberigor/changes/legacy-cleanup/proposal.md`（10 条验收，新增 `legacy-cleanup`、修改 `llm-management`）；用户确认两条假设（一并删除旧 `/api/gap/*`；首页保留并改为指向 `/workspace`） | 进入阶段 2 |
-| S17-2 | 2 方案 | 核对清理面与依赖关系，写 `design.md`（影响分析、决策、兼容、回退、风险），交用户确认 | vr-spec-propose | 进行中 | 待写 `.viberigor/changes/legacy-cleanup/design.md` | 阶段 2 确认后进入阶段 3 |
+| S17-2 | 2 方案 | 核对清理面与依赖关系，写 `design.md`（影响分析、决策、兼容、回退、风险），交用户确认 | vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/design.md`（D1–D8：直接删除旧路由/模块/模型/用途、保留后端档案接口、删除旧页面与组件并仅改首页链接、精简前端调用/类型/存储、迁移测试并补删除面断言、阶段化更新文档与规格、沿用临时环境与 dist 还原验证）；用户确认阶段 2 方案 | 进入阶段 3 |
+| S17-3 | 3 规格与任务 | 写 `specs/legacy-cleanup/spec.md`、修改 `specs/llm-management/spec.md`、拆 `tasks.md`，交用户确认 | vr-spec-propose | 进行中 | 待写 `.viberigor/changes/legacy-cleanup/specs/` 与 `tasks.md` | 阶段 3 确认后进入阶段 4 |
 
 ### 事件历史
 
 - `2026-12-16` `S17-1`：核心先行计划剩余项为变更 4 的旧页面和旧接口清理；`workspace-ai` 已合并且基线更新至 `ef7310b`，旧接口清理条件已满足。核对旧页面 `chat`/`onboarding`/`resume`/`warehouse`、后端 `routes/chat.py`、`routes/optimization.py`、`routes/resume_gen/`（含旧 `/api/gap/*`）、`modules/resume_gen/`、旧模型/用途与测试引用，以及前端 `api-client.ts`、`storage.ts`、`types/index.ts`、旧组件和首页链接。创建 `.viberigor/changes/legacy-cleanup/change.yaml` 与 `proposal.md`，开启执行段 17；记录两条假设（一并删除无调用方的旧 `/api/gap/*`；首页保留并改为指向 `/workspace`），等待用户确认阶段 1 提案。
 - `2026-12-16` `S17-1`：用户确认阶段 1 提案与两条假设，进入阶段 2；提交阶段 1 规划产物与执行段 17 记录。
+- `2026-12-16` `S17-2`：核对旧接口/旧模块/模型/用途在测试与文档中的引用（含 `test_llm_gateway.py` 旧用途样本、`types/api.ts`/`types/models.ts` 无引用垫片、`API.md` 章节交叉引用与首页 5 处旧链接），读取 `workspace-ai` 归档经验；写出 `.viberigor/changes/legacy-cleanup/design.md`，登记步骤表，等待用户确认阶段 2。
+- `2026-12-16` `S17-2`：用户确认阶段 2 方案，进入阶段 3；提交阶段 2 设计文档与执行段 17 记录。
