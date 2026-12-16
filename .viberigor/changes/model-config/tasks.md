@@ -9,7 +9,7 @@
   - Steps: 先写会失败的测试，覆盖：`FLUXCV_ENV_FILE` 导入时覆盖 `ENV_PATH` 默认值不变；保存更新 `FLUXCV_API_KEY`/`FLUXCV_BASE_URL`/`DEFAULT_MODEL`/`INSTRUCTOR_MODEL` 并保留无关行；省略 `instructor_model` 不改写 `.env` 且运行时回退默认模型；Key 留空不覆盖；清除把有效与注释的 `FLUXCV_API_KEY=` 行清空（保留 `#`）并处理带空格键名/重复行，`os.environ` 与 `settings` 同步清空、重复清除幂等；临时文件同目录、权限受限、写失败时清理临时文件且原 `.env` 与运行时不变；成功后 `llm_service.reset_clients()`；新格式 `.env` 按启动加载逻辑读回。所有用例用 monkeypatch 临时路径并恢复 `settings`/`os.environ`/`ENV_PATH` 与客户端缓存。再改 `app/config.py` 支持进程环境变量 `FLUXCV_ENV_FILE`，新建服务实现原子写与运行时应用，使测试通过
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_service.py` 通过；全量测试不被夹具污染（临时路径外无改动）
   - Depends on: 无
-- [ ] 1.2 请求模型校验：保存与连接测试请求字段统一在 Pydantic 中校验
+- [x] 1.2 请求模型校验：保存与连接测试请求字段统一在 Pydantic 中校验
   - Files: `backend/app/models/model_config.py`（新建）、`backend/tests/test_model_config_models.py`（新建）
   - Steps: 先写失败测试，再实现保存请求与连接测试请求模型：Key 拒绝换行/控制字符/内部空白/超长并去除首尾空白，空白视为未提供；Base URL 拒绝控制字符/空白/超长/空串/非 `http(s)`/无主机/内嵌用户名密码；模型名沿用 `MODEL_NAME_PATTERN`；连接测试字段名为 `api_key`、`base_url`、`model`，显式空串或非法值报错，省略或 `null` 表示回退；错误消息为固定中文且不包含输入值
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_models.py` 通过
