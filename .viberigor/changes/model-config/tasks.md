@@ -60,7 +60,7 @@
 
 ## 3. 文档、端到端验证与收尾（CP3）
 
-- [ ] 3.1 同步接口与配置文档
+- [x] 3.1 同步接口与配置文档
   - Files: `backend/API.md`（第 13 节）、`backend/.env.example`
   - Steps: `API.md` 更新保存/连接测试/清除接口的请求字段、校验、错误格式、响应与 422 固定消息，删除“忽略 Key/Base URL/请求体”的旧描述；`.env.example` 增加可选 `FLUXCV_ENV_FILE` 注释及页面可写入/可清除密钥的说明，不写真实密钥示例
   - Verify: `grep -n "api-key\|test-connection\|FLUXCV_ENV_FILE" backend/API.md backend/.env.example` 与实现契约一致
