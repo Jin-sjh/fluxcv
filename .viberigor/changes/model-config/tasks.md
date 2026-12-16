@@ -42,7 +42,7 @@
   - Steps: `saveConfig` 接受可选 Key/Base URL 请求值（Key 仅内存传递、不写 state 持久化或 localStorage），`instructor_model` 留空仍回退 `defaultModel`，保存成功用服务端响应更新 `hasApiKey`/URL/模型；新增清除 Key 方法；`page.tsx` 把 `isLoaded` 传给弹窗，移除导致草稿被重置的逐字段父状态回写路径
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增
   - Depends on: 2.1
-- [ ] 2.3 弹窗编辑、草稿状态机、测试连接与保存
+- [x] 2.3 弹窗编辑、草稿状态机、测试连接与保存
   - Files: `frontend/src/components/model-config-modal.tsx`
   - Steps: Key 与 Base URL 改为可编辑（Key 用 `Input type="password"`、`autoComplete="new-password"`，永不回显，状态显示已配置/未配置）；打开时从服务端配置初始化草稿并清空 Key/测试结果/错误/确认状态；`isLoaded` 为 false 且用户未编辑时在配置到达后同步一次草稿，用户编辑后不再覆盖；任何字段变化（含仅填 Key）置 `hasChanges` 并清空旧测试结果；关闭/取消清空 Key 草稿与临时状态；测试连接发送草稿 `api_key?`、`base_url`、`model` 且不保存；保存仅在 Key 非空时发送 `api_key`，`instructor_model` 留空发送默认模型，成功后用服务端配置更新并关闭，失败显示可读错误并保留草稿
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增；`npm run build` 通过后还原 `frontend/dist`
