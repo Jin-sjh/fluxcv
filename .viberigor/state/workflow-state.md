@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 17（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 4 任务执行中（1.1–1.3、2.1–2.2、3.1 已完成，3.2 待开始）
+- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 4 任务全部完成（1.1–1.3、2.1–2.2、3.1–3.2），等待用户确认进入阶段 5
 - 当前需求及其目录：`.viberigor/changes/legacy-cleanup/`
-- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`；任务 1.1 `ea52513`、1.2 `0a3b2b1`、1.3 `d29e9ea`、2.1 `a9c8aa1`、2.2 `75ff94c`
+- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`；任务 1.1 `ea52513`、1.2 `0a3b2b1`、1.3 `d29e9ea`、2.1 `a9c8aa1`、2.2 `75ff94c`、3.1 `ad3df2b`；任务 3.2 为本次流程文档提交；阶段 4 代码恢复点 `75ff94c`
 - 阻塞与所需输入：无
-- 下一动作：执行任务 3.2（全量回归、验收条件 1–10 映射与阶段 4 收尾）
+- 下一动作：等待用户确认阶段 4 完成后进入阶段 5（规格一致性、回归验证、独立审查、QA 与验收）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -595,7 +595,7 @@
 | S17-1 | 1 需求与分级 | 核对旧页面/旧接口/测试/前端调用引用，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/change.yaml`、`.viberigor/changes/legacy-cleanup/proposal.md`（10 条验收，新增 `legacy-cleanup`、修改 `llm-management`）；用户确认两条假设（一并删除旧 `/api/gap/*`；首页保留并改为指向 `/workspace`） | 进入阶段 2 |
 | S17-2 | 2 方案 | 核对清理面与依赖关系，写 `design.md`（影响分析、决策、兼容、回退、风险），交用户确认 | vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/design.md`（D1–D8：直接删除旧路由/模块/模型/用途、保留后端档案接口、删除旧页面与组件并仅改首页链接、精简前端调用/类型/存储、迁移测试并补删除面断言、阶段化更新文档与规格、沿用临时环境与 dist 还原验证）；用户确认阶段 2 方案 | 进入阶段 3 |
 | S17-3 | 3 规格与任务 | 写 `specs/legacy-cleanup/spec.md`、修改 `specs/llm-management/spec.md`、拆 `tasks.md`，交用户确认 | vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/specs/legacy-cleanup/spec.md`（新增 4 条需求）；`specs/llm-management/spec.md`（修改 `统一调用入口` 过时场景、`用途配置`、`现有行为不变`）；`tasks.md`（3 组 7 个任务：后端 1.1–1.3、前端 2.1–2.2、验收 3.1–3.2）；用户确认阶段 3（含 `统一调用入口` 场景修正） | 进入阶段 4 |
-| S17-4 | 4 任务执行 | 按 `tasks.md` 逐个执行 1.1–3.2，先测试后实现，每任务提交并记录任务验证 | vr-implement、vr-verify-done | 进行中 | 待执行 `.viberigor/changes/legacy-cleanup/verification.md` 与 7 个任务产物 | 全部任务完成后进入阶段 5 |
+| S17-4 | 4 任务执行 | 按 `tasks.md` 逐个执行 1.1–3.2，先测试后实现，每任务提交并记录任务验证 | vr-implement、vr-verify-done | 已完成 | 7 个任务（1.1–1.3、2.1–2.2、3.1–3.2）全部完成并记录于 `.viberigor/changes/legacy-cleanup/verification.md`；后端全量 970 passed/1 skipped；前端 tsc/lint/build 通过并还原 dist；临时环境浏览器 QA 57 项通过；验收条件 1–10 已映射（第 9 条正式规格同步待阶段 6） | 等待用户确认阶段 4 完成后进入阶段 5 |
 
 ### 事件历史
 
@@ -610,4 +610,5 @@
 - `2026-12-16` `S17-4`：任务 1.3 完成：删除 `backend/API.md` 旧第 1–5 节，重编号其余章节为 1–9（14.1–14.6→9.1–9.6），修正交叉引用“第 9 节”为“第 4 节”，用途表只保留 5 个在用用途；Verify grep 无旧接口/旧用途残留；记录并勾选 1.3，准备任务 2.1。
 - `2026-12-16` `S17-4`：任务 2.1 完成：检索确认无保留引用后删除 4 个旧页面、4 个旧专用组件与 6 个 UI 基础组件；首页 5 处链接改为 `/workspace`；`tsconfig.json` 排除 `.next`、`dist` 生成目录（避免已入库 `dist/types/app/onboarding/page.ts` 与旧 `.next/types` 导致 `tsc` 报缺失模块）；`tsc --noEmit` 与 `npm run lint` 通过，旧路由链接检索无结果，清理 Lint 在 `frontend/dist` 产生的未跟踪缓存；记录并勾选 2.1。
 - `2026-12-16` `S17-4`：任务 2.2 完成：精简 `api-client.ts`（删除旧方法及 `requestBlob`，保留健康检查、配置、`structureExperience` 与工作区相关调用）、重写 `storage.ts` 仅保留当前用户读写、精简 `types/index.ts` 并删除 `types/api.ts`/`types/models.ts`、`experience-type.ts` 改为基于 `ProjectType`；源码无旧方法/旧接口路径/旧类型垫片引用；`tsc --noEmit`、`npm run lint`、`npm run build` 通过（仅 `/`、`/_not-found`、`/workspace` 路由），已还原清理 `frontend/dist` 并确认无改动；记录并勾选 2.2。
-- `2026-12-16` `S17-4`：任务 3.1 完成：临时 `FLUXCV_ENV_FILE`/临时 `DATA_DIR` 副本/本地 OpenAI 兼容桩 + 隔离后端，前端 `npm run build` 静态导出并由本地静态服务器托管（旧路径返回 404）。Playwright 驱动本机 Chrome 执行 57 项检查全部通过：令牌门禁、首页与模型配置弹窗、首页无旧链接且 5 个链接指向 `/workspace`、5 个旧 URL 404、无 Key 核心流程与双格式导出、配置 Key 免刷新显示 AI 并完成 JD 匹配/带入、缺口追问补点、导入抽取、AI 草稿审阅、清除 Key 后 AI 隐藏；核心阶段 0 控制台错误、0 页面异常、0 API 失败；收尾清除密钥、停止临时服务、删除临时目录并核对受保护路径无改动；QA 证据写入 `verification.md` 并勾选 3.1。
+- `2026-12-16` `S17-4`：任务 3.1 完成：临时 `FLUXCV_ENV_FILE`/临时 `DATA_DIR` 副本/本地 OpenAI 兼容桩 + 隔离后端，前端 `npm run build` 静态导出并由本地静态服务器托管（旧路径返回 404）。Playwright 驱动本机 Chrome 执行 57 项检查全部通过：令牌门禁、首页与模型配置弹窗、首页无旧链接且 5 个链接指向 `/workspace`、5 个旧 URL 404、无 Key 核心流程与双格式导出、配置 Key 免刷新显示 AI 并完成 JD 匹配/带入、缺口追问补点、导入抽取、AI 草稿审阅、清除 Key 后 AI 隐藏；核心阶段 0 控制台错误、0 页面异常、0 API 失败；收尾清除密钥、停止临时服务、删除临时目录并核对受保护路径无改动；QA 证据写入 `verification.md` 并勾选 3.1，提交 `ad3df2b`。
+- `2026-12-16` `S17-4`：任务 3.2 完成阶段 4 收尾：后端全量 `pytest -q tests` → 970 passed, 1 skipped；`tests/test_legacy_cleanup.py tests/test_llm_purposes.py` → 51 passed；`npx tsc --noEmit` 退出码 0；`npm run lint` 0 错误 0 警告；`npm run build` 路由仅 `/`、`/_not-found`、`/workspace`，已还原清理 `frontend/dist`；残留检索无旧页面/组件/旧链接/旧方法/旧后端引用/`API.md` 旧接口与用途；`git status --short -- backend/.env backend/.env.local backend/data frontend/dist` 无输出，真实 `.env`/`.env.local` 不存在，无关既有改动未暂存。`verification.md` 写入验收条件 1–10 映射（第 9 条正式规格同步待阶段 6）与阶段 4 收尾信息，代码恢复点 `75ff94c`；勾选 3.2，等待用户确认后进入阶段 5。
