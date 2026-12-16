@@ -11,7 +11,7 @@
 
 ## 1. 后端清理
 
-- [ ] 1.1 删除旧后端路由、业务模块、旧模型与缓存，新增删除面测试并迁移受影响测试
+- [x] 1.1 删除旧后端路由、业务模块、旧模型与缓存，新增删除面测试并迁移受影响测试
   - Files: `backend/app/routes/__init__.py`、`backend/app/routes/chat.py`（删除）、`backend/app/routes/optimization.py`（删除）、`backend/app/routes/resume_gen/`（删除）、`backend/app/modules/resume_gen/`（删除）、`backend/app/services/cache_service.py`（删除）、`backend/app/models/{jd.py,resume.py,optimization.py,common.py}`（删除）、`backend/app/models/__init__.py`、`backend/tests/test_legacy_cleanup.py`（新建）、`backend/tests/test_characterization.py`、`backend/tests/test_fixes_batch.py`、`backend/tests/test_llm_call_sites.py`、`backend/tests/test_llm_config_routes.py`
   - Steps:
     - 先写 `backend/tests/test_legacy_cleanup.py`：用带合法管理令牌的 `client` 参数化请求全部已删路径，断言 404 且路由表中无旧路径；断言 `app.modules.resume_gen` 与 `app.services.cache_service` 不可导入；先运行确认失败（旧路由仍可访问/旧模块仍存在）。
