@@ -185,8 +185,8 @@
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md` 新建（Purpose 暂为 `TBD`，待用户提供）；`.viberigor/specs/resume-snapshot/spec.md` 合并“保存简历” |
-| PR | 未创建 | 等待用户同意推送并开 PR |
+| 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md` 新建（Purpose 已按用户确认补齐）；`.viberigor/specs/resume-snapshot/spec.md` 合并“保存简历” |
+| PR | 未创建 | 用户已同意，待执行推送并开 PR |
 | 合并 | 未合并 | 未开始 |
 | 发布 | 未发布 | 本变更未要求发布 |
 | 发布后验证 | 未执行 | 未发布 |
