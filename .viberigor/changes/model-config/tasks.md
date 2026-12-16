@@ -32,7 +32,7 @@
 
 ## 2. 前端：类型、接口与模型配置弹窗（CP2）
 
-- [ ] 2.1 前端类型与 API 客户端扩展
+- [x] 2.1 前端类型与 API 客户端扩展
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`
   - Steps: 扩展 `ModelConfigRequest`（可选 `api_key`、`base_url`）与 `ModelConfigResponse.config`（`has_api_key`）；新增清除响应类型与 `apiClient.clearApiKey()`（`DELETE /api/config/api-key`）；`testConnection(params?)` 无参不发请求体，传入时按后端 snake_case 发送 `api_key`/`base_url`/`model`；保持旧调用兼容
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查对照基线 243 个错误、改动文件无新增；`npm run lint` 改动文件无新增
