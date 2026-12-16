@@ -99,7 +99,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`
   - Depends on: 2.1
 
-- [ ] 2.5 实现 AI 草稿审阅与确认组件
+- [x] 2.5 实现 AI 草稿审阅与确认组件
   - Files: `frontend/src/app/workspace/draft-review-panel.tsx`（新建）
   - Steps:
     - 从父级 `points` 过滤 `status` 为 `draft`/`suggested` 的点并按项目分组，展示 line/tags/metric 行内编辑；本地校验 line 非空 ≤2000、tags 中英文逗号解析去重、metric ≤100 空转 `null`。
