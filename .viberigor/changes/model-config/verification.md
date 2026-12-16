@@ -141,9 +141,9 @@
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | 已完成（本地） | `.viberigor/specs/llm-management/spec.md`：合并/替换“密钥边界”为 10 个场景，自检通过，其余 7 条需求未改动 |
-| PR | 已创建（待合并） | https://github.com/SinanHammer/fluxcv/pull/20（作者 Jin-sjh，分支 `feat/model-config` 已推送） |
-| 合并 | 未合并 | — |
+| 正式规格已同步 | 已完成 | `.viberigor/specs/llm-management/spec.md`：合并/替换“密钥边界”为 10 个场景，自检通过，其余 7 条需求未改动 |
+| PR | 已合并 | https://github.com/SinanHammer/fluxcv/pull/20（作者 Jin-sjh，Merge commit，分支 `feat/model-config` 保留） |
+| 合并 | 已合并 | `3deac91`；`git merge-base --is-ancestor 7ae4fc4 origin/main` 通过；本地 `main` 已快进到 `3deac91` |
 | 发布 | 未发布 | 仓库无生产发布流程，不适用 |
 | 发布后验证 | 未进行 | — |
 
