@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 2 方案设计：进行中
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 2 方案设计：评审完成，等待用户确认方案
 - 当前需求及其目录：`.viberigor/changes/workspace-ai/`
-- 本任务起点提交与最近一次提交：任务起点 `194e804`（历史重写后 main 与 origin/main 同步；身份更正为 Jin-sjh）；阶段 1 规划产物随本任务起点后提交
-- 阻塞与所需输入：阶段 2 门禁需用户确认方案（L3 需工程评审）；推送与开 PR 需用户授权
-- 下一动作：完成调研与 `design.md`，进行 L3 工程评审后交用户确认方案
+- 本任务起点提交与最近一次提交：任务起点 `194e804`（历史重写后 main 与 origin/main 同步；身份更正为 Jin-sjh）；阶段 1 规划产物已提交；阶段 2 规划产物待用户确认后提交
+- 阻塞与所需输入：阶段 2 门禁需用户确认方案（`design.md` 已通过独立工程评审）；推送与开 PR 需用户授权
+- 下一动作：用户确认阶段 2 方案后提交 `design.md`/`proposal.md` 修订并进入阶段 3（规格变更与任务清单）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -545,10 +545,12 @@
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S16-1 | 1 需求与分级 | 确认拆分与导入抽取方案，核对现有接口/规格/前端缺口，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-ai/change.yaml`、`.viberigor/changes/workspace-ai/proposal.md`（10 条验收，新增 `workspace-ai`、修改 `core-workspace`，决定 A–E）；已核对 `frontend/src/app/workspace/page.tsx`、`frontend/src/lib/api-client.ts`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、现有 `resume-selection`/`gap-fill`/`core-workspace`/`experience-point-library` 正式规格；用户确认提案与假设 D/E | 提交阶段 1 规划产物，进入阶段 2 |
-| S16-2 | 2 方案 | 调研相关代码、正式规格与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-frontend、vr-interface-design、vr-security、vr-design-options、vr-critique | 进行中 | 待产出 `.viberigor/changes/workspace-ai/design.md` | 用户确认方案后进入阶段 3 |
+| S16-2 | 2 方案 | 调研相关代码、正式规格与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-frontend、vr-interface-design、vr-security、vr-design-options、vr-critique | 评审完成，待用户确认 | `.viberigor/changes/workspace-ai/design.md`（D1–D8、CP1–CP3、测试与验收映射）；`.viberigor/changes/workspace-ai/proposal.md` 补 `llm-management` 例外能力与旧接口表述限定；独立工程评审两轮（首轮 8 项必须解决，修订后复查 M1–M8 全部关闭，并按建议补测试断言/令牌探测/回调/D8 细节） | 用户确认方案后提交阶段 2 产物并进入阶段 3 |
 
 ### 事件历史
 
 - `2026-12-16` `S16-1`：核心先行计划下一项为“AI 增强与旧代码清理”；用户确认拆成两个变更：先做工作区 AI 增强接入并验证可用，再做旧页面/旧接口/测试清理。用户选择导入抽取方案“修复并扩展抽取接口”：粘贴经历原文，修复并扩展后端抽取接口，返回项目信息与多条 `line/tags` 草稿建议，工作区预览编辑后保存到点库，导入点使用点库 `draft` 状态。
 - `2026-12-16` `S16-1`：核对发现 `POST /api/experience/structure` 从查询参数读 `raw_input`，前端 `structureExperience` 发 JSON body 会 422；服务返回旧单条 `StarExperience`。现有 `resume-selection`、`gap-fill` 后端接口和正式规格齐备但前端无调用方法与界面。已创建 `.viberigor/changes/workspace-ai/change.yaml` 与 `proposal.md`，开启执行段 16；阶段 1 门禁等待用户确认提案与验收条件。
 - `2026-12-16` `S16-1`：用户确认提案范围、10 条验收条件与假设 D（工作区最小 AI 草稿编辑/确认入口）、E（JD 推荐点只带入手动选点、不自动写库或建快照），进入阶段 2。提交阶段 1 规划产物并开始方案设计。
+- `2026-12-16` `S16-2`：完成代码、正式规格与归档经验调研，产出 `.viberigor/changes/workspace-ai/design.md`（AI 区域静默探测与令牌事件、抽取接口 JSON 契约与宽松清洗、导入部分保存对账、匹配带入父级统一刷新、缺口多轮历史映射、草稿只提交变化字段与 409 处理、前端类型/API、测试与检查点）。
+- `2026-12-16` `S16-2`：独立工程评审（全新上下文）发现 8 项必须解决：`POST /{user_id}` 抢先匹配 `/structure`、抽取输出模型需宽松承接、gap 空 `jd_text` 会 422、导入部分保存与验收 6 语义、草稿保护错误码为 409、D8 未覆盖验收 8、`llm-management` “现有行为不变”与 BREAKING 冲突、无令牌/保存令牌后 AI 探测不刷新。已修订 `design.md` 并在 `proposal.md` 补 `llm-management` 修改能力及旧接口限定；复查通过，M1–M8 全部关闭，并补充来源断言测试、无令牌隐藏、带入回调 props、按项目过滤现有点与测试提速说明。等待用户确认阶段 2 方案。
