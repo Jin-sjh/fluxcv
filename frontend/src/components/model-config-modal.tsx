@@ -26,6 +26,7 @@ import {
 import { apiClient } from "@/lib/api-client";
 
 import type { ModelConfig } from "@/types";
+import type { ModelConfigSaveInput } from "@/hooks/useModelConfig";
 
 export type { ModelConfig };
 
@@ -33,15 +34,15 @@ interface ModelConfigModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   config: ModelConfig;
-  onConfigChange: (config: ModelConfig) => void;
-  onSave: (config: ModelConfig) => Promise<void>;
+  isLoaded: boolean;
+  onSave: (config: ModelConfigSaveInput) => Promise<void>;
+  onClearKey: () => Promise<void>;
 }
 
 export function ModelConfigModal({
   open,
   onOpenChange,
   config,
-  onConfigChange,
   onSave,
 }: ModelConfigModalProps) {
   const [localConfig, setLocalConfig] = useState<ModelConfig>(config);
@@ -64,7 +65,6 @@ export function ModelConfigModal({
     setLocalConfig(newConfig);
     setHasChanges(true);
     setTestResult(null);
-    onConfigChange(newConfig);
   };
 
   const handleTestConnection = async () => {
