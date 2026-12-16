@@ -54,7 +54,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；检索 `frontend/src`（不含已删除目录）无 `/chat`、`/onboarding`、`/resume`、`/warehouse`、`/jd-input` 链接或 `router.push` 目标
   - Depends on: 无
 
-- [ ] 2.2 精简前端 API 调用、类型与本地存储并适配体验类型
+- [x] 2.2 精简前端 API 调用、类型与本地存储并适配体验类型
   - Files: `frontend/src/lib/api-client.ts`、`frontend/src/lib/storage.ts`、`frontend/src/types/index.ts`、`frontend/src/types/api.ts`（删除）、`frontend/src/types/models.ts`（删除）、`frontend/src/lib/experience-type.ts`
   - Steps:
     - `api-client.ts` 删除旧方法：`getAllProfiles`、`getProfile`、`updateProfile`、`deleteProfile`、`getExperiences`、`addExperience`、`deleteExperience`、`extractStar`、`analyzeJd`、`matchExperiences`、`matchSkills`、`matchComprehensive`、`generateResume`、`evaluateResume`、`identifyGaps`、`getGapQuestions`、`fillGap`、全部优化会话方法、`exportPdf`、`exportResume` 及仅旧导出使用的 `requestBlob`；保留健康检查、配置、`structureExperience`（`/api/experience/structure`）、点库、选点、缺口追问（`/api/gap-fill/*`）、标签迁移、快照与 `exportResumeSnapshot`。
