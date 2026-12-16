@@ -181,3 +181,15 @@
 - 预期：删除该文件，或确认另有用途后保留。
 - 影响：无运行时影响，只是死代码。
 - 范围外的原因：删除前需要确认没有其他用途，且该变更已将前端改动控制在最小范围。
+
+## I-016 前端校验错误：FastAPI 422 的 `detail` 数组被显示成 `[object Object]`
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-16，变更 core-workspace 阶段 5 独立代码审查
+- 位置：`frontend/src/lib/api-client.ts:52-61` 的 `toAPIError`
+- 现象：FastAPI 的请求校验失败返回 `{"detail":[{...}]}`；`toAPIError` 把 `body.detail` 数组传给 `new APIError(status, message)`，`Error` 构造把数组转成字符串 `[object Object]`。新工作区的 `errors.ts` 渲染 `error.message` 时显示 `[object Object]`，而不是可读的校验信息。经核实不会触发 React 渲染异常（`Error.message` 已被强制转为字符串）。
+- 预期：从 `detail` 数组提取可读消息（如拼接 `loc` 与 `msg`），或至少回退为通用提示。
+- 复现：向点库/快照接口发送不合法请求体（例如空 `line` 或空 `selection`）得到 422，前端展示的错误文本为 `[object Object]`。
+- 影响：所有沿用 `toAPIError` 的前端页面都会受影响；正常路径下前端已做基础非空校验，工作区的验收流程不涉及 422 提示。
+- 范围外的原因：`toAPIError` 是既有代码，不在本任务的改动行里；修复会改变所有页面的错误文案。本任务不修，留待单独处理。

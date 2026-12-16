@@ -1023,12 +1023,24 @@ def test_model_create_accepts_missing_jd():
 def test_create_without_jd_returns_201_with_empty_jd_fields(client):
     uid = _uid()
     made = _user(client, uid, _PROJECTS)
-    body = _http_body(made, [(0, [0, 1])])
+    picks = [(0, [0, 1]), (2, [1])]
+    with_jd = client.post(f"/api/resumes/{uid}", json=_http_body(made, picks, scenario="campus_recruit"))
+    assert with_jd.status_code == 201, with_jd.text
+    body = _http_body(made, picks, scenario="campus_recruit", title="无 JD 简历")
     body.pop("jd")
     resp = client.post(f"/api/resumes/{uid}", json=body)
     assert resp.status_code == 201, resp.text
     snap = resp.json()
     assert snap["status"] == "draft"
     assert (snap["jd"]["company"], snap["jd"]["position"], snap["jd"]["text"]) == ("", "", "")
-    assert snap["title"] == "未命名简历"
-    assert snap["modules"]
+    assert snap["modules"] == with_jd.json()["modules"]
+
+
+def test_create_without_jd_or_title_uses_default_title(client):
+    uid = _uid()
+    made = _user(client, uid, _PROJECTS)
+    body = _http_body(made, [(0, [0])], scenario="campus_recruit")
+    body.pop("jd")
+    resp = client.post(f"/api/resumes/{uid}", json=body)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["title"] == "未命名简历"
