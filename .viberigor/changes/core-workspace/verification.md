@@ -28,7 +28,55 @@
 
 ## 规格一致性
 
-<`vr-spec-verify` 的汇总表、问题清单和结论。CRITICAL 写明如何修复；WARNING 写明已修复或留待用户确认的理由。检查不可用而改为手工检查时在这里注明。>
+检查时间：2026-12-16　轮次：第 1 轮
+改动范围：75f65c1..5fde267，共 19 个文件
+检查方式：按规格一致性检查逐条对照（只读阅读与搜索，未运行测试）
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 17 | 17 | 0 | 0 | 0 |
+| 需求（新增、修改） | 8 | 8 | 0 | 0 | 0 |
+| 需求（删除） | 0 | 0 | 0 | 不适用：本变更无删除类需求 | 0 |
+| 需求（改名） | 0 | 0 | 0 | 不适用：本变更无改名类需求 | 0 |
+| 场景 | 16 | 13 | 3 | 0 | 0 |
+| 设计决定 | 10 | 9 | 1 | 0 | 0 |
+| 规格外行为 | — | — | 1 | — | — |
+
+### CRITICAL
+
+无
+
+### WARNING
+
+- **W1** 前端场景缺仓库内自动化断言：场景“项目不存在”“无 JD 创建快照（当天已有 2 份 → #3）”“删除快照”没有测试脚本或已有测试按场景条件和结果断言
+  - 位置：`frontend/src/app/workspace/point-entry.tsx:128-143`、`frontend/src/app/workspace/snapshot-panel.tsx:52-58`、`frontend/src/app/workspace/snapshot-panel.tsx:151-168`；`frontend/src` 下无测试文件、`frontend/package.json` 无测试脚本；后端只有点创建 404（`backend/tests/test_point_api.py:85`）和快照删除接口测试，前端界面分支未被自动化测试覆盖（4.1 的副本 E2E 为手工脚本，仅覆盖创建 #1、未覆盖删除与项目 404 提示）
+  - 归因：设计 → 阶段 2（项目基线无前端测试框架，design 检查点只安排类型检查、lint 与副本 E2E）
+  - 修法：在 `tasks.md` 末尾追加一个端到端补测任务，把上述 3 个场景的手工/自动化断言步骤与结果记入 `verification.md`；若要在仓库内长期自动化，需先引入前端测试设施（超出本变更范围，需用户决定）
+  - 处理：留待用户确认
+- **W2** 设计决定 10 的“投递界面要让用户填写”没有对应实现，也不在提案、规格或任务范围内
+  - 位置：`frontend/src/app/workspace/snapshot-panel.tsx:1-421` 无投递（submit）入口与调用；`proposal.md:30` 明确投递等规则不变，`tasks.md` 与 `specs/core-workspace/spec.md` 均无投递界面要求
+  - 归因：设计 → 阶段 2（该句为边界说明，但写成“投递界面要让用户填写”容易被读作本变更的实现承诺）
+  - 修法：把 `design.md` 决策 10 改为“投递不在本变更范围；后续若提供投递界面，需让用户补 `company`、`position`；现有投递与 PATCH 规则未改”，或由用户确认本变更需要追加投递界面任务
+  - 处理：留待用户确认
+- **W3** 工作区存在规格变更未记录的界面行为：快照“简历场景”下拉默认 `campus_recruit` 并随创建请求提交；录入表单额外收集标签、量化结果与项目类型/组织/角色/时间
+  - 位置：`frontend/src/app/workspace/snapshot-panel.tsx:27-31,97,121-125,214-233`；`frontend/src/app/workspace/point-entry.tsx:34-41,54-60,128-134,409-433`；`specs/core-workspace/spec.md` 的“录入写入点库”与“快照创建与管理”只写了描述、标题与所选点，未写场景选择与这些可选字段
+  - 归因：规格 → 阶段 3（实现使用了已有的可选字段与 `scenario` 请求字段，行为本身不违反需求）
+  - 修法：在 `specs/core-workspace/spec.md` 的“录入写入点库”“快照创建与管理”中补充可选字段与默认场景 `campus_recruit`、场景可修改的说明；若不需要在规格中约定，由用户确认接受为界面细节
+  - 处理：留待用户确认
+
+### SUGGESTION
+
+- **S1** 规格写“序号为该用户当天已创建快照数加一”，实现按当前快照列表里当天 `created_at` 的条数计算（`frontend/src/app/workspace/snapshot-panel.tsx:52-58`），当天删除快照后序号可能回退重复；任务 3.5 写的是“当天已有快照数加一”，与实现一致。可将规格措辞改为“当天现有快照数加一”，避免删除后行为的歧义。
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL，3 个 WARNING，1 个 SUGGESTION。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 
@@ -36,15 +84,18 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出码 0、0 个错误；lint 退出码 0、0 个错误、2 个警告（`chat/page.tsx:100`、`onboarding/page.tsx:229`），改动文件无消息 | 无 | 2 个既有 lint 警告（基线已列前端 lint 为已知失败类别，所在文件不在本次改动范围） |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 828 passed（41.98s） | 无 | 无 |
+| 集成 | 同上级 `pytest`（含 `test_resume_snapshot.py`、`test_resume_export.py`、`test_point_api.py`、`test_point_migration.py` 等接口测试） | 828 passed | 无 | 无 |
+| 兼容性回归 | `pytest` 中快照投递、复制、同步、删除、导出与点库测试；`cd frontend && npm run build`（之后还原并清理 `frontend/dist`） | 全部通过；build 退出码 0，生成 10 个静态页含 `/workspace`；`git status --short -- backend/data frontend/dist` 清理后无输出 | 无 | 无 |
+| 端到端 | 任务 4.1 演示数据副本无头 Chrome（CDP）端到端试跑 | 通过，见下方“QA” | 无 | 无 |
+| 性能与安全 | 核对 `git diff --name-only 75f65c1..HEAD`、依赖与配置：未新增依赖、未改鉴权与 `PUBLIC_REQUESTS`，无 `.env`/密钥进入 diff；无新增性能目标 | 无新增依赖或密钥；点库/快照/导出接口沿用 `AdminTokenGate`；无性能回归证据 | 无 | 基线记录的 5 个前端依赖漏洞（本次未改依赖，仍是历史遗留） |
+| 提交信息 | `sh tools/check-commit-msg.sh --range 75f65c1..HEAD` | 退出码 0，无错误输出 | 无 | 无 |
 
 没有运行的类别写明原因。
+
+- CI：项目没有配置 CI，不适用。
+- Git hook：本克隆未配置 `core.hooksPath`（未修改 git 配置），已运行等效的提交信息检查命令并记录在上表。
 
 ## 审查
 
