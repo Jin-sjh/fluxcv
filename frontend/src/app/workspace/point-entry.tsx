@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Save } from "lucide-react";
+import { Plus, Save, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
-import type { Project, ProjectType } from "@/types";
+import type { MigrationResult, Project, ProjectType } from "@/types";
 import { errorMessage } from "./errors";
 
 interface PointEntryProps {
@@ -68,6 +68,10 @@ export function PointEntry({
   const [submittingPoint, setSubmittingPoint] = useState(false);
   const [pointError, setPointError] = useState<string | null>(null);
   const [pointMessage, setPointMessage] = useState<string | null>(null);
+
+  const [migrating, setMigrating] = useState(false);
+  const [migrationError, setMigrationError] = useState<string | null>(null);
+  const [migrationResult, setMigrationResult] = useState<MigrationResult | null>(null);
 
   const creatingNewProject = showNewProject || projects.length === 0;
   const selectedProject = projects.find((project) => project.id === projectId) ?? null;
@@ -140,8 +144,58 @@ export function PointEntry({
     }
   };
 
+  const handleMigrate = async () => {
+    setMigrating(true);
+    setMigrationError(null);
+    setMigrationResult(null);
+    try {
+      const result = await apiClient.migratePoints(userId);
+      setMigrationResult(result);
+      await onLibraryChange();
+    } catch (error) {
+      setMigrationError(errorMessage(error));
+    } finally {
+      setMigrating(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>旧档案迁移</CardTitle>
+          <CardDescription>
+            把旧档案中的经历复制进点库。只在你点击按钮时执行，打开页面不会自动迁移。
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleMigrate}
+            disabled={migrating}
+            className="gap-2"
+          >
+            <Upload className="w-4 h-4" />
+            {migrating ? "迁移中…" : "迁移旧档案"}
+          </Button>
+          {migrationError && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {migrationError}
+            </div>
+          )}
+          {migrationResult && (
+            <p role="status" className="text-sm text-emerald-700">
+              迁移完成：新建 {migrationResult.projects_created} 个项目、
+              {migrationResult.points_created} 个点，跳过 {migrationResult.skipped_experiences} 段经历。
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>项目</CardTitle>
