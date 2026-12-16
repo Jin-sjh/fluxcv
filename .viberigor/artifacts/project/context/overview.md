@@ -98,7 +98,7 @@ fluxCV（千面CV）：面向求职者（主要是应届生）的 AI 简历助�
 ## 未验证事项
 
 - **生产部署方式**：`frontend/dist` 是入库的静态导出产物，但部署脚本、托管方式与线上 `NEXT_PUBLIC_API_URL` 配置不在仓库中（`.gitignore` 历史注释提到 ModelScope），是否仍使用 `frontend/dist` 需负责人确认。
-- **历史文档**：`backend/API.md` 的技术栈与数据模型段落、`README.md` 与 `项目说明文档.md` 的旧页面/旧接口描述仍有过期内容（I-017、I-018）；首页文案仍提到已不存在的“AI 深度访谈”“一键导出 PDF/Word”等（I-019）。以代码与 `.viberigor/specs/` 为准。
+- **历史文档**：`backend/API.md`、`README.md`、`项目说明文档.md` 与首页文案已在 2026-12-16 执行段 20 按当前实现更新（I-017–I-019 本地修复，GitHub Issue #23–#25 待关闭）；文档仍以代码与 `.viberigor/specs/` 为准。
 - **已知小缺陷**：FastAPI 422 的 `detail` 数组在前端 `toAPIError` 中可能显示为 `[object Object]`（I-016，Issue #19 已提交）；用户 id 在大小写不敏感文件系统上会共用文件（I-013）；`INVALID_USER_ID` 错误详情原样回显整个用户 id（I-014）。详见 `.viberigor/issues.md`。
 - **依赖审计**：`npm audit --omit=dev` 的 5 个漏洞为 2026-12-12 记录且未重跑；后端无依赖审计工具配置。
 - **依赖清理**：`frontend/package.json` 仍列 antd、zustand 等依赖，`frontend/src` 中未检索到导入（未逐个复核，也未清理）；`backend/app/database.py` 保留 `chat_sessions` 读写辅助函数，当前路由未调用（检索仅出现在该文件）。

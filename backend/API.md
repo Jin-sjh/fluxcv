@@ -591,67 +591,79 @@ SQL、Python
 
 ## 环境变量配置
 
-创建 `.env` 文件：
+创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）：
 
 ```env
-# OpenAI API Configuration
-OPENAI_KEY=your_openai_api_key_here
-OPENAI_BASE_URL=https://api.openai.com/v1
+# LLM API Configuration
+FLUXCV_API_KEY=your_api_key_here
+FLUXCV_BASE_URL=https://api.openai.com/v1
+DEFAULT_MODEL=gpt-4o-mini
+INSTRUCTOR_MODEL=gpt-4o-mini
 
-# Supabase Configuration (可选)
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_KEY=your_supabase_service_key
+# Optional per-purpose overrides (see API.md section 8)
+# LLM_PURPOSE_RESUME_SELECTION_TIMEOUT=60
+# LLM_PURPOSE_RESUME_SELECTION_MAX_ATTEMPTS=2
+
+# Optional: override the .env path loaded at startup (default: backend/.env)
+# FLUXCV_ENV_FILE=C:/path/to/your/.env
+
+# Admin token: every /api route except /api/health, /api/tags/vocabulary and
+# /api/scenarios requires it. Unset = protected routes return 503.
+FLUXCV_ADMIN_TOKEN=
+
+# Comma-separated browser origins allowed by CORS
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 # Application Settings
-APP_ENV=development
 DEBUG=true
-CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-PORT=8000
+
+# Optional data directory (default: backend/data)
+# DATA_DIR=C:/path/to/data
+
+# Optional Supabase configuration (client is created but not used by current routes)
+# SUPABASE_URL=your_supabase_url
+# SUPABASE_KEY=your_supabase_anon_key
 ```
 
 ## 启动服务
 
 ```bash
-# 使用默认端口 8000
-python main.py
+cd backend
 
-# 使用自定义端口
-set PORT=8001
-python main.py
+# Windows 虚拟环境
+./venv/Scripts/python -m app.main
+
+# 或系统 Python
+python -m app.main
 ```
+
+服务监听 8000 端口。模型密钥与地址也可以通过受管理令牌保护的配置接口写入 `.env`（见第 8 节）。
 
 ## 技术栈
 
-- **框架**: FastAPI
-- **AI**: OpenAI GPT-4o / GPT-4o-mini
-- **结构化输出**: Instructor (Pydantic)
-- **数据库**: Supabase (PostgreSQL) - 可选，默认使用内存存储
-- **PDF 生成**: Playwright
+- **框架**: FastAPI + Pydantic 2（Python 3.12）
+- **AI**: OpenAI 兼容接口（`openai` SDK ≥1.3），经统一 LLM 网关与用途表调用，不使用 Instructor
+- **存储**: 本地 JSON 文件（`DATA_DIR`，默认 `backend/data`）；Supabase 仅在配置齐全时创建客户端，当前业务代码未使用
+- **导出**: 从简历快照渲染 Markdown 协议文本与纯文本，不生成 PDF（`playwright` 等依赖未在业务代码中使用）
+- **鉴权**: 管理令牌（见前文“鉴权”一节）
 
 ## 数据模型
 
-### STAR 经历结构
-```json
-{
-  "situation": "背景/情境",
-  "task": "任务/目标",
-  "action": "行动/措施",
-  "result": "结果/成果",
-  "tags": ["技能标签1", "技能标签2"]
-}
-```
+各接口请求与响应模型定义在 `backend/app/models/`；本地文件默认位于 `DATA_DIR`，字段以对应模型和 `.viberigor/specs/` 为准。
 
-### 经历条目
-```json
-{
-  "id": "uuid",
-  "type": "internship|project|campus|other",
-  "company": "公司名称",
-  "role": "职位",
-  "time": "2024.06 - 2024.09",
-  "raw_input": "用户原始输入",
-  "refined_content": { /* STAR结构 */ },
-  "tags": ["标签1", "标签2"]
-}
-```
+### 档案与旧经历
+- 文件：`DATA_DIR/user_<user_id>.json`，字段见第 1 节 `/api/profile/{user_id}` 响应。
+- 旧经历 `Experience` 与 `StarExperience` 定义在 `backend/app/models/base.py`，按 `internship/project/campus/other` 分类，含 `raw_input`、`description`、可选 `star` 与 `tags`；新流程以点库为主，旧经历可供读取和迁移。
+
+### 点库
+- 文件：`DATA_DIR/point_library/{user_id}.json`（含 `schema_version`、`projects`、`points`、`history` 等）。
+- `Project` 包含名称、组织、角色、时间与类型（`internship/work/project/campus/research/other`）。
+- `ExperiencePoint` 是原子经历点，包含 `line`、`tags`、可选 `metric`、状态（`draft/suggested/confirmed/locked/archived`）、来源、版本与更新时间；`PointVersion` 保存每次修改的历史快照。完整字段见 `backend/app/models/point.py`。
+
+### 简历快照
+- 文件：`DATA_DIR/resumes/{user_id}.json`。
+- 保存时冻结所选项目与经历点副本、档案模块、标题、场景、职位描述、状态（`draft/submitted/archived`）和投递记录；之后点库和档案变化不影响已保存的快照。完整字段见 `backend/app/models/resume_snapshot.py`。
+
+### 标签词表与运行记录
+- 内置词表：`backend/app/modules/tag_vocabulary/vocabulary.json`，能力域、标准标签与别名随代码发布。
+- LLM 用量：`DATA_DIR/llm_usage.jsonl`；标签迁移备份：`DATA_DIR/point_library/backups/`。

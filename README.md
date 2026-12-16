@@ -2,59 +2,57 @@
 
 > 千面千变，让每一份投递都精准命中招聘需求
 
-一个 AI 驱动的智能简历助手，帮助应届生通过聊天式访谈挖掘经历，并基于目标 JD 生成高度匹配的个性化简历。
+面向求职者的 AI 简历助手。核心工作区不依赖 AI 也能使用：把经历整理成可复用的经历点库，按场景模板组装简历，手动或按职位描述（JD）选点，保存为简历快照并导出 Markdown 或纯文本；在服务端配置 LLM 后，可启用 AI 增强（导入抽取、JD 匹配选点、缺口追问补点、AI 草稿审阅）。
 
-## ✨ 核心功能
+## 核心功能
 
-### 1. AI 深度访谈 (The Miner)
-- 像朋友一样聊天，挖掘用户意想不到的亮点经历
-- 自动将口语化描述转化为 STAR 结构化数据
-- 支持产品经理、运营、前端开发等岗位方向
+- **经历点库**：用项目与经历点整理经历，支持标签归一与待归位、版本历史和回滚、旧经历迁移。
+- **选点与简历结构**：实习、校招、社招三种场景模板；支持手动选点，配置 LLM 后可按 JD 匹配选点并查看未覆盖的要求。
+- **简历快照**：冻结所选项目、经历点和档案模块，记录投递与淘汰；草稿可同步点库更新，任意状态可复制为新草稿。
+- **导出**：从简历快照导出 Markdown（协议文本）或纯文本。
+- **AI 增强（需服务端配置 LLM Key）**：粘贴经历原文导入抽取、JD 匹配选点、缺口追问补点、草稿审阅确认。
+- **模型配置**：在首页配置弹窗中测试连接、保存或清除服务端 LLM 配置；API 密钥只保存在服务端 `.env`，不进入浏览器。
 
-### 2. JD 解析与匹配 (The Bridge)
-- 智能解析职位描述，提取核心技能要求
-- 对比用户经历库，识别能力 Gap
-- 启发式追问，帮助用户补充缺失经历
-
-### 3. 千面简历生成 (The Tailor)
-- 根据 JD 关键词动态调整经历描述侧重点
-- 同一段经历，针对不同岗位呈现不同版本
-- 生成 ATS 友好的标准简历格式
-
-## 🛠 技术栈
+## 技术栈
 
 | 层级 | 技术 |
 |------|------|
-| 前端 | Next.js 14 + TypeScript + Tailwind CSS + Shadcn/ui |
-| 后端 | Python + FastAPI + Pydantic |
-| AI | OpenAI/Claude API + Instructor |
-| 数据库 | Supabase (PostgreSQL) |
-| 部署 | Vercel (前端) + Railway (后端) |
+| 前端 | Next.js 14（App Router）+ React 18 + TypeScript + Tailwind CSS + shadcn/ui |
+| 后端 | Python 3.12 + FastAPI + Pydantic 2 |
+| AI | OpenAI 兼容接口，经统一 LLM 网关与用途表调用 |
+| 存储 | 本地 JSON 文件（`DATA_DIR`，默认 `backend/data`） |
+| 鉴权 | 管理令牌 `FLUXCV_ADMIN_TOKEN`，除开放接口外 `/api` 默认拒绝 |
+| 部署 | 前端静态导出（`frontend/dist`），实际部署方式待确认 |
 
-## 📁 项目结构
+## 项目结构
 
 ```
 fluxCV/
-├── docs/                    # 项目文档
-│   ├── fluxCV MVP PRD.md
-│   ├── fluxCV Tech Stack.md
-│   ├── fluxCV UX Wireframes.md
-│   ├── Internet Job Taxonomy.md
-│   └── fluxCV AI Prompts.md
-├── frontend/                # Next.js 前端
-│   ├── src/app/            # 页面路由
-│   │   ├── page.tsx        # 首页
-│   │   ├── chat/           # AI 访谈页面
-│   │   ├── resume/         # 简历生成页面
-│   │   └── warehouse/      # 元数据仓库
-│   └── package.json
-└── backend/                 # FastAPI 后端
-    ├── main.py             # API 主文件
-    ├── requirements.txt    # Python 依赖
-    └── .env.example        # 环境变量模板
+├── backend/
+│   ├── app/
+│   │   ├── main.py          # FastAPI 应用入口
+│   │   ├── routes/          # /api 路由（档案、点库、简历结构、选点、快照、导出、补点、标签、配置）
+│   │   ├── modules/         # 业务模块（data_entry、point_library、resume_structure、resume_selection、gap_fill、resume_snapshot、resume_export、tag_vocabulary）
+│   │   ├── services/        # LLM 网关、用途表、密钥脱敏、用量记录、模型配置
+│   │   ├── models/          # Pydantic 数据模型
+│   │   └── database.py      # 本地 JSON 存储
+│   ├── tests/               # 后端 pytest 测试
+│   ├── data/                # 演示数据与默认数据目录
+│   ├── API.md               # 后端接口文档
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   └── src/
+│       ├── app/             # 页面：/（首页）、/workspace（工作区）
+│       ├── components/      # 管理令牌门禁、模型配置弹窗、shadcn/ui 组件
+│       ├── hooks/           # useModelConfig
+│       ├── lib/             # api-client、admin-token、storage 等
+│       └── types/           # 前端类型
+├── docs/ideas/              # 产品方向文档
+└── .viberigor/              # 工程流程、规则、正式规格与项目资料
 ```
 
-## 🚀 快速开始
+## 快速开始
 
 ### 前端开发
 
@@ -64,83 +62,66 @@ npm install
 npm run dev
 ```
 
-访问 http://localhost:3000
+访问 http://localhost:3000。
 
 ### 后端开发
 
 ```bash
 cd backend
 
-# 创建虚拟环境
+# 创建虚拟环境并安装依赖
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+./venv/Scripts/python -m pip install -r requirements.txt
 
-# 安装依赖
-pip install -r requirements.txt
-
-# 配置环境变量
+# 配置环境变量（按需填写 FLUXCV_API_KEY、FLUXCV_ADMIN_TOKEN 等）
 cp .env.example .env
-# 编辑 .env 文件，添加你的 API Keys
 
-# 启动服务
-python main.py
+# 启动服务（8000 端口）
+./venv/Scripts/python -m app.main
 ```
 
-后端运行在 http://localhost:8000
+后端运行在 http://localhost:8000，接口文档见 [backend/API.md](backend/API.md)。
 
-## 📋 功能页面
+## 功能页面
 
 | 页面 | 路径 | 功能描述 |
 |------|------|----------|
-| 首页 | `/` | 产品介绍、功能展示、使用流程 |
-| AI 访谈 | `/chat` | 聊天式经历挖掘，STAR 结构提取 |
-| 简历生成 | `/resume` | JD 粘贴、匹配度分析、简历预览 |
-| 元数据仓库 | `/warehouse` | 经历管理、技能标签汇总 |
+| 首页 | `/` | 产品介绍与模型配置入口 |
+| 工作区 | `/workspace` | 经历点录入、手动选点、简历快照与导出；配置服务端 LLM Key 后显示 AI 增强区域 |
 
-## ⚙️ 环境变量配置
+## 环境变量配置
 
-创建 `backend/.env` 文件：
+后端配置在 `backend/.env`（模板见 `backend/.env.example`）：
 
 ```env
-# OpenAI API Configuration
-OPENAI_KEY=your_openai_api_key_here
-OPENAI_BASE_URL=https://api.openai.com/v1
-
-# Supabase Configuration
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_KEY=your_supabase_service_key
-
-# Application Settings
-APP_ENV=development
-DEBUG=true
+FLUXCV_API_KEY=your_api_key_here
+FLUXCV_BASE_URL=https://api.openai.com/v1
+DEFAULT_MODEL=gpt-4o-mini
+INSTRUCTOR_MODEL=gpt-4o-mini
+FLUXCV_ADMIN_TOKEN=
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 ```
 
-## 📝 开发计划
+- `FLUXCV_ADMIN_TOKEN` 为空时，除 `/health`、`/api/health`、`/api/tags/vocabulary`、`/api/scenarios` 和文档接口外，受保护接口返回 503；前端首次访问工作区时会要求输入令牌并保存在浏览器本地。
+- 前端通过构建时变量 `NEXT_PUBLIC_API_URL` 指定后端地址（未设置时默认 `http://localhost:8000`），示例见 `frontend/.env.example`。
+- 完整变量说明见 [backend/API.md](backend/API.md) 与 `backend/.env.example`。
 
-- [x] 项目基础架构搭建
-- [x] 前端页面开发（首页、AI 访谈、简历生成、仓库）
-- [x] 后端 API 框架搭建
-- [ ] 接入 OpenAI/Claude API
-- [ ] Supabase 数据库集成
-- [ ] PDF 导出功能
-- [ ] 用户认证系统
-- [ ] 部署上线
+## 验证
 
-## 📄 文档
+```bash
+cd backend && ./venv/Scripts/python -m pytest -q tests
+cd frontend && npx tsc --noEmit
+cd frontend && npm run lint
+cd frontend && npm run build   # 会改写已入库的 frontend/dist，运行后按前端目录规则还原
+```
 
-详细的产品设计文档位于 `docs/` 目录：
+## 文档
 
-- **PRD** - 产品需求文档，包含核心业务流程和功能需求
-- **Tech Stack** - 技术架构方案和选型理由
-- **UX Wireframes** - 交互设计和页面线框图
-- **Job Taxonomy** - 互联网岗位标签体系
-- **AI Prompts** - AI 提示词设计方案
+- 后端接口：[backend/API.md](backend/API.md)
+- 工程流程与规则：`.viberigor/README.md`
+- 项目资料：`.viberigor/artifacts/project/context/overview.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`.viberigor/artifacts/project/architecture/domain-model.md`
+- 产品方向：`docs/ideas/fluxcv-core-first.md`
 
-## 🤝 贡献
-
-欢迎提交 Issue 和 PR！
-
-## 📄 License
+## License
 
 MIT License

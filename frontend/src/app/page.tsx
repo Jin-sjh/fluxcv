@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { 
   Sparkles, FileText, MessageCircle, Target, Settings, 
   TrendingUp, Users, Clock, Zap, CheckCircle2, 
-  ArrowRight, Brain, Database, Wand2, Shield
+  ArrowRight, Database, Wand2, Shield
 } from "lucide-react";
 import Link from "next/link";
 import { ModelConfigModal } from "@/components/model-config-modal";
@@ -47,52 +47,52 @@ export default function Home() {
 
   const advantages = [
     {
-      icon: MessageCircle,
-      title: "AI深度访谈",
-      description: "像朋友聊天一样挖掘经历亮点，而非枯燥填表",
-      highlight: "独家",
-    },
-    {
-      icon: Brain,
-      title: "STAR智能提取",
-      description: "自动将口语描述转化为专业STAR结构化格式",
+      icon: Database,
+      title: "经历点库",
+      description: "项目与经历点分层管理，标签归一、版本历史与回滚让素材越用越顺",
       highlight: "核心",
     },
     {
       icon: Target,
-      title: "双匹配算法",
-      description: "经历匹配+技能匹配，精准识别能力差距",
-      highlight: "创新",
+      title: "三种场景模板",
+      description: "实习、校招、社招各有模块顺序与选点建议，同一份素材适配不同投递",
+      highlight: "必备",
     },
     {
       icon: Zap,
-      title: "启发式Gap填补",
-      description: "发现缺失能力后主动引导补充，不让短板暴露",
+      title: "手动与 JD 双选点",
+      description: "无模型也能手动勾选；配置模型后按 JD 推荐并标出未覆盖的要求",
+      highlight: "灵活",
+    },
+    {
+      icon: MessageCircle,
+      title: "缺口追问补点",
+      description: "针对未覆盖的 JD 要求追问，回答生成建议点，数字须能在回答中找到",
       highlight: "智能",
     },
     {
-      icon: Wand2,
-      title: "千面简历生成",
-      description: "同一段经历，根据不同JD动态调整侧重点",
-      highlight: "独家",
+      icon: Shield,
+      title: "简历快照",
+      description: "保存即冻结，投递与淘汰留痕；草稿可同步点库最新内容，不重新选点",
+      highlight: "可靠",
     },
     {
-      icon: Shield,
-      title: "ATS友好优化",
-      description: "专门针对招聘管理系统优化，提高过筛率",
-      highlight: "专业",
+      icon: FileText,
+      title: "双格式导出",
+      description: "从快照导出 Markdown 或纯文本，内容与快照一致，便于投递与留档",
+      highlight: "实用",
     },
   ];
 
   const comparisonData = [
-    { feature: "AI深度访谈挖掘经历", us: true, others: false },
-    { feature: "STAR结构化自动提取", us: true, others: false },
-    { feature: "JD精准匹配分析", us: true, others: "部分" },
-    { feature: "能力Gap识别与填补", us: true, others: false },
-    { feature: "千面简历动态生成", us: true, others: false },
-    { feature: "启发式追问引导", us: true, others: false },
-    { feature: "ATS系统友好优化", us: true, others: "部分" },
-    { feature: "简历模板导出", us: true, others: true },
+    { feature: "项目与经历点管理", us: true, others: false },
+    { feature: "标签归一与待归位处理", us: true, others: false },
+    { feature: "无 AI 手动选点与快照导出", us: true, others: "部分" },
+    { feature: "实习/校招/社招场景模板", us: true, others: "部分" },
+    { feature: "JD 匹配选点与未覆盖要求", us: true, others: "部分" },
+    { feature: "缺口追问补点与草稿审阅", us: true, others: false },
+    { feature: "简历快照冻结与点库同步", us: true, others: false },
+    { feature: "Markdown / 纯文本双格式导出", us: true, others: true },
   ];
 
 
@@ -118,7 +118,7 @@ export default function Home() {
               <Settings className="w-5 h-5" />
             </Button>
             <Link href="/workspace">
-              <Button variant="ghost">信息录入</Button>
+              <Button variant="ghost">进入工作区</Button>
             </Link>
           </nav>
         </div>
@@ -136,20 +136,20 @@ export default function Home() {
             <br />每一份机会
           </h1>
           <p className="text-xl text-slate-600 mb-10 max-w-2xl mx-auto">
-            通过 AI 深度挖掘你的经历，建立全能元数据仓库，
-            基于目标 JD 生成高度匹配的个性化简历
+            把经历整理成可复用的经历点库，按目标 JD 挑选亮点，
+            保存为简历快照并导出 Markdown 或纯文本
           </p>
           <div className="flex gap-4 justify-center">
             <Button size="lg" className="bg-blue-600 hover:bg-blue-700" asChild>
               <Link href="/workspace">
                 <Database className="w-5 h-5 mr-2" />
-                信息录入
+                进入工作区
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link href="/workspace">
+              <Link href="#features">
                 <FileText className="w-5 h-5 mr-2" />
-                生成简历
+                查看核心能力
               </Link>
             </Button>
           </div>
@@ -202,35 +202,35 @@ export default function Home() {
       </section>
 
       {/* Core Features */}
-      <section className="py-20 px-4 bg-white">
+      <section id="features" className="py-20 px-4 bg-white">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <Badge className="mb-4 bg-blue-100 text-blue-700">三大核心能力</Badge>
             <h2 className="text-3xl font-bold text-slate-900 mb-4">
-              AI 驱动的全流程简历解决方案
+              从经历整理到简历投递的完整工作流
             </h2>
           </div>
           <div className="grid md:grid-cols-3 gap-8">
             <Card className="p-6 hover:shadow-lg transition-shadow border-blue-100">
               <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mb-4">
-                <MessageCircle className="w-6 h-6 text-blue-600" />
+                <Database className="w-6 h-6 text-blue-600" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">AI 深度访谈</h3>
+              <h3 className="text-xl font-semibold mb-2">经历点库</h3>
               <p className="text-slate-600 mb-4">
-                像朋友一样聊天，挖掘你意想不到的亮点经历，自动转化为 STAR 结构
+                把每段经历拆成项目与经历点，按标签与状态管理，随时复用到不同简历
               </p>
               <ul className="text-sm text-slate-500 space-y-2">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-blue-500" />
-                  自然对话式交互
+                  项目与经历点录入
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-blue-500" />
-                  智能追问引导
+                  标签归一与待归位
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-blue-500" />
-                  自动结构化提取
+                  版本历史与回滚
                 </li>
               </ul>
             </Card>
@@ -238,45 +238,45 @@ export default function Home() {
               <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center mb-4">
                 <Target className="w-6 h-6 text-orange-600" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">JD 精准匹配</h3>
+              <h3 className="text-xl font-semibold mb-2">选点与快照</h3>
               <p className="text-slate-600 mb-4">
-                智能解析职位描述，发现能力 Gap，启发式追问帮你补齐短板
+                按实习、校招、社招场景组装简历模块，手动或按 JD 选点后冻结为简历快照
               </p>
               <ul className="text-sm text-slate-500 space-y-2">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-orange-500" />
-                  关键词智能提取
+                  三种场景模板
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-orange-500" />
-                  双匹配算法分析
+                  手动选点与 JD 匹配
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-orange-500" />
-                  Gap识别与填补
+                  快照冻结与点库同步
                 </li>
               </ul>
             </Card>
             <Card className="p-6 hover:shadow-lg transition-shadow border-green-100">
               <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mb-4">
-                <FileText className="w-6 h-6 text-green-600" />
+                <Wand2 className="w-6 h-6 text-green-600" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">千面简历生成</h3>
+              <h3 className="text-xl font-semibold mb-2">AI 增强与导出</h3>
               <p className="text-slate-600 mb-4">
-                同一段经历，根据不同 JD 自动调整侧重点，生成 ATS 友好简历
+                配置服务端模型后启用导入抽取、JD 匹配、缺口追问与草稿审阅，并导出 Markdown 或纯文本
               </p>
               <ul className="text-sm text-slate-500 space-y-2">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
-                  动态内容调整
+                  导入抽取与草稿审阅
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
-                  量化数据增强
+                  缺口追问补点
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
-                  ATS系统优化
+                  Markdown 与纯文本导出
                 </li>
               </ul>
             </Card>
@@ -290,10 +290,10 @@ export default function Home() {
           <div className="text-center mb-12">
             <Badge className="mb-4 bg-purple-100 text-purple-700">核心优势</Badge>
             <h2 className="text-3xl font-bold text-slate-900 mb-4">
-              六大差异化优势，重新定义简历制作
+              六大能力，覆盖从素材到投递
             </h2>
             <p className="text-slate-600 max-w-2xl mx-auto">
-              相比市面上其他简历工具，fluxCV 提供更智能、更精准的解决方案
+              没有模型也能完成基础流程，配置模型后再用 AI 增强选点与补点，每一步都可控可回溯
             </p>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
@@ -373,7 +373,7 @@ export default function Home() {
                 <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
                   <span className="text-white font-bold">一</span>
                 </div>
-                <h3 className="text-xl font-semibold text-slate-900">信息录入</h3>
+                <h3 className="text-xl font-semibold text-slate-900">整理经历</h3>
               </div>
               <ul className="space-y-2 text-slate-600">
                 <li className="flex items-start gap-2">
@@ -382,11 +382,11 @@ export default function Home() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-blue-600 mt-1">•</span>
-                  AI访谈挖掘项目/实习经历
+                  手动录入项目与经历点，或用 AI 导入抽取
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-blue-600 mt-1">•</span>
-                  自动转化为STAR结构
+                  处理标签归一，确认草稿与建议点
                 </li>
               </ul>
             </Card>
@@ -396,20 +396,20 @@ export default function Home() {
                 <div className="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center">
                   <span className="text-white font-bold">二</span>
                 </div>
-                <h3 className="text-xl font-semibold text-slate-900">JD匹配生成</h3>
+                <h3 className="text-xl font-semibold text-slate-900">选点与匹配</h3>
               </div>
               <ul className="space-y-2 text-slate-600">
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 mt-1">1.</span>
-                  粘贴目标职位JD
+                  <span className="text-green-600 mt-1">•</span>
+                  选择实习、校招或社招场景
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 mt-1">2.</span>
-                  AI分析匹配度，识别Gap
+                  <span className="text-green-600 mt-1">•</span>
+                  手动勾选，或按目标 JD 匹配选点
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-green-600 mt-1">3.</span>
-                  生成高度匹配的简历
+                  <span className="text-green-600 mt-1">•</span>
+                  针对未覆盖要求回答追问，补充建议点
                 </li>
               </ul>
             </Card>
@@ -420,16 +420,20 @@ export default function Home() {
               <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center">
                 <span className="text-white font-bold">三</span>
               </div>
-              <h3 className="text-xl font-semibold text-slate-900">优化导出</h3>
+              <h3 className="text-xl font-semibold text-slate-900">冻结与导出</h3>
             </div>
             <ul className="space-y-2 text-slate-600">
               <li className="flex items-start gap-2">
                 <span className="text-purple-600 mt-1">•</span>
-                AI对话优化细节
+                保存为简历快照，记录投递或淘汰
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-purple-600 mt-1">•</span>
-                一键导出PDF/Word
+                草稿快照可同步点库最新内容
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-purple-600 mt-1">•</span>
+                导出 Markdown 或纯文本
               </li>
             </ul>
           </Card>
@@ -443,19 +447,19 @@ export default function Home() {
             准备好打造你的专属简历了吗？
           </h2>
           <p className="text-blue-100 mb-8 max-w-2xl mx-auto">
-            加入 fluxCV，让 AI 帮你挖掘经历亮点，生成高度匹配的个性化简历
+            从整理经历点开始，把每一段经历用到合适的岗位上
           </p>
           <div className="flex gap-4 justify-center">
             <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50" asChild>
               <Link href="/workspace">
-                信息录入
+                进入工作区
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Link>
             </Button>
             <Button size="lg" className="bg-blue-500 text-white border-2 border-white hover:bg-blue-400" asChild>
-              <Link href="/workspace">
+              <Link href="#features">
                 <Database className="w-5 h-5 mr-2" />
-                查看仓库
+                查看核心能力
               </Link>
             </Button>
           </div>
@@ -465,7 +469,7 @@ export default function Home() {
       <footer className="py-8 px-4 border-t bg-white">
         <div className="max-w-6xl mx-auto text-center text-slate-500">
           <p>fluxCV (千面CV) - 让每一份投递都精准命中</p>
-          <p className="text-sm mt-2">AI 驱动的智能简历助手 | 帮助应届生精准求职</p>
+          <p className="text-sm mt-2">经历点库、简历快照与 AI 增强 | 帮助求职者精准投递</p>
         </div>
       </footer>
 
