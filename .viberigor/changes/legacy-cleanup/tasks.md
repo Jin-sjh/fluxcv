@@ -32,7 +32,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_purposes.py tests/test_llm_gateway.py tests/test_legacy_cleanup.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 1.1
 
-- [ ] 1.3 更新后端接口文档移除旧接口与旧用途
+- [x] 1.3 更新后端接口文档移除旧接口与旧用途
   - Files: `backend/API.md`
   - Steps:
     - 删除第 1–5 节旧接口说明（AI 对话、JD 解析与匹配、简历生成、旧 Gap 补充、经历优化）；保留第 12 节新 `/api/gap-fill/*` 与其余保留接口说明。
