@@ -24,7 +24,7 @@
   - Steps: 只改 `jd` 相关的描述与示例
   - Verify: `grep -n "jd" backend/API.md` 在快照章节中体现可选
   - Depends on: 1.3
-- [ ] 1.5 全量后端测试通过（CP1）
+- [x] 1.5 全量后端测试通过（CP1）
   - Files: 无
   - Verify: 后端全量 pytest 通过；通过数不低于改动前的基线（执行时记录实际数字）
   - Depends on: 1.4
