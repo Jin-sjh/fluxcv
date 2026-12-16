@@ -142,7 +142,7 @@
 | 6 | `apiClient` 旧调用、旧类型/组件/死链已删除；`tsc` 与 `lint` 通过且无新增警告 | 前端源码检索无旧 `apiClient` 方法（`extractStar`、`analyzeJd`、`match*`、`generateResume`、`evaluateResume`、旧 gap 方法、优化/导出/档案/经历旧方法、`requestBlob`）；旧组件与 `types/api.ts`、`types/models.ts` 不存在；`cd frontend && npx tsc --noEmit` 退出码 0；`npm run lint` 输出 `No ESLint warnings or errors` | 通过 |
 | 7 | 后端全量测试通过；前端 `tsc`/`lint`/`build` 通过；构建后 `frontend/dist` 还原清理且受保护路径无改动 | 任务 3.2 后端 970 passed/1 skipped（阶段 5 修复后复跑 977 passed/1 skipped）；`npx tsc --noEmit` 退出码 0；`npm run lint` 0 错误 0 警告；`npm run build` 成功（3 个静态路由）后执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist`；`git status --short -- backend/.env backend/.env.local backend/data frontend/dist` 无输出 | 通过 |
 | 8 | 临时 `FLUXCV_ENV_FILE`/临时 `DATA_DIR` 副本/本地桩下浏览器 QA：首页与模型配置可用、无 Key 核心流程可用、配置 Key 后 AI 与既有流程不受影响、旧 URL 404、无控制台报错与失败请求 | 任务 3.1 浏览器 QA 57 项检查全部通过（`CHECKS_OK True`）：无 Key 录入/选点/无 JD 快照/Markdown 与 txt 导出；配置 Key 后免刷新显示“AI 增强”并完成 JD 匹配选点与带入、缺口追问补点、导入抽取、AI 草稿审阅；home/no-key/with-key/cleanup 阶段 0 console error、0 warning、0 pageerror、0 API 失败（gate 401 与 old-urls 404 为预期）；详见“QA”节 | 通过 |
-| 9 | `backend/API.md` 不再描述旧接口；正式规格同步后 `llm-management` 不承诺旧接口并列出保留用途；新增清理能力规格记录旧入口移除 | `grep -nE "/api/(chat\|jd/analyze\|match/\|resume/(generate\|evaluate\|export))\|/api/optimization\|/api/gap/(identify\|questions\|fill)\|jd_analysis\|gap_star\|semantic_match\|resume_tailor\|optimization" backend/API.md` 无结果，章节重编号 1–9、用途表仅 5 个保留用途（任务 1.3）；需求目录已含 `specs/legacy-cleanup/spec.md` 与 `specs/llm-management/spec.md`；正式规格 `.viberigor/specs/` 同步按流程在阶段 6 执行 | 通过（阶段 4 范围；正式规格同步待阶段 6） |
+| 9 | `backend/API.md` 不再描述旧接口；正式规格同步后 `llm-management` 不承诺旧接口并列出保留用途；新增清理能力规格记录旧入口移除 | `grep -nE "/api/(chat\|jd/analyze\|match/\|resume/(generate\|evaluate\|export))\|/api/optimization\|/api/gap/(identify\|questions\|fill)\|jd_analysis\|gap_star\|semantic_match\|resume_tailor\|optimization" backend/API.md` 无结果，章节重编号 1–9、用途表仅 5 个保留用途（任务 1.3）；需求目录已含 `specs/legacy-cleanup/spec.md` 与 `specs/llm-management/spec.md`；阶段 6 已同步正式规格 `.viberigor/specs/legacy-cleanup/spec.md`（新建）与 `.viberigor/specs/llm-management/spec.md`（修改 3 条需求） | 通过 |
 | 10 | 不提交 `.env`、真实密钥、`backend/data/` 或 `frontend/dist` 变更；不暂存无关既有改动 | `git diff --name-status de98522..HEAD` 无 `.env`、`backend/data/`、`frontend/dist` 文件；`git status --short -- backend/.env backend/.env.local backend/data frontend/dist` 无输出；真实 `backend/.env`、`backend/.env.local` 不存在；`.claude/`、`.trae/` 既有删除、`skills-lock.json` 既有改动与未跟踪 `.qoder/` 未暂存、未处理；各任务仅提交对应文件 | 通过 |
 
 ## 阶段 4 收尾
@@ -154,7 +154,7 @@
 
 ## 未覆盖的范围
 
-- W1（前端 5 个场景无仓库内自动化断言）：按 `design.md` D8 不新增前端测试框架，改由任务 3.1 临时环境浏览器 QA（57 项）覆盖；需用户在阶段 5 门禁确认接受该取舍。
+- W1（前端 5 个场景无仓库内自动化断言）：按 `design.md` D8 不新增前端测试框架，改由任务 3.1 临时环境浏览器 QA（57 项）覆盖；用户已在阶段 5 门禁确认接受该取舍。
 - S4/S5/S6 已记为范围外问题 I-017、I-018、I-019，不在本变更修复：`backend/API.md` 技术栈/数据模型过时、`README.md` 与 `项目说明文档.md` 仍列旧页面接口、首页保留文案与当前能力不符（D4 有意保留文案）。
 - R8：`.viberigor/artifacts/project/context/baseline.md` 仍记已删除页面的警告与 933 passed，按流程在阶段 7 交付后刷新测试基线时更新。
 - `frontend/tsconfig.json` 排除了已入库的过期生成类型 `dist/types/app/onboarding`（对应已删除路由）；`frontend/dist` 不在本变更提交范围，待部署方式确认后另行清理。
@@ -164,4 +164,22 @@
 
 ## 交付
 
-待阶段 6 填写。
+### 变更说明
+
+- 后端：删除被核心工作区取代的旧接口 `/api/chat`、`/api/chat/extract-star`、`/api/jd/analyze`、`/api/match/*`、`/api/resume/generate|evaluate`、`/api/optimization/*` 与旧 `/api/gap/*`，请求这些路径现在返回 404；删除旧路由、模块、模型、缓存与 5 个退役 LLM 用途（`jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor`、`optimization`）。`/api/profile`、`/api/experience`、`/api/profiles` 及全部核心工作区、AI 增强接口保留。
+- 前端：删除旧页面 `/chat`、`/onboarding`、`/resume`、`/warehouse`、仅旧页面使用的组件与 `apiClient` 方法，移除死链 `/jd-input`；首页 `/` 保留并提供模型配置入口，原旧流程链接改为指向 `/workspace`。
+- 对使用的影响：核心工作区、模型配置、点库、选点、缺口追问、快照与导出流程不变；浏览器书签或外部调用指向旧页面/旧接口时会得到 404。
+- 升级注意：无数据格式、配置或密钥迁移，已有 `.env` 中的 `FLUXCV_API_KEY` 继续有效；部署环境若有客户端仍调用旧接口，需要改用核心工作区对应接口。
+
+### 正式规格同步
+
+- `.viberigor/specs/legacy-cleanup/spec.md`：新建，含 4 条需求（旧后端接口与旧模块已移除、LLM 用途表移除旧用途、前端旧页面与旧入口移除、前端旧调用与死代码移除）。
+- `.viberigor/specs/llm-management/spec.md`：修改 3 条需求——`统一调用入口`（同步路径场景改用保留用途）、`用途配置`（用途清单收窄为 5 个并声明退役用途、新增“已退役用途按未知用途拒绝”场景）、`现有行为不变`（承诺范围限定为保留业务接口）。其余需求与场景未改动。
+- 同步后自检：无变更标题、每条需求有 SHALL/MUST 与 WHEN/THEN 场景、无重复需求、无空 Requirements。
+
+### 交付状态
+
+- 提交：正式规格更新与本节变更说明已提交（提交号见下一次执行记录提交）。
+- 推送与 PR：未做，等待用户当次同意。
+- 合并与发布：未做（无生产发布）。
+- 范围外问题：I-017、I-018、I-019 状态“待提交”，等待用户在推送/PR 之后逐条决定提交、暂缓或放弃。
