@@ -5,10 +5,10 @@
 ## 分层
 
 - `app/routes/`：HTTP 路由，只做参数接收、调用和响应组装。新路由挂到对应子包的 router，再由 `app/routes/__init__.py` 统一加 `/api` 前缀。
-- `app/modules/<业务域>/`：业务逻辑（`data_entry`、`resume_gen`）。可以依赖 `models`、`database`、`services`、`utils`，不依赖 `routes`。
+- `app/modules/<业务域>/`：业务逻辑（`data_entry`）。可以依赖 `models`、`database`、`services`、`utils`，不依赖 `routes`。
 - `app/services/`：LLM 调用、缓存等基础服务，不依赖 `routes` 和 `modules`。
 - `app/models/`：Pydantic 数据模型，是前后端数据结构的后端侧定义。
-- 依赖方向保持 `routes → modules → services / models / database`，不新增反向导入。`routes/optimization.py` 绕过 `modules` 直接调 LLM、并自带一套模型，是现有例外，新代码不照抄这种写法。
+- 依赖方向保持 `routes → modules → services / models / database`，不新增反向导入。
 
 ## 数据与配置
 
@@ -25,7 +25,7 @@
 
 ## 测试
 
-- 测试放在 `backend/tests/`，用 pytest + FastAPI `TestClient`，共用 `tests/conftest.py`：它把 `DATA_DIR` 指向临时目录并清空 LLM Key。新测试不得读写 `backend/data/`，不得调用真实 LLM，LLM 一律打桩（参考 `test_resume_generate_maps_llm_json`）。
+- 测试放在 `backend/tests/`，用 pytest + FastAPI `TestClient`，共用 `tests/conftest.py`：它把 `DATA_DIR` 指向临时目录并清空 LLM Key。新测试不得读写 `backend/data/`，不得调用真实 LLM，LLM 一律打桩（参考 `test_experience_structure.py`）。
 - `tests/test_characterization.py` 固定的是现有行为。它失败时先判断行为变化是否有意：有意的在变更的 `proposal.md` 里写明后再改测试，无意的是回归。
 
 ## 验证
