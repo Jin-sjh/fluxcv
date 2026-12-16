@@ -79,7 +79,7 @@
   - Verify: 浏览器 QA 逐项通过并在 `verification.md` 记录证据；`git status --short -- backend/.env backend/data frontend/dist` 无改动
   - Depends on: 1.2、2.2
 
-- [ ] 3.2 全量回归检查、验收条件 1–10 映射与阶段 4 收尾
+- [x] 3.2 全量回归检查、验收条件 1–10 映射与阶段 4 收尾
   - Files: `.viberigor/changes/legacy-cleanup/verification.md`、`.viberigor/state/workflow-state.md`
   - Steps:
     - 运行全量后端测试与前端 `npx tsc --noEmit`、`npm run lint`、`npm run build`；构建后还原清理 `frontend/dist` 并核对无 diff。
