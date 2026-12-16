@@ -117,7 +117,7 @@ export default function Home() {
             >
               <Settings className="w-5 h-5" />
             </Button>
-            <Link href="/onboarding">
+            <Link href="/workspace">
               <Button variant="ghost">信息录入</Button>
             </Link>
           </nav>
@@ -141,13 +141,13 @@ export default function Home() {
           </p>
           <div className="flex gap-4 justify-center">
             <Button size="lg" className="bg-blue-600 hover:bg-blue-700" asChild>
-              <Link href="/onboarding">
+              <Link href="/workspace">
                 <Database className="w-5 h-5 mr-2" />
                 信息录入
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link href="/resume">
+              <Link href="/workspace">
                 <FileText className="w-5 h-5 mr-2" />
                 生成简历
               </Link>
@@ -447,13 +447,13 @@ export default function Home() {
           </p>
           <div className="flex gap-4 justify-center">
             <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50" asChild>
-              <Link href="/onboarding">
+              <Link href="/workspace">
                 信息录入
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Link>
             </Button>
             <Button size="lg" className="bg-blue-500 text-white border-2 border-white hover:bg-blue-400" asChild>
-              <Link href="/warehouse">
+              <Link href="/workspace">
                 <Database className="w-5 h-5 mr-2" />
                 查看仓库
               </Link>

@@ -13,11 +13,11 @@
 - **THEN** 没有直接构造 `OpenAI` 或 `AsyncOpenAI`、也没有直接调用 `chat.completions` 的代码
 
 #### Scenario: 同步路径仍是同步的
-- **WHEN** 语义匹配路径调用 `text_sync`
-- **THEN** 调用返回字符串，匹配函数和 `Matcher` 的签名不变
+- **WHEN** 使用保留用途调用 `text_sync`
+- **THEN** 调用同步返回字符串，不改变网关的同步接口
 
 ### Requirement: 用途配置
-每次调用 SHALL 指定一个用途（`resume_selection`、`gap_fill`、`point_tagging`、`experience_structuring`、`jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor`、`optimization`、`connection_test`）。每个用途的模型、超时、最多尝试次数、默认温度来自用途表，并可由环境变量覆盖。结构化输出的默认模型是 `INSTRUCTOR_MODEL`，纯文本和连接测试的默认模型是 `DEFAULT_MODEL`。未知用途 MUST 报错。
+每次调用 SHALL 指定一个用途（`resume_selection`、`gap_fill`、`point_tagging`、`experience_structuring`、`connection_test`）。每个用途的模型、超时、最多尝试次数、默认温度来自用途表，并可由环境变量覆盖。结构化输出的默认模型是 `INSTRUCTOR_MODEL`，纯文本和连接测试的默认模型是 `DEFAULT_MODEL`。已退役的 `jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor`、`optimization` MUST NOT 出现在用途表中。未知用途 MUST 报错且不调用模型。
 
 #### Scenario: 默认值与现有行为一致
 - **WHEN** 不设置任何覆盖
@@ -34,6 +34,10 @@
 #### Scenario: 未知用途
 - **WHEN** 调用时传入不在用途表里的用途
 - **THEN** 抛出错误，不调用模型
+
+#### Scenario: 已退役用途按未知用途拒绝
+- **WHEN** 调用时传入 `jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor` 或 `optimization`
+- **THEN** 抛出未知用途错误，不调用模型，也不记录用量
 
 ### Requirement: 超时与重试
 网关 SHALL 在一层统一执行超时和重试：超时是该用途的总时长（含重试和等待），尝试次数不超过该用途的配置；重试之间等待 2 秒、再等 4 秒。创建 SDK 客户端时 MUST 关闭 SDK 自身的重试，使尝试次数只由网关决定。
@@ -116,7 +120,7 @@ API 密钥 MUST 只保存在服务端 `.env`（或仅用于单次测试的临时
 - **THEN** 业务调用仍返回正常结果，只记录一条日志
 
 ### Requirement: 现有行为不变
-现有业务接口（resume-selection、gap-fill、resume-gen、optimization、data-entry 除 `POST /api/experience/structure` 外的接口）的请求、响应、错误码和测试断言 SHALL 保持不变；`POST /api/experience/structure` 按 `workspace-ai` 契约改为 JSON `{raw_input}` 并返回项目信息与多条点草稿；`call_llm` 的签名不变，只改为调用网关。密钥边界、模型用途配置与 `GET /api/config` 的响应结构不变。
+保留业务接口（核心工作区、工作区 AI、点库与标签、场景模板与结构、选点、缺口追问、快照、导出、用户档案以及模型配置与连接测试）的请求、响应、错误码和测试断言 SHALL 保持不变；旧流程接口（resume-gen、optimization 及旧 `/api/jd/analyze`、`/api/match/*`、`/api/chat*`、`/api/gap/*`）已删除，不再属于本需求的承诺范围。`POST /api/experience/structure` 按 `workspace-ai` 契约改为 JSON `{raw_input}` 并返回项目信息与多条点草稿；`call_llm` 的签名不变，只改为调用网关。密钥边界、模型用途配置机制与 `GET /api/config` 的响应结构不变。
 
 #### Scenario: 选点接口行为不变
 - **WHEN** 没有配置密钥时调用简历选点接口

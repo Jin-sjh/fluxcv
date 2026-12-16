@@ -985,7 +985,8 @@ def test_http_error_bodies_and_codes(client):
 def test_http_does_not_break_existing_resume_routes(client):
     paths = set(client.get("/openapi.json").json()["paths"])
     assert "/api/resumes/{user_id}" in paths
-    assert any(p.startswith("/api/resume/") for p in paths)
+    assert "/api/resume-selection/{user_id}" in paths
+    assert not any(p.startswith("/api/resume/") for p in paths)
 
 
 def test_http_routes_never_write_the_library_or_profile(client):
