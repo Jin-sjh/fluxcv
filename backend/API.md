@@ -316,6 +316,51 @@
 
 接口在 `/api/points/{user_id}/...` 下，完整行为以 `.viberigor/specs/experience-point-library/spec.md` 为准。项目的 `type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值返回 422；社会实践和志愿者归入 `campus`。
 
+#### POST /api/experience/structure
+
+把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置 `FLUXCV_API_KEY`；受管理令牌保护，只做整理，不写点库或旧经历档案。
+
+**请求体**（JSON，不允许多余字段）:
+```json
+{
+  "raw_input": "主导校园二手平台重构……"
+}
+```
+
+- `raw_input` 必填，去掉首尾空白后非空，最长 10000 字；空白、超长、缺字段、多余字段或畸形 JSON 返回 422，且不会调用 LLM。
+
+**响应 200**:
+```json
+{
+  "project": {
+    "name": "校园二手平台",
+    "organization": "某大学",
+    "role": "开发者",
+    "time": "2024",
+    "type": "project"
+  },
+  "points": [
+    {"line": "主导平台重构", "tags": ["Python"], "metric": "性能提升 30%"},
+    {"line": "设计推荐模块", "tags": ["推荐系统"], "metric": null}
+  ]
+}
+```
+
+- `project.name` 非空；`type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值归为 `other`。
+- `points` 最多 10 条，`line` 非空且不超过 2000 字；`tags` 最多 5 个、每个最多 20 字；`metric` 为空或不超过 100 字时为 `null`。空白、重复或格式不合格的单条点会被丢弃；没有有效项目或没有有效点按 `invalid_output` 失败。
+- 文本中的换行和制表符折成空格，其他控制字符去掉。
+
+**错误**:
+
+| 情况 | 状态码 | `code` / 说明 |
+|---|---|---|
+| 未配置或缺少/错误管理令牌 | 503 / 401 | `ADMIN_TOKEN_NOT_CONFIGURED` / `UNAUTHORIZED` |
+| 请求体校验失败 | 422 | FastAPI 默认格式，不调用 LLM |
+| 没有配置 API Key | 503 | `LLM_NOT_CONFIGURED`，消息提示设置 `FLUXCV_API_KEY` |
+| LLM 超时、上游出错、输出格式不对或清洗后无有效内容 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
+
+响应和错误详情不包含 API Key 或上游原始文字；用量记录的 purpose 为 `experience_structuring`。
+
 ### 9. 按 JD 选择（简历选择）
 
 #### POST /api/resume-selection/{user_id}
