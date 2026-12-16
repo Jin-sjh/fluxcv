@@ -18,7 +18,7 @@
   },
   "files": {
     ".viberigor/README.md": "sha256:2ca1b0532c61a0d649e55fd1f9f437226bae5957d8d9bf0a82f45e19209ad67e",
-    ".viberigor/workflow/engineering.md": "sha256:6ff9ca6108ff204e42b9e2b803efdd27689d9ea37458965ca2d41b2c4d46bb64",
+    ".viberigor/workflow/engineering.md": "sha256:bbc2aa1b28b3ff18340c3c6747ec5bd9a0ef2e6cda50a050f9d80d34c750507b",
     ".viberigor/workflow/engine.md": "sha256:c604a6e9b152b288cd1b91aa72423c3c9220155a51e070c58c60f92811f192d0",
     ".viberigor/workflow/templates/verification-template.md": "sha256:b1a94f4cb96062c11cbbd68e38527f1d3e6ec6c41d1791f10580b169a51661b7",
     ".viberigor/workflow/templates/knowledge-template.md": "sha256:b0b6191ce9b14d3d883abed0ea5a6dbfafb3ad0b730c8adb83d78ea990964624",
@@ -26,7 +26,7 @@
     ".viberigor/workflow/templates/baseline-template.md": "sha256:21ef43da9e56f870676ac5800ad1dee91ac53472d4f974d425f4b52e39465417",
     ".viberigor/workflow/templates/pr-template.md": "sha256:1c65887f184ed0b75ffec550f98a5bfd3c0a8b8c6dfcdc5b1985db9760175cae",
     ".viberigor/workflow/templates/overview-template.md": "sha256:34e713ae2ae2e557c67f131cac5ab0bf29119a16c4dc3ffe6fea38c62e794185",
-    ".viberigor/rules/project.md": "sha256:b1eb82f799e1ec128eeffc974c615ac322d2259305906ae4cc2f61fd94d9bdcc",
+    ".viberigor/rules/project.md": "sha256:bf4dfa73f8680d9220f0fd730b6b3e4b3d189a70085f577308a89bfa0958c901",
     ".viberigor/rules/scopes/backend.md": "sha256:c1d33e6974759b2796047398f8038906613c3947749f6b2002bbf127ed089143",
     ".viberigor/rules/scopes/frontend.md": "sha256:730277e7942d20d75370f85565e87f1aa7b3fdec39ffcd5f6fe8416fee60179b",
     ".viberigor/rules/topics/git-workflow.md": "sha256:a53882632ab60806235ed73aae51b88443150057d2956d541bd361388bdd20c4",
