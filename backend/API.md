@@ -29,195 +29,7 @@
 
 ## 核心 API 端点
 
-### 1. AI 对话 - 经历挖掘 (Agent A)
-
-#### POST /api/chat
-进行 AI 对话，挖掘用户经历。
-
-**请求体**:
-```json
-{
-  "messages": [
-    {"role": "user", "content": "我在学生会做过宣传工作"},
-    {"role": "assistant", "content": "展开说说？这点特重要！"}
-  ],
-  "job_type": "operation",
-  "user_id": "user_123",
-  "stream": false
-}
-```
-
-**响应**:
-```json
-{
-  "message": {
-    "role": "assistant",
-    "content": "不错！具体负责什么活动？"
-  },
-  "star_extracted": null,
-  "should_extract": false
-}
-```
-
-#### POST /api/chat/extract-star
-从对话中提取 STAR 结构化经历。
-
-**请求体**:
-```json
-[
-  {"role": "user", "content": "我负责社团招新，两周招募了68人"},
-  {"role": "assistant", "content": "太棒了！能详细说说吗？"}
-]
-```
-
-**响应**:
-```json
-{
-  "situation": "社团需要招募新成员",
-  "task": "两周内招募50名新成员",
-  "action": "设计线上线下联动方案，组织3场宣讲会",
-  "result": "最终招募68人，超额完成36%",
-  "tags": ["活动策划", "团队协作", "执行力"]
-}
-```
-
-### 2. JD 解析与匹配 (Agent B)
-
-#### POST /api/jd/analyze
-分析职位描述，识别技能匹配度和缺口。
-
-**请求体**:
-```json
-{
-  "jd_text": "负责社群运营，需要数据分析能力，熟练使用SQL...",
-  "user_id": "user_123"
-}
-```
-
-**响应**:
-```json
-{
-  "analysis": {
-    "keywords": ["数据分析", "SQL", "社群运营"],
-    "hard_skills": ["SQL", "Excel", "数据分析"],
-    "soft_skills": ["沟通能力", "执行力"],
-    "core_responsibilities": ["社群管理", "数据分析", "活动策划"]
-  },
-  "matched_skills": ["数据分析", "活动策划"],
-  "gaps": ["SQL", "社群运营"],
-  "score": 72
-}
-```
-
-### 3. 简历生成
-
-#### POST /api/resume/generate
-基于 JD 生成定制化简历。
-
-**请求体**:
-```json
-{
-  "user_id": "user_123",
-  "jd_text": "职位描述...",
-  "template": "standard"
-}
-```
-
-**响应**:
-```json
-{
-  "resume": {
-    "name": "张三",
-    "contact": {
-      "phone": "138****8888",
-      "email": "zhangsan@email.com"
-    },
-    "education": {
-      "school": "某某大学",
-      "major": "计算机科学与技术",
-      "degree": "本科",
-      "time": "2021.09 - 2025.06"
-    },
-    "experiences": [
-      {
-        "company": "某某科技公司",
-        "role": "产品运营实习生",
-        "time": "2024.06 - 2024.09",
-        "bullets": [
-          "负责社群运营工作，管理5个微信群共2000+用户",
-          "策划并执行3场线上活动，转化率提升25%"
-        ],
-        "tags": ["社群运营", "活动策划", "数据分析"]
-      }
-    ],
-    "skills": ["数据分析", "SQL", "Excel", "用户调研"],
-    "match_score": 85,
-    "highlights": ["命中核心技能：数据分析", "经历包含量化数据"]
-  },
-  "suggestions": ["建议补充SQL相关项目经历"]
-}
-```
-
-#### POST /api/resume/export/pdf
-导出简历为 PDF。
-
-**请求体**: 同 `/api/resume/generate`
-
-**响应**: PDF 文件下载
-
-### 4. Gap 补充
-
-#### POST /api/gap/fill
-补充缺失的技能经历。
-
-**请求体**:
-```json
-{
-  "user_id": "user_123",
-  "gap_skill": "SQL",
-  "user_input": "我为了完成课程项目，自学了SQL，用Excel分析了1000条数据"
-}
-```
-
-**响应**:
-```json
-{
-  "success": true,
-  "message": "成功补充 SQL 相关经历",
-  "extracted_experience": {
-    "situation": "课程项目需要数据分析",
-    "task": "分析1000条数据",
-    "action": "自学SQL，使用Excel进行数据清洗和分析",
-    "result": "成功完成数据分析报告",
-    "tags": ["SQL", "数据分析", "快速学习"]
-  }
-}
-```
-
-### 5. 经历优化
-
-#### POST /api/optimize
-优化经历描述。
-
-**请求体**:
-```json
-{
-  "original_text": "我在公司负责发传单",
-  "context": "校园推广",
-  "target_keywords": ["团队协作", "执行力", "数据分析"]
-}
-```
-
-**响应**:
-```json
-{
-  "improved_version": "统筹3人地推小组，制定校园分发策略，累计触达500+人次，将讲座上座率提升至100%",
-  "reason": "补充了具体数据和成果，使用了更专业的表达方式",
-  "added_keywords": ["统筹", "策略", "转化率"]
-}
-```
-
-### 6. 用户资料管理
+### 1. 用户资料管理
 
 #### GET /api/profile/{user_id}
 获取用户资料。用户不存在时返回 200 和一份空档案。数据文件里缺少或不合法的新字段按空值返回，不会报错。
@@ -260,7 +72,7 @@
 #### DELETE /api/profile/{user_id}/experiences/{experience_id}
 删除经历。
 
-### 7. 场景模板与简历结构
+### 2. 场景模板与简历结构
 
 #### GET /api/scenarios
 列出实习（`internship`）、校招（`campus_recruit`）、社招（`social_recruit`）三种场景模板。模板来自 `app/modules/resume_structure/scenarios.json`，服务启动时会校验，配置无效时服务不会启动。
@@ -312,7 +124,7 @@
 | 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
 | `scenario` 取值非法 | 422 | FastAPI 默认格式 |
 
-### 8. 经历点库（摘要）
+### 3. 经历点库（摘要）
 
 接口在 `/api/points/{user_id}/...` 下，完整行为以 `.viberigor/specs/experience-point-library/spec.md` 为准。项目的 `type` 取 `internship`、`work`、`project`、`campus`、`research`、`other` 之一，其他值返回 422；社会实践和志愿者归入 `campus`。
 
@@ -361,7 +173,7 @@
 
 响应和错误详情不包含 API Key 或上游原始文字；用量记录的 purpose 为 `experience_structuring`。
 
-### 9. 按 JD 选择（简历选择）
+### 4. 按 JD 选择（简历选择）
 
 #### POST /api/resume-selection/{user_id}
 按职位描述（JD）先选经历、再在入选经历里选描述，每一项都带命中理由，并列出没被覆盖的 JD 要求。候选只来自简历结构（点库里 `confirmed` 或 `locked` 的点，且场景没有隐藏它的项目类型）。接口只读，不保存结果，不改点库。
@@ -436,7 +248,7 @@
 
 LLM 失败时没有降级结果，也不返回部分结果；上游的原始错误只写日志，不在响应里。
 
-### 10. 简历快照与投递记录
+### 5. 简历快照与投递记录
 
 把用户最终选定的点和档案模块冻结成一份简历；之后改点库或档案，不影响已保存的简历。**这组接口不调用 LLM**，也不读写点库和档案（只有"同步"会读取）。所有路径带 `user_id`，没有登录鉴权（与其他接口一致）。
 
@@ -491,7 +303,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{user_id}.json`；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
 
-### 11. 简历导出（协议文本与纯文本）
+### 6. 简历导出（协议文本与纯文本）
 
 #### GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text
 
@@ -541,9 +353,9 @@ SQL、Python
 | 简历不存在 | 404 | `RESUME_NOT_FOUND` |
 | 没有 `format` 或取值不是 `markup`、`text` | 422 | FastAPI 默认格式 |
 
-### 12. Gap 补点追问
+### 7. Gap 补点追问
 
-对简历选点（第 9 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置 API Key；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
+对简历选点（第 4 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置 API Key；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
 
 #### POST /api/gap-fill/{user_id}/questions
 
@@ -600,7 +412,7 @@ SQL、Python
 
 注意：请求体校验（422）在用户 id 校验（400）之前，所以用户 id 和请求体都不合法时返回 422。任何失败都不写点库。
 
-## 13. 模型配置与大模型调用
+## 8. 模型配置与大模型调用
 
 所有大模型调用经过统一网关 `app/services/llm_gateway.py`。API 密钥和端点保存在服务端 `.env`（路径可用进程环境变量 `FLUXCV_ENV_FILE` 覆盖，默认 `backend/.env`），接口响应、错误详情、日志和用量记录不返回或记录密钥。
 
@@ -666,22 +478,17 @@ SQL、Python
 | gap_fill | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
 | point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 |
 | experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
-| jd_analysis | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
-| gap_star | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
-| semantic_match | DEFAULT_MODEL | 45 秒 | 1 | 0.1 |
-| resume_tailor | DEFAULT_MODEL | 120 秒 | 1 | 0.3 |
-| optimization | DEFAULT_MODEL | 120 秒 | 1 | 0.3 |
 | connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
 
 每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、token 数，以及 token 数是否为估算。文件不含提示词、回答或密钥，已加入 `.gitignore`。
 
-## 14. 标签词表
+## 9. 标签词表
 
 标签词表是随代码发布的产品数据：能力域按企业招聘的职能大类划分（11 类），每个标签（技能或工具）挂在一个能力域下，并可有别名。点库的标签写入经过归一：别名和大小写、空白变体归为标准标签；词表外的标签不保存到点上，记入该用户的**待归位**清单，由用户处理。
 
 所有接口在 `/api/tags` 下。用户 id 规则同点库（`INVALID_USER_ID`，400）。
 
-### 14.1 查询内置词表
+### 9.1 查询内置词表
 
 `GET /api/tags/vocabulary`
 
@@ -695,7 +502,7 @@ SQL、Python
 
 `kind` 为 `skill`（技能）或 `tool`（工具）。
 
-### 14.2 查询用户的自定义标签与待归位清单
+### 9.2 查询用户的自定义标签与待归位清单
 
 `GET /api/tags/{user_id}`
 
@@ -708,7 +515,7 @@ SQL、Python
 
 `pending.point_count` 为仍关联该原始标签的点数。用户从未写入过点库时返回空列表（200）。
 
-### 14.3 新增自定义标签
+### 9.3 新增自定义标签
 
 `POST /api/tags/{user_id}/custom`，请求体 `{"name": "内部工具", "domain": "tech"}`
 
@@ -718,7 +525,7 @@ SQL、Python
 
 响应：`{"name": "内部工具", "domain": "tech"}`。自定义标签参与归一和检索，不进入内置词表。
 
-### 14.4 处理待归位标签
+### 9.4 处理待归位标签
 
 `POST /api/tags/{user_id}/pending/{raw}/resolve`，请求体 `{"target": "Python"}`
 
@@ -730,7 +537,7 @@ SQL、Python
 
 响应：`{"success": true}`
 
-### 14.5 标签迁移：预览
+### 9.5 标签迁移：预览
 
 `POST /api/tags/{user_id}/migration/preview`
 
@@ -752,7 +559,7 @@ SQL、Python
 
 `tags` 按原始标签给出结果：`standard`（已是标准标签或自定义标签）、`mapped`（映射到标准标签）、`pending`（进入待归位），并统计受影响的点数。`mapped` 列出标签有变化的点（包括因未知标签被移走的点）；`pending` 按原始标签汇总。`fingerprint` 由点的内容、自定义标签和待归位清单计算，不含时间戳和历史。
 
-### 14.6 标签迁移：确认
+### 9.6 标签迁移：确认
 
 `POST /api/tags/{user_id}/migration/confirm`，请求体 `{"fingerprint": "…"}`
 
