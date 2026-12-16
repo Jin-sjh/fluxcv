@@ -31,7 +31,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_experience_structure.py tests/test_llm_call_sites.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 1.1
 
-- [ ] 1.3 更新导入抽取接口文档
+- [x] 1.3 更新导入抽取接口文档
   - Files: `backend/API.md`
   - Steps: 将 `POST /api/experience/structure` 说明改为 JSON `{raw_input}`（≤10000 字、禁止多余字段）、成功返回项目信息（合法 type 六种之一）与多条点草稿（`line/tags/metric?`）、422 校验失败、503 `LLM_NOT_CONFIGURED`、502 `LLM_FAILED`（`reason` 为 timeout/upstream_error/invalid_output）、受管理令牌保护与不泄露密钥/上游原文；其他接口文档不动。
   - Verify: 人工核对 `backend/API.md` 对应小节与实际接口一致。
