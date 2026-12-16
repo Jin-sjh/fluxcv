@@ -67,7 +67,7 @@
 - 服务层逐项清洗（对每个字段 `isinstance` 防护，不对非字符串直接 `strip`）：
   - 项目：`project` 必须是对象；字段做换行/控制字符折叠与去空白；`name` 必须是非空字符串，否则 `invalid_output`；`organization/role/time` 非字符串按空串；`type` 不在六种合法字符串内回退 `other`。
   - 点：最多保留 10 条（超出的后续项忽略）；每条必须是对象；`line` 必须是非空字符串，折叠空白后 ≤ 2000 字（与手动点输入一致），不合格丢弃该条；`tags` 非列表按空，逐项取非空字符串、去空白、≤ 20 字、去重，最多 5 个，其余丢弃但保留该条；`metric` 非字符串或去空白后为空→`null`，超过 100 字→`null`；同批按 `line_key`（空白折叠、忽略大小写）去重保留第一条；清洗后无可用点→`invalid_output`。
-- 错误映射：新增 `ExperienceStructureException`；`GatewayError` 的 `not_configured`→503 `LLM_NOT_CONFIGURED`，`timeout`/`upstream_error`/`invalid_output`→502 `LLM_FAILED` 且 `details={"reason": kind}`；消息与 `resume_selection` 同形、日志经 `llm_redact` 脱敏，不回显上游原文或密钥。移除路由旧宽 `try/except` 500。
+- 错误映射：新增 `ExperienceStructureException`；`GatewayError` 的 `not_configured`→503 `LLM_NOT_CONFIGURED`，`timeout`/`upstream_error`/`invalid_output`→502 `LLM_FAILED` 且 `details={"reason": kind}`；消息与 `resume_selection` 同形，响应与错误详情不回显上游原文或密钥；日志经 `llm_redact` 脱敏，仅保证不含密钥（非密钥上游文本按网关既有规则保留）。移除路由旧宽 `try/except` 500。
 - 前端展示 LLM 失败时使用固定中文提示（503：未配置密钥；502：按 reason 的固定中文提示，如超时/服务失败/返回格式问题），不直接展示上游文本；服务端 422 时由本地校验先拦截，极端情况下显示固定“输入不符合要求”而非 `[object Object]`。
 - **放弃的选项**：保留 `{success, structured}` 包装和旧 STAR 字段（不能表达项目信息与多条点草稿，且提案已要求 BREAKING）；严格 Pydantic 模型直接校验 LLM 输出（坏项会整体 502，无法执行逐项丢弃）；跨模块复用 `resume_selection.llm.call_llm`（其抛 `ResumeSelectionException`，领域语义不符；保留独立异常但复用相同消息/`details`/脱敏做法）；返回额外 warnings 字段（提案未要求，坏项静默丢弃，全部无效按 `invalid_output`）。
 
@@ -124,7 +124,7 @@
 - 后端新增 `backend/tests/test_experience_structure.py`：
   - 路由与请求校验：`POST /api/experience/structure` 命中抽取接口而不是 `POST /{user_id}`，且不会给 `user_id="structure"` 写入经历；空/空白/超长/缺字段/多余字段/畸形 JSON 返回 422 且不调用 LLM；无令牌仍 401（既有 `test_admin_auth.py` 覆盖）。
   - 输出清洗：stub `llm_gateway.structured` 返回构造的 `LLMExperienceDraft`，覆盖成功返回项目信息与多条 `line/tags/metric`、空行/重复行/坏标签/超长项丢弃、类型非法回退 `other`、无有效点按 `invalid_output`。
-  - 失败分类与用途：在 client 层（`llm_service.get_async_openai_client`）打桩并设置测试 Key，经真实网关覆盖上游错误/超时/坏 JSON→502 `LLM_FAILED` 且 `details.reason` 对应、响应与日志不含上游文本或密钥、usage 记录 purpose=`experience_structuring`；失败分类用例可用 `LLM_PURPOSE_EXPERIENCE_STRUCTURING_MAX_ATTEMPTS=1` 避免真实退避等待（网关测试夹具仍需验证重试时单独覆盖）；无 Key 用例依赖 `conftest.py` 清空 Key 走真实网关断言 503 `LLM_NOT_CONFIGURED`。更新 `test_llm_call_sites.py::test_experience_structuring_uses_its_purpose` 为新契约与 purpose 断言。
+  - 失败分类与用途：在 client 层（`llm_service.get_async_openai_client`）打桩并设置测试 Key，经真实网关覆盖上游错误/超时/坏 JSON→502 `LLM_FAILED` 且 `details.reason` 对应、响应与错误详情不含上游文本或密钥、日志不含密钥、usage 记录 purpose=`experience_structuring`；失败分类用例可用 `LLM_PURPOSE_EXPERIENCE_STRUCTURING_MAX_ATTEMPTS=1` 避免真实退避等待（网关测试夹具仍需验证重试时单独覆盖）；无 Key 用例依赖 `conftest.py` 清空 Key 走真实网关断言 503 `LLM_NOT_CONFIGURED`。更新 `test_llm_call_sites.py::test_experience_structuring_uses_its_purpose` 为新契约与 purpose 断言。
 - 后端新增 `backend/tests/test_workspace_ai_flow.py`（只调用既有接口，按接口级集成测试组织）：在临时 `DATA_DIR` 下通过 `POST /api/points/{uid}/projects`、`POST /api/points/{uid}`（`status=draft`，缺省 human 来源）创建项目与多条草稿点，验证列表出现 `draft`；PATCH 描述/标签/量化结果（只传变化字段，验证版本递增且 `source` 仍为 `human`），POST status confirm 验证变为 `confirmed` 且可按 `confirmed` 被点库/选点候选范围接受；另建 `actor=ai` 的 `suggested` 点，人工 PATCH 验证 `source` 变为 `ai_edited_by_human`；同时验证归档点更新/确认、受保护与版本冲突返回 409 且状态不变。导入保存与取消中的“取消不写库”属前端行为，由 CP3 浏览器 QA 取证。
 - 前端无自动化测试框架：每步运行 `npx tsc --noEmit`、`npm run lint`、`npm run build`，build 后执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist`；记录并对比改动前后错误/警告数量（基线与实际可能已变化）。CP3 用临时 `FLUXCV_ENV_FILE`、临时 `DATA_DIR` 副本和本地 OpenAI 兼容桩服务（不动真实 `.env`/`backend/data`），在浏览器验证验收 1–7：无 Key 隐藏且核心四流程可用、有 Key（含保存管理令牌后无需刷新）展开 AI 区域后显示三入口与草稿审阅、匹配展示/带入且不写库不建快照、追问 need_more/proposed/warnings/多轮 history、导入预览编辑/保存产生 draft/取消不写/旧档案不变、草稿编辑确认/无改动不新增版本、归档或版本变化导致的拒绝错误展示。
 - 验收条件到验证方式映射：1–5、7 由 CP3 浏览器 QA + 对应后端测试（抽取 5、点库确认 7）；6 的保存/草稿形成由后端流程测试 + 浏览器 QA 检查保存与取消分支；8 由新增/更新后端测试与全量 pytest 证明（前端分支在 QA 留存可验证证据）；9 由前端三项命令与 `backend/API.md` 更新证明；10 由阶段 5/6 的 git 状态检查证明。
@@ -168,7 +168,7 @@
 - 匹配响应到点击带入之间点库可能变化 → 父级重新拉取 `listPoints` 并更新自身 `points` 后只合并仍为 `confirmed`/`locked` 的点，提示排除数量。
 - 草稿编辑未改动却写入导致多余版本/来源变化；并发冲突/归档 → 只 PATCH 变化字段、无变化跳过；更新与确认带 `expected_version`，409 错误展示并刷新点库，不绕过保护规则。
 - 首次输入管理令牌后 AI 区域不出现或配置判断错误 → `GET /api/config` 返回结构判断 `success && config.has_api_key`，监听令牌变更事件重新探测。
-- 错误信息泄露上游内容或密钥 → 仅返回分类 `reason`，固定中文前端提示，后端测试断言响应/日志不含密钥与上游原文；前端本地校验与固定 422 提示避免 `[object Object]`。
+- 错误信息泄露上游内容或密钥 → 仅返回分类 `reason`，固定中文前端提示，后端测试断言响应与错误详情不含密钥与上游原文、日志不含密钥；前端本地校验与固定 422 提示避免 `[object Object]`。
 - 前端验证改写 `frontend/dist` → 每次 build/lint 后固定还原清理命令并纳入验收检查。
 - 抽取接口 BREAKING 与 `llm-management` 规格冲突 → 设计已列明阶段 3 同步修改“现有行为不变”需求例外；旧测试/API.md 同一任务更新。
 

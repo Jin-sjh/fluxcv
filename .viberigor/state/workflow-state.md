@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 已完成；CP2 任务 2.1–2.7 已完成，等待用户确认后进入 CP3
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 6 交付：阶段 5 已通过用户确认（W1 采用方案 A、W2 接受 D8）；规格同步与变更说明已完成，等待用户授权推送与开 PR
 - 当前需求及其目录：`.viberigor/changes/workspace-ai/`
-- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 恢复点 `26dbe9b`；CP2 任务 2.1 提交 `cc136d3`，任务 2.2 提交 `afd2a67`，任务 2.3 提交 `ed0c0e4`，任务 2.4 提交 `13852f1`，任务 2.5 提交 `b864c49`，任务 2.6 提交 `a727990`，任务 2.7 完成待提交；CP2 恢复点 `a727990`
-- 阻塞与所需输入：无；推送与开 PR 需用户授权
-- 下一动作：向用户报告 CP2 完成情况并等待确认后执行 CP3（任务 3.1 浏览器 QA）
+- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`，1.5 记录 `b745d5f`；CP1 恢复点 `26dbe9b`；CP2 提交 `cc136d3`、`afd2a67`、`ed0c0e4`、`13852f1`、`b864c49`、`a727990`，2.7 记录 `07ae782`，CP2 恢复点 `a727990`；CP3 3.1 记录 `fea8cfd`，3.2 记录 `1b30fee`；阶段 5 修复/记录 `82a0d81`、`6ff87d5`；阶段 6 同步提交待提交
+- 阻塞与所需输入：无；推送与开 PR 需用户当次授权
+- 下一动作：等待用户同意后推送分支、创建 PR 并提交阶段 6 状态
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -549,6 +549,7 @@
 | S16-3 | 3 规格与任务 | 写三个能力的规格变更与 `tasks.md`，用户确认后提交 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/workspace-ai/spec.md`（新能力 Purpose + 7 条 ADDED 需求）；`specs/core-workspace/spec.md`（MODIFIED“无 Key 时工作区可用”）；`specs/llm-management/spec.md`（MODIFIED“现有行为不变”，补抽取接口例外）；`tasks.md`（3 组 14 项，CP1 后端 1.1–1.5、CP2 前端 2.1–2.7、CP3 QA 3.1–3.2，每项含 Files/Steps/Verify/Depends on）；用户确认后提交并进入阶段 4 | 进入阶段 4，开始 CP1 |
 | S16-4 | 4 任务执行（CP1） | 按 `tasks.md` 完成任务 1.1–1.5：抽取模型/清洗/异常、路由顺序与 JSON 契约、API 文档、点库流程测试、CP1 全量检查与恢复点 | vr-implement | 已完成 | 任务 1.1–1.5 全部勾选；提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b` 及验证记录提交；新增/更新 `tests/test_experience_structure.py`、`tests/test_llm_call_sites.py`、`tests/test_workspace_ai_flow.py`；更新 `backend/app/models/experience_structure.py`、`backend/app/exceptions.py`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/API.md`；CP1 全量后端 `933 passed, 1 skipped`；`verification.md` 记录恢复点 `26dbe9b`；等待用户确认 | 用户确认 CP1 后进入 CP2 任务 2.1 |
 | S16-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | `verification.md` 规格一致性：任务 14/14、需求 9/9、设计决定 8/8 符合；场景 37 中后端 7 符合、30 有问题（W1 日志/上游原文口径冲突待用户裁决；W2 前端 29 个界面场景无自动化断言，D8 已按无前端框架取舍）；无 CRITICAL、无未核实、规格外行为 0；回归：后端 933 passed 1 skipped、tsc 0 错误、lint 0 错误 2 个既有警告、build 成功（10 个静态页）并还原 `frontend/dist`、`git diff --check` 与提交信息检查通过、无 CI 且 `core.hooksPath` 未设置；独立审查（全新上下文子 agent，范围 `5866629..1b30fee`）：CRITICAL 0、WARNING 2（W1 同日志口径、W2 同前端测试取舍，均未解决待用户确认）、SUGGESTION 5（S3 `backend/API.md` metric 文案已修，其余 4 条不处理并写明理由）；QA 复用 CP3 浏览器 QA 证据；等待用户确认阶段 5 后进入阶段 6 |
+| S16-6 | 6 交付 | 规格同步、变更说明、阶段 6 本地提交；推送/PR/合并按用户授权 | vr-spec-sync、vr-git-workflow-and-versioning、vr-issue-capture | 进行中 | 用户确认 W1 方案 A（保留网关行为，调整 `workspace-ai` 规格/设计/任务措辞）与 W2 按 D8 接受；`specs/workspace-ai/spec.md` 新建、`core-workspace/spec.md` 合并“无 Key 时工作区可用”修改块、`llm-management/spec.md` 合并“现有行为不变”修改块，自检无变更标题且需求/场景齐全；`verification.md` 增补 W1/W2 确认、交付状态与变更说明；阶段 6 本地提交完成，推送/PR/合并/发布未做 | 用户同意后推送并创建 PR，随后提交范围外问题检查与阶段 6 状态 |
 
 ### 事件历史
 
@@ -573,3 +574,4 @@
 - `2026-12-16` `S16-5`：用户确认 CP3，进入阶段 5。规格一致性检查（只读，范围 `5866629..1b30fee`，23 个文件）：任务 14/14、需求 9/9、设计决定 8/8 符合；场景 37 个中后端 7 个符合、30 个有问题（W1 日志上游原文口径冲突、W2 前端 29 场景无自动化断言），无 CRITICAL、无未核实、规格外对外行为 0。六类回归：`cd backend && ./venv/Scripts/python -m pytest -q tests` 933 passed、1 skipped（31.98s）；`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告（`chat/page.tsx:100`、`onboarding/page.tsx:229`）；`npm run build` 退出码 0（10 个静态页，`/workspace` 19.7 kB / 158 kB）后已还原清理 `frontend/dist`；`git diff --check 5866629..1b30fee` 与 `sh tools/check-commit-msg.sh --range 5866629..1b30fee` 通过；依赖清单无改动；受保护路径 `frontend/dist backend/.env backend/.env.local backend/data` 无改动；无 CI、`core.hooksPath` 未设置（未改 git 配置）。
 - `2026-12-16` `S16-5`：独立代码审查第 1 轮（全新上下文子 agent，只读，范围 `5866629..1b30fee`）：CRITICAL 0、WARNING 2、SUGGESTION 5。W1（`test_experience_structure.py:328` 只断言 caplog 无密钥，未断言上游原文；网关既有 `_log_failure` 会记录脱敏后上游非密钥原文，与 workspace-ai 规格字面及 llm-management“原始上游文字只写日志”冲突）记为规格一致性 W1 未解决待用户裁决；W2（前端 29 场景无仓库内自动化断言，仅 CP3 浏览器 QA 证据，D8 已知取舍）记为 W2 未解决待用户确认；S3 `backend/API.md:350` metric 说明笔误已修正并随阶段 5 记录提交；其余 4 条 SUGGESTION 不处理并写明理由。`verification.md` 补齐规格一致性、回归验证、审查、QA、未覆盖范围；阶段 5 完成，等待用户确认后进入阶段 6。
 - `2026-12-16` `S16-5`：第 2 轮独立复查（全新上下文子 agent，只读，范围 `1b30fee..82a0d81`）：无新问题；确认 `backend/API.md:350` 与 `_clean_metric`/规格一致，`verification.md` 新增各节与事实一致、W1/W2 标为未解决，`workflow-state.md` 准确，`82a0d81` 仅改 3 个文档文件且未触碰受保护路径。第 2 轮门禁提示：CRITICAL 0、WARNING 0、SUGGESTION 0；`verification.md` 审查表补第 2 轮行并提交阶段 5 收尾记录。
+- `2026-12-16` `S16-6`：用户确认阶段 5 门禁：W1 采用方案 A（保留既有网关日志行为，调整 `workspace-ai` 规格/设计/任务措辞为“响应与错误详情不含密钥或上游原文，日志经脱敏不含密钥（非密钥上游文本按网关既有规则保留）”），W2 接受 D8 取舍（不新增前端测试框架，29 个界面场景由 CP3 浏览器 QA 证据覆盖），并进入阶段 6。已更新 `specs/workspace-ai/spec.md`、`design.md`、`tasks.md` 对应措辞；规格同步：新建 `.viberigor/specs/workspace-ai/spec.md`（7 条需求、32 个场景），合并 `core-workspace` “无 Key 时工作区可用” 与 `llm-management` “现有行为不变” 修改块（原场景保留，各新增 1 个场景），自检无变更标题且格式完整；`verification.md` 记录用户确认与“交付”节（变更说明、交付状态）。下一步以 Jin-sjh 身份提交阶段 6 同步结果，完成后等待用户授权推送与开 PR。
