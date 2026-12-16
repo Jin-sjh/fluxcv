@@ -181,7 +181,7 @@
 
 - 提交：正式规格更新与本节变更说明提交 `177237c`；问题清单状态回写提交 `b7c1a24`。
 - 推送与 PR：已推送分支 `refactor/legacy-cleanup` 并开 PR #22（Jin-sjh 创建，base `main`）。
-- 合并与发布：未做（等 PR 审核合并，无生产发布）。
+- 合并与发布：PR #22 已合并（merge commit `49c88eb`，合并人 Jin-sjh），本地 `main` 已同步；无生产发布。
 - 范围外问题：I-017、I-018、I-019 已经用户同意提交为 GitHub Issues #23、#24、#25，`issues.md` 状态已回写。
 - 归档：需求目录已移至 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`；正式规格 `legacy-cleanup`、`llm-management` 均为已一致。
 - 测试基线：已按本次结果刷新（977 passed/1 skipped、构建 3 个路由、Lint 0 警告）。
