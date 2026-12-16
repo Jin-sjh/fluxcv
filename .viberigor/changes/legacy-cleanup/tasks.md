@@ -67,7 +67,7 @@
 
 ## 3. 验收与回归
 
-- [ ] 3.1 在临时环境执行浏览器 QA 并覆盖验收条件 4、5、8
+- [x] 3.1 在临时环境执行浏览器 QA 并覆盖验收条件 4、5、8
   - Files: `.viberigor/changes/legacy-cleanup/verification.md`
   - Steps:
     - 使用指向临时 env 副本的 `FLUXCV_ENV_FILE`、临时 `DATA_DIR` 副本与本地 OpenAI 兼容桩启动后端；前端用当前源码构建/启动，确保不改真实 `backend/.env`、`backend/data/`；如执行构建，结束后还原清理 `frontend/dist`。
