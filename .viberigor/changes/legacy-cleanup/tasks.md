@@ -44,7 +44,7 @@
 
 ## 2. 前端清理
 
-- [ ] 2.1 删除旧页面、旧专用组件与死链，并更新首页链接
+- [x] 2.1 删除旧页面、旧专用组件与死链，并更新首页链接
   - Files: `frontend/src/app/chat/`、`frontend/src/app/onboarding/`、`frontend/src/app/resume/`、`frontend/src/app/warehouse/`（以上删除）、`frontend/src/components/step-indicator.tsx`、`frontend/src/components/markdown-content.tsx`、`frontend/src/components/profile-panel.tsx`、`frontend/src/components/user-selector.tsx`（以上删除）、`frontend/src/components/ui/{avatar.tsx,calendar.tsx,date-range-picker.tsx,popover.tsx,scroll-area.tsx,separator.tsx}`（删除前确认无保留页面/组件引用）、`frontend/src/app/page.tsx`
   - Steps:
     - 删除前全仓检索待删 UI 基础组件与旧组件引用，确认仅旧页面或旧组件使用；保留 `button`、`badge`、`card`、`dialog`、`input`、`select`、`tabs`、`textarea` 与模型配置/管理令牌组件。
