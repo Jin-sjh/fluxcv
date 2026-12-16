@@ -119,7 +119,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` 后执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist`；`git status --short -- frontend/dist` 为空
   - Depends on: 2.2、2.3、2.4、2.5
 
-- [ ] 2.7 CP2 前端集成检查并记录恢复点
+- [x] 2.7 CP2 前端集成检查并记录恢复点
   - Files: `.viberigor/changes/workspace-ai/verification.md`、`.viberigor/state/workflow-state.md`
   - Steps:
     - 记录 `tsc --noEmit`、`npm run lint`、`npm run build` 结果与原基线对比（无新增错误/警告）；构建后还原清理 `frontend/dist` 并记录。
