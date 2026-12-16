@@ -11,6 +11,7 @@
 | 1.1 | 回退模型与服务到 `75f65c1` 后运行 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py::test_model_create_accepts_missing_jd tests/test_resume_snapshot.py::test_create_without_jd_returns_201_with_empty_jd_fields tests/test_resume_snapshot.py::test_create_without_jd_or_title_uses_default_title`；恢复后同命令及 `tests/test_resume_snapshot.py` | 回退时 3 失败（缺 `jd` 的 ValidationError / 请求 422）；恢复后 3 通过，快照测试文件 100 通过 | 原提交的测试缺 `scenario` 导致 400，已在本任务内修正；新增测试覆盖“不带 JD 保存”与“不带 JD 且没给标题”两个场景。带 `jd` 的原有 422 等测试未改动（diff 只新增） |
 | 1.2 | 仅把 `backend/app/modules/resume_snapshot/service.py` 回退到 `75f65c1`（保留模型改动），运行 `tests/test_resume_snapshot.py::test_model_create_accepts_missing_jd tests/test_resume_snapshot.py::test_create_without_jd_returns_201_with_empty_jd_fields` | 模型测试通过；接口测试失败：`AttributeError: 'NoneType' object has no attribute 'company'` | 证明类型放宽后测试走到服务层 |
 | 1.3 | 恢复 `HEAD` 后运行上述 3 条测试及 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py` | 3 通过；快照测试文件 100 通过 | 带 `jd` 的创建、投递、同步、复制、删除等既有测试全部通过 |
+| 1.4 | `grep -n "jd" backend/API.md`；`git diff -- backend/API.md` | 快照章节第 420 行说明 `text` 在提供 `jd` 时必填，第 425 行写明 `jd` 可省略且省略时三个字段为空字符串 | No test needed：只更新接口文档 |
 
 ## 规格一致性
 
