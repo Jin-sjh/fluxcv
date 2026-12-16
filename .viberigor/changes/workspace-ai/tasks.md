@@ -11,7 +11,7 @@
 
 ## 1. 后端导入抽取接口（CP1）
 
-- [ ] 1.1 实现抽取请求/响应模型、宽松输出清洗与单元测试
+- [x] 1.1 实现抽取请求/响应模型、宽松输出清洗与单元测试
   - Files: `backend/app/models/experience_structure.py`（新建）、`backend/app/models/__init__.py`、`backend/app/exceptions.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/tests/test_experience_structure.py`（新建）
   - Steps:
     - 先写 `test_experience_structure.py` 中服务层/模型用例并运行确认失败：`ExperienceStructureRequest` 禁止多余字段、`raw_input` strip 后非空且 ≤10000；宽松模型 `LLMExperienceDraft` 承接 mixed types / `points: null`；清洗覆盖项目名为空→`invalid_output`、非法 type→`other`、非字符串 organization/role/time→空串、空行/重复行（`line_key`）丢弃、line 空或 >2000 丢弃、tags 单个 ≤20 且最多 5、metric 空串/>100/非字符串→`null`、最多 10 条、清洗后无有效点→`invalid_output`。
