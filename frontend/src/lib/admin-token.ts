@@ -5,6 +5,9 @@
 
 const STORAGE_KEY = "fluxcv_admin_token";
 
+/** Window event dispatched after the admin token is saved or cleared. */
+export const ADMIN_TOKEN_CHANGED_EVENT = "fluxcv:admin-token-changed";
+
 export function getAdminToken(): string | null {
   if (typeof window === "undefined") return null;
   try {

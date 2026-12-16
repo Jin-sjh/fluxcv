@@ -727,3 +727,138 @@ export interface ResumeExport {
   format: ExportFormat;
   content: string;
 }
+
+// ============================================
+// 工作区 AI 增强（对照 backend/app/models/experience_structure.py、
+// resume_selection.py、gap_fill.py、point.py）
+// ============================================
+
+export interface ExperienceDraftProject {
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  type: ProjectType;
+}
+
+export interface ExperienceDraftPoint {
+  line: string;
+  tags: string[];
+  metric?: string | null;
+}
+
+export interface ExperienceStructureRequest {
+  raw_input: string;
+}
+
+export interface ExperienceStructureResponse {
+  project: ExperienceDraftProject;
+  points: ExperienceDraftPoint[];
+}
+
+export interface ResumeSelectionRequest {
+  jd_text: string;
+  scenario?: ScenarioKey;
+}
+
+export interface SelectionRequirement {
+  id: string;
+  text: string;
+}
+
+export interface SelectedProject {
+  id: string;
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  type: ProjectType;
+}
+
+export interface SelectedPoint {
+  id: string;
+  line: string;
+  tags: string[];
+  metric?: string | null;
+  reason: string;
+  matched_requirements: string[];
+}
+
+export interface SelectedProjectEntry {
+  project: SelectedProject;
+  reason: string;
+  points: SelectedPoint[];
+}
+
+export interface SelectionModule {
+  key: string;
+  title: string;
+  projects: SelectedProjectEntry[];
+}
+
+export interface SelectionWarning {
+  code: string;
+  message: string;
+}
+
+export interface ResumeSelectionResponse {
+  user_id: string;
+  scenario: ScenarioKey;
+  scenario_source: "request" | "default";
+  jd_requirements: SelectionRequirement[];
+  modules: SelectionModule[];
+  uncovered_requirements: SelectionRequirement[];
+  hints: string[];
+  warnings: SelectionWarning[];
+}
+
+export interface GapTurn {
+  question: string;
+  answer: string;
+}
+
+export interface GapWarning {
+  code: string;
+  message: string;
+}
+
+export interface GapQuestionsRequest {
+  requirement: string;
+  project_id: string;
+  jd_text?: string | null;
+}
+
+export interface GapQuestionsResponse {
+  requirement: string;
+  project_id: string;
+  questions: string[];
+}
+
+export interface GapAnswerRequest extends GapQuestionsRequest {
+  answer: string;
+  history: GapTurn[];
+}
+
+export interface GapAnswerResponse {
+  status: "proposed" | "need_more";
+  points: ExperiencePoint[];
+  follow_up?: string | null;
+  warnings: GapWarning[];
+}
+
+export interface PointUpdate {
+  project_id?: string;
+  line?: string;
+  tags?: string[];
+  metric?: string | null;
+  actor?: Actor;
+  expected_version?: number;
+}
+
+export type StatusAction = "confirm" | "lock" | "unlock" | "archive" | "restore";
+
+export interface StatusChange {
+  action: StatusAction;
+  actor?: Actor;
+  expected_version?: number;
+}

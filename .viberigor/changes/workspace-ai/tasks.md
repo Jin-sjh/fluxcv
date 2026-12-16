@@ -59,7 +59,7 @@
 
 ## 2. 前端 AI 增强接入（CP2）
 
-- [ ] 2.1 补充前端 AI 类型、API 方法与令牌变化事件
+- [x] 2.1 补充前端 AI 类型、API 方法与令牌变化事件
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`、`frontend/src/lib/admin-token.ts`、`frontend/src/components/admin-token-gate.tsx`
   - Steps:
     - 在 `types/index.ts` 新增 `ExperienceStructureRequest/Response`、`ExperienceDraftProject/Point`、`ResumeSelectionRequest/Response`（含 `jd_requirements/modules/project/points/reason/matched_requirements/uncovered_requirements/hints/warnings`）、`GapQuestionsRequest/Response`、`GapAnswerRequest/Response`、`GapTurn`、`GapWarning`、`PointUpdate`、`StatusChange` 等，`jd_text` 类型允许 `null | undefined`。
