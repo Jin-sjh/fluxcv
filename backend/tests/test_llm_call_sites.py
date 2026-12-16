@@ -48,26 +48,6 @@ def test_experience_structuring_uses_its_purpose(usage, monkeypatch):
     assert usage() == ["experience_structuring"]
 
 
-def test_gap_star_uses_its_purpose(usage, monkeypatch):
-    from app.modules.resume_gen.gap_filler import GapFiller
-    _stub_async(monkeypatch, json.dumps({"situation": "s", "task": "t", "action": "a",
-                                         "result": "r", "tags": ["x"]}))
-    asyncio.run(GapFiller.fill_gap("u1", "SQL", "用过 SQL"))
-    assert usage() == ["gap_star"]
-
-
-def test_jd_analysis_uses_its_purpose(usage, monkeypatch):
-    from app.modules.resume_gen.jd_parser import JDParser
-    _stub_async(monkeypatch, json.dumps({"keywords": ["a"], "hard_skills": [], "soft_skills": [],
-                                         "core_responsibilities": []}))
-    asyncio.run(JDParser.parse_async("招聘数据分析师"))
-    assert usage() == ["jd_analysis"]
-
-
-# semantic_match: the sync path is covered by test_llm_gateway. The matcher's own
-# prompt f-string raises before any request is sent (issue I-002), so it is not tested here.
-
-
 def test_gap_fill_call_llm_uses_gap_fill_purpose(usage, monkeypatch):
     from pydantic import BaseModel
     from app.modules.resume_selection.llm import call_llm

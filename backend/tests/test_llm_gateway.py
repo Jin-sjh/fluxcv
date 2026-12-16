@@ -138,7 +138,7 @@ def test_total_timeout_cancels_and_is_not_retried(env, monkeypatch):
 
 def test_text_passes_temperature_max_tokens_and_json_mode(env, monkeypatch):
     comp = _use_async(monkeypatch, [_resp("hello", usage=(3, 1))])
-    out = asyncio.run(llm_gateway.text("optimization", [{"role": "user", "content": "x"}],
+    out = asyncio.run(llm_gateway.text("connection_test", [{"role": "user", "content": "x"}],
                                        temperature=0.5, max_tokens=20, json_mode=True))
     assert out == "hello"
     kw = comp.calls[0]
@@ -150,7 +150,7 @@ def test_text_passes_temperature_max_tokens_and_json_mode(env, monkeypatch):
 
 def test_text_without_json_mode_sends_no_response_format(env, monkeypatch):
     comp = _use_async(monkeypatch, [_resp("hi")])
-    asyncio.run(llm_gateway.text("optimization", [{"role": "user", "content": "x"}]))
+    asyncio.run(llm_gateway.text("connection_test", [{"role": "user", "content": "x"}]))
     assert "response_format" not in comp.calls[0]
     assert "max_tokens" not in comp.calls[0]
 
@@ -206,7 +206,7 @@ def test_transient_async_client_disables_sdk_retries():
         asyncio.run(client.close())
 
 
-# ----- synchronous path (semantic matching) -----
+# ----- synchronous path -----
 
 class FakeSyncCompletions:
     def __init__(self, reply):
@@ -237,11 +237,11 @@ def _sync_client(reply):
 def test_text_sync_uses_purpose_timeout_and_single_attempt(env, monkeypatch):
     client, comp, seen = _sync_client(_resp("0.8", usage=(2, 1)))
     monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
-    out = llm_gateway.text_sync("semantic_match", [{"role": "system", "content": "s"},
-                                                  {"role": "user", "content": "u"}])
+    out = llm_gateway.text_sync("connection_test", [{"role": "system", "content": "s"},
+                                                   {"role": "user", "content": "u"}])
     assert out == "0.8"
-    assert 0 < seen["timeout"] <= 45   # remaining share of the purpose deadline
-    assert comp.calls[0]["temperature"] == 0.1
+    assert 0 < seen["timeout"] <= 30   # remaining share of the purpose deadline
+    assert comp.calls[0]["temperature"] == 0
     assert len(comp.calls) == 1
     assert env.pauses == []
 
@@ -250,7 +250,7 @@ def test_text_sync_failure_is_upstream_error(env, monkeypatch):
     client, comp, _ = _sync_client(RuntimeError("down"))
     monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
     with pytest.raises(GatewayError) as e:
-        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
     assert e.value.kind == "upstream_error"
 
 
@@ -398,7 +398,7 @@ def test_sync_sdk_timeout_is_classified_as_timeout(env, monkeypatch):
     client, comp, _ = _sync_client(_sdk_timeout())
     monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
     with pytest.raises(GatewayError) as e:
-        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
     assert e.value.kind == "timeout"
     assert _usage_rows(env)[-1]["outcome"] == "timeout"
 
@@ -406,19 +406,19 @@ def test_sync_sdk_timeout_is_classified_as_timeout(env, monkeypatch):
 def test_sync_not_configured_is_logged_as_failure_not_ok(env, monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
     with pytest.raises(GatewayError) as e:
-        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
     assert e.value.kind == "not_configured"
     assert _usage_rows(env)[-1]["outcome"] == "not_configured"
 
 
 def test_sync_deadline_covers_backoff(env, monkeypatch):
-    monkeypatch.setenv("LLM_PURPOSE_SEMANTIC_MATCH_MAX_ATTEMPTS", "3")
-    monkeypatch.setenv("LLM_PURPOSE_SEMANTIC_MATCH_TIMEOUT", "1")
+    monkeypatch.setenv("LLM_PURPOSE_CONNECTION_TEST_MAX_ATTEMPTS", "3")
+    monkeypatch.setenv("LLM_PURPOSE_CONNECTION_TEST_TIMEOUT", "1")
     client, comp, _ = _sync_client(RuntimeError("down"))
     monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
     monkeypatch.setattr(llm_gateway, "_backoff", lambda i: 5)   # backoff longer than the deadline
     with pytest.raises(GatewayError) as e:
-        llm_gateway.text_sync("semantic_match", [{"role": "user", "content": "u"}])
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
     assert e.value.kind == "timeout"
     assert len(comp.calls) == 1            # no sleep past the deadline, no further attempt
     assert env.pauses == []

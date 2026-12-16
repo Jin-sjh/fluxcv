@@ -74,7 +74,7 @@ def _fill_params(path):
 
 def test_route_table_is_discovered():
     pairs = _all_api_routes()
-    assert len(pairs) >= 60, "route discovery found too few routes"
+    assert len(pairs) >= 47, "route discovery found too few routes"
 
 
 def test_every_api_route_requires_token_except_open_list(token_set, raw_client):

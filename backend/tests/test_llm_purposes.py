@@ -6,12 +6,12 @@ from app.services.llm_purposes import PURPOSES, UnknownPurposeError, get_purpose
 
 ALL = [
     "resume_selection", "gap_fill", "point_tagging", "experience_structuring",
-    "jd_analysis", "gap_star", "semantic_match", "resume_tailor",
-    "optimization", "connection_test",
+    "connection_test",
 ]
+RETIRED = ["jd_analysis", "gap_star", "semantic_match", "resume_tailor", "optimization"]
 
 
-def test_table_has_exactly_the_ten_purposes():
+def test_table_has_exactly_the_five_purposes():
     assert sorted(PURPOSES) == sorted(ALL)
 
 
@@ -22,9 +22,6 @@ def test_defaults_match_current_behaviour():
     assert (p.timeout, p.max_attempts) == (45, 2)
     p = get_purpose("connection_test")
     assert (p.timeout, p.max_attempts, p.temperature, p.model) == (30, 1, 0.0, "default")
-    assert get_purpose("semantic_match").temperature == 0.1
-    assert get_purpose("resume_tailor").temperature == 0.3
-    assert get_purpose("optimization").model == "default"
     assert get_purpose("experience_structuring").max_attempts == 3
 
 
@@ -49,3 +46,9 @@ def test_invalid_override_is_rejected(monkeypatch, name, value):
 def test_unknown_purpose_is_rejected():
     with pytest.raises(UnknownPurposeError):
         get_purpose("nope")
+
+
+@pytest.mark.parametrize("name", RETIRED)
+def test_retired_purpose_is_rejected(name):
+    with pytest.raises(UnknownPurposeError):
+        get_purpose(name)

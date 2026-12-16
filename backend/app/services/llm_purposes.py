@@ -35,11 +35,6 @@ _DEFAULTS: Dict[str, tuple] = {
     "gap_fill": ("instructor", 45, 2, 0.2),
     "point_tagging": ("instructor", 120, 2, 0.2),
     "experience_structuring": ("instructor", 120, 3, 0.2),
-    "jd_analysis": ("instructor", 120, 3, 0.2),
-    "gap_star": ("instructor", 120, 3, 0.2),
-    "semantic_match": ("default", 45, 1, 0.1),
-    "resume_tailor": ("default", 120, 1, 0.3),
-    "optimization": ("default", 120, 1, 0.3),
     "connection_test": ("default", 30, 1, 0.0),
 }
 

@@ -7,9 +7,6 @@ Known defects are recorded in .viberigor/issues.md and are not asserted here.
 """
 
 import json
-from types import SimpleNamespace
-
-from app.models import JDAnalysisResult
 
 PROFILE = {
     "user_id": "ignored-by-route",
@@ -28,14 +25,6 @@ EXPERIENCE = {
     "raw_input": "做了用户留存分析",
     "tags": ["SQL", "数据分析"],
 }
-
-JD_ANALYSIS = JDAnalysisResult(
-    keywords=["数据分析"],
-    hard_skills=["SQL", "Python"],
-    soft_skills=["沟通"],
-    core_responsibilities=["分析用户数据"],
-)
-
 
 # --- health -------------------------------------------------------------
 
@@ -107,16 +96,6 @@ def test_experience_add_list_delete(client):
 
 # --- LLM-backed routes without an API key -------------------------------
 
-def test_jd_analyze_without_llm_key_returns_empty_analysis(client):
-    # Any failure is swallowed and an empty analysis with score 0 is returned (routes/resume_gen/jd.py).
-    resp = client.post("/api/jd/analyze", json={"jd_text": "招聘数据分析师", "user_id": "u_x"})
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["score"] == 0
-    assert body["analysis"]["hard_skills"] == []
-    assert body["gaps"] == []
-
-
 def test_test_connection_without_key_reports_error(client):
     resp = client.post("/api/test-connection", json={"model": "gpt-4o-mini"})
     assert resp.status_code == 200
@@ -130,70 +109,3 @@ def test_get_config_does_not_expose_key(client):
     assert body["success"] is True
     assert body["config"]["has_api_key"] is False
     assert "api_key" not in body["config"]
-
-
-# --- resume generation (LLM stubbed) ------------------------------------
-
-def _stub_jd_parser(monkeypatch):
-    from app.modules.resume_gen import JDParser
-
-    async def fake_parse_async(jd_text):
-        return JD_ANALYSIS
-
-    monkeypatch.setattr(JDParser, "parse_async", staticmethod(fake_parse_async))
-
-
-def _profile_with_experience():
-    profile = dict(PROFILE)
-    profile["experiences"] = [dict(EXPERIENCE, id="e1")]
-    return profile
-
-
-def test_resume_generate_falls_back_when_llm_unavailable(client, monkeypatch):
-    _stub_jd_parser(monkeypatch)
-
-    resp = client.post(
-        "/api/resume/generate",
-        json={"user_id": "u_gen", "jd_text": "招聘数据分析师", "profile": _profile_with_experience()},
-    )
-    assert resp.status_code == 200
-    resume = resp.json()["resume"]
-    assert resume["basic_info"]["name"] == "测试用户"
-    assert resume["education"][0]["school"] == "测试大学"
-    assert 0 <= resume["match_score"] <= 100
-
-
-def test_resume_generate_maps_llm_json(client, monkeypatch):
-    _stub_jd_parser(monkeypatch)
-
-    llm_json = {
-        "experiences": [
-            {"company": "某公司", "role": "数据分析实习生", "time": "2023", "bullets": ["搭建留存看板"], "tags": ["SQL"]}
-        ],
-        "skills": ["SQL"],
-        "match_score": 88,
-        "highlights": ["数据分析经验"],
-    }
-
-    class FakeCompletions:
-        async def create(self, **kwargs):
-            message = SimpleNamespace(content=json.dumps(llm_json, ensure_ascii=False))
-            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-    fake_client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
-    import app.services.llm_service as llm_service
-
-    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake_client)
-
-    resp = client.post(
-        "/api/resume/generate",
-        json={"user_id": "u_gen2", "jd_text": "招聘数据分析师", "profile": _profile_with_experience()},
-    )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["suggestions"] == ["简历生成成功"]
-    resume = body["resume"]
-    assert resume["match_score"] == 88
-    assert resume["skills"] == ["SQL"]
-    assert resume["highlights"] == ["数据分析经验"]
-    assert resume["experiences"][0]["bullets"] == ["搭建留存看板"]

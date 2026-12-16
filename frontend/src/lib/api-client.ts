@@ -1,7 +1,5 @@
 import type {
   ClearApiKeyResponse,
-  CompleteOptimizationSessionResponse,
-  CreateOptimizationSessionResponse,
   ExperiencePoint,
   ExperienceStructureRequest,
   ExperienceStructureResponse,
@@ -10,7 +8,6 @@ import type {
   GapAnswerResponse,
   GapQuestionsRequest,
   GapQuestionsResponse,
-  JDAnalysisResponse,
   MigrationResult,
   ModelConfigData,
   ModelConfigRequest,
@@ -19,19 +16,15 @@ import type {
   PointUpdate,
   Project,
   ProjectCreate,
-  ResumeContent,
   ResumeCreateRequest,
-  ResumeEvaluateResponse,
   ResumeExport,
   ResumeSelectionRequest,
   ResumeSelectionResponse,
   ResumeSnapshot,
   ResumeSummary,
-  SendOptimizationMessageResponse,
   StatusChange,
   TestConnectionRequest,
   TestConnectionResponse,
-  UserProfile,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
 
@@ -92,12 +85,6 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-async function requestBlob(path: string, options?: RequestInit): Promise<Blob> {
-  const res = await send(path, options);
-  if (!res.ok) throw await toAPIError(res);
-  return res.blob();
-}
-
 export const apiClient = {
   // Health
   health: () => request<{ status: string }>("/health"),
@@ -125,159 +112,10 @@ export const apiClient = {
         : { method: "POST", body: JSON.stringify(params) }
     ),
 
-  // Profile
-  getAllProfiles: () =>
-    request<{ profiles: Array<{ user_id: string; [key: string]: unknown }> }>("/api/profiles"),
-
-  getProfile: (userId: string) =>
-    request<Record<string, unknown>>(`/api/profile/${userId}`),
-
-  updateProfile: (userId: string, profile: unknown) =>
-    request<Record<string, unknown>>(`/api/profile/${userId}`, {
-      method: "POST",
-      body: JSON.stringify(profile),
-    }),
-
-  deleteProfile: (userId: string) =>
-    request<Record<string, unknown>>(`/api/profile/${userId}`, { method: "DELETE" }),
-
-  // Experience
-  getExperiences: (userId: string) =>
-    request<Record<string, unknown>>(`/api/experience/${userId}`),
-
-  addExperience: (userId: string, experience: unknown) =>
-    request<Record<string, unknown>>(`/api/experience/${userId}`, {
-      method: "POST",
-      body: JSON.stringify(experience),
-    }),
-
-  deleteExperience: (userId: string, experienceId: string) =>
-    request<Record<string, unknown>>(`/api/experience/${userId}/${experienceId}`, {
-      method: "DELETE",
-    }),
-
   structureExperience: (data: ExperienceStructureRequest) =>
     request<ExperienceStructureResponse>("/api/experience/structure", {
       method: "POST",
       body: JSON.stringify(data),
-    }),
-
-  // Chat
-  extractStar: (data: unknown) =>
-    request<Record<string, unknown>>("/api/chat/extract-star", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  // JD
-  analyzeJd: (jdText: string, userId?: string) =>
-    request<JDAnalysisResponse | { error: string }>("/api/jd/analyze", {
-      method: "POST",
-      body: JSON.stringify({ jd_text: jdText, user_id: userId }),
-    }),
-
-  // Match
-  matchExperiences: (data: unknown) =>
-    request<Record<string, unknown>>("/api/match/experiences", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  matchSkills: (data: unknown) =>
-    request<Record<string, unknown>>("/api/match/skills", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  matchComprehensive: (data: unknown) =>
-    request<Record<string, unknown>>("/api/match/comprehensive", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  // Resume
-  generateResume: (profile: UserProfile | unknown, jdText: string, userId?: string) =>
-    request<ResumeContent | { error: string }>("/api/resume/generate", {
-      method: "POST",
-      body: JSON.stringify({
-        user_profile: profile,
-        jd_text: jdText,
-        user_id: userId,
-      }),
-    }),
-
-  evaluateResume: (data: unknown) =>
-    request<ResumeEvaluateResponse>("/api/resume/evaluate", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  // Gap
-  identifyGaps: (data: unknown) =>
-    request<Record<string, unknown>>("/api/gap/identify", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  getGapQuestions: (data: unknown) =>
-    request<Record<string, unknown>>("/api/gap/questions", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  fillGap: (data: unknown) =>
-    request<Record<string, unknown>>("/api/gap/fill", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  // Optimization
-  createOptimizationSession: (data: unknown) =>
-    request<CreateOptimizationSessionResponse>("/api/optimization/session/create", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  sendOptimizationMessage: (data: unknown) =>
-    request<SendOptimizationMessageResponse>("/api/optimization/session/message", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  completeOptimizationSession: (data: unknown) =>
-    request<CompleteOptimizationSessionResponse>("/api/optimization/session/complete", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  skipOptimizationTask: (sessionId: string, data?: unknown) =>
-    request<Record<string, unknown>>(`/api/optimization/session/${sessionId}/skip`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  getOptimizationSession: (sessionId: string) =>
-    request<Record<string, unknown>>(`/api/optimization/session/${sessionId}`),
-
-  // Export
-  exportPdf: (userId: string, jdText: string, template?: string) =>
-    requestBlob("/api/resume/export-pdf", {
-      method: "POST",
-      body: JSON.stringify({
-        user_id: userId,
-        jd_text: jdText,
-        template: template || "standard",
-      }),
-    }),
-
-  exportResume: (resumeContent: unknown, format: string, userId?: string) =>
-    requestBlob("/api/resume/export", {
-      method: "POST",
-      body: JSON.stringify({
-        resume_content: resumeContent,
-        format,
-        user_id: userId,
-      }),
     }),
 
   // Point library, resume snapshots and export (change core-workspace)

@@ -1,4 +1,4 @@
-"""修复 I-002（语义匹配 prompt）、I-010（旧存储路径校验）、自定义标签清理待归位。"""
+"""修复 I-010（旧存储路径校验）、自定义标签清理待归位。"""
 
 import uuid
 
@@ -7,39 +7,6 @@ import pytest
 from app.database import Database
 from app.models import PointCreate, ProjectCreate
 from app.modules.point_library import PointLibraryService
-
-
-# ---------------------------------------------------------------- I-002
-
-def test_semantic_prompt_builds_and_calls_gateway(monkeypatch):
-    from app.modules.resume_gen import enhanced_matcher as em
-    from app.services import llm_gateway
-
-    captured = {}
-
-    def fake_text_sync(name, messages, **kwargs):
-        captured["name"] = name
-        captured["messages"] = messages
-        return '{"score": 72, "matches": ["数据分析"]}'
-
-    monkeypatch.setattr(llm_gateway, "text_sync", fake_text_sync)
-
-    class Star:
-        situation, task, action, result = "情境", "任务", "行动", "结果"
-
-    class Exp:
-        company, role, raw_input, star = "某公司", "分析师", "做了数据分析", Star()
-
-    class Jd:
-        hard_skills = ["SQL"]
-        soft_skills = ["沟通"]
-        keywords = ["数据"]
-
-    score, matches = em.EnhancedMatcher._calculate_semantic_score(Exp(), Jd())
-    assert score == 72.0 and matches == ["数据分析"]
-    assert captured["name"] == "semantic_match"
-    prompt = captured["messages"][1]["content"]
-    assert '{"score": 0-100, "matches": ["匹配项1", "匹配项2"]}' in prompt
 
 
 # ---------------------------------------------------------------- I-010

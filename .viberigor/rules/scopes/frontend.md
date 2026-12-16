@@ -9,21 +9,20 @@
 - `npm run build` 和 `npm run dev` 都会改写已入库的 `frontend/dist`（build 会把它换成真正的静态导出）。部署方式确认之前，不要提交这些改动：运行后用 `git restore --source=HEAD --staged --worktree -- frontend/dist` 和 `git clean -fd -- frontend/dist` 还原。
 - 提交构建产物时单独一次提交，类型用 `build`，如 `build(frontend): 更新 Next.js 构建产物`。
 - `next.config.mjs` 设了构建时忽略 ESLint 和 TypeScript 错误，`npm run build` 成功不代表代码无错，另跑 Lint 和类型检查。
-- `frontend/src/lib/` 的 `storage.ts`、`api-client.ts` 是从旧构建恢复的旧版本，与页面的用法对不上（I-009）。不要以它们的现有接口为准设计新功能。
+- `frontend/src/lib/` 的 `storage.ts` 只保留当前用户读写，`api-client.ts` 已按保留接口精简；以它们的当前实现和 `types/index.ts` 为准设计新功能。
 
 ## 后端地址
 
-- 后端地址只用 `NEXT_PUBLIC_API_URL`（未设置时 `http://localhost:8000`），由 api-client 读取。`app/resume/page.tsx` 的连接测试也经 api-client 发出（I-007 已由 api-access-control 关闭）。新代码不再直接读环境变量拼地址，也不写死 `localhost`。
+- 后端地址只用 `NEXT_PUBLIC_API_URL`（未设置时 `http://localhost:8000`），由 api-client 读取。新代码不再直接读环境变量拼地址，也不写死 `localhost`。
 
 ## 组件与类型
 
 - 基础组件用 shadcn/ui（`new-york` 风格），放在 `src/components/ui/`，别名 `@/components/ui`；工具函数在 `@/lib/utils`，图标用 `lucide-react`。
-- `profile-panel-old.tsx`、`profile-panel-backup.tsx`、`profile-panel-test.tsx` 是未被引用的残留文件，有语法错误；不要引用、不要在其上开发。
-- 前后端共享的数据结构定义在 `src/types/`（以 `index.ts` 为准，`api.ts`、`models.ts` 只做再导出），与 `backend/app/models/` 手工保持一致。
+- 前后端共享的数据结构定义在 `src/types/`（以 `index.ts` 为准），与 `backend/app/models/` 手工保持一致。
 
 ## 验证
 
 | 改了 | 跑 | 判定 |
 |---|---|---|
-| `frontend/` 下的源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit` | 两者目前都有已知失败（见 `baseline.md`）。不得新增错误：比较改动前后的错误数，并确认改动的文件没有新出现的错误 |
+| `frontend/` 下的源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit` | 两者都应 0 错误（Lint 不应有警告）；有错误即不通过 |
 | 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，之后按上文还原 `frontend/dist` | 应当通过；它不检查类型和 Lint |
