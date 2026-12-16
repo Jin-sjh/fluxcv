@@ -14,6 +14,7 @@
 | 1.4 | `grep -n "jd" backend/API.md`；`git diff -- backend/API.md` | 快照章节第 420 行说明 `text` 在提供 `jd` 时必填，第 425 行写明 `jd` 可省略且省略时三个字段为空字符串 | No test needed：只更新接口文档 |
 | 1.5 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 828 通过、0 失败 | 改动前快照测试文件 97 + 新加 3 条；全量实际 828 通过。CP1 通过 |
 | 2.1 | `cd frontend && npx tsc --noEmit`；`npm run lint` | tsc 退出码 0、0 个错误；lint 0 个错误，2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），新增的 `types/index.ts` 无消息 | 按 `backend/app/models/point.py`、`resume_snapshot.py`、`resume_export.py` 手工对照新增类型；`ResumeCreateRequest.jd` 为可选 |
+| 2.2 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`grep -n "@router..." backend/app/routes/{point_library,resume_snapshot,resume_export}.py` 与 `grep -n "/api/points\|/api/resumes" frontend/src/lib/api-client.ts` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告；URL 与路由逐一一致（点库前缀 `/api/points`，快照/导出前缀 `/api`） | 新增 10 个方法（项目/点/迁移、快照增删查列、导出），已有方法签名未改；`exportResumeSnapshot` 返回响应 `content` |
 
 ## 规格一致性
 
