@@ -449,6 +449,7 @@
 | S14-4 续 | 4 开发 | 任务 1.4 更新 API.md | vr-implement | 已完成 | API.md 第 420、425 行写明 `jd` 可省略及时字段为空 | 任务 1.5 全量后端测试（CP1） |
 | S14-4 续2 | 4 开发 | 任务 1.5 全量后端测试，CP1 停下 | vr-implement | 已完成（待用户确认 CP1） | 全量 828 passed、0 失败；CP1 恢复点 9c9dc21 | 等用户确认 CP1 后进前端任务 2.1 |
 | S14-4 续3 | 4 开发 | 任务 2.1 前端类型对照 | vr-implement | 已完成 | `types/index.ts` 新增点库、快照、导出类型，`ResumeCreateRequest.jd` 可选；tsc 退出码 0；lint 0 错误（2 个既有警告） | 任务 2.2 新增 api-client 方法 |
+| S14-4 续4 | 4 开发 | 任务 2.2 api-client 新方法 | vr-implement | 已完成 | 新增点库、快照、导出方法，已有签名未改；tsc 退出码 0；lint 0 错误；URL 与后端路由一致 | 任务 3.1 工作区页面骨架（CP2） |
 
 ### 事件历史
 
@@ -460,3 +461,4 @@
 - `2026-12-16` `S14-4`：开始阶段 4。核对任务 1.1–1.3 的提交：新增测试缺 `scenario` 准备，实际返回 400 而非 201；修正为带 `scenario` 的两个场景测试（“不带 JD 保存”断言 `jd` 字段与模块冻结结果和带 JD 一致，“不带 JD 且没给标题”断言默认标题）。回退实现确认 3 条测试在旧代码上失败、仅回退服务时在服务层报 `NoneType` 错误；恢复后 3 通过，快照测试文件 100 通过。建立 verification.md（任务起点 75f65c1），勾选 1.1–1.3。另：工作区原本存在 `.claude/` 删除、`.trae/` 删除、`skills-lock.json` 改动与未跟踪的 `.qoder/`，与本变更无关，未处理、未暂存。
 - `2026-12-16` `S14-4`：任务 1.5 全量后端测试 `cd backend && ./venv/Scripts/python -m pytest -q tests` 结果为 828 passed、0 失败；CP1 完成（恢复点 `9c9dc21`），停下等用户确认后再做任务 2.1。
 - `2026-12-16` `S14-4`：用户确认 CP1，继续任务 2.1、2.2。安装前端依赖（`npm ci`，此前 `node_modules` 不存在）；在 `frontend/src/types/index.ts` 按后端模型新增 `Project`、`ExperiencePoint`、`ProjectCreate`、`PointCreate`、`MigrationResult`、`ResumeCreateRequest`（`jd` 可选）、`ResumeSnapshot`、`ResumeSummary`、`ResumeModule`、`ResumeExport` 等类型。`npx tsc --noEmit` 退出码 0；`npm run lint` 0 错误、2 个既有警告。
+- `2026-12-16` `S14-4`：任务 2.2 在 `frontend/src/lib/api-client.ts` 新增 10 个方法：`listProjects`、`createProject`、`listPoints`、`createPoint`、`migratePoints`、`createResumeSnapshot`、`listResumeSnapshots`、`getResumeSnapshot`、`deleteResumeSnapshot`、`exportResumeSnapshot`（返回响应 `content`）。已有方法签名未改；URL 与 `point_library.py`、`resume_snapshot.py`、`resume_export.py` 路由一致；tsc 退出码 0，lint 0 错误、2 个既有警告。
