@@ -89,7 +89,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`
   - Depends on: 2.1
 
-- [ ] 2.4 实现缺口追问补点组件
+- [x] 2.4 实现缺口追问补点组件
   - Files: `frontend/src/app/workspace/gap-fill-panel.tsx`（新建）
   - Steps:
     - 实现目标项目选择、需求（非空 ≤200 字）、可选 JD（≤10000 字；为空时不发送 `jd_text` 或传 `null`，不得发送空字符串），调用 `askGapQuestions` 展示 2–3 条追问；请求中只含 requirement/project_id/有值 jd_text。
