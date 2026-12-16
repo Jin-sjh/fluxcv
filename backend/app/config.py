@@ -10,7 +10,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import load_dotenv
 
-ENV_PATH = Path(__file__).parent.parent / ".env"
+ENV_PATH = Path(os.environ.get("FLUXCV_ENV_FILE") or (Path(__file__).parent.parent / ".env"))
 
 # 强制从 .env 文件加载环境变量，覆盖系统环境变量
 env_vars = {}
