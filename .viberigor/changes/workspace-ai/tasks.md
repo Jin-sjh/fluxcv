@@ -21,7 +21,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_experience_structure.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 无
 
-- [ ] 1.2 修复抽取路由顺序与 JSON 契约、错误分类并更新调用点测试
+- [x] 1.2 修复抽取路由顺序与 JSON 契约、错误分类并更新调用点测试
   - Files: `backend/app/routes/data_entry/experience.py`、`backend/tests/test_experience_structure.py`、`backend/tests/test_llm_call_sites.py`
   - Steps:
     - 先补充路由/接口测试并确认失败：`POST /api/experience/structure` 合法 JSON 返回 `{project:{name,organization,role,time,type},points:[...]}` 且不写入 `user_id="structure"` 旧经历；空/空白/超长/缺字段/多余字段/畸形 JSON 返回 422 且不调用 LLM（打桩 LLM 客户端断言零调用）；无管理令牌返回 401；未配置 Key 走真实网关返回 503 `LLM_NOT_CONFIGURED`；上游超时/错误/无效输出/清洗后无点返回 502 `LLM_FAILED` 且 `details` 只含对应 `reason`（测试可设 `LLM_PURPOSE_EXPERIENCE_STRUCTURING_MAX_ATTEMPTS=1` 提速）；响应、错误详情与 `caplog` 不含测试密钥与上游原文；usage purpose 为 `experience_structuring`；`.env`/真实数据不触碰。
