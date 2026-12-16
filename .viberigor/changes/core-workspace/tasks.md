@@ -90,7 +90,7 @@
   - Files: 无
   - Verify: `git status` 中这两处没有本次改动产生的新条目
   - Depends on: 4.1
-- [ ] 4.3 验收 1–10 逐条取证，写入 `verification.md`
+- [x] 4.3 验收 1–10 逐条取证，写入 `verification.md`
   - Files: `verification.md`
   - Verify: 每条验收有对应的证据（测试名、命令输出或试跑记录）
   - Depends on: 4.1、4.2

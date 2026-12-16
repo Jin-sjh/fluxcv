@@ -24,6 +24,7 @@
 | 3.7 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`cd frontend && npm run build`（之后还原并清理 `frontend/dist`）；`grep -rni "AI\|LLM\|JD 匹配\|智能" frontend/src/app/workspace` | tsc 退出码 0、0 个错误；lint 退出码 0、0 个错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），改动文件无消息；build 退出码 0，生成 `/workspace` 静态路由；grep 仅命中 `detail`/`main`/`wait` 等无关子串，无 AI 入口 | CP2 通过。已还原并清理 `frontend/dist`；`sh tools/check-commit-msg.sh --range 75f65c1..HEAD` 无错误输出 |
 | 4.1 | 副本 `backend/.cache/core-workspace-e2e-data`（`DATA_DIR` 指向副本、未设 `FLUXCV_API_KEY`）启动后端 8010；`NEXT_PUBLIC_API_URL=http://localhost:8010 npx next dev -p 3100` 启动前端；无头 Chrome（CDP）完成：四个入口直接打开 → 录入 → 手动选点 → 创建快照（无 JD）→ 导出 Markdown 与纯文本 | 全部通过；每一步的界面文案、请求体、状态码、快照/导出内容与文件扩展名见下方“QA” | 副本位于 git 忽略的 `.cache`；`next dev` 因 `distDir: dist` 写入的 `frontend/dist` 已在停服后还原并清理，见 4.2 |
 | 4.2 | `git status --short -- backend/data frontend/dist`；`git diff --stat -- backend/data frontend/dist`；对比试跑前后副本与真实 `backend/data` 演示 JSON 的 sha256 | 两条 git 命令均无输出；副本顶层 6 个演示 JSON 试跑前后哈希一致；真实 `backend/data` 未被用作 `DATA_DIR`，仅原有 6 个 JSON、无 `point_library/` 或 `resumes/` 新增 | `next dev` 写入的 `frontend/dist` 已用 `git restore --source=HEAD --staged --worktree -- frontend/dist && git clean -fd -- frontend/dist` 还原清理；本次没有提交 `backend/data` 或 `frontend/dist` 改动 |
+| 4.3 | 逐条对照 `proposal.md` 验收条件 1–10，引用上述 1.x–4.x 任务验证、`QA` 试跑记录与下方“验收条件”表 | 10 条均有对应证据，见“验收条件”表 | 未改动代码；CP3 通过 |
 
 ## 规格一致性
 
@@ -88,6 +89,16 @@
 
 | 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
 |---|---|---|
+| 1. 未配置任何 Key、未填写任何 JD 时，录入 → 手动选点 → 创建快照 → 导出 Markdown 与纯文本可以完整走通（在演示数据副本上验证） | 任务 4.1 `QA`：副本后端 `GET /api/config` 返回 `has_api_key: false`，全程未设置 `FLUXCV_API_KEY`；无头 Chrome 走通录入 2 个点 → 手动选点 1 个点 → 无 JD 创建快照 `2026-12-16 #1` → 导出 Markdown 与纯文本，所有 API 请求 2xx、控制台异常 0 | 通过 |
+| 2. 工作区的每个功能都能直接进入，不要求先完成其他步骤 | 任务 4.1 `QA` 第 1 条：直接访问 `?tab=export`、`?tab=select`、`?tab=snapshot`，URL 未重定向，标签与空状态正确；`?tab=entry` 直接显示表单。任务 3.1 构建生成 `/workspace` 静态路由 | 通过 |
+| 3. 录入的经历写入点库，点的状态与点库规格一致；旧档案结构不被修改 | 任务 4.1 `QA` 第 3、8 条：UI 提交的 2 个点均为 `status: confirmed`、`source: human`，写入副本 `point_library/user_demo_001.json`；副本顶层 6 个演示 JSON 试跑前后 sha256 一致；任务 4.2 `git status`/`git diff` 对 `backend/data` 无输出 | 通过 |
+| 4. 手动选点的结果原样冻结进快照；未勾选的点不出现在导出结果中 | 任务 4.1 `QA` 第 4–6 条：仅勾选 1 个 `confirmed` 点，草稿点复选框 `disabled`；创建请求的 `selection` 只含该点；快照详情 `frozenPointIds` 仅该点 id，未选 confirmed 点与 draft 点均未出现在详情和两份导出中；导出仅含选中点内容 | 通过 |
+| 5. Markdown 与纯文本分别调用对应的 `format`，下载文件的扩展名分别为 `.md` 和 `.txt`，内容与接口返回一致 | 任务 4.1 `QA` 第 6 条：网络记录为 `?format=markup` 与 `?format=text`（均 200）；拦截下载得到 `2026-12-16 #1.md`（670 字节）与 `2026-12-16 #1.txt`（613 字节）；两份 Blob 内容分别与接口响应的 `content` 逐字相等 | 通过 |
+| 6. 快照请求不带 `jd` 时返回 201，`jd.company`、`jd.position`、`jd.text` 为空；带 `jd` 时，原有的 422 规则不变 | 测试 `test_model_create_accepts_missing_jd`、`test_create_without_jd_returns_201_with_empty_jd_fields`、`test_create_without_jd_or_title_uses_default_title` 通过（任务 1.1、1.3、1.5，全量 828 通过）；带 `jd` 的原有校验测试 `test_model_create_rejects_invalid`、`test_model_create_limits_are_inclusive` 等未改动且通过；任务 4.1 `QA` 第 5 条实测无 `jd` 请求 201、读取快照三个 `jd` 字段均为空串 | 通过 |
+| 7. 工作区在没有 Key 时正常工作，不显示 AI 入口，也不报错 | 任务 4.1 `QA` 第 7 条：`/api/config` `has_api_key: false` 下全流程成功；主区域文字与按钮无 `AI`/`LLM`/“智能”，未调用 LLM 相关接口，所有 API 请求 2xx，控制台与页面异常 0；任务 3.7 对 `frontend/src/app/workspace` 的 grep 无 AI 入口 | 通过 |
+| 8. 后端测试全部通过，并新增“无 JD 创建快照”和“带 JD 规则不变”的测试；执行时以实际基线为准 | 任务 1.1 新增 3 条无 JD 测试并在旧实现上失败、新实现通过，同时确认带 `jd` 的原有 422 等测试未改动；任务 1.3、1.5 `cd backend && ./venv/Scripts/python -m pytest -q tests`：828 通过、0 失败（快照测试文件 100 通过，原 97 + 新增 3） | 通过 |
+| 9. 前端 `tsc --noEmit` 为 0 个错误；`npm run lint` 对改动文件无新消息 | 任务 3.7：`cd frontend && npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误，仅 2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），改动文件无消息 | 通过 |
+| 10. 在演示数据副本上完成一次端到端试跑，并在 `verification.md` 中记录 | 任务 4.1 的 `QA` 记录（副本 `backend/.cache/core-workspace-e2e-data`、无 Key 环境、无头 Chrome/CDP 路径、入口/录入/选点/快照/导出实测结果）及任务 4.1 验证行 | 通过 |
 
 ## 未覆盖的范围
 
