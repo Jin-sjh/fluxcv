@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：执行段 16（已完成并关闭）
+- 活跃执行段：执行段 17（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 7 沉淀与归档已完成；PR #21 已合并入 `main`（Merge commit `ef7310b`），需求目录已归档
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-16-workspace-ai/`（原 `.viberigor/changes/workspace-ai/` 已不存在）
-- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`，1.5 记录 `b745d5f`；CP1 恢复点 `26dbe9b`；CP2 提交 `cc136d3`、`afd2a67`、`ed0c0e4`、`13852f1`、`b864c49`、`a727990`，2.7 记录 `07ae782`，CP2 恢复点 `a727990`；CP3 3.1 记录 `fea8cfd`，3.2 记录 `1b30fee`；阶段 5 修复/记录 `82a0d81`、`6ff87d5`；阶段 6 同步提交 `473c945`、PR 状态记录 `0676b9e`；合并提交 `ef7310b`；阶段 7 归档提交 `c20f300` 及归档状态回写提交
-- 阻塞与所需输入：无
-- 下一动作：阶段 7 归档提交后关闭本任务；下一任务回到阶段 1
+- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 1 提案已确认（两条假设均确认），进入阶段 2 方案设计
+- 当前需求及其目录：`.viberigor/changes/legacy-cleanup/`
+- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 1 规划产物本次提交
+- 阻塞与所需输入：阶段 2 门禁需用户确认 `design.md` 的影响分析、决策、兼容与回退
+- 下一动作：写 `design.md` 并交阶段 2 确认后进入阶段 3
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -579,3 +579,23 @@
 - `2026-12-16` `S16-6`：用户授权新建分支并推送创建 PR。新建 `feat/workspace-ai` 并推送至 `origin/feat/workspace-ai`；`gh auth status` 活动账号为 Jin-sjh；以 Jin-sjh 创建 PR #21（https://github.com/SinanHammer/fluxcv/pull/21，base `main`）。`verification.md` 交付表回写推送/PR 为已完成、合并/发布未做；等待用户确认是否合并（未合并、未发布），阶段 7 归档待合并后执行。
 - `2026-12-16` `S16-6`：用户授权合并 PR #21 并进入阶段 7。`gh pr merge 21 --merge` 以 Merge commit `ef7310b` 合并（PR MERGED，作者 Jin-sjh）；`git fetch origin` 后确认 `git merge-base --is-ancestor 0676b9e origin/main` 输出 merged；本地 `main` 快进至 `origin/main`；`verification.md` 交付表回写 PR/合并为已合并（`ef7310b`），发布未做（无发布步骤）。
 - `2026-12-16` `S16-7`：写 `.viberigor/changes/workspace-ai/knowledge.md`（modules/tags 已填；记录抽取路由顺序/宽松清洗/日志口径 W1/部分保存对账/前端测试取舍 D8/过期基线校正等经验与预防）。归档核对：目录产物齐全、任务 14/14 完成、三份正式规格均已一致、目标目录未占用；`git add` 新文件后 `git mv .viberigor/changes/workspace-ai .viberigor/changes/archive/2026-12-16-workspace-ai`，原位置已不存在、归档文件齐全。同步更新 `.viberigor/artifacts/project/context/baseline.md` 至 `ef7310b` 与 2026-12-16 实际检查结果；执行段 16 关闭，阶段 7 归档提交 `c20f300`；归档 `verification.md` 的 PR/合并状态回写随本次补充提交落盘。
+
+## 执行段 17
+
+- 类型：任务
+- 目标与范围：核心先行方案变更 4 后半部分“旧页面、旧接口与测试清理”：删除被工作区取代的旧页面 `/chat`、`/onboarding`、`/resume`、`/warehouse`，删除后端旧接口（`generate`、`evaluate`、`optimization`、`jd/analyze`、`match`、`chat`、`extract-star` 及假设一并删除的旧 `/api/gap/*`）、旧模块/模型/用途与死链 `/jd-input`，同步更新前端调用、类型、组件、测试与文档；保留 `/api/profile`、`/api/experience`、`/api/profiles` 后端接口与核心工作区行为
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md` 变更 4；`.viberigor/changes/legacy-cleanup/`
+- 任务等级（L0–L4）：L2（多文件删除与规格修改，不动数据格式、密钥边界与鉴权；C2/R1）
+- 开始时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S17-1 | 1 需求与分级 | 核对旧页面/旧接口/测试/前端调用引用，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/change.yaml`、`.viberigor/changes/legacy-cleanup/proposal.md`（10 条验收，新增 `legacy-cleanup`、修改 `llm-management`）；用户确认两条假设（一并删除旧 `/api/gap/*`；首页保留并改为指向 `/workspace`） | 进入阶段 2 |
+| S17-2 | 2 方案 | 核对清理面与依赖关系，写 `design.md`（影响分析、决策、兼容、回退、风险），交用户确认 | vr-spec-propose | 进行中 | 待写 `.viberigor/changes/legacy-cleanup/design.md` | 阶段 2 确认后进入阶段 3 |
+
+### 事件历史
+
+- `2026-12-16` `S17-1`：核心先行计划剩余项为变更 4 的旧页面和旧接口清理；`workspace-ai` 已合并且基线更新至 `ef7310b`，旧接口清理条件已满足。核对旧页面 `chat`/`onboarding`/`resume`/`warehouse`、后端 `routes/chat.py`、`routes/optimization.py`、`routes/resume_gen/`（含旧 `/api/gap/*`）、`modules/resume_gen/`、旧模型/用途与测试引用，以及前端 `api-client.ts`、`storage.ts`、`types/index.ts`、旧组件和首页链接。创建 `.viberigor/changes/legacy-cleanup/change.yaml` 与 `proposal.md`，开启执行段 17；记录两条假设（一并删除无调用方的旧 `/api/gap/*`；首页保留并改为指向 `/workspace`），等待用户确认阶段 1 提案。
+- `2026-12-16` `S17-1`：用户确认阶段 1 提案与两条假设，进入阶段 2；提交阶段 1 规划产物与执行段 17 记录。
