@@ -184,7 +184,7 @@
 
 ## I-016 前端校验错误：FastAPI 422 的 `detail` 数组被显示成 `[object Object]`
 
-- 状态：待提交
+- 状态：已提交 #19（https://github.com/SinanHammer/fluxcv/issues/19）
 - 严重程度：低
 - 发现于：2026-12-16，变更 core-workspace 阶段 5 独立代码审查
 - 位置：`frontend/src/lib/api-client.ts:52-61` 的 `toAPIError`
