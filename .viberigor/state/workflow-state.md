@@ -452,6 +452,7 @@
 | S14-4 续4 | 4 开发 | 任务 2.2 api-client 新方法 | vr-implement | 已完成 | 新增点库、快照、导出方法，已有签名未改；tsc 退出码 0；lint 0 错误；URL 与后端路由一致 | 任务 3.1 工作区页面骨架（CP2） |
 | S14-4 续5 | 4 开发 | 任务 3.1 工作区页面骨架 | vr-implement | 已完成 | 新建 `frontend/src/app/workspace/page.tsx`，四个独立标签入口与空状态，无 AI 入口；tsc 0 错误、lint 新文件无消息；`npm run build` 生成 `/workspace` 静态页后已还原 `frontend/dist` | 任务 3.2 录入与任务 3.3 迁移按钮 |
 | S14-4 续6 | 4 开发 | 任务 3.2 录入写点库 | vr-implement | 已完成 | 新增 `workspace/errors.ts`、`workspace/point-entry.tsx`，工作区加载点库项目与点；先建/选项目再提交 `confirmed` 点，失败显示后端错误；tsc 0 错误、lint 改动文件无消息 | 任务 3.3 迁移旧档案按钮 |
+| S14-4 续7 | 4 开发 | 任务 3.3 迁移旧档案按钮 | vr-implement | 已完成 | `point-entry.tsx` 增加“迁移旧档案”按钮，仅点击时调 `migratePoints` 并显示迁移计数、刷新点库；挂载不调用；tsc 0 错误、lint 无新消息 | 任务 3.4 手动选点 |
 
 ### 事件历史
 
@@ -466,3 +467,4 @@
 - `2026-12-16` `S14-4`：任务 2.2 在 `frontend/src/lib/api-client.ts` 新增 10 个方法：`listProjects`、`createProject`、`listPoints`、`createPoint`、`migratePoints`、`createResumeSnapshot`、`listResumeSnapshots`、`getResumeSnapshot`、`deleteResumeSnapshot`、`exportResumeSnapshot`（返回响应 `content`）。已有方法签名未改；URL 与 `point_library.py`、`resume_snapshot.py`、`resume_export.py` 路由一致；tsc 退出码 0，lint 0 错误、2 个既有警告。
 - `2026-12-16` `S14-4`：任务 3.1 新建 `frontend/src/app/workspace/page.tsx`，四个标签入口（录入、手动选点、快照、导出）与空状态，支持 `?tab=` 直达，无 AI 入口。tsc 退出码 0、lint 新文件无消息；`npm run build` 退出码 0 并生成 `/workspace` 静态路由，随后已还原并清理 `frontend/dist`。
 - `2026-12-16` `S14-4`：任务 3.2 新增 `frontend/src/app/workspace/errors.ts` 与 `point-entry.tsx`；工作区挂载后取当前用户（无则只写 `fluxcv_current_user`，不写旧档案），加载项目与点；录入先建/选项目（`POST /api/points/{uid}/projects`）再提交 `status: "confirmed"` 点（`POST /api/points/{uid}`），失败显示后端错误；tsc 0 错误，lint 无新消息。
+- `2026-12-16` `S14-4`：任务 3.3 在 `point-entry.tsx` 新增“迁移旧档案”按钮，点击后调用 `POST /api/points/{uid}/migrate`，显示新建项目/点/跳过经历计数并刷新点库；组件无 `useEffect`，挂载不迁移。tsc 0 错误，lint 无新消息。
