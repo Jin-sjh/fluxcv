@@ -14,7 +14,7 @@
   - Steps: 先写失败测试，再实现保存请求与连接测试请求模型：Key 拒绝换行/控制字符/内部空白/超长并去除首尾空白，空白视为未提供；Base URL 拒绝控制字符/空白/超长/空串/非 `http(s)`/无主机/内嵌用户名密码；模型名沿用 `MODEL_NAME_PATTERN`；连接测试字段名为 `api_key`、`base_url`、`model`，显式空串或非法值报错，省略或 `null` 表示回退；错误消息为固定中文且不包含输入值
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_models.py` 通过
   - Depends on: 无
-- [ ] 1.3 配置路由：保存、清除、连接测试接口与不含输入的错误响应
+- [x] 1.3 配置路由：保存、清除、连接测试接口与不含输入的错误响应
   - Files: `backend/app/routes/config.py`、`backend/tests/test_llm_config_routes.py`、`backend/tests/test_admin_auth.py`（必要时补充）
   - Steps: 先更新/新增失败测试，再实现路由级 `APIRoute` 子类把 `RequestValidationError` 映射为 422 固定中文消息（不含 `input`），保存接口调用 1.2 模型与 1.1 服务并返回含 `has_api_key` 的配置，新增 `DELETE /api/config/api-key` 幂等清除，连接测试接口接收可选请求体；保存/清除失败返回固定文案，不返回 `str(e)`、不记录异常原文或请求体；无请求体/空请求体保留原连接测试路径；删除旧测试中“忽略 `api_key`/`base_url`/请求体”的假设并更新断言。保留 `GET /api/config` 字段与 `test_test_connection_without_key_reports_error` 行为
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_config_routes.py tests/test_admin_auth.py tests/test_characterization.py` 通过；新路由无令牌 401，畸形 JSON/缺字段/非法字段的 422 无输入回显
