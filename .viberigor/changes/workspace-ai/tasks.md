@@ -109,7 +109,7 @@
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`
   - Depends on: 2.1
 
-- [ ] 2.6 集成 AI 增强区域到工作区页面并完成前端构建
+- [x] 2.6 集成 AI 增强区域到工作区页面并完成前端构建
   - Files: `frontend/src/app/workspace/ai-panel.tsx`（新建）、`frontend/src/app/workspace/page.tsx`
   - Steps:
     - 在 `page.tsx` 保留既有四个核心入口与 `?tab=` 行为，新增默认折叠的 `AiPanel`；探测前先 `getAdminToken()`，无令牌不请求 `GET /api/config` 并隐藏 AI 区域；有令牌调用 `getModelConfig()`，仅当 `success === true && config?.has_api_key === true` 显示 AI 增强区域（含 JD 匹配、缺口追问、导入抽取、AI 草稿审阅四个子区/入口）；探测失败不显示 AI 错误也不影响核心流程。
