@@ -43,7 +43,7 @@
 - 没有登录和多用户账号，档案靠前端传来的 `user_id` 区分；`/api` 默认要求管理令牌 `FLUXCV_ADMIN_TOKEN`（请求头 `X-Admin-Token` 或 `Authorization: Bearer`），未配置时拒绝请求（503），开放接口只限后端目录规则里的 `PUBLIC_REQUESTS`。LLM Key 与 Base URL 保存在服务端 `backend/.env`，经受令牌保护的 `POST /api/config` 写入、`DELETE /api/config/api-key` 清除，接口不回显密钥。新增接口不得扩大这一暴露面，涉及 Key、`.env` 或用户数据的接口先按安全加固检查。
 - 已知缺陷集中记录在 `.viberigor/issues.md`。做任务时遇到其中的条目，按编号引用，不重复记录。
 - 前后端的数据结构分别定义在 `backend/app/models/` 和 `frontend/src/types/`，没有共享或生成机制，改一边时核对另一边和 api-client。
-- 根目录的 `README.md`、`项目说明文档.md`、`PROJECT_AUDIT_REPORT.md` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
+- 根目录的 `README.md`、`项目说明文档.md` 记录当前能力与运行方式，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
 
 ## 工程流程与恢复入口
 

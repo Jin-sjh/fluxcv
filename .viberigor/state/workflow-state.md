@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 21（已关闭）
+- 活跃执行段：执行段 22（已关闭）
 - 分支：main
-- 当前阶段与步骤：执行段 21（修正后端目录规则中 `backend/API.md` 已过时的表述）已完成
+- 当前阶段与步骤：执行段 22（修正全局规则中把已更新文档称为历史文档的表述）已完成
 - 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
-- 本任务起点提交与最近一次提交：任务起点 `e1a5297`；执行段 21 提交见执行段 21（`docs(rules): 修正后端规则中 API.md 过时表述`）
+- 本任务起点提交与最近一次提交：任务起点 `fb4efc1`；执行段 22 提交见执行段 22（`docs(rules): 区分当前文档与历史文档`）
 - 阻塞与所需输入：无
 - 下一动作：下一个任务从阶段 1 开始
 - 最后更新时间：2026-12-16
@@ -741,3 +741,22 @@
 
 - `2026-12-16` `S21-1`：用户确认后修改 `.viberigor/rules/scopes/backend.md` 第 23 行；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 21 关闭。
 - `2026-12-16` `S21-2`：按用户确认推送本地 `main` 领先的 6 个提交（`49c88eb..18d0982`，含 1.0.0 升级迁移提交与后续文档/规则提交）到 `origin/main`；`git push origin main` 成功，`git status -sb` 显示与远端同步。
+
+## 执行段 22
+
+- 类型：任务（规则措辞同步）
+- 目标与范围：修正 `.viberigor/rules/project.md` 全局约束中把已更新的 `README.md`、`项目说明文档.md` 与历史文档混在一起的表述，区分当前文档（`README.md`、`项目说明文档.md`）与历史文档（`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md`）；不改其他规则与业务代码。
+- 关联需求或任务编号、需求目录：无（I-017–I-019 收尾）
+- 任务等级（L0–L4）：L0（只改规则措辞，同步受管哈希）
+- 开始时间：2026-12-16
+- 结束时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S22-1 | 规则同步与提交 | 修正 `project.md` 第 46 行，重新登记受管文件哈希并验证，提交一次 | vr-onboard、vr-rule-system | 已完成 | `.viberigor/rules/project.md` 第 46 行更新；`manifest.mjs record` 输出 recorded，`verify` 16 项全部 ok；提交 `docs(rules): 区分当前文档与历史文档` | 执行段关闭 |
+
+### 事件历史
+
+- `2026-12-16` `S22-1`：修改 `.viberigor/rules/project.md` 第 46 行，将 `README.md`、`项目说明文档.md` 归为记录当前能力与运行方式的文档，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 归为历史文档；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 22 关闭。
