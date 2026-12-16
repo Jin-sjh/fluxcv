@@ -24,7 +24,7 @@
   - Steps: 先写失败测试，覆盖：无请求体仍走缓存客户端；提供任一临时字段时经网关使用一次性 `AsyncOpenAI(max_retries=0)`，不修改 `settings`/缓存/文件，测试后关闭客户端；临时 `base_url`、`model` 覆盖生效；临时 Key（含非 `sk-` 形态）在 `GatewayError.detail`、失败日志、响应、用量记录中均不出现；保存路径校验失败/写盘失败的响应与日志也不出现 Key；`connection_test` 超时/单次尝试/用量记录保持。再实现 `llm_service` 临时客户端构造、网关临时参数与 `extra_secrets`、脱敏函数扩展
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_gateway.py tests/test_llm_redact.py tests/test_llm_config_routes.py` 通过
   - Depends on: 1.2、1.3
-- [ ] 1.5 CP1：后端全量测试、清除后各接口行为与 Key 不泄露回归
+- [x] 1.5 CP1：后端全量测试、清除后各接口行为与 Key 不泄露回归
   - Files: `backend/tests/conftest.py`（必要时补充夹具恢复）、相关后端测试
   - Steps: 确认测试夹具恢复 `settings`/`os.environ`/`ENV_PATH` 并重置客户端；核对清除后 `resume_selection` 仍返回 503 `LLM_NOT_CONFIGURED`，JD 分析/简历生成等保持既有降级 200；核对 `test_get_config_does_not_expose_key` 等既有测试；运行全量测试并记录通过数
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests` 全部通过，通过数不低于改动前基线；保存与连接测试两条路径均有 Key 不泄露断言
