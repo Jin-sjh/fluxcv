@@ -52,7 +52,7 @@
   - Steps: 已配置时显示“清除 API 密钥”，点击后内联显示确认说明与“确认清除/取消”；取消只收起确认不发请求；确认调用清除接口，成功更新 `hasApiKey` 为 false、清空 Key 草稿并保留 Base URL 与模型草稿；失败显示固定错误
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增；`npm run build` 通过后还原 `frontend/dist`
   - Depends on: 2.3
-- [ ] 2.5 CP2：前端检查与浏览器走查（临时环境）
+- [x] 2.5 CP2：前端检查与浏览器走查（临时环境）
   - Files: `.viberigor/changes/model-config/verification.md`（新建，记录证据）
   - Steps: 以 `FLUXCV_ENV_FILE` 指向临时 `.env` 副本并将 `DATA_DIR` 指向临时数据副本启动后端，前端走通：打开弹窗 Key 不回显；编辑 Key/Base URL/模型并用未保存值测试；保存生效无需重启；清除确认取消不发请求；确认清除后显示未配置且 Base URL/模型保留；`/resume` 无参连接测试不报错。检查 `git status` 确认真实 `backend/.env`（不入库）、`backend/data/`、`frontend/dist` 未被改动
   - Verify: 上述每一步有浏览器记录与网络请求/响应证据写入 `verification.md`；`npx tsc --noEmit`、临时 tsconfig 语义检查、`npm run lint`、`npm run build` 结果符合基线，构建后 `frontend/dist` 已还原
