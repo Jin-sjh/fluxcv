@@ -142,7 +142,7 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成（本地） | `.viberigor/specs/llm-management/spec.md`：合并/替换“密钥边界”为 10 个场景，自检通过，其余 7 条需求未改动 |
-| PR | 未创建 | 阶段 6 本地提交已完成，等待用户授权推送并开 PR（默认账号 Jin-sjh） |
+| PR | 已创建（待合并） | https://github.com/SinanHammer/fluxcv/pull/20（作者 Jin-sjh，分支 `feat/model-config` 已推送） |
 | 合并 | 未合并 | — |
 | 发布 | 未发布 | 仓库无生产发布流程，不适用 |
 | 发布后验证 | 未进行 | — |
