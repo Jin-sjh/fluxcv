@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -12,6 +12,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { apiClient } from "@/lib/api-client";
+import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
+import type { ExperiencePoint, Project } from "@/types";
+import { errorMessage } from "./errors";
+import { PointEntry } from "./point-entry";
 
 type TabKey = "entry" | "select" | "snapshot" | "export";
 
@@ -32,12 +37,45 @@ function readTabFromUrl(): TabKey {
   return isTabKey(value) ? value : "entry";
 }
 
+function ensureWorkspaceUserId(): string {
+  const existing = getCurrentUserId();
+  if (existing) return existing;
+  const generated = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  setCurrentUserId(generated);
+  return generated;
+}
+
 export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<TabKey>("entry");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [points, setPoints] = useState<ExperiencePoint[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(true);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+
+  const refreshLibrary = useCallback(async (uid: string) => {
+    setLibraryLoading(true);
+    setLibraryError(null);
+    try {
+      const [nextProjects, nextPoints] = await Promise.all([
+        apiClient.listProjects(uid),
+        apiClient.listPoints(uid),
+      ]);
+      setProjects(nextProjects);
+      setPoints(nextPoints);
+    } catch (error) {
+      setLibraryError(errorMessage(error));
+    } finally {
+      setLibraryLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setActiveTab(readTabFromUrl());
-  }, []);
+    const uid = ensureWorkspaceUserId();
+    setUserId(uid);
+    void refreshLibrary(uid);
+  }, [refreshLibrary]);
 
   const selectTab = (value: string) => {
     if (!isTabKey(value)) return;
@@ -83,15 +121,27 @@ export default function WorkspacePage() {
           </TabsList>
 
           <TabsContent value="entry">
-            <Card>
-              <CardHeader>
-                <CardTitle>录入</CardTitle>
-                <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">还没有录入内容。</p>
-              </CardContent>
-            </Card>
+            {userId ? (
+              <PointEntry
+                userId={userId}
+                projects={projects}
+                pointCount={points.length}
+                libraryLoading={libraryLoading}
+                libraryError={libraryError}
+                onRetryLibrary={() => void refreshLibrary(userId)}
+                onLibraryChange={() => refreshLibrary(userId)}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>录入</CardTitle>
+                  <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-slate-600">正在准备工作区…</p>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="select">
