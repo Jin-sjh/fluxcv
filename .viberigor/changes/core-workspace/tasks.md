@@ -36,7 +36,7 @@
   - Steps: 以 `backend/app/models/` 为准手工对照，不做生成
   - Verify: `npx tsc --noEmit` 无新增错误
   - Depends on: 1.2
-- [ ] 2.2 在 api-client 新增点库、快照、导出的方法，不改已有方法的签名
+- [x] 2.2 在 api-client 新增点库、快照、导出的方法，不改已有方法的签名
   - Files: `frontend/src/lib/api-client.ts`
   - Steps: 新方法独立实现；导出方法读取响应的 `content`；`format` 取值为 `markup` 或 `text`
   - Verify: `npx tsc --noEmit` 无新增错误；新方法的 URL 与后端路由一致（`routes/point_library.py`、`routes/resume_snapshot.py`、`routes/resume_export.py`）
