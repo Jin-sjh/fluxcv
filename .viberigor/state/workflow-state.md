@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：15
 - 分支：main
-- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 4 开发：任务 1.1–3.2 完成，CP3 待用户确认
+- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 5 回归与审查：已完成，待用户确认进入阶段 6
 - 当前需求及其目录：`.viberigor/changes/model-config/`
-- 本任务起点提交与最近一次提交：任务起点 `e733d5b`；最近提交 `4044e99`（CP3 恢复点）
+- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；阶段 5 审查修复提交 `9fdc692`（阶段 5 收尾记录随本次提交）
 - 阻塞与所需输入：无
-- 下一动作：请用户确认 CP3，确认后进入阶段 5（规格一致性、回归、审查、QA）
+- 下一动作：请用户确认阶段 5；确认后进入阶段 6（同步 `llm-management` 正式规格并准备交付，推送与开 PR 需用户授权）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -507,7 +507,8 @@
 | S15-1 | 1 需求与分级 | 确认范围、列验收条件、列待确认决定，写 proposal.md，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/model-config/change.yaml`、`.viberigor/changes/model-config/proposal.md`（8 条验收，Modified `llm-management` 密钥边界，决定 A–E）；已核对 `backend/app/routes/config.py`、`backend/app/config.py`、`frontend/src/components/model-config-modal.tsx` 与 `frontend/src/hooks/useModelConfig.ts`；用户已确认提案与范围 | 进入阶段 2 |
 | S15-2 | 2 方案 | 调研相关代码与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-codebase-design；按需接口设计/安全 | 已完成 | `.viberigor/changes/model-config/design.md`（Context、影响分析、7 项决策、兼容、回归、回退、CP1–CP3）；首轮独立评审 P1–P15 与复查 3 项发现已全部修订；用户确认并提交 `80c8af9` | 进入阶段 3 |
 | S15-3 | 3 规格与任务 | 写 `llm-management` 规格变更与 `tasks.md`，用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/model-config/specs/llm-management/spec.md`（MODIFIED 密钥边界及 10 个场景）、`.viberigor/changes/model-config/tasks.md`（3 组 12 项：后端 5、前端 5、文档与收尾 2）；用户确认并提交 `8e05cd8` | 进入阶段 4 |
-| S15-4 | 4 开发 | 按 tasks.md 逐个任务（先红后绿）；CP1（1.5）、CP2（2.5）、CP3（3.2）停下确认 | vr-implement | 进行中（CP1、CP2 已确认，任务 1.1–3.2 已完成，CP3 待用户确认） | 任务 1.1–1.5 已打勾并各有 `verification.md` 通过记录（提交 `fc7dde9`、`8953dbc`、`0328d10`、`f1a98c1`、`77c33c0`），全量后端 `pytest -q tests` 896 passed、1 skipped，CP1 恢复点 `77c33c0`；任务 2.1–2.5 已打勾并各有通过记录（提交 `ddf010c`、`a9d00ca`、`f584200`、`72b5d00`、`e73d3d7`），tsc 退出码 0、lint 0 错误（2 个既有警告）、build 退出码 0，临时 `.env`/`DATA_DIR` 副本下浏览器走查通过并还原 `frontend/dist`，CP2 恢复点 `e73d3d7`；任务 3.1–3.2 已打勾并各有通过记录（提交 `99a5b26`、`4044e99`），后端全量 896 passed、1 skipped，模拟重启保存/清除读回通过，tsc/lint/build 通过并还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动，CP3 恢复点 `4044e99` | 等用户确认 CP3 后进入阶段 5 |
+| S15-4 | 4 开发 | 按 tasks.md 逐个任务（先红后绿）；CP1（1.5）、CP2（2.5）、CP3（3.2）停下确认 | vr-implement | 已完成 | 任务 1.1–1.5 已打勾并各有 `verification.md` 通过记录（提交 `fc7dde9`、`8953dbc`、`0328d10`、`f1a98c1`、`77c33c0`），全量后端 `pytest -q tests` 896 passed、1 skipped，CP1 恢复点 `77c33c0`；任务 2.1–2.5 已打勾并各有通过记录（提交 `ddf010c`、`a9d00ca`、`f584200`、`72b5d00`、`e73d3d7`），tsc 退出码 0、lint 0 错误（2 个既有警告）、build 退出码 0，临时 `.env`/`DATA_DIR` 副本下浏览器走查通过并还原 `frontend/dist`，CP2 恢复点 `e73d3d7`；任务 3.1–3.2 已打勾并各有通过记录（提交 `99a5b26`、`4044e99`），后端全量 896 passed、1 skipped，模拟重启保存/清除读回通过，tsc/lint/build 通过并还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动，CP3 恢复点 `4044e99`；用户已确认 CP1、CP2、CP3 | 进入阶段 5 |
+| S15-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review | 已完成 | `verification.md` 规格一致性：任务 12/12、修改需求 1/1、场景 10/10、设计决定 7/7 符合，无 CRITICAL、无 WARNING、1 条 SUGGESTION（baseline/design 的 243 语义错误前提已被 `4a5504d` 修复而过期）；独立审查（全新上下文子 agent 第 1 轮 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2（保存后缓存失效缺自动化证明、临时客户端未断言 `max_retries=0` 均以回归测试修复于 `9fdc692`）、SUGGESTION 5（1 条已补记录，4 条不处理并写明理由），第 2 轮复查 `ca67043..9fdc692` 无新问题；回归后端 898 passed、1 skipped，前端 tsc 0 错误、lint 0 错误 2 既有警告、build 通过并还原 `frontend/dist`，提交信息检查通过，无 CI 且 `core.hooksPath` 未配置；QA 任务 2.5 临时环境走查有效，验收 1–8 有证据；审查表、未覆盖范围、交付已填 | 等用户确认阶段 5 后进入阶段 6 |
 
 ### 事件历史
 
@@ -522,3 +523,5 @@
 - `2026-12-16` `S15-4`：完成后端任务 1.1–1.5（1.1 配置持久化服务 `fc7dde9`；1.2 请求模型校验 `8953dbc`；1.3 配置路由与固定校验错误 `0328d10`；1.4 临时连接测试与额外秘密脱敏 `f1a98c1`；1.5 清除后集成回归与夹具恢复 `77c33c0`）。全量后端测试 `cd backend && ./venv/Scripts/python -m pytest -q tests`：896 passed、1 skipped；1.5 的清除后集成用例在还原 1.1–1.4 实现到 `8e05cd8` 时失败（DELETE 路由 404），恢复后通过。CP1 恢复点 `77c33c0`，停下等用户确认后再做前端任务 2.1。
 - `2026-12-16` `S15-4`：用户确认 CP1，完成前端任务 2.1–2.5（2.1 类型与 API 客户端 `ddf010c`；2.2 hook 保存同步与清除方法 `a9d00ca`；2.3 弹窗草稿状态机与测试连接 `f584200`；2.4 清除密钥内联二次确认 `72b5d00`；2.5 临时环境浏览器走查与记录 `e73d3d7`）。`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0。浏览器走查在 `FLUXCV_ENV_FILE` 与 `DATA_DIR` 临时副本下覆盖 Key 不回显、未保存草稿测试、保存即时生效、清除取消不发请求、确认清除保留 Base URL/模型草稿、`/resume` 无参连接测试；走查后已还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动。CP2 恢复点 `e73d3d7`，停下等用户确认后再做任务 3.1–3.2。
 - `2026-12-16` `S15-4`：用户确认 CP2，完成任务 3.1–3.2（3.1 同步接口文档与 `.env.example` `99a5b26`；3.2 验收 1–8 逐条取证 `4044e99`）。后端全量 `cd backend && ./venv/Scripts/python -m pytest -q tests`：896 passed、1 skipped；模拟重启在临时 `.env` 上验证保存后新进程读回新 Key/Base URL/模型，清除后读回 `has_api_key=False` 且 Base URL/模型保留；`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0，构建后还原 `frontend/dist`。真实 `backend/.env` 不存在，`backend/data/` 无改动。CP3 恢复点 `4044e99`，停下等用户确认后再进入阶段 5。
+- `2026-12-16` `S15-5`：用户确认 CP3，进入阶段 5。规格一致性检查（只读，范围 `8e05cd8..ca67043`，24 个文件）：任务 12/12、修改需求 1/1、场景 10/10、设计决定 7/7 符合，无 CRITICAL、无 WARNING、1 条 SUGGESTION（`design.md`/`baseline.md` 的 243 语义错误与 `profile-panel-*` 前提已被历史提交 `4a5504d` 修复而过期，当前 `npx tsc --noEmit` 直接通过）；未发现规格外对外行为。六类回归：`cd backend && ./venv/Scripts/python -m pytest -q tests` 896 passed、1 skipped；`cd frontend && npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0（7 个静态路由）后已还原 `frontend/dist`；`sh tools/check-commit-msg.sh --range 8e05cd8..HEAD` 通过；无 CI、`core.hooksPath` 未设置（未改 git 配置）。
+- `2026-12-16` `S15-5`：独立代码审查第 1 轮（全新上下文子 agent，只读，范围 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2、SUGGESTION 5。WARNING 1（保存后缓存失效/下一次调用新值缺自动化证明）与 WARNING 2（临时连接测试客户端未断言 `max_retries=0`）均以新增回归测试修复于 `9fdc692`：`backend/tests/test_llm_config_routes.py::test_post_config_resets_clients_so_next_call_uses_saved_values`、`backend/tests/test_llm_gateway.py::test_transient_async_client_disables_sdk_retries`；全量后端测试 898 passed、1 skipped。第 2 轮独立审查（新子 agent，只读，`ca67043..9fdc692`）无新问题，W1/W2 关闭；5 条 SUGGESTION 中验证记录 1 条已处理、4 条不处理并写明理由。QA 复用任务 2.5 临时环境浏览器走查证据（审查修复未改前端/运行时，阶段 5 复核 tsc/lint/build 通过）；`verification.md` 审查表、回归验证、未覆盖范围、交付与验收条件已补齐。阶段 5 完成，等待用户确认后进入阶段 6（推送与开 PR 需用户授权）。
