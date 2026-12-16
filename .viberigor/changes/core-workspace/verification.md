@@ -99,8 +99,22 @@
 
 ## 审查
 
+审查范围 `75f65c1..5fde267`，审查者为全新上下文的子 agent（只读，未建 worktree）。
+
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| WARNING [存量] `frontend/src/lib/api-client.ts:59`、`frontend/src/app/workspace/errors.ts:4`：FastAPI 422 的 `detail` 数组传给 `new APIError` 后可能显示异常或导致渲染异常，建议复核错误处理 | 子 agent 第 1 轮 #1 | 部分成立，按范围外记 `I-016`：Node 实测 `new Error([{msg:"bad"}]).message` 为字符串 `[object Object]`，不会触发 React 渲染异常；但 422 校验提示显示成 `[object Object]` 属实，根因在未改动的既有 `toAPIError`，不影响本任务验收，本任务不修 |
+| SUGGESTION [引入] `backend/app/models/resume_snapshot.py:86`：显式传入 `"jd": null` 也会返回 201，规格只写了省略 `jd` | 子 agent 第 1 轮 #2 | 不处理：`Optional` 字段接受 `null` 等效于省略，不影响验收和现有调用；如需收紧另立任务 |
+| SUGGESTION [引入] `backend/tests/test_resume_snapshot.py:1016-1046`：验收 8 要求新增无 JD 与带 JD 规则不变测试，实际只加 3 条无 JD，带 JD 沿用既有测试 | 子 agent 第 1 轮 #3 | 不处理：任务 1.1 明确要求带 `jd` 的既有 422 测试保持不变，`test_model_create_rejects_invalid` 等已覆盖（验收表第 6、8 条） |
+| SUGGESTION [引入] `frontend/src/app/workspace/page.tsx:43-49`：自动生成的 `user_id` 未写入旧 `USERS_KEY`，旧用户列表看不到 | 子 agent 第 1 轮 #4 | 不处理：工作区不读写旧用户列表，当前用户存 `fluxcv_current_user` 即可；共享旧用户列表不在本变更范围 |
+| SUGGESTION [引入] `frontend/src/app/workspace/point-selector.tsx:96-98,159-161`：缺少匹配项目的孤立点被跳过，仅全部孤立时显示提示 | 子 agent 第 1 轮 #5 | 不处理：正常点库的点都关联项目，孤立数据不是本变更产生的场景 |
+| SUGGESTION [引入] `frontend/src/app/workspace/snapshot-panel.tsx:136-149`：快照详情请求无竞态取消，快速点击时旧响应可能覆盖新详情 | 子 agent 第 1 轮 #6 | 不处理：轻微交互时序问题，不影响验收；后续可加请求序号或取消 |
+| SUGGESTION [引入] `frontend/src/app/workspace/export-panel.tsx:26-29`：下载文件名清理未处理控制字符与 Windows 保留名 | 子 agent 第 1 轮 #7 | 不处理：验收只要求 `.md`/`.txt` 扩展名与内容一致；如需加固另立任务 |
+| SUGGESTION [引入] `frontend/src/app/workspace/page.tsx`、`frontend/src/app/page.tsx:120-456`：首页/导航没有到 `/workspace` 的链接；提案与设计未规定入口位置 | 子 agent 第 1 轮 #8 | 不处理：验收只要求四个入口可直接打开，未要求首页导航；可后续补充 |
+| SUGGESTION [引入] `tasks.md:52-60`、`frontend/src/app/workspace/errors.ts:1-8`：任务 3.2 的 Files 只写录入组件，实际新增共享 `errors.ts`；任务 3.3 的 Files 描述不够具体 | 子 agent 第 1 轮 #9 | 不处理：仅任务文档措辞，实现与验证记录一致，留本表备查 |
+| SUGGESTION [引入] `verification.md:154-170`：“未覆盖的范围”和“交付”仍是模板占位 | 子 agent 第 1 轮 #10 | 已处理：阶段 5 收尾已补全“未覆盖的范围”“交付”与范围外问题记录 |
+
+子 agent 第 1 轮门禁提示：CRITICAL 0、WARNING 1、SUGGESTION 9。所有意见已对照代码核实，本轮没有代码修复。
 
 ## QA
 
@@ -153,18 +167,24 @@
 
 ## 未覆盖的范围
 
-<没有验证到的行为、环境或数据，以及原因。>
+- 未做专门的读屏/键盘无障碍审查；浏览器试跑为无头 Chrome（CDP）按界面操作，未做跨浏览器与真实设备/视觉像素对比。
+- 前端没有自动化测试框架（`package.json` 无 test 脚本），前端场景靠规格一致性检查与 4.1 端到端记录覆盖；`规格一致性` W1 列出的三个前端场景（项目不存在、当天第 3 份快照序号、删除快照）没有仓库内自动化断言。
+- 端到端只在 `backend/data` 的副本上、本地 `next dev` 环境验证，未验证生产静态托管与真实部署。
+- 真实 `backend/data` 的旧档案/点库未做写入测试（按要求只读验证副本），仅以副本 sha256 与 `git status` 证明未修改。
+- `规格一致性` W2（投递界面）与 W3（场景选择默认值、录入附加字段）是否补规格/设计待用户确认，相关行为未纳入自动化验证。
+- 本地未启用 git hooksPath，且项目无 CI 流水线；提交信息用等效脚本检查。
+- 性能没有新增目标，未做基准测试；安全仅做 diff 与配置核对，未做渗透或依赖扫描（既有 5 个前端依赖漏洞为基线遗留）。
 
 ## 交付
 
-变更说明：<项目没有 CHANGELOG 时写在这里；有的话写“见 CHANGELOG”。>
+变更说明：项目没有 CHANGELOG。本次 core-workspace 变更：快照创建允许省略 `jd`（各字段为空串），前端新增 `/workspace` 工作区，整合点库录入、手动选点、无 JD 快照与 Markdown/纯文本导出；不修改旧档案与 `backend/data`。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 未开始 | 待用户确认阶段 5 后，阶段 6 执行 `vr-spec-sync` |
+| PR | 未创建 | 待阶段 6 创建 |
+| 合并 | 未合并 | 未开始 |
+| 发布 | 未发布 | 本变更未要求发布 |
+| 发布后验证 | 未执行 | 未发布 |
 
-本任务记下的范围外问题：<问题清单里的编号和当前状态；没有时写“无”。>
+本任务记下的范围外问题：`I-016`（前端 422 校验错误显示 `[object Object]`，状态：待提交）。
