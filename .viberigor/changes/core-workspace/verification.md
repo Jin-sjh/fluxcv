@@ -19,6 +19,7 @@
 | 3.2 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `point-entry.tsx` 的请求体（`createProject` 全部字段、`createPoint` 的 `project_id`/`line`/`tags`/`metric`/`status: "confirmed"`）与 `backend/app/models/point.py` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告，改动文件无消息 | 录入入口先建/选项目再提交点；失败保留输入并显示 `APIError.message`（含项目 404）；不写旧档案。实际写入点库的验证留到 4.1 演示数据副本上执行 |
 | 3.3 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`grep -n "migratePoints\|useEffect\|handleMigrate" workspace/{point-entry.tsx,page.tsx}` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告；`migratePoints` 只在 `handleMigrate` 内，`point-entry.tsx` 无 `useEffect` | 按钮文案“迁移旧档案”，成功后显示 `projects_created`/`points_created`/`skipped_experiences` 并刷新点库；挂载时只有项目/点列表 GET，无迁移请求。真实网络记录留到 4.1 |
 | 3.4 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `point-selector.tsx` 的可选状态集合与 `page.tsx` 的 `validSelectedIds` | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 按项目分组展示点；`isSelectablePoint` 只允许 `confirmed`/`locked`，其他状态复选框 `disabled`；选择结果只保存点 id（不含 JD），由 `page.tsx` 传入快照入口。不填 JD 提交选择的实际验证在 3.5/4.1 |
+| 3.5 | `cd frontend && npx tsc --noEmit`；`npm run lint`；核对 `snapshot-panel.tsx` 请求体（`title`/`scenario`/`selection`，无 `jd`）与 `backend/app/models/resume_snapshot.py`；核对默认标题生成（本地日期 + 当天快照数 + 1） | tsc 退出码 0、0 个错误；lint 0 个错误、2 个既有警告 | 新增 `workspace/snapshot-panel.tsx` 与 `page.tsx` 快照列表加载；创建请求不带 `jd`、带选定 `scenario`；标题留空用 `YYYY-MM-DD #N`，可修改；支持列表、查看详情（`getResumeSnapshot`）、确认后删除并刷新。真实 201 响应与标题结果在 4.1 副本上验证 |
 
 ## 规格一致性
 
