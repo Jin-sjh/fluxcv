@@ -73,7 +73,17 @@ def test_route_table_has_no_legacy_paths():
     assert registered.isdisjoint(LEGACY_ROUTE_PATHS)
 
 
-@pytest.mark.parametrize("module_name", ["app.modules.resume_gen", "app.services.cache_service"])
+@pytest.mark.parametrize("module_name", [
+    "app.modules.resume_gen",
+    "app.services.cache_service",
+    "app.routes.chat",
+    "app.routes.optimization",
+    "app.routes.resume_gen",
+    "app.models.jd",
+    "app.models.resume",
+    "app.models.optimization",
+    "app.models.common",
+])
 def test_legacy_module_is_not_importable(module_name):
     sys.modules.pop(module_name, None)
     with pytest.raises(ModuleNotFoundError):
