@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：无（执行段 15 已关闭）
+- 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 7 沉淀与归档：已完成，执行段 15 关闭
-- 当前需求及其目录：无活跃变更；已归档至 `.viberigor/changes/archive/2026-12-16-model-config/`
-- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；PR #20 合并提交 `3deac91`；阶段 6 收尾记录 `9903297`（已推送）；阶段 7 归档与记录随本次提交
-- 阻塞与所需输入：无（阶段 7 提交未推送，推送需用户明确授权）
-- 下一动作：执行段 15 结束；下一任务回到阶段 1，等用户指定；如需推送阶段 7 提交另行授权
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 2 方案设计：进行中
+- 当前需求及其目录：`.viberigor/changes/workspace-ai/`
+- 本任务起点提交与最近一次提交：任务起点 `194e804`（历史重写后 main 与 origin/main 同步；身份更正为 Jin-sjh）；阶段 1 规划产物随本任务起点后提交
+- 阻塞与所需输入：阶段 2 门禁需用户确认方案（L3 需工程评审）；推送与开 PR 需用户授权
+- 下一动作：完成调研与 `design.md`，进行 L3 工程评审后交用户确认方案
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -531,3 +531,24 @@
 - `2026-12-16` `S15-6`：用户授权推送并创建 PR。新建分支 `feat/model-config` 并推送到 `origin/feat/model-config`；`sh tools/check-commit-msg.sh --range origin/main..HEAD` 通过；使用 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20，OPEN，MERGEABLE，base `main`，head `feat/model-config`）。`verification.md` 交付表 PR 行回写为已创建（待合并），更新执行记录并推送到同一分支；等用户确认是否合并（未合并、未发布）。
 - `2026-12-16` `S15-6`：用户确认合并 PR #20。使用 `gh pr merge 20 --merge` 以 Merge commit 合并为 `3deac91`（PR 状态 MERGED，作者 Jin-sjh），远端分支 `feat/model-config` 保留；本地 `main` 已快进到 `origin/main` 的 `3deac91`，`git merge-base --is-ancestor 7ae4fc4 origin/main` 通过。`verification.md` 交付表更新为正式规格已同步、PR 已合并、合并已合并；阶段 6 收尾记录本地提交，尚未推送（推送与发布需用户授权）。
 - `2026-12-16` `S15-7`：用户确认进入阶段 7 并授权推送 `9903297`。`git push origin main` 将 `3deac91..9903297` 推送到 `origin/main`，确认 `9903297` 为远端祖先。归档核对：目录必需文件齐全；`tasks.md` 12/12 勾选；正式规格 `.viberigor/specs/llm-management/spec.md` 的“密钥边界”块与规格变更一致（已同步）；目标归档目录不存在。写入 `knowledge.md`（modules/tags 已填），`git add` 后用 `git mv` 将目录移入 `.viberigor/changes/archive/2026-12-16-model-config/`，原位置不存在、归档文件齐全。无缺文件、无未完成任务、无带归档警告。阶段 7 记录本地提交未推送。
+
+## 执行段 16
+
+- 类型：任务
+- 目标与范围：核心先行方案的变更 4 前半部分“工作区 AI 增强接入”：在工作区接入 JD 匹配选点、缺口追问补点、导入抽取（修复并扩展 `/api/experience/structure`）与 AI 草稿审阅；旧页面、旧接口与相关测试清理拆为下一个变更
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；`.viberigor/changes/workspace-ai/`
+- 任务等级（L0–L4）：L3（涉及 LLM 抽取接口契约、工作区多条 AI 交互与点库草稿确认；阶段 1 已定级）
+- 开始时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S16-1 | 1 需求与分级 | 确认拆分与导入抽取方案，核对现有接口/规格/前端缺口，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-ai/change.yaml`、`.viberigor/changes/workspace-ai/proposal.md`（10 条验收，新增 `workspace-ai`、修改 `core-workspace`，决定 A–E）；已核对 `frontend/src/app/workspace/page.tsx`、`frontend/src/lib/api-client.ts`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、现有 `resume-selection`/`gap-fill`/`core-workspace`/`experience-point-library` 正式规格；用户确认提案与假设 D/E | 提交阶段 1 规划产物，进入阶段 2 |
+| S16-2 | 2 方案 | 调研相关代码、正式规格与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-frontend、vr-interface-design、vr-security、vr-design-options、vr-critique | 进行中 | 待产出 `.viberigor/changes/workspace-ai/design.md` | 用户确认方案后进入阶段 3 |
+
+### 事件历史
+
+- `2026-12-16` `S16-1`：核心先行计划下一项为“AI 增强与旧代码清理”；用户确认拆成两个变更：先做工作区 AI 增强接入并验证可用，再做旧页面/旧接口/测试清理。用户选择导入抽取方案“修复并扩展抽取接口”：粘贴经历原文，修复并扩展后端抽取接口，返回项目信息与多条 `line/tags` 草稿建议，工作区预览编辑后保存到点库，导入点使用点库 `draft` 状态。
+- `2026-12-16` `S16-1`：核对发现 `POST /api/experience/structure` 从查询参数读 `raw_input`，前端 `structureExperience` 发 JSON body 会 422；服务返回旧单条 `StarExperience`。现有 `resume-selection`、`gap-fill` 后端接口和正式规格齐备但前端无调用方法与界面。已创建 `.viberigor/changes/workspace-ai/change.yaml` 与 `proposal.md`，开启执行段 16；阶段 1 门禁等待用户确认提案与验收条件。
+- `2026-12-16` `S16-1`：用户确认提案范围、10 条验收条件与假设 D（工作区最小 AI 草稿编辑/确认入口）、E（JD 推荐点只带入手动选点、不自动写库或建快照），进入阶段 2。提交阶段 1 规划产物并开始方案设计。
