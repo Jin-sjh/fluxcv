@@ -13,6 +13,7 @@
 | 1.3 | 人工核对 `backend/API.md` 新增的 `POST /api/experience/structure` 小节与 `experience_structure.py`、`experience_service.py`、路由实现及 1.2 路由测试断言 | 文档字段、校验限制、错误码与 reason、令牌/Key 前置条件、不写点库与 usage purpose 均与实现一致 | No test needed（仅文档更新）；未改动其他接口文档 |
 | 1.4 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_workspace_ai_flow.py`；再跑全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` | 新增流程测试 `5 passed`；全量 `933 passed, 1 skipped` | 新增 `tests/test_workspace_ai_flow.py` 锁定既有 AI 流程依赖行为：人工 `draft` 创建与编辑（`source=human`、清空 `metric`、无变化 PATCH 不升版本）、confirm 后 `confirmed` 并出现在默认/confirmed 列表、`actor=ai` 强制 `suggested/ai`、人工编辑变 `ai_edited_by_human` 再确认、归档点更新 409 `POINT_PROTECTED` 与确认 409 `INVALID_STATUS_TRANSITION`、版本不匹配 409 `VERSION_CONFLICT` 且状态/版本不变、归档点陈旧版本先报 `VERSION_CONFLICT`。本任务只补既有行为测试、不改实现，测试按预期直接通过（非行为变更任务） |
 | 1.5 | `cd backend && ./venv/Scripts/python -m pytest -q tests`；`git status --short -- backend/.env backend/.env.local backend/data frontend/dist`；核对状态与任务清单 | 全量 `933 passed, 1 skipped`；相关路径无改动输出；CP1 全部任务已勾选 | CP1 集成检查通过；跳过用例为既有 Windows 不适用 POSIX 权限用例；工作区仅保留与本任务无关的既有未提交改动，本段未暂存或提交它们 |
+| 2.1 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告 | 前端无自动化测试框架，按任务 Verify 以类型检查与 lint 验证；2 个警告为 `chat/page.tsx`、`onboarding/page.tsx` 的既有 `react-hooks/exhaustive-deps`，未新增警告/错误。新增 AI 请求/响应类型（`jd_text` 允许 `null | undefined`）、`updatePoint`/`changePointStatus`/`selectPointsByJd`/`askGapQuestions`/`submitGapAnswer`，保留旧 `/api/gap/*` 方法；`ADMIN_TOKEN_CHANGED_EVENT` 在保存与清除令牌后派发 |
 
 ## 检查点
 

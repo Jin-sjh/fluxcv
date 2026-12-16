@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 后端抽取接口与点库流程已完成，等待用户确认
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 4 任务执行：CP1 已完成；CP2 任务 2.1 已完成，继续 2.2
 - 当前需求及其目录：`.viberigor/changes/workspace-ai/`
-- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 代码恢复点 `26dbe9b`
-- 阻塞与所需输入：CP1 已完成，等待用户确认后进入 CP2 前端；推送与开 PR 需用户授权
-- 下一动作：等待用户确认 CP1；确认后执行任务 2.1（前端类型、API 客户端与令牌事件）
+- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`；CP1 恢复点 `26dbe9b`；CP2 任务 2.1 完成待提交
+- 阻塞与所需输入：无；推送与开 PR 需用户授权
+- 下一动作：执行任务 2.2（导入抽取与预览保存组件）
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -560,3 +560,4 @@
 - `2026-12-16` `S16-3`：完成三个能力规格变更与任务清单：`workspace-ai`（ADDED 7 条需求覆盖 AI 入口显示/隐藏、抽取 JSON 契约与清洗、导入预览保存与部分失败对账、JD 匹配带入、缺口多轮追问、草稿审阅确认、错误不泄露）、`core-workspace`（MODIFIED“无 Key 时工作区可用”，新增配置 Key 显示 AI 区域场景）、`llm-management`（MODIFIED“现有行为不变”，补抽取接口例外场景）；`tasks.md` 分 CP1 后端、CP2 前端、CP3 浏览器 QA 三组共 14 项，含验证命令、临时 env/data 隔离与 `frontend/dist` 还原要求。等待用户确认阶段 3 产物。
 - `2026-12-16` `S16-3`：用户确认规格变更与任务清单；提交阶段 3 规划产物与执行记录，进入阶段 4 按任务执行，开始 CP1 任务 1.1。
 - `2026-12-16` `S16-4`：任务 1.1 提交 `49a7583`，实现抽取模型、宽松清洗、异常与 service 调用，新增 17 测试，全量 `915 passed, 1 skipped`；任务 1.2 修复 `/structure` 被动态 `POST /{user_id}` 抢占与 JSON 契约/错误映射，新增路由测试先失败后通过，提交 `efbb39c`，全量 `928 passed, 1 skipped`；任务 1.3 更新 `backend/API.md` 抽取接口小节，提交 `044733e`；任务 1.4 新增 `tests/test_workspace_ai_flow.py` 锁定点库 draft/编辑/确认/保护/版本冲突行为，提交 `26dbe9b`；任务 1.5 全量后端 `933 passed, 1 skipped`，确认 `backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动，`verification.md` 记录 CP1 代码恢复点 `26dbe9b`。CP1 完成，等待用户确认后进入 CP2。
+- `2026-12-16` `S16-4`：用户确认 CP1，继续 CP2。任务 2.1 补充前端 AI 响应类型、API 客户端方法（`updatePoint`/`changePointStatus`/`selectPointsByJd`/`askGapQuestions`/`submitGapAnswer`，保留旧 `/api/gap/*`）与 `ADMIN_TOKEN_CHANGED_EVENT` 派发；`npx tsc --noEmit` 退出码 0、0 错误，`npm run lint` 退出码 0、0 错误、2 个既有警告，`verification.md` 记录并勾选 2.1。

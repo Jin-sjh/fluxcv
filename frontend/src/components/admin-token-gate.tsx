@@ -13,7 +13,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ADMIN_TOKEN_REQUIRED_EVENT, ADMIN_TOKEN_UNCONFIGURED_EVENT } from "@/lib/api-client";
-import { clearAdminToken, getAdminToken, setAdminToken } from "@/lib/admin-token";
+import {
+  ADMIN_TOKEN_CHANGED_EVENT,
+  clearAdminToken,
+  getAdminToken,
+  setAdminToken,
+} from "@/lib/admin-token";
 
 const UNCONFIGURED_MESSAGE = "服务端未设置 FLUXCV_ADMIN_TOKEN，请在服务端 .env 中配置后重启";
 
@@ -54,11 +59,13 @@ export function AdminTokenGate() {
     setHasToken(true);
     setUnconfigured(false);
     setPromptOpen(false);
+    window.dispatchEvent(new Event(ADMIN_TOKEN_CHANGED_EVENT));
   };
 
   const clear = () => {
     clearAdminToken();
     setHasToken(false);
+    window.dispatchEvent(new Event(ADMIN_TOKEN_CHANGED_EVENT));
   };
 
   return (
