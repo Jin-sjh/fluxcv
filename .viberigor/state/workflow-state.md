@@ -456,6 +456,7 @@
 | S14-4 续8 | 4 开发 | 任务 3.4 手动选点 | vr-implement | 已完成 | 新增 `workspace/point-selector.tsx`，按项目分组展示点，仅 `confirmed`/`locked` 可勾选；选择点 id 存在 `page.tsx` 并带入快照入口，不含 JD；tsc 0 错误、lint 无新消息 | 任务 3.5 快照创建/列表/删除 |
 | S14-4 续9 | 4 开发 | 任务 3.5 快照创建、列表、查看、删除 | vr-implement | 已完成 | 新增 `workspace/snapshot-panel.tsx`，`page.tsx` 加载快照摘要；无 JD 创建（默认标题 `YYYY-MM-DD #N`）、列表、详情、确认删除；tsc 0 错误、lint 无新消息 | 任务 3.6 导出 Markdown/纯文本 |
 | S14-4 续10 | 4 开发 | 任务 3.6 导出 Markdown 与纯文本 | vr-implement | 已完成 | 新增 `workspace/export-panel.tsx` 并接入导出入口；`markup`→`.md`、`text`→`.txt`，Blob 内容为接口 `content`；tsc 0 错误、lint 无新消息 | 任务 3.7 CP2 类型检查与 lint，构建验证后停下等确认 |
+| S14-4 续11 | 4 开发 | 任务 3.7 CP2 类型检查与 lint，CP2 停下 | vr-implement | 已完成（待用户确认 CP2） | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告，改动文件无消息；build 退出码 0 并生成 `/workspace` 静态路由，之后已还原并清理 `frontend/dist`；CP2 恢复点见事件历史 | 等用户确认 CP2 后执行任务 4.1 端到端副本试跑 |
 
 ### 事件历史
 
@@ -474,3 +475,4 @@
 - `2026-12-16` `S14-4`：任务 3.4 新增 `frontend/src/app/workspace/point-selector.tsx`，按项目分组显示点，仅 `confirmed`/`locked` 可选；选中点 id 由 `page.tsx` 保存并传入快照入口，选择不含 JD；tsc 0 错误，lint 无新消息。
 - `2026-12-16` `S14-4`：任务 3.5 新增 `frontend/src/app/workspace/snapshot-panel.tsx`，`page.tsx` 增加快照摘要加载与 `buildSelection`；无 JD 创建快照（默认标题按本地日期 + 当天快照数 + 1）、列表、查看详情、确认后删除并刷新；tsc 0 错误，lint 无新消息。
 - `2026-12-16` `S14-4`：任务 3.6 新增 `frontend/src/app/workspace/export-panel.tsx` 并接入导出入口；`markup` 下载 `.md`、`text` 下载 `.txt`，Blob 使用接口返回的 `content`，无 PDF/Word 入口；tsc 0 错误，lint 无新消息。
+- `2026-12-16` `S14-4`：任务 3.7 CP2 检查：`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），改动文件无消息；`npm run build` 退出码 0 并生成 `/workspace` 静态路由，随后还原并清理 `frontend/dist`；工作区源码无 AI 入口；`sh tools/check-commit-msg.sh --range 75f65c1..HEAD` 无错误。CP2 完成，停下等用户确认后再做任务 4.1。
