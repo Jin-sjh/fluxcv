@@ -191,30 +191,52 @@ export interface ResumeGenerateResponse {
 }
 
 export interface ModelConfig {
-  /** Read-only: the server reports only whether a key is configured. */
   hasApiKey: boolean;
-  /** Read-only: set on the server (FLUXCV_BASE_URL). */
   baseUrl: string;
   defaultModel: string;
   instructorModel: string;
 }
 
+export interface ModelConfigData {
+  base_url: string;
+  default_model: string;
+  instructor_model: string;
+  has_api_key: boolean;
+}
+
 export interface ModelConfigRequest {
   default_model: string;
   instructor_model?: string;
+  api_key?: string;
+  base_url?: string;
 }
 
 export interface ModelConfigResponse {
   success: boolean;
-  message: string;
-  config?: {
-    base_url: string;
-    default_model: string;
-    instructor_model: string;
-  };
+  message?: string;
+  config?: ModelConfigData;
 }
 
-/** POST /api/test-connection takes no body; it tests the server configuration. */
+export interface ClearApiKeyResponse {
+  success: boolean;
+  message?: string;
+  config?: ModelConfigData;
+}
+
+export interface TestConnectionRequest {
+  api_key?: string;
+  base_url?: string;
+  model?: string;
+}
+
+export interface TestConnectionResponse {
+  success: boolean;
+  response?: string;
+  error?: string;
+  model_used?: string;
+  error_type?: string;
+  config?: { base_url: string; model: string };
+}
 
 export interface GapFillRequest {
   user_id: string;

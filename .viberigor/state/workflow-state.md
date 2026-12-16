@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：14
+- 活跃执行段：15
 - 分支：main
-- 当前阶段与步骤：执行段 14（L3，core-workspace）阶段 7 完成并归档，执行段已关闭；PR #18 已合并（`33656ec`）
-- 当前需求及其目录：无进行中变更；core-workspace 已归档至 `.viberigor/changes/archive/2026-12-16-core-workspace/`
-- 本任务起点提交与最近一次提交：任务起点 `75f65c1`；最近提交 `fab9262`（阶段 7 归档提交见事件记录）
-- 阻塞与所需输入：无；本地阶段 6–7 交付/归档提交尚未推送（推送需用户同意）；规格一致性 W1–W3 已作为未解决项确认；`I-016` 已提交 #19
-- 下一动作：下一个任务回到阶段 1；本地提交推送需另行征求同意
+- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 6 交付：PR #20 已创建，待用户确认合并
+- 当前需求及其目录：`.viberigor/changes/model-config/`
+- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；阶段 6 规格同步提交 `75a11f6`（PR 交付记录随本次提交）
+- 阻塞与所需输入：无（合并、发布需用户在当前会话明确授权）
+- 下一动作：请用户审阅并确认是否合并 PR #20；合并、发布另行确认
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -490,3 +490,41 @@
 - `2026-12-16` `S14-6`：用户确认阶段 5（W1–W3 作为未解决项确认），进入阶段 6。规格同步：`core-workspace` 新建正式规格（Purpose 暂为 `TBD`，待用户提供），`resume-snapshot` 按 MODIFIED “保存简历”整块替换并保留原有场景、新增 2 个无 JD 场景；`verification.md` 写入变更说明并更新交付状态。下一步等待用户提供 Purpose 并同意推送与开 PR。
 - `2026-12-16` `S14-6`：用户在最终 HEAD 复跑验证：后端 828 passed、`tsc --noEmit` 0 错误、`npm run lint` 0 错误 2 个既有警告，`frontend/dist` 已还原干净。用户确认推送并开 PR、账号用 Jin-sjh、Purpose 采用候选文案；已补齐 `core-workspace` 正式规格 Purpose（65eb1b3），新建 `feat/core-workspace` 分支并推送，PR #18 创建（作者 Jin-sjh，标题 `feat(core-workspace): 新增核心工作区并允许快照省略 JD`），项目无 CI。用户确认提交 `I-016`、用 Merge commit 合并 PR #18 并保留远端分支：`I-016` 已提交为 GitHub Issue #19；PR #18 已合并为 `33656ec`，`git merge-base --is-ancestor 65eb1b3 origin/main` 输出 `merged`，远端 `feat/core-workspace` 保留，本地 `main` 已快进到 `33656ec`。`verification.md` 交付与 `issues.md` 状态已回写，阶段 6 完成。
 - `2026-12-16` `S14-7`：写 `knowledge.md`（modules/tags 已填，记录可选 `jd` 契约链、前端测试缺口 W1–W3、审查意见最小复现、正式规格 Purpose 经验）。归档核对：需求目录文件齐全，任务 17/17 完成，正式规格 `core-workspace` 与 `resume-snapshot` 均判定已一致（已同步）；目标目录未占用，用 `git mv` 将需求目录移至 `.viberigor/changes/archive/2026-12-16-core-workspace/`，原位置已不存在；执行段 14 关闭，阶段 7 完成。
+- `2026-12-16` `S14-7`：用户要求推送本地 `main` 的 3 个提交，已推送 `33656ec..e733d5b`（`ccbee37`、`fab9262`、`e733d5b`），`main` 与 `origin/main` 一致。
+
+## 执行段 15
+
+- 类型：任务
+- 目标与范围：核心先行方案的变更 3“模型配置（变更 A）”：写入 Key、Base URL、模型名，测试连接，清除 Key（二次确认）；范围与冲突待用户确认
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；`.viberigor/changes/model-config/`（待创建）
+- 任务等级（L0–L4）：拟 L3（预计修改 `llm-management` 正式规格、配置接口与前端弹窗，涉及密钥与公共契约；待阶段 1 确认）
+- 开始时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S15-1 | 1 需求与分级 | 确认范围、列验收条件、列待确认决定，写 proposal.md，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/model-config/change.yaml`、`.viberigor/changes/model-config/proposal.md`（8 条验收，Modified `llm-management` 密钥边界，决定 A–E）；已核对 `backend/app/routes/config.py`、`backend/app/config.py`、`frontend/src/components/model-config-modal.tsx` 与 `frontend/src/hooks/useModelConfig.ts`；用户已确认提案与范围 | 进入阶段 2 |
+| S15-2 | 2 方案 | 调研相关代码与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-codebase-design；按需接口设计/安全 | 已完成 | `.viberigor/changes/model-config/design.md`（Context、影响分析、7 项决策、兼容、回归、回退、CP1–CP3）；首轮独立评审 P1–P15 与复查 3 项发现已全部修订；用户确认并提交 `80c8af9` | 进入阶段 3 |
+| S15-3 | 3 规格与任务 | 写 `llm-management` 规格变更与 `tasks.md`，用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/model-config/specs/llm-management/spec.md`（MODIFIED 密钥边界及 10 个场景）、`.viberigor/changes/model-config/tasks.md`（3 组 12 项：后端 5、前端 5、文档与收尾 2）；用户确认并提交 `8e05cd8` | 进入阶段 4 |
+| S15-4 | 4 开发 | 按 tasks.md 逐个任务（先红后绿）；CP1（1.5）、CP2（2.5）、CP3（3.2）停下确认 | vr-implement | 已完成 | 任务 1.1–1.5 已打勾并各有 `verification.md` 通过记录（提交 `fc7dde9`、`8953dbc`、`0328d10`、`f1a98c1`、`77c33c0`），全量后端 `pytest -q tests` 896 passed、1 skipped，CP1 恢复点 `77c33c0`；任务 2.1–2.5 已打勾并各有通过记录（提交 `ddf010c`、`a9d00ca`、`f584200`、`72b5d00`、`e73d3d7`），tsc 退出码 0、lint 0 错误（2 个既有警告）、build 退出码 0，临时 `.env`/`DATA_DIR` 副本下浏览器走查通过并还原 `frontend/dist`，CP2 恢复点 `e73d3d7`；任务 3.1–3.2 已打勾并各有通过记录（提交 `99a5b26`、`4044e99`），后端全量 896 passed、1 skipped，模拟重启保存/清除读回通过，tsc/lint/build 通过并还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动，CP3 恢复点 `4044e99`；用户已确认 CP1、CP2、CP3 | 进入阶段 5 |
+| S15-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review | 已完成 | `verification.md` 规格一致性：任务 12/12、修改需求 1/1、场景 10/10、设计决定 7/7 符合，无 CRITICAL、无 WARNING、1 条 SUGGESTION（baseline/design 的 243 语义错误前提已被 `4a5504d` 修复而过期）；独立审查（全新上下文子 agent 第 1 轮 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2（保存后缓存失效缺自动化证明、临时客户端未断言 `max_retries=0` 均以回归测试修复于 `9fdc692`）、SUGGESTION 5（1 条已补记录，4 条不处理并写明理由），第 2 轮复查 `ca67043..9fdc692` 无新问题；回归后端 898 passed、1 skipped，前端 tsc 0 错误、lint 0 错误 2 既有警告、build 通过并还原 `frontend/dist`，提交信息检查通过，无 CI 且 `core.hooksPath` 未配置；QA 任务 2.5 临时环境走查有效，验收 1–8 有证据；审查表、未覆盖范围、交付已填 | 等用户确认阶段 5 后进入阶段 6 |
+| S15-6 | 6 交付 | 规格同步、写变更说明、更新交付记录并提交 | vr-spec-sync、vr-git | 进行中（PR #20 已创建，待用户确认合并） | 正式规格 `.viberigor/specs/llm-management/spec.md` 合并/替换“密钥边界”（10 个场景），自检 8 条需求全部通过、其余 7 条未改动；`verification.md` 变更说明与交付表已更新；已推送分支 `feat/model-config` 并以 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20），提交信息检查 `origin/main..HEAD` 通过 | 等用户确认合并 PR #20 |
+
+### 事件历史
+
+- `2026-12-16` `S15-1`：用户要求进入阶段 1。按核心先行计划下一项拟定“模型配置（变更 A）”，核对现状：`POST /api/config` 仅接受模型名并写 `.env`，`POST /api/test-connection` 忽略请求体只测服务端配置，前端弹窗中 Key/Base URL 只读；与变更 A 的范围存在规格冲突，先按需求澄清一次问一个问题。
+- `2026-12-16` `S15-1`：用户裁决规格冲突：改回可写，受 `FLUXCV_ADMIN_TOKEN` 保护的配置接口可接收并写入后端 `.env`，密钥不回显、不写日志，同步修改 `llm-management` 正式规格。用户确认测试连接测当前弹窗表单值，不保存、不落盘。
+- `2026-12-16` `S15-1`：用户确认需求澄清清单与假设（Key 留空保存不覆盖、清除 Key 二次确认、保留默认/结构化输出两个模型、测试用当前表单默认模型、入口仍为现有弹窗且旧页面保留）。创建 `.viberigor/changes/model-config/change.yaml` 与 `proposal.md`，等用户确认。阶段 1 暂不提交规划产物，待确认后再提交。
+- `2026-12-16` `S15-1`：用户确认提案范围与验收条件。提交阶段 1 规划产物与执行记录，进入阶段 2 方案设计。
+- `2026-12-16` `S15-2`：完成现状调研并写出 `design.md`（7 项决策）。首轮 L3 独立工程评审（全新上下文子 agent）返回 P1–P15：2 项必须解决（前端 `tsc` 检查不完整、校验异常通路可能回显 Key）与多项建议（`.env` 路径分叉、`instructor_model` 缺省旧语义、清除匹配与注释行、回退说明、实际 503/降级行为、测试请求字段、弹窗状态机、临时文件权限/清理、Base URL 日志表述、畸形 JSON 描述、DELETE 兼容、测试隔离）。已逐条对照代码核实并在 `design.md` 修订。复查（全新上下文子 agent）确认 P1–P15 均已解决，另提 3 项新发现：结构化输出模型留空保存与旧行为矛盾、浏览器 QA 需同时隔离 `DATA_DIR`、清除 Key 时须清空进程环境变量。已全部修订（留空发送默认模型、CP2/验证同时隔离数据副本、清除同步清理 `os.environ`），待用户确认阶段 2 方案。
+- `2026-12-16` `S15-2`：用户确认阶段 2 方案，提交 `80c8af9`（design.md 与执行记录），进入阶段 3。
+- `2026-12-16` `S15-3`：写好规格变更 `specs/llm-management/spec.md`（MODIFIED “密钥边界”，含保存/留空/校验失败/清除/二次确认/不回显/临时测试/错误脱敏/读取不含密钥 10 个场景）与 `tasks.md`（3 组 12 项，依赖顺序：后端基础→接口→临时测试→CP1，前端类型→hook→弹窗→清除→CP2，文档→验收取证 CP3）；`design.md` 无会改变任务的未决问题。等待用户确认后进阶段 4。
+- `2026-12-16` `S15-3`：用户确认规格变更与任务清单，提交 `8e05cd8`（阶段 3 规划产物与执行记录），进入阶段 4。
+- `2026-12-16` `S15-4`：完成后端任务 1.1–1.5（1.1 配置持久化服务 `fc7dde9`；1.2 请求模型校验 `8953dbc`；1.3 配置路由与固定校验错误 `0328d10`；1.4 临时连接测试与额外秘密脱敏 `f1a98c1`；1.5 清除后集成回归与夹具恢复 `77c33c0`）。全量后端测试 `cd backend && ./venv/Scripts/python -m pytest -q tests`：896 passed、1 skipped；1.5 的清除后集成用例在还原 1.1–1.4 实现到 `8e05cd8` 时失败（DELETE 路由 404），恢复后通过。CP1 恢复点 `77c33c0`，停下等用户确认后再做前端任务 2.1。
+- `2026-12-16` `S15-4`：用户确认 CP1，完成前端任务 2.1–2.5（2.1 类型与 API 客户端 `ddf010c`；2.2 hook 保存同步与清除方法 `a9d00ca`；2.3 弹窗草稿状态机与测试连接 `f584200`；2.4 清除密钥内联二次确认 `72b5d00`；2.5 临时环境浏览器走查与记录 `e73d3d7`）。`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0。浏览器走查在 `FLUXCV_ENV_FILE` 与 `DATA_DIR` 临时副本下覆盖 Key 不回显、未保存草稿测试、保存即时生效、清除取消不发请求、确认清除保留 Base URL/模型草稿、`/resume` 无参连接测试；走查后已还原 `frontend/dist`，真实 `backend/.env` 不存在、`backend/data/` 无改动。CP2 恢复点 `e73d3d7`，停下等用户确认后再做任务 3.1–3.2。
+- `2026-12-16` `S15-4`：用户确认 CP2，完成任务 3.1–3.2（3.1 同步接口文档与 `.env.example` `99a5b26`；3.2 验收 1–8 逐条取证 `4044e99`）。后端全量 `cd backend && ./venv/Scripts/python -m pytest -q tests`：896 passed、1 skipped；模拟重启在临时 `.env` 上验证保存后新进程读回新 Key/Base URL/模型，清除后读回 `has_api_key=False` 且 Base URL/模型保留；`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0，构建后还原 `frontend/dist`。真实 `backend/.env` 不存在，`backend/data/` 无改动。CP3 恢复点 `4044e99`，停下等用户确认后再进入阶段 5。
+- `2026-12-16` `S15-5`：用户确认 CP3，进入阶段 5。规格一致性检查（只读，范围 `8e05cd8..ca67043`，24 个文件）：任务 12/12、修改需求 1/1、场景 10/10、设计决定 7/7 符合，无 CRITICAL、无 WARNING、1 条 SUGGESTION（`design.md`/`baseline.md` 的 243 语义错误与 `profile-panel-*` 前提已被历史提交 `4a5504d` 修复而过期，当前 `npx tsc --noEmit` 直接通过）；未发现规格外对外行为。六类回归：`cd backend && ./venv/Scripts/python -m pytest -q tests` 896 passed、1 skipped；`cd frontend && npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0（7 个静态路由）后已还原 `frontend/dist`；`sh tools/check-commit-msg.sh --range 8e05cd8..HEAD` 通过；无 CI、`core.hooksPath` 未设置（未改 git 配置）。
+- `2026-12-16` `S15-5`：独立代码审查第 1 轮（全新上下文子 agent，只读，范围 `8e05cd8..ca67043`）：CRITICAL 0、WARNING 2、SUGGESTION 5。WARNING 1（保存后缓存失效/下一次调用新值缺自动化证明）与 WARNING 2（临时连接测试客户端未断言 `max_retries=0`）均以新增回归测试修复于 `9fdc692`：`backend/tests/test_llm_config_routes.py::test_post_config_resets_clients_so_next_call_uses_saved_values`、`backend/tests/test_llm_gateway.py::test_transient_async_client_disables_sdk_retries`；全量后端测试 898 passed、1 skipped。第 2 轮独立审查（新子 agent，只读，`ca67043..9fdc692`）无新问题，W1/W2 关闭；5 条 SUGGESTION 中验证记录 1 条已处理、4 条不处理并写明理由。QA 复用任务 2.5 临时环境浏览器走查证据（审查修复未改前端/运行时，阶段 5 复核 tsc/lint/build 通过）；`verification.md` 审查表、回归验证、未覆盖范围、交付与验收条件已补齐。阶段 5 完成，等待用户确认后进入阶段 6（推送与开 PR 需用户授权）。
+- `2026-12-16` `S15-6`：用户确认进入阶段 6。规格同步（vr-spec-sync）：定性 `llm-management` 为“合并”，将正式规格 `.viberigor/specs/llm-management/spec.md` 的“密钥边界”整块替换为规格变更的 10 个场景（新增保存配置写入密钥与地址、保存时密钥留空不覆盖、配置保存校验失败不落盘、清除密钥、弹窗清除密钥需要二次确认、弹窗不回显已有密钥、连接测试使用未保存的表单值、连接测试错误不回显密钥；改写日志中不出现密钥；保留配置读取接口不回显密钥；替换旧“配置接口不接收密钥”“连接测试只测服务端配置”），其余 7 条需求与 Purpose 未改动；自检通过（8 条需求均有 SHALL/MUST、场景 WHEN/GIVEN 与 THEN，无残留变更标题）。无阻塞项、无 TBD Purpose、无退役能力。`verification.md` 变更说明保留、交付表“正式规格已同步”改为已完成（本地），PR 仍为未创建。按提交约定本地提交阶段 6 文档；等用户授权推送与开 PR（默认 Jin-sjh），未推送、未开 PR、未合并、未发布。
+- `2026-12-16` `S15-6`：用户授权推送并创建 PR。新建分支 `feat/model-config` 并推送到 `origin/feat/model-config`；`sh tools/check-commit-msg.sh --range origin/main..HEAD` 通过；使用 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20，OPEN，MERGEABLE，base `main`，head `feat/model-config`）。`verification.md` 交付表 PR 行回写为已创建（待合并），更新执行记录并推送到同一分支；等用户确认是否合并（未合并、未发布）。

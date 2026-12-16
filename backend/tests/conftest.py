@@ -34,14 +34,42 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
 from app.services import reset_clients  # noqa: E402
+import app.config as app_config  # noqa: E402
+
+_CONFIG_FIELDS = (
+    "FLUXCV_API_KEY",
+    "FLUXCV_BASE_URL",
+    "DEFAULT_MODEL",
+    "INSTRUCTOR_MODEL",
+    "FLUXCV_ADMIN_TOKEN",
+    "DATA_DIR",
+)
+_ENV_VARS = (
+    "FLUXCV_API_KEY",
+    "FLUXCV_BASE_URL",
+    "DEFAULT_MODEL",
+    "INSTRUCTOR_MODEL",
+    "FLUXCV_ENV_FILE",
+)
 
 
 @pytest.fixture(autouse=True)
-def _no_llm_key():
+def _restore_config():
+    """Restore runtime settings, environment and ENV_PATH after every test."""
+    saved_settings = {name: getattr(settings, name) for name in _CONFIG_FIELDS}
+    saved_env_path = app_config.ENV_PATH
+    saved_env = {name: os.environ.get(name) for name in _ENV_VARS}
     settings.FLUXCV_API_KEY = None
     reset_clients()
     yield
-    settings.FLUXCV_API_KEY = None
+    for name, value in saved_settings.items():
+        setattr(settings, name, value)
+    app_config.ENV_PATH = saved_env_path
+    for name, value in saved_env.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
     reset_clients()
 
 
