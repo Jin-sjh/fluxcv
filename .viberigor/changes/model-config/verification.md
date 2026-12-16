@@ -17,6 +17,7 @@
 | 2.2 | `cd frontend && npx tsc --noEmit`；`npm run lint` | tsc 退出码 0，0 错误；lint 退出码 0，0 错误、2 个既有警告 | `useModelConfig` 新增 `ModelConfigSaveInput`（含仅内存传递的 `apiKey?`），`saveConfig` 仅在 Key 非空时附带 `api_key`、总是发送草稿 `base_url`/`default_model`/`instructor_model`（留空回退 `defaultModel`），保存成功用服务端响应 `config` 同步 `hasApiKey`/URL/模型；新增 `clearApiKey()` 用清除响应同步状态；移除 `updateConfig` 逐字段回写；`page.tsx` 传 `isLoaded`、`onClearKey`，移除 `onConfigChange`；弹窗接口同步补齐 props（该文件任务 2.2 Files 漏列，为保持类型检查通过所需） |
 | 2.3 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc 退出码 0，0 错误；lint 退出码 0，0 错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`）；build 退出码 0，静态导出页面 `/`、`/chat`、`/onboarding`、`/resume`、`/warehouse`、`/workspace`、`/_not-found` | 弹窗实现草稿状态机：Key 与 Base URL 可编辑，Key 用 `type="password"` + `autoComplete="new-password"` 且不回显，状态由 `config.hasApiKey` 显示；打开时从服务端配置初始化草稿并清空 Key/测试/错误状态，`isLoaded` 晚到且用户未编辑时只同步一次，编辑后不再覆盖；任一字段（含仅 Key）变化置 `hasChanges` 并清空旧测试结果与错误；关闭/取消清空 Key 与临时状态；测试连接发送草稿 `api_key?`/`base_url`/`model` 不保存；保存仅 Key 非空时发送 `api_key`，失败保留草稿并显示可读错误，成功更新服务端配置后关闭。构建后已用 `git restore --source=HEAD -- frontend/dist` 与 `git clean -fd -- frontend/dist` 还原 `frontend/dist`（状态 0 项） |
 | 2.4 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc 退出码 0，0 错误；lint 退出码 0，0 错误、2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`）；build 退出码 0，静态导出 7 个路由全部生成 | 弹窗已配置时显示“清除 API 密钥”，点击后内联显示确认说明与“取消/确认清除”；取消只收起确认不发请求；确认调用 `onClearKey`（`DELETE /api/config/api-key`），期间禁用按钮显示“清除中...”，成功清空 Key 草稿、收起确认、保留 Base URL/模型草稿并按草稿差异重算 `hasChanges`，父配置由清除响应同步 `hasApiKey=false`；失败显示固定文案“清除 API 密钥失败，请稍后重试”并保留确认与草稿；打开/关闭均重置清除确认状态。构建后已还原 `frontend/dist`（状态 0 项） |
+| 2.5 | `cd frontend && npx tsc --noEmit`；`npm run lint`；`npm run build`；临时环境浏览器走查 | tsc 退出码 0，0 错误；lint 退出码 0，0 错误、2 个既有警告；build 退出码 0；浏览器走查全部路径通过（详见“QA”节） | 后端以 `FLUXCV_ENV_FILE` 指向临时 `.env` 副本、`DATA_DIR` 指向临时数据副本启动，前端以本次构建产物运行；覆盖打开不回显、未保存草稿测试连接、保存无需重启生效、清除取消不发请求、确认清除保留 Base URL/模型草稿、`/resume` 无参连接测试；走查后已还原 `frontend/dist`，真实 `backend/.env` 不存在且未被创建、`backend/data/` 无改动 |
 
 ## 规格一致性
 
@@ -38,7 +39,15 @@
 
 ## QA
 
-<实测的路径和结果。没有浏览器工具时写“未做真实浏览器验证”，并写明用什么代替。做了无障碍专项时，结果放在本节末尾的三级标题“### 无障碍”下。>
+临时环境：`FLUXCV_ENV_FILE=C:/Users/ThinkPad/AppData/Local/Temp/fluxcv-qa-2.5/.env`、`DATA_DIR=C:/Users/ThinkPad/AppData/Local/Temp/fluxcv-qa-2.5/data`（`backend/data/` 的副本）；后端 `uvicorn app.main:app` 监听 `127.0.0.1:8000`，本地 mock OpenAI 服务监听 `127.0.0.1:9999`，静态构建产物监听 `127.0.0.1:3000`。走查使用内置浏览器无障碍快照与资源请求记录，核对临时 `.env`、GET `/api/config`、后端访问日志与 mock 请求日志。
+
+- 管理令牌门禁：首页首次 `GET /api/config` 401 弹出“请输入管理令牌”，保存令牌后重载 `GET /api/config` 200，弹窗打开显示 `服务器已配置`、API 密钥输入框为空、Base URL `http://127.0.0.1:9999/v1`、默认模型 `initial-model`、结构化模型 `initial-instructor`（Key 不回显）。
+- 编辑草稿并测试未保存值：填写 Key `sk-qa-unsaved-secret-2222`、Base URL `http://127.0.0.1:9999/alt/v1`、默认模型 `qa-unsaved-model`、结构化模型 `qa-saved-instructor` 后“保存配置”变为可用；点击“测试连接”显示“连接成功！模型响应: 连接成功”，前端资源记录 `POST http://localhost:8000/api/test-connection`，后端日志 `POST /api/test-connection 200`，mock 日志 `{"path": "/alt/v1/chat/completions", "model": "qa-unsaved-model", "has_auth": true}`，说明测试使用未保存的 Key/Base URL/模型；测试后临时 `.env` 仍为初始值（未落盘）。
+- 保存生效无需重启：点击“保存配置”后弹窗状态变为 closed、Key 输入框清空；后端日志 `POST /api/config 200`，临时 `.env` 更新为 `FLUXCV_API_KEY=sk-qa-unsaved-secret-2222`、`FLUXCV_BASE_URL=http://127.0.0.1:9999/alt/v1`、`DEFAULT_MODEL=qa-unsaved-model`、`INSTRUCTOR_MODEL=qa-saved-instructor`；`GET /api/config` 返回对应值与 `has_api_key: true`。未重启后端直接打开 `/resume` 点击“测试API”（无参调用），显示“连接成功！模型: qa-unsaved-model”，后端 `POST /api/test-connection 200`，mock 日志第二条为 `{"path": "/alt/v1/chat/completions", "model": "qa-unsaved-model", "has_auth": true}`。
+- 清除二次确认取消：重新打开弹窗仍显示 `服务器已配置`、Key 输入框为空、已保存的 Base URL 与模型；点击“清除 API 密钥”显示确认说明与“取消/确认清除”，点击“取消”后确认区收起且“清除 API 密钥”恢复，性能记录中 `/api/config/api-key` 条目数前后均为 0，未发送清除请求。
+- 确认清除：先在草稿把默认模型改为 `qa-draft-keep`，再点击“清除 API 密钥”→“确认清除”；后端日志 `DELETE /api/config/api-key 200`，弹窗显示 `服务器未配置`、Key 输入框为空、“清除 API 密钥”入口消失，Base URL 仍为 `http://127.0.0.1:9999/alt/v1`、草稿默认模型仍为 `qa-draft-keep`、结构化模型仍为 `qa-saved-instructor`；临时 `.env` 变为 `FLUXCV_API_KEY=` 且 Base URL/模型保留，`GET /api/config` 返回 `has_api_key: false`。
+- 清除后 `/resume` 无参连接测试：打开 `/resume` 点击“测试API”，显示“连接失败: 未提供 API 密钥”，后端日志 `POST /api/test-connection 200`（无请求异常、未崩溃）。
+- 工作区核对：`git status --short --untracked-files=all -- frontend/dist` 与 `-- backend/data` 均为 0 项；真实 `backend/.env` 不存在（`test -f backend/.env` 为 absent），QA 临时 `.env` 与数据副本仅位于系统临时目录。`npx tsc --noEmit` 退出码 0；`npm run lint` 退出码 0（2 个既有警告）；`npm run build` 退出码 0。
 
 ## 验收条件
 
