@@ -38,9 +38,13 @@ def _stub_async(monkeypatch, content):
 
 def test_experience_structuring_uses_its_purpose(usage, monkeypatch):
     from app.modules.data_entry.experience_service import ExperienceService
-    _stub_async(monkeypatch, json.dumps({"situation": "s", "task": "t", "action": "a",
-                                         "result": "r", "tags": ["x"]}))
-    asyncio.run(ExperienceService.structure_experience("做过分析"))
+    _stub_async(monkeypatch, json.dumps({
+        "project": {"name": "项目", "organization": "", "role": "", "time": "", "type": "project"},
+        "points": [{"line": "完成分析", "tags": ["x"], "metric": None}],
+    }))
+    result = asyncio.run(ExperienceService.structure_experience("做过分析"))
+    assert result.project.name == "项目"
+    assert result.points[0].line == "完成分析"
     assert usage() == ["experience_structuring"]
 
 

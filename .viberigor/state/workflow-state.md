@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：无（执行段 15 已关闭）
+- 活跃执行段：执行段 16（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 15（L3，模型配置／变更 A）阶段 7 沉淀与归档：已完成，执行段 15 关闭
-- 当前需求及其目录：无活跃变更；已归档至 `.viberigor/changes/archive/2026-12-16-model-config/`
-- 本任务起点提交与最近一次提交：任务起点 `8e05cd8`；PR #20 合并提交 `3deac91`；阶段 6 收尾记录 `9903297`（已推送）；阶段 7 归档与记录随本次提交
-- 阻塞与所需输入：无（阶段 7 提交未推送，推送需用户明确授权）
-- 下一动作：执行段 15 结束；下一任务回到阶段 1，等用户指定；如需推送阶段 7 提交另行授权
+- 当前阶段与步骤：执行段 16（L3，工作区 AI 增强接入）阶段 6 交付：已创建 PR #21（待合并），等待用户确认是否合并
+- 当前需求及其目录：`.viberigor/changes/workspace-ai/`
+- 本任务起点提交与最近一次提交：任务起点 `194e804`；阶段 1 `19c6d4e`；阶段 2 `0ee13ce`；阶段 3 `5866629`；CP1 任务 1.1–1.4 提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b`，1.5 记录 `b745d5f`；CP1 恢复点 `26dbe9b`；CP2 提交 `cc136d3`、`afd2a67`、`ed0c0e4`、`13852f1`、`b864c49`、`a727990`，2.7 记录 `07ae782`，CP2 恢复点 `a727990`；CP3 3.1 记录 `fea8cfd`，3.2 记录 `1b30fee`；阶段 5 修复/记录 `82a0d81`、`6ff87d5`；阶段 6 同步提交 `473c945`；PR #21 已创建（待合并）
+- 阻塞与所需输入：无；合并与阶段 7 归档需用户当次授权
+- 下一动作：等待用户确认是否合并 PR #21；合并后按阶段 7 写 knowledge.md 并归档
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -531,3 +531,48 @@
 - `2026-12-16` `S15-6`：用户授权推送并创建 PR。新建分支 `feat/model-config` 并推送到 `origin/feat/model-config`；`sh tools/check-commit-msg.sh --range origin/main..HEAD` 通过；使用 Jin-sjh 创建 PR #20（https://github.com/SinanHammer/fluxcv/pull/20，OPEN，MERGEABLE，base `main`，head `feat/model-config`）。`verification.md` 交付表 PR 行回写为已创建（待合并），更新执行记录并推送到同一分支；等用户确认是否合并（未合并、未发布）。
 - `2026-12-16` `S15-6`：用户确认合并 PR #20。使用 `gh pr merge 20 --merge` 以 Merge commit 合并为 `3deac91`（PR 状态 MERGED，作者 Jin-sjh），远端分支 `feat/model-config` 保留；本地 `main` 已快进到 `origin/main` 的 `3deac91`，`git merge-base --is-ancestor 7ae4fc4 origin/main` 通过。`verification.md` 交付表更新为正式规格已同步、PR 已合并、合并已合并；阶段 6 收尾记录本地提交，尚未推送（推送与发布需用户授权）。
 - `2026-12-16` `S15-7`：用户确认进入阶段 7 并授权推送 `9903297`。`git push origin main` 将 `3deac91..9903297` 推送到 `origin/main`，确认 `9903297` 为远端祖先。归档核对：目录必需文件齐全；`tasks.md` 12/12 勾选；正式规格 `.viberigor/specs/llm-management/spec.md` 的“密钥边界”块与规格变更一致（已同步）；目标归档目录不存在。写入 `knowledge.md`（modules/tags 已填），`git add` 后用 `git mv` 将目录移入 `.viberigor/changes/archive/2026-12-16-model-config/`，原位置不存在、归档文件齐全。无缺文件、无未完成任务、无带归档警告。阶段 7 记录本地提交未推送。
+
+## 执行段 16
+
+- 类型：任务
+- 目标与范围：核心先行方案的变更 4 前半部分“工作区 AI 增强接入”：在工作区接入 JD 匹配选点、缺口追问补点、导入抽取（修复并扩展 `/api/experience/structure`）与 AI 草稿审阅；旧页面、旧接口与相关测试清理拆为下一个变更
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；`.viberigor/changes/workspace-ai/`
+- 任务等级（L0–L4）：L3（涉及 LLM 抽取接口契约、工作区多条 AI 交互与点库草稿确认；阶段 1 已定级）
+- 开始时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S16-1 | 1 需求与分级 | 确认拆分与导入抽取方案，核对现有接口/规格/前端缺口，写 `change.yaml` 与 `proposal.md`，用户确认范围与验收条件 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-ai/change.yaml`、`.viberigor/changes/workspace-ai/proposal.md`（10 条验收，新增 `workspace-ai`、修改 `core-workspace`，决定 A–E）；已核对 `frontend/src/app/workspace/page.tsx`、`frontend/src/lib/api-client.ts`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、现有 `resume-selection`/`gap-fill`/`core-workspace`/`experience-point-library` 正式规格；用户确认提案与假设 D/E | 提交阶段 1 规划产物，进入阶段 2 |
+| S16-2 | 2 方案 | 调研相关代码、正式规格与归档经验，写 `design.md`，L3 工程评审，用户确认方案 | vr-spec-propose、vr-frontend、vr-interface-design、vr-security、vr-design-options、vr-critique | 已完成 | `.viberigor/changes/workspace-ai/design.md`（D1–D8、CP1–CP3、测试与验收映射）；`.viberigor/changes/workspace-ai/proposal.md` 补 `llm-management` 例外能力与旧接口表述限定；独立工程评审两轮（首轮 8 项必须解决，修订后复查 M1–M8 全部关闭，并按建议补测试断言/令牌探测/回调/D8 细节）；用户确认方案后提交 `0ee13ce` | 进入阶段 3 |
+| S16-3 | 3 规格与任务 | 写三个能力的规格变更与 `tasks.md`，用户确认后提交 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/workspace-ai/spec.md`（新能力 Purpose + 7 条 ADDED 需求）；`specs/core-workspace/spec.md`（MODIFIED“无 Key 时工作区可用”）；`specs/llm-management/spec.md`（MODIFIED“现有行为不变”，补抽取接口例外）；`tasks.md`（3 组 14 项，CP1 后端 1.1–1.5、CP2 前端 2.1–2.7、CP3 QA 3.1–3.2，每项含 Files/Steps/Verify/Depends on）；用户确认后提交并进入阶段 4 | 进入阶段 4，开始 CP1 |
+| S16-4 | 4 任务执行（CP1） | 按 `tasks.md` 完成任务 1.1–1.5：抽取模型/清洗/异常、路由顺序与 JSON 契约、API 文档、点库流程测试、CP1 全量检查与恢复点 | vr-implement | 已完成 | 任务 1.1–1.5 全部勾选；提交 `49a7583`、`efbb39c`、`044733e`、`26dbe9b` 及验证记录提交；新增/更新 `tests/test_experience_structure.py`、`tests/test_llm_call_sites.py`、`tests/test_workspace_ai_flow.py`；更新 `backend/app/models/experience_structure.py`、`backend/app/exceptions.py`、`backend/app/routes/data_entry/experience.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/API.md`；CP1 全量后端 `933 passed, 1 skipped`；`verification.md` 记录恢复点 `26dbe9b`；等待用户确认 | 用户确认 CP1 后进入 CP2 任务 2.1 |
+| S16-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | `verification.md` 规格一致性：任务 14/14、需求 9/9、设计决定 8/8 符合；场景 37 中后端 7 符合、30 有问题（W1 日志/上游原文口径冲突待用户裁决；W2 前端 29 个界面场景无自动化断言，D8 已按无前端框架取舍）；无 CRITICAL、无未核实、规格外行为 0；回归：后端 933 passed 1 skipped、tsc 0 错误、lint 0 错误 2 个既有警告、build 成功（10 个静态页）并还原 `frontend/dist`、`git diff --check` 与提交信息检查通过、无 CI 且 `core.hooksPath` 未设置；独立审查（全新上下文子 agent，范围 `5866629..1b30fee`）：CRITICAL 0、WARNING 2（W1 同日志口径、W2 同前端测试取舍，均未解决待用户确认）、SUGGESTION 5（S3 `backend/API.md` metric 文案已修，其余 4 条不处理并写明理由）；QA 复用 CP3 浏览器 QA 证据；等待用户确认阶段 5 后进入阶段 6 |
+| S16-6 | 6 交付 | 规格同步、变更说明、阶段 6 本地提交；推送/PR/合并按用户授权 | vr-spec-sync、vr-git-workflow-and-versioning、vr-issue-capture | 进行中 | 用户确认 W1 方案 A（保留网关行为，调整 `workspace-ai` 规格/设计/任务措辞）与 W2 按 D8 接受；`specs/workspace-ai/spec.md` 新建、`core-workspace/spec.md` 合并“无 Key 时工作区可用”修改块、`llm-management/spec.md` 合并“现有行为不变”修改块，自检无变更标题且需求/场景齐全；`verification.md` 增补 W1/W2 确认、交付状态与变更说明；阶段 6 本地提交 `473c945`；新建并推送分支 `feat/workspace-ai`，创建 PR #21（https://github.com/SinanHammer/fluxcv/pull/21，OPEN，base `main`，作者 Jin-sjh）；合并/发布未做 | 等待用户确认是否合并 PR #21，合并后进入阶段 7 |
+
+### 事件历史
+
+- `2026-12-16` `S16-1`：核心先行计划下一项为“AI 增强与旧代码清理”；用户确认拆成两个变更：先做工作区 AI 增强接入并验证可用，再做旧页面/旧接口/测试清理。用户选择导入抽取方案“修复并扩展抽取接口”：粘贴经历原文，修复并扩展后端抽取接口，返回项目信息与多条 `line/tags` 草稿建议，工作区预览编辑后保存到点库，导入点使用点库 `draft` 状态。
+- `2026-12-16` `S16-1`：核对发现 `POST /api/experience/structure` 从查询参数读 `raw_input`，前端 `structureExperience` 发 JSON body 会 422；服务返回旧单条 `StarExperience`。现有 `resume-selection`、`gap-fill` 后端接口和正式规格齐备但前端无调用方法与界面。已创建 `.viberigor/changes/workspace-ai/change.yaml` 与 `proposal.md`，开启执行段 16；阶段 1 门禁等待用户确认提案与验收条件。
+- `2026-12-16` `S16-1`：用户确认提案范围、10 条验收条件与假设 D（工作区最小 AI 草稿编辑/确认入口）、E（JD 推荐点只带入手动选点、不自动写库或建快照），进入阶段 2。提交阶段 1 规划产物并开始方案设计。
+- `2026-12-16` `S16-2`：完成代码、正式规格与归档经验调研，产出 `.viberigor/changes/workspace-ai/design.md`（AI 区域静默探测与令牌事件、抽取接口 JSON 契约与宽松清洗、导入部分保存对账、匹配带入父级统一刷新、缺口多轮历史映射、草稿只提交变化字段与 409 处理、前端类型/API、测试与检查点）。
+- `2026-12-16` `S16-2`：独立工程评审（全新上下文）发现 8 项必须解决：`POST /{user_id}` 抢先匹配 `/structure`、抽取输出模型需宽松承接、gap 空 `jd_text` 会 422、导入部分保存与验收 6 语义、草稿保护错误码为 409、D8 未覆盖验收 8、`llm-management` “现有行为不变”与 BREAKING 冲突、无令牌/保存令牌后 AI 探测不刷新。已修订 `design.md` 并在 `proposal.md` 补 `llm-management` 修改能力及旧接口限定；复查通过，M1–M8 全部关闭，并补充来源断言测试、无令牌隐藏、带入回调 props、按项目过滤现有点与测试提速说明。等待用户确认阶段 2 方案。
+- `2026-12-16` `S16-2`：用户确认方案。以 Jin-sjh 身份提交阶段 2 规划产物 `0ee13ce`（`docs(workspace-ai): 阶段 2 方案设计与工程评审`，3 个文件），进入阶段 3。
+- `2026-12-16` `S16-3`：完成三个能力规格变更与任务清单：`workspace-ai`（ADDED 7 条需求覆盖 AI 入口显示/隐藏、抽取 JSON 契约与清洗、导入预览保存与部分失败对账、JD 匹配带入、缺口多轮追问、草稿审阅确认、错误不泄露）、`core-workspace`（MODIFIED“无 Key 时工作区可用”，新增配置 Key 显示 AI 区域场景）、`llm-management`（MODIFIED“现有行为不变”，补抽取接口例外场景）；`tasks.md` 分 CP1 后端、CP2 前端、CP3 浏览器 QA 三组共 14 项，含验证命令、临时 env/data 隔离与 `frontend/dist` 还原要求。等待用户确认阶段 3 产物。
+- `2026-12-16` `S16-3`：用户确认规格变更与任务清单；提交阶段 3 规划产物与执行记录，进入阶段 4 按任务执行，开始 CP1 任务 1.1。
+- `2026-12-16` `S16-4`：任务 1.1 提交 `49a7583`，实现抽取模型、宽松清洗、异常与 service 调用，新增 17 测试，全量 `915 passed, 1 skipped`；任务 1.2 修复 `/structure` 被动态 `POST /{user_id}` 抢占与 JSON 契约/错误映射，新增路由测试先失败后通过，提交 `efbb39c`，全量 `928 passed, 1 skipped`；任务 1.3 更新 `backend/API.md` 抽取接口小节，提交 `044733e`；任务 1.4 新增 `tests/test_workspace_ai_flow.py` 锁定点库 draft/编辑/确认/保护/版本冲突行为，提交 `26dbe9b`；任务 1.5 全量后端 `933 passed, 1 skipped`，确认 `backend/.env`、`backend/.env.local`、`backend/data/`、`frontend/dist` 无改动，`verification.md` 记录 CP1 代码恢复点 `26dbe9b`。CP1 完成，等待用户确认后进入 CP2。
+- `2026-12-16` `S16-4`：用户确认 CP1，继续 CP2。任务 2.1 补充前端 AI 响应类型、API 客户端方法（`updatePoint`/`changePointStatus`/`selectPointsByJd`/`askGapQuestions`/`submitGapAnswer`，保留旧 `/api/gap/*`）与 `ADMIN_TOKEN_CHANGED_EVENT` 派发；`npx tsc --noEmit` 退出码 0、0 错误，`npm run lint` 退出码 0、0 错误、2 个既有警告，`verification.md` 记录并勾选 2.1。
+- `2026-12-16` `S16-4`：任务 2.2 新增 `import-panel.tsx`（原文校验、抽取、可编辑预览、逐条 draft 保存、部分失败锁定与 `listPoints` 对账重试、放弃提示）与共享 `ai-errors.ts` 固定错误映射；tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.2。
+- `2026-12-16` `S16-4`：任务 2.3 新增 `jd-match-panel.tsx`（JD 与可选场景匹配、只读结果分区、提示码中文映射、带入选点回调结果提示、未覆盖要求补点预填）；修复变量名 `module` 触发的 lint 错误后 tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.3。
+- `2026-12-16` `S16-4`：任务 2.4 新增 `gap-fill-panel.tsx`（项目/需求/JD 校验、追问获取、多轮回答历史截断与成功追加、need_more/proposed 展示与刷新、失败保留状态、父级预填与重置）；tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.4。
+- `2026-12-16` `S16-4`：任务 2.5 新增 `draft-review-panel.tsx`（分组展示 draft/suggested、行内编辑与校验、仅变化字段 PATCH、确认前保存并用新 version、部分成功提示、409/404 可读错误与刷新点库）；tsc 0 错误、lint 0 错误 2 个既有警告，记录并勾选 2.5。
+- `2026-12-16` `S16-4`：任务 2.6 新增 `ai-panel.tsx` 并集成 `page.tsx`（默认折叠 AI 区域与四子区、令牌感知配置探测与事件重探测、带入回调重拉点库合并可选点并切手动选点、未覆盖要求预填缺口追问、统一刷新）；tsc/lint 通过、build 成功并还原清理 dist，记录并勾选 2.6。
+- `2026-12-16` `S16-4`：任务 2.7 执行 CP2 集成检查（前端 tsc 0 错误、lint 0 错误 2 个既有警告、build 成功并清理 dist；后端全量 933 passed 1 skipped；env/data/dist 无改动），记录恢复点 `a727990` 并勾选 2.7；向用户报告并等待确认进入 CP3。
+- `2026-12-16` `S16-4`：用户确认 CP2，继续 CP3 浏览器 QA。使用临时 `FLUXCV_ENV_FILE`/`DATA_DIR`、OpenAI 兼容桩与静态前端在 in-app 浏览器完成验收 1–7：无 Key 核心流程可用、有 Key 令牌保存/清除探测、JD 匹配与带入排除/全不可带/补点预填、缺口空 JD/need_more/history≤6/未落地数字/proposed 刷新/失败保留、导入预览增删/校验/放弃/正常保存/部分失败重试不重复/放弃保留、草稿审阅无修改确认/编辑版本与来源/保存确认部分成功/409 版本冲突与归档保护、503/502 固定提示与密钥/上游原文不泄露；验证真实 `backend/.env` 不存在、`backend/data/` 演示 JSON 哈希不变、`frontend/dist` 还原清理后 `git status` 无输出。任务 3.1 记入 `verification.md` 并勾选，临时服务与浏览器标签已清理。
+- `2026-12-16` `S16-4`：任务 3.2 执行 CP3 全量集成检查：后端 `pytest -q tests` 933 passed 1 skipped；`npx tsc --noEmit` 0 错误；`npm run lint` 0 错误 2 个既有警告；`npm run build` 生成 10 个静态页（`/workspace` 19.7 kB / 158 kB）后已还原清理 `frontend/dist`；`backend/API.md:319` 已含抽取接口更新；真实 `backend/.env` 不存在、`backend/.env.local`/`backend/data/`/`frontend/dist` 无改动。`verification.md` 写入验收 1–10 映射（全部通过）与 CP3 检查点，代码恢复点 `a727990`（3.1/3.2 仅流程文档）；勾选 3.2，等待用户确认后进入阶段 5。
+- `2026-12-16` `S16-5`：用户确认 CP3，进入阶段 5。规格一致性检查（只读，范围 `5866629..1b30fee`，23 个文件）：任务 14/14、需求 9/9、设计决定 8/8 符合；场景 37 个中后端 7 个符合、30 个有问题（W1 日志上游原文口径冲突、W2 前端 29 场景无自动化断言），无 CRITICAL、无未核实、规格外对外行为 0。六类回归：`cd backend && ./venv/Scripts/python -m pytest -q tests` 933 passed、1 skipped（31.98s）；`npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告（`chat/page.tsx:100`、`onboarding/page.tsx:229`）；`npm run build` 退出码 0（10 个静态页，`/workspace` 19.7 kB / 158 kB）后已还原清理 `frontend/dist`；`git diff --check 5866629..1b30fee` 与 `sh tools/check-commit-msg.sh --range 5866629..1b30fee` 通过；依赖清单无改动；受保护路径 `frontend/dist backend/.env backend/.env.local backend/data` 无改动；无 CI、`core.hooksPath` 未设置（未改 git 配置）。
+- `2026-12-16` `S16-5`：独立代码审查第 1 轮（全新上下文子 agent，只读，范围 `5866629..1b30fee`）：CRITICAL 0、WARNING 2、SUGGESTION 5。W1（`test_experience_structure.py:328` 只断言 caplog 无密钥，未断言上游原文；网关既有 `_log_failure` 会记录脱敏后上游非密钥原文，与 workspace-ai 规格字面及 llm-management“原始上游文字只写日志”冲突）记为规格一致性 W1 未解决待用户裁决；W2（前端 29 场景无仓库内自动化断言，仅 CP3 浏览器 QA 证据，D8 已知取舍）记为 W2 未解决待用户确认；S3 `backend/API.md:350` metric 说明笔误已修正并随阶段 5 记录提交；其余 4 条 SUGGESTION 不处理并写明理由。`verification.md` 补齐规格一致性、回归验证、审查、QA、未覆盖范围；阶段 5 完成，等待用户确认后进入阶段 6。
+- `2026-12-16` `S16-5`：第 2 轮独立复查（全新上下文子 agent，只读，范围 `1b30fee..82a0d81`）：无新问题；确认 `backend/API.md:350` 与 `_clean_metric`/规格一致，`verification.md` 新增各节与事实一致、W1/W2 标为未解决，`workflow-state.md` 准确，`82a0d81` 仅改 3 个文档文件且未触碰受保护路径。第 2 轮门禁提示：CRITICAL 0、WARNING 0、SUGGESTION 0；`verification.md` 审查表补第 2 轮行并提交阶段 5 收尾记录。
+- `2026-12-16` `S16-6`：用户确认阶段 5 门禁：W1 采用方案 A（保留既有网关日志行为，调整 `workspace-ai` 规格/设计/任务措辞为“响应与错误详情不含密钥或上游原文，日志经脱敏不含密钥（非密钥上游文本按网关既有规则保留）”），W2 接受 D8 取舍（不新增前端测试框架，29 个界面场景由 CP3 浏览器 QA 证据覆盖），并进入阶段 6。已更新 `specs/workspace-ai/spec.md`、`design.md`、`tasks.md` 对应措辞；规格同步：新建 `.viberigor/specs/workspace-ai/spec.md`（7 条需求、32 个场景），合并 `core-workspace` “无 Key 时工作区可用” 与 `llm-management` “现有行为不变” 修改块（原场景保留，各新增 1 个场景），自检无变更标题且格式完整；`verification.md` 记录用户确认与“交付”节（变更说明、交付状态）。下一步以 Jin-sjh 身份提交阶段 6 同步结果，完成后等待用户授权推送与开 PR。
+- `2026-12-16` `S16-6`：用户授权新建分支并推送创建 PR。新建 `feat/workspace-ai` 并推送至 `origin/feat/workspace-ai`；`gh auth status` 活动账号为 Jin-sjh；以 Jin-sjh 创建 PR #21（https://github.com/SinanHammer/fluxcv/pull/21，base `main`）。`verification.md` 交付表回写推送/PR 为已完成、合并/发布未做；等待用户确认是否合并（未合并、未发布），阶段 7 归档待合并后执行。

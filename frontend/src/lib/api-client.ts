@@ -3,22 +3,32 @@ import type {
   CompleteOptimizationSessionResponse,
   CreateOptimizationSessionResponse,
   ExperiencePoint,
+  ExperienceStructureRequest,
+  ExperienceStructureResponse,
   ExportFormat,
+  GapAnswerRequest,
+  GapAnswerResponse,
+  GapQuestionsRequest,
+  GapQuestionsResponse,
   JDAnalysisResponse,
   MigrationResult,
   ModelConfigData,
   ModelConfigRequest,
   ModelConfigResponse,
   PointCreate,
+  PointUpdate,
   Project,
   ProjectCreate,
   ResumeContent,
   ResumeCreateRequest,
   ResumeEvaluateResponse,
   ResumeExport,
+  ResumeSelectionRequest,
+  ResumeSelectionResponse,
   ResumeSnapshot,
   ResumeSummary,
   SendOptimizationMessageResponse,
+  StatusChange,
   TestConnectionRequest,
   TestConnectionResponse,
   UserProfile,
@@ -146,8 +156,8 @@ export const apiClient = {
       method: "DELETE",
     }),
 
-  structureExperience: (data: unknown) =>
-    request<Record<string, unknown>>("/api/experience/structure", {
+  structureExperience: (data: ExperienceStructureRequest) =>
+    request<ExperienceStructureResponse>("/api/experience/structure", {
       method: "POST",
       body: JSON.stringify(data),
     }),
@@ -288,6 +298,51 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  updatePoint: (userId: string, pointId: string, data: PointUpdate) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  changePointStatus: (userId: string, pointId: string, data: StatusChange) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/status`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  selectPointsByJd: (userId: string, data: ResumeSelectionRequest) =>
+    request<ResumeSelectionResponse>(
+      `/api/resume-selection/${encodeURIComponent(userId)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  askGapQuestions: (userId: string, data: GapQuestionsRequest) =>
+    request<GapQuestionsResponse>(
+      `/api/gap-fill/${encodeURIComponent(userId)}/questions`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  submitGapAnswer: (userId: string, data: GapAnswerRequest) =>
+    request<GapAnswerResponse>(
+      `/api/gap-fill/${encodeURIComponent(userId)}/answer`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
 
   migratePoints: (userId: string) =>
     request<MigrationResult>(`/api/points/${encodeURIComponent(userId)}/migrate`, {
