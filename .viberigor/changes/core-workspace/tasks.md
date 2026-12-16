@@ -4,17 +4,17 @@
 
 ## 1. 后端：快照允许无 JD（CP1）
 
-- [ ] 1.1 写失败测试：快照请求不带 `jd` 时返回 201，`jd.company`、`jd.position`、`jd.text` 为空字符串；带 `jd` 时原有 422 规则的测试保持不变
+- [x] 1.1 写失败测试：快照请求不带 `jd` 时返回 201，`jd.company`、`jd.position`、`jd.text` 为空字符串；带 `jd` 时原有 422 规则的测试保持不变
   - Files: `backend/tests/test_resume_snapshot.py`
   - Steps: 新增一个不带 `jd` 的保存测试；确认 `jd.text` 为空白时的既有测试仍在
   - Verify: 新测试失败（红），原有测试通过
   - Depends on: 无
-- [ ] 1.2 `ResumeCreateRequest.jd` 改为 `Optional[JDInput] = None`
+- [x] 1.2 `ResumeCreateRequest.jd` 改为 `Optional[JDInput] = None`
   - Files: `backend/app/models/resume_snapshot.py`
   - Steps: 只改该字段的类型与默认值，不改 `JDInput` 本身的校验
   - Verify: 1.1 的测试走到服务层（仍因服务层报错而失败）
   - Depends on: 1.1
-- [ ] 1.3 `service.create` 处理 `request.jd is None`：显式传入 `company=""`、`position=""`、`text=""`；标题保持 `default_title` 的既有结果
+- [x] 1.3 `service.create` 处理 `request.jd is None`：显式传入 `company=""`、`position=""`、`text=""`；标题保持 `default_title` 的既有结果
   - Files: `backend/app/modules/resume_snapshot/service.py`
   - Steps: 在构造 `SnapshotJD` 前分支；不改 `default_title`
   - Verify: 1.1 的测试通过；带 `jd` 的快照结果与改动前一致
