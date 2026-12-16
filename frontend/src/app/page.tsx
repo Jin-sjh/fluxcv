@@ -10,14 +10,14 @@ import {
   ArrowRight, Brain, Database, Wand2, Shield
 } from "lucide-react";
 import Link from "next/link";
-import { ModelConfigModal, ModelConfig } from "@/components/model-config-modal";
-import { useModelConfig } from "@/hooks/useModelConfig";
+import { ModelConfigModal } from "@/components/model-config-modal";
+import { useModelConfig, type ModelConfigSaveInput } from "@/hooks/useModelConfig";
 
 export default function Home() {
   const [configModalOpen, setConfigModalOpen] = useState(false);
-  const { config, saveConfig, updateConfig } = useModelConfig();
+  const { config, isLoaded, saveConfig, clearApiKey } = useModelConfig();
 
-  const handleConfigSave = async (newConfig: ModelConfig) => {
+  const handleConfigSave = async (newConfig: ModelConfigSaveInput) => {
     await saveConfig(newConfig);
   };
 
@@ -473,8 +473,9 @@ export default function Home() {
         open={configModalOpen}
         onOpenChange={setConfigModalOpen}
         config={config}
-        onConfigChange={updateConfig}
+        isLoaded={isLoaded}
         onSave={handleConfigSave}
+        onClearKey={clearApiKey}
       />
     </main>
   );

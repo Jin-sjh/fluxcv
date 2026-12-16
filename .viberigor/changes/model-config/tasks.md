@@ -37,7 +37,7 @@
   - Steps: 扩展 `ModelConfigRequest`（可选 `api_key`、`base_url`）与 `ModelConfigResponse.config`（`has_api_key`）；新增清除响应类型与 `apiClient.clearApiKey()`（`DELETE /api/config/api-key`）；`testConnection(params?)` 无参不发请求体，传入时按后端 snake_case 发送 `api_key`/`base_url`/`model`；保持旧调用兼容
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查对照基线 243 个错误、改动文件无新增；`npm run lint` 改动文件无新增
   - Depends on: 1.3、1.4
-- [ ] 2.2 `useModelConfig` 与页面配置同步
+- [x] 2.2 `useModelConfig` 与页面配置同步
   - Files: `frontend/src/hooks/useModelConfig.ts`、`frontend/src/app/page.tsx`
   - Steps: `saveConfig` 接受可选 Key/Base URL 请求值（Key 仅内存传递、不写 state 持久化或 localStorage），`instructor_model` 留空仍回退 `defaultModel`，保存成功用服务端响应更新 `hasApiKey`/URL/模型；新增清除 Key 方法；`page.tsx` 把 `isLoaded` 传给弹窗，移除导致草稿被重置的逐字段父状态回写路径
   - Verify: `npx tsc --noEmit` 无新增错误；临时 tsconfig 语义检查改动文件无新增；`npm run lint` 改动文件无新增
