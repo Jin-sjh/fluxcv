@@ -23,7 +23,43 @@
 
 ## 规格一致性
 
-<`vr-spec-verify` 的汇总表、问题清单和结论。CRITICAL 写明如何修复；WARNING 写明已修复或留待用户确认的理由。检查不可用而改为手工检查时在这里注明。>
+检查时间：2026-12-16　轮次：第 1 轮
+改动范围：8e05cd8..ca67043，共 24 个文件
+检查方式：按规格一致性检查逐条对照（只读阅读与搜索，未运行测试）
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 12 | 12 | 0 | 0 | 0 |
+| 需求（新增、修改） | 1 | 1 | 0 | 0 | 0 |
+| 需求（删除） | 0 | 0 | 0 | 不适用：本变更无删除类需求 | 0 |
+| 需求（改名） | 0 | 0 | 0 | 不适用：本变更无改名类需求 | 0 |
+| 场景 | 10 | 10 | 0 | 0 | 0 |
+| 设计决定 | 7 | 7 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+逐类说明：12 项任务均打勾且“任务验证”有通过记录；唯一修改需求“密钥边界”及 10 个场景在 `backend/app/models/model_config.py`、`backend/app/services/model_config.py`、`backend/app/routes/config.py`、`backend/app/services/llm_gateway.py`、`backend/app/services/llm_redact.py`、`frontend/src/components/model-config-modal.tsx`、`frontend/src/hooks/useModelConfig.ts`、`frontend/src/lib/api-client.ts` 均有对应实现，后端场景有自动化测试，前端界面场景由临时环境浏览器 QA 覆盖（design 已声明前端无自动化测试框架）；设计决定 1–7 与 `Compatibility`/`Rollback` 条款逐项核对未发现采用放弃方案或偏离。反向检查未发现需要回写规格的规格外对外行为；`FLUXCV_ENV_FILE` 为测试/QA 隔离与路径统一配置，已在 `design.md`、`backend/API.md`、`backend/.env.example` 记录。
+
+### CRITICAL
+
+无
+
+### WARNING
+
+无
+
+### SUGGESTION
+
+- **S1** 设计 `design.md:91,113,125` 与测试基线 `baseline.md:12-13,45-46` 仍写“`npx tsc --noEmit` 因三个 `profile-panel-*` 残留文件失败、需临时 tsconfig 语义基线对照 243 个错误”，该前提已过时：历史提交 `4a5504d` 已清除 `profile-panel-old.tsx`、`profile-panel-backup.tsx`、`profile-panel-test.tsx` 并修复类型，本次 `npx tsc --noEmit` 直接完成全仓库语义检查且退出码 0、0 错误，任务验证表按实际结果记录。仅规划/基线文档事实过期，不影响本变更承诺与验收；可在后续文档清理时更新措辞。
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL，0 个 WARNING，1 个 SUGGESTION。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 
@@ -31,13 +67,36 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`git diff --check 8e05cd8..HEAD` | tsc 退出码 0、0 错误；lint 退出码 0、0 错误、2 个既有警告（`frontend/src/app/chat/page.tsx:100`、`frontend/src/app/onboarding/page.tsx:229`），改动文件无消息；`git diff --check` 退出码 0；后端无 lint/类型检查配置 | 无 | lint 2 个既有警告；测试基线记录的 tsc 90 语法/243 语义错误与 lint 76 错误已在历史提交 `4a5504d` 等修复，当前实际为 0，基线记录过期（见规格一致性 S1） |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 898 passed、1 skipped（35.27s；含审查修复新增的 2 个回归测试；修复前为 896 passed、1 skipped） | 无 | 1 skipped 为 Windows 不适用的 POSIX 文件权限位用例（`test_atomic_write_uses_restricted_temp_permissions`），非失败 |
+| 集成 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（含 `test_llm_config_routes.py`、`test_admin_auth.py`、`test_characterization.py`、`test_llm_gateway.py`、`test_model_config_models.py`、`test_model_config_service.py`） | 898 passed、1 skipped；保存/清除/连接测试、管理令牌门禁、降级 LLM 行为、Key 不泄露断言全部通过 | 无 | 无 |
+| 兼容性回归 | `pytest -q tests` 中特征测试与网关超时/重试/脱敏/降级；`cd frontend && npm run build`（之后还原 `frontend/dist`）；`git status --short --untracked-files=all -- backend/.env backend/data frontend/dist` | 全部通过；build 退出码 0，生成 `/`、`/chat`、`/onboarding`、`/resume`、`/warehouse`、`/workspace`、`/_not-found` 7 个静态路由；还原后相关状态 0 项，真实 `backend/.env` 不存在 | 无 | 无 |
+| 端到端 | 任务 2.5 临时环境浏览器走查（`FLUXCV_ENV_FILE`、`DATA_DIR` 临时副本 + 本地 mock LLM，见“QA”） | 全部路径通过；阶段 5 审查仅新增后端回归测试（`9fdc692`），未改前端或运行时代码，走查结论仍适用 | 无 | 无 |
+| 性能与安全 | 核对 `git diff --name-only 8e05cd8..HEAD -- backend/requirements.txt backend/requirements-dev.txt frontend/package.json frontend/package-lock.json`；全量 pytest 的 Key 脱敏/鉴权/固定错误断言；`git status --short --untracked-files=all -- backend/.env backend/data frontend/dist` | 依赖无改动；保存与连接测试两条路径的响应/错误详情/日志/用量均无 Key 泄露断言通过；新路由无令牌 401/503 门禁通过；临时 `.env` 与 `DATA_DIR` 副本隔离，真实 `.env` 不存在、`backend/data/` 与 `frontend/dist` 无改动；无新增性能目标 | 无 | 基线记录的 5 个前端依赖漏洞（本次未改依赖，未重跑 `npm audit`） |
+| 提交信息 | `sh tools/check-commit-msg.sh --range 8e05cd8..HEAD`（执行时 HEAD 为 `9fdc692`） | 退出码 0，无错误输出；含审查修复提交 `9fdc692` | 无 | 无 |
 
 没有运行的类别写明原因。
 
+- CI：项目没有配置 CI，不适用。
+- Git hook：本克隆 `core.hooksPath` 未设置（未修改 git 配置），已运行等效的提交信息检查命令并记录在上表。
+- 基线说明：`baseline.md` 记录于 2026-12-11/12，其中前端 tsc/lint 的已知失败已被后续历史提交修复；本次以实际命令结果为准，未将过期基线误报为新增或历史失败。
+
 ## 审查
+
+审查范围 `8e05cd8..ca67043`（第 1 轮）；复查范围 `ca67043..9fdc692`（第 2 轮）。审查者均为全新上下文的子 agent（只读，未建 worktree、未运行测试、未改文件）。
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| [WARNING][引入] `backend/tests/test_model_config_service.py:57-77`、`backend/tests/test_llm_config_routes.py:61-86` 中，保存路径的测试只断言了 `.env`、`settings` 已更新，以及 service 层通过 spy 记录到的 `reset_clients` 调用；路由级保存测试没有断言缓存失效，也没有测试在保存后实际发起下一次连接测试或 LLM 调用，并验证它们使用新的 Key、Base URL 和模型。目前只有 `verification.md` 的 QA 节通过人工走查覆盖“无需重启生效”，因此该场景 THEN 中的运行时生效部分缺少自动化证明。依据：spec llm-management 中的场景 保存配置写入密钥与地址、`design.md:90`（“客户端缓存失效后下一次调用使用新值”） | 子 agent 第 1 轮 #1 | 成立，已修复，`9fdc692`；新增约束型回归测试 `test_post_config_resets_clients_so_next_call_uses_saved_values`（保存前取得缓存客户端，保存后经无参 `POST /api/test-connection` 走真实路由/网关，断言新客户端使用新 Key/Base URL/模型且不复用旧客户端；缓存未重置或 settings 未更新时断言失败）。测试在现状实现下通过，补齐缺失的自动化证明；全量后端测试 898 passed、1 skipped |
+| [WARNING][引入] `backend/tests/test_llm_gateway.py:282-325`、`backend/tests/test_llm_config_routes.py:325,356` 的临时连接测试用例都把 `llm_service.create_async_client` 整体替换成了 stub，而 `backend/app/services/llm_service.py:91-97` 新增的一次性客户端构造函数只在既有缓存客户端用例（`test_llm_gateway.py:192-194`）中被验证过 `max_retries == 0`；没有测试断言临时客户端也关闭了 SDK 自身的重试。依据：spec llm-management / Requirement 超时与重试（“创建 SDK 客户端时 MUST 关闭 SDK 自身的重试”）、`design.md:73`（一次性 `AsyncOpenAI(max_retries=0)`） | 子 agent 第 1 轮 #2 | 成立，已修复，`9fdc692`；新增回归测试 `test_transient_async_client_disables_sdk_retries`，直接调用 `llm_service.create_async_client` 断言 `max_retries == 0`、Key/Base URL 覆盖生效并关闭客户端；未关闭重试时断言失败。测试在现状实现下通过，补齐缺失的自动化证明；全量后端测试 898 passed、1 skipped |
+| [SUGGESTION][引入] `frontend/src/components/model-config-modal.tsx:263` 的提示文案写着“保存或测试后不在页面保留”，但 `handleTestConnection`（该文件 150-176 行）测试成功后并不清空 `apiKeyInput`，新 Key 会继续留在弹窗输入框中，直到关闭弹窗或保存；提示与实际行为不一致。依据：`design.md:82-83` 决定 6（Key 只作为弹窗内存草稿，关闭或取消时清空） | 子 agent 第 1 轮 #3 | 不处理：保留测试成功后的 Key 草稿以支持“先测试再保存”；当前文案仅表述不够精确，不影响不持久化/不回显/关闭清空的验收与设计决定，可后续调整措辞 |
+| [SUGGESTION][引入] `frontend/src/components/model-config-modal.tsx:190`、`frontend/src/hooks/useModelConfig.ts:73` 后端保存失败时，界面显示“保存失败: 保存配置失败”，前缀与固定消息重复；网络异常时还可能直接显示英文 `Failed to fetch` 或后备文案 `Failed to save config to backend`，建议统一为单一固定的中文错误。依据：`design.md:84`（“失败在弹窗显示可读错误”） | 子 agent 第 1 轮 #4 | 不处理：错误信息可读且包含固定中文失败消息，不影响验收场景；统一错误文案可作为后续界面整理项 |
+| [SUGGESTION][引入] 规格变更的场景清单没有写出实现中已经对外出现的以下分支和响应：`backend/app/routes/config.py:187-192` 保存写盘失败时返回 HTTP 200 `{success:false, message:"保存配置失败"}`；`backend/app/routes/config.py:205-210` 清除失败时返回 HTTP 200 `{success:false, message:"清除 API 密钥失败"}`；`backend/app/models/model_config.py:76-81` 缺少 `default_model` 时映射为 422“模型名称格式无效”；`backend/app/models/model_config.py:54-57,116-124` 连接测试显式传入 `""` 或空白 `base_url`、`model` 时返回 422“API 端点格式无效”或“模型名称格式无效”。这些行为已在 `design.md:52-62,72` 与 `backend/API.md:578-622` 定义并有测试，建议补入规格场景，避免阶段 6 同步时遗漏。依据：spec llm-management 中的场景 配置保存校验失败不落盘、清除密钥、连接测试使用未保存的表单值（反向核对） | 子 agent 第 1 轮 #5 | 不处理（本阶段不改已确认规格变更）：这些分支已在 `design.md` 与 `backend/API.md` 定义并有测试，现有场景文字仍准确；阶段 6 同步正式规格时由用户确认是否补充为独立场景 |
+| [SUGGESTION][引入] 三个提交改动了对应任务 Files 未列出的文件：`f1a98c1` 改了 `backend/app/routes/config.py`（任务 1.4 的 Files 未列出该文件，它属于任务 1.3 的 Files）；`a9d00ca` 改了 `frontend/src/components/model-config-modal.tsx`（属于任务 2.3 的 Files）；`ddf010c` 改了 `frontend/src/types/api.ts`（任务 2.1 的 Files 只列出 `types/index.ts` 与 `lib/api-client.ts`）。这些改动本身有对应行为说明，并且已在任务验证备注中说明，但 `tasks.md` 的 Files 归属与实际提交不一致。依据：`tasks.md` 任务 1.4、2.1、2.2 的 Files | 子 agent 第 1 轮 #6 | 不处理：均在对应任务验证备注中说明为同一行为的必要文件，行为归属明确，无需回改 `tasks.md` |
+| [SUGGESTION][引入] `verification.md` 未记录项目规则要求的提交信息检查 `sh tools/check-commit-msg.sh --range 8e05cd8..HEAD` 及结果（经只读核对，14 个提交主题均符合 `<type>[(scope)][!]: <描述>`，未发现不合规）。依据：项目规则 `.viberigor/rules/project.md` 验证表“任何提交”行（产物未覆盖） | 子 agent 第 1 轮 #7 | 已处理：本轮在“回归验证”补充提交信息检查结果（`sh tools/check-commit-msg.sh --range 8e05cd8..HEAD` 退出码 0） |
+| 无新问题 | 子 agent 第 2 轮 #0 | 第 2 轮独立审查仅核对 `ca67043..9fdc692`：W1 回归测试经核实会在缓存未重置/settings 未更新时失败，W2 测试会在 `max_retries` 未关闭时失败；两测试沿用现有隔离夹具、无新问题，W1/W2 关闭 |
+
+子 agent 第 1 轮门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 5 条；第 2 轮门禁提示：CRITICAL 0 条、WARNING 0 条、SUGGESTION 0 条。2 条 WARNING 已修复并复查通过；5 条 SUGGESTION 中 1 条已在验证记录处理、4 条不处理并写明理由。
 
 ## QA
 
@@ -50,6 +109,7 @@
 - 确认清除：先在草稿把默认模型改为 `qa-draft-keep`，再点击“清除 API 密钥”→“确认清除”；后端日志 `DELETE /api/config/api-key 200`，弹窗显示 `服务器未配置`、Key 输入框为空、“清除 API 密钥”入口消失，Base URL 仍为 `http://127.0.0.1:9999/alt/v1`、草稿默认模型仍为 `qa-draft-keep`、结构化模型仍为 `qa-saved-instructor`；临时 `.env` 变为 `FLUXCV_API_KEY=` 且 Base URL/模型保留，`GET /api/config` 返回 `has_api_key: false`。
 - 清除后 `/resume` 无参连接测试：打开 `/resume` 点击“测试API”，显示“连接失败: 未提供 API 密钥”，后端日志 `POST /api/test-connection 200`（无请求异常、未崩溃）。
 - 工作区核对：`git status --short --untracked-files=all -- frontend/dist` 与 `-- backend/data` 均为 0 项；真实 `backend/.env` 不存在（`test -f backend/.env` 为 absent），QA 临时 `.env` 与数据副本仅位于系统临时目录。`npx tsc --noEmit` 退出码 0；`npm run lint` 退出码 0（2 个既有警告）；`npm run build` 退出码 0。
+- 阶段 5 复核：审查修复仅新增后端回归测试（`9fdc692`），未改前端或运行时代码，以上 2.5 临时环境走查仍对应当前功能实现；阶段 5 重跑 tsc/lint/build 均通过且 `frontend/dist` 已还原。
 
 ## 验收条件
 
@@ -63,23 +123,28 @@
 | 4. 测试连接使用弹窗当前未保存的 Key、Base URL、默认模型且不修改 `.env`；Key 留空时回退使用服务器已保存的 Key；错误提示不回显 Key | 后端：`test_test_connection_uses_unsaved_values_without_mutating_server_state`、`test_test_connection_blank_temp_key_falls_back_to_saved_key`、`test_test_connection_temp_base_url_falls_back_to_saved_model`、`test_test_connection_without_body_uses_server_settings`、`test_test_connection_without_server_key`、`test_test_connection_401_message`、`test_check_connection_transient_uses_one_off_client_and_closes`。浏览器 QA：用未保存草稿测试连接调用 mock 的 `/alt/v1/chat/completions`、模型 `qa-unsaved-model`、带认证，测试后临时 `.env` 仍为初始值；清除后无参测试显示“连接失败: 未提供 API 密钥”且返回 200 | 符合 |
 | 5. 清除 Key 必须经过二次确认；取消时服务端配置与密钥不变；确认后 `GET /api/config` 的 `has_api_key` 为 `false`，后续 LLM 调用返回 503 `LLM_NOT_CONFIGURED`，Base URL 与模型名保留 | 前端/浏览器 QA：点击“清除 API 密钥”出现内联确认与“确认清除/取消”；取消请求记录为 0 且配置不变；确认触发 `DELETE /api/config/api-key 200`，弹窗显示“服务器未配置”、Key 输入框清空、Base URL 与草稿模型保留。后端：`test_delete_api_key_clears_and_is_idempotent`、`test_delete_api_key_requires_admin_token`、`test_clear_key_empties_active_and_commented_lines_and_runtime`、`test_cleared_key_restores_degraded_llm_route_behaviour`（清除后 `POST /api/resume-selection/{uid}` 为 503 `LLM_NOT_CONFIGURED`；JD 分析与简历生成按既有契约降级 200；无请求体连接测试返回“未提供 API 密钥”）。模拟重启清除后新进程：`key_present=False`、`has_api_key=False`，Base URL/模型保留 | 符合 |
 | 6. 弹窗中的 Key、Base URL、默认模型、结构化输出模型字段均可编辑；Key 输入框不回显已有密钥；清除按钮有二次确认 | 浏览器 QA：打开弹窗显示“服务器已配置”，Key 输入框为空；编辑 Key/Base URL/默认模型/结构化模型后“保存配置”可用并成功保存；清除入口显示确认交互。代码见 `frontend/src/components/model-config-modal.tsx`（任务 2.3/2.4 验证记录，tsc/lint/build 通过） | 符合 |
-| 7. 后端新增测试覆盖上述行为且全量测试通过；前端 `npx tsc --noEmit`、`npm run lint`、`npm run build` 不出现新增错误（构建后还原 `frontend/dist`） | 后端：`cd backend && ./venv/Scripts/python -m pytest -q tests` -> `896 passed, 1 skipped in 32.55s`（跳过项为 Windows 不适用 POSIX 权限位用例）。前端：`cd frontend && npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0（任务 2.3–2.5 记录）；构建/检查后 `git status --short --untracked-files=all -- frontend/dist` 为 0 项 | 符合 |
+| 7. 后端新增测试覆盖上述行为且全量测试通过；前端 `npx tsc --noEmit`、`npm run lint`、`npm run build` 不出现新增错误（构建后还原 `frontend/dist`） | 后端：`cd backend && ./venv/Scripts/python -m pytest -q tests` -> 阶段 5 最终 `898 passed, 1 skipped`（任务 3.2 时 `896 passed, 1 skipped in 32.55s`，审查修复新增 2 条回归测试；跳过项为 Windows 不适用 POSIX 权限位用例）。前端：`cd frontend && npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误、2 个既有警告；`npm run build` 退出码 0（7 个静态路由）；构建/检查后 `git status --short --untracked-files=all -- frontend/dist` 为 0 项 | 符合 |
 | 8. `backend/API.md`、`backend/.env.example` 同步更新；不提交 `.env` 或真实密钥，不改动 `backend/data/` | 任务 3.1 grep 证据：`backend/API.md` 的 `FLUXCV_ENV_FILE`（560）、`DELETE /api/config/api-key`（584）、`POST /api/test-connection`（590、606）与 `backend/.env.example` 的 `FLUXCV_ENV_FILE`（11 行）命中；旧忽略描述已删除。工作区核对：`test -f backend/.env` 为 absent；`git status --short --untracked-files=all -- backend/.env backend/data frontend/dist` 为 0 项；QA 仅使用系统临时目录中的 `.env` 与数据副本 | 符合 |
 
 ## 未覆盖的范围
 
-<没有验证到的行为、环境或数据，以及原因。>
+- 前端无自动化测试框架，弹窗/首页交互由任务 2.5 的临时环境浏览器走查覆盖；未做跨浏览器（仅本次内置浏览器）、读屏/高对比度/键盘逐项无障碍专项与移动端布局验证。
+- 浏览器走查与后端测试使用本地 mock LLM 或打桩，未连接真实上游 LLM 服务；真实模型响应质量、真实网络抖动与上游超时未在本变更验证。
+- 当前为 Windows 环境，`test_atomic_write_uses_restricted_temp_permissions` 被跳过，POSIX 0600 临时文件权限未在本机实测。
+- 未在真实 `backend/.env` 上执行保存/清除（按要求只用临时副本）；已用临时 `.env` 新进程导入验证“模拟重启”读回。多 worker 进程运行时配置各自独立不在本变更支持范围（design 决策 3）。
+- 未重跑 `npm audit`；依赖未改动，基线记录的 5 个前端依赖漏洞仍属历史遗留。
+- `FLUXCV_ENV_FILE` 仅在进程导入时读取，运行期修改该环境变量需重启进程（设计如此）。
 
 ## 交付
 
-变更说明：<项目没有 CHANGELOG 时写在这里；有的话写“见 CHANGELOG”。>
+变更说明：模型配置改为受 `FLUXCV_ADMIN_TOKEN` 保护的可写接口：`POST /api/config` 接受可选 `api_key`/`base_url` 并原子写入后端 `.env` 与运行时配置（Key 留空保持原值，`instructor_model` 省略不改写 `.env` 且运行时回退默认模型）；新增幂等 `DELETE /api/config/api-key` 清除 Key 并同步清空 `os.environ`、`settings` 与客户端缓存；`POST /api/test-connection` 支持临时 `api_key`/`base_url`/`model`，走一次性 `AsyncOpenAI(max_retries=0)`、不污染全局状态且关闭客户端，临时与已保存密钥在响应、错误详情、日志与用量记录中脱敏；`ENV_PATH` 支持进程级 `FLUXCV_ENV_FILE` 覆盖。前端弹窗支持 Key/Base URL 可编辑、草稿状态机与未保存值连接测试、保存后以服务端响应同步、清除 Key 内联二次确认且不回显 Key；`backend/API.md` 与 `backend/.env.example` 已同步。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 未同步 | 阶段 6 待用户确认后按 `specs/llm-management/spec.md` 同步 `.viberigor/specs/llm-management/spec.md` |
+| PR | 未创建 | 阶段 6 经用户授权后推送并开 PR |
+| 合并 | 未合并 | — |
+| 发布 | 未发布 | 仓库无生产发布流程，不适用 |
+| 发布后验证 | 未进行 | — |
 
 本任务记下的范围外问题：无。
