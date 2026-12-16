@@ -1,7 +1,7 @@
 # core-workspace Specification
 
 ## Purpose
-TBD
+核心工作区提供不依赖 AI 与 JD 的确定性简历流程：在单一页面完成经历录入（写入点库）、手动选点、快照创建与管理，以及 Markdown/纯文本导出。
 
 ## Requirements
 
