@@ -1,0 +1,67 @@
+# 验证记录：核心工作区
+
+任务起点提交：75f65c1
+
+## 任务验证
+
+每个任务完成时追加一行。只有这里有通过记录的任务才能在 `tasks.md` 里打勾。
+
+| 任务 | 运行的命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 1.1 | 回退模型与服务到 `75f65c1` 后运行 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py::test_model_create_accepts_missing_jd tests/test_resume_snapshot.py::test_create_without_jd_returns_201_with_empty_jd_fields tests/test_resume_snapshot.py::test_create_without_jd_or_title_uses_default_title`；恢复后同命令及 `tests/test_resume_snapshot.py` | 回退时 3 失败（缺 `jd` 的 ValidationError / 请求 422）；恢复后 3 通过，快照测试文件 100 通过 | 原提交的测试缺 `scenario` 导致 400，已在本任务内修正；新增测试覆盖“不带 JD 保存”与“不带 JD 且没给标题”两个场景。带 `jd` 的原有 422 等测试未改动（diff 只新增） |
+| 1.2 | 仅把 `backend/app/modules/resume_snapshot/service.py` 回退到 `75f65c1`（保留模型改动），运行 `tests/test_resume_snapshot.py::test_model_create_accepts_missing_jd tests/test_resume_snapshot.py::test_create_without_jd_returns_201_with_empty_jd_fields` | 模型测试通过；接口测试失败：`AttributeError: 'NoneType' object has no attribute 'company'` | 证明类型放宽后测试走到服务层 |
+| 1.3 | 恢复 `HEAD` 后运行上述 3 条测试及 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py` | 3 通过；快照测试文件 100 通过 | 带 `jd` 的创建、投递、同步、复制、删除等既有测试全部通过 |
+
+## 规格一致性
+
+<`vr-spec-verify` 的汇总表、问题清单和结论。CRITICAL 写明如何修复；WARNING 写明已修复或留待用户确认的理由。检查不可用而改为手工检查时在这里注明。>
+
+## 回归验证
+
+失败项逐个对照测试基线，标明是新增还是历史遗留。
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+| 静态检查 | | | | |
+| 单元 | | | | |
+| 集成 | | | | |
+| 兼容性回归 | | | | |
+| 端到端 | | | | |
+| 性能与安全 | | | | |
+| 提交信息 | | | | |
+
+没有运行的类别写明原因。
+
+## 审查
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+
+## QA
+
+<实测的路径和结果。没有浏览器工具时写“未做真实浏览器验证”，并写明用什么代替。>
+
+## 验收条件
+
+对应 `proposal.md` 的验收条件，逐条给出证据。
+
+| 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
+|---|---|---|
+
+## 未覆盖的范围
+
+<没有验证到的行为、环境或数据，以及原因。>
+
+## 交付
+
+变更说明：<项目没有 CHANGELOG 时写在这里；有的话写“见 CHANGELOG”。>
+
+| 步骤 | 状态 | 链接或说明 |
+|---|---|---|
+| 正式规格已同步 | | |
+| PR | | |
+| 合并 | | |
+| 发布 | | |
+| 发布后验证 | | |
+
+本任务记下的范围外问题：<问题清单里的编号和当前状态；没有时写“无”。>
