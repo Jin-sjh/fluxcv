@@ -59,7 +59,7 @@
   - Steps: 不在挂载时调用；显示迁移结果计数
   - Verify: 打开页面不产生请求（浏览器网络记录确认）
   - Depends on: 3.1
-- [ ] 3.4 手动选点：按项目分组列出点，只允许勾选 `confirmed` 与 `locked` 的点
+- [x] 3.4 手动选点：按项目分组列出点，只允许勾选 `confirmed` 与 `locked` 的点
   - Files: 工作区页面的选点组件
   - Steps: 草稿与归档的点不可勾选；形成 `selection`，不包含 JD
   - Verify: 不填写 JD 也能提交选择
