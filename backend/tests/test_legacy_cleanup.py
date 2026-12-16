@@ -1,11 +1,16 @@
-"""删除面测试：旧流程接口与旧模块已从后端移除。"""
+"""删除面测试：旧流程接口、旧模块与旧 LLM 用途已从后端移除。"""
 
+import asyncio
 import importlib
 import sys
 
 import pytest
+from pydantic import BaseModel
 
+from app.config import settings
 from app.main import app
+from app.services import llm_gateway, llm_service
+from app.services.llm_purposes import UnknownPurposeError
 
 LEGACY_REQUESTS = [
     ("POST", "/api/chat"),
@@ -73,3 +78,35 @@ def test_legacy_module_is_not_importable(module_name):
     sys.modules.pop(module_name, None)
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module(module_name)
+
+
+RETIRED_PURPOSES = ["jd_analysis", "gap_star", "semantic_match", "resume_tailor", "optimization"]
+
+
+class _Out(BaseModel):
+    value: int
+
+
+@pytest.mark.parametrize("purpose", RETIRED_PURPOSES)
+@pytest.mark.parametrize("call_name", ["structured", "text", "text_sync"])
+def test_retired_purpose_is_rejected_without_model_call_or_usage(
+        tmp_path, monkeypatch, purpose, call_name):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key-retired")
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
+
+    def fail_client():
+        raise AssertionError("model client must not be created")
+
+    monkeypatch.setattr(llm_service, "get_async_openai_client", fail_client)
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", fail_client)
+    messages = [{"role": "user", "content": "x"}]
+
+    with pytest.raises(UnknownPurposeError):
+        if call_name == "structured":
+            asyncio.run(llm_gateway.structured(purpose, _Out, messages))
+        elif call_name == "text":
+            asyncio.run(llm_gateway.text(purpose, messages))
+        else:
+            llm_gateway.text_sync(purpose, messages)
+
+    assert not (tmp_path / "data" / "llm_usage.jsonl").exists()

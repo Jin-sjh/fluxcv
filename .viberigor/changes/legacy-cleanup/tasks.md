@@ -22,7 +22,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_legacy_cleanup.py tests/test_characterization.py tests/test_fixes_batch.py tests/test_llm_call_sites.py tests/test_llm_config_routes.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 无
 
-- [ ] 1.2 移除 5 个旧 LLM 用途并迁移用途表与网关测试
+- [x] 1.2 移除 5 个旧 LLM 用途并迁移用途表与网关测试
   - Files: `backend/app/services/llm_purposes.py`、`backend/tests/test_llm_purposes.py`、`backend/tests/test_llm_gateway.py`、`backend/tests/test_legacy_cleanup.py`
   - Steps:
     - 先更新 `test_llm_purposes.py`：保留用途集合改为 `resume_selection`、`gap_fill`、`point_tagging`、`experience_structuring`、`connection_test`，删除旧用途默认值断言，新增参数化用例断言 5 个退役用途均抛 `UnknownPurposeError`；在 `test_legacy_cleanup.py` 新增用例，分别以退役用途调用 `structured`/`text`/`text_sync` 断言抛未知用途错误、模型客户端零调用且不生成用量记录；先运行确认失败。

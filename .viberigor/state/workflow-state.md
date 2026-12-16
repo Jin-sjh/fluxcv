@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：执行段 17（进行中）
 - 分支：main
-- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 4 任务执行中（1.1 已完成，1.2 待开始）
+- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 4 任务执行中（1.1、1.2 已完成，1.3 待开始）
 - 当前需求及其目录：`.viberigor/changes/legacy-cleanup/`
 - 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`
 - 阻塞与所需输入：无
@@ -606,3 +606,4 @@
 - `2026-12-16` `S17-3`：写 `specs/legacy-cleanup/spec.md`、修改 `specs/llm-management/spec.md` 与 `tasks.md`；发现正式规格 `统一调用入口` 的同步场景引用将被删除的 `Matcher`，已在修改块中把该场景改为保留用途调用 `text_sync`，并在阶段小结向用户说明；等待用户确认阶段 3。
 - `2026-12-16` `S17-3`：用户确认阶段 3（含 `统一调用入口` 场景修正）；提交阶段 3 规划产物并进入阶段 4。
 - `2026-12-16` `S17-4`：任务 1.1 完成：先写 `test_legacy_cleanup.py` 确认 23 项失败，删除旧路由/模块/缓存/模型与 `routes/__init__.py`、`models/__init__.py` 旧引用，迁移 4 个测试并同步 `test_admin_auth.py`、`test_resume_snapshot.py`；目标测试 71 passed，全量 950 passed/1 skipped；写入 `verification.md` 并勾选 1.1。
+- `2026-12-16` `S17-4`：任务 1.2 完成：先迁移用途表/删除面/网关测试确认 21 项失败，从 `llm_purposes.py` 移除 5 个退役用途，网关旧用途样本改用 `connection_test`；目标测试 86 passed，全量 970 passed/1 skipped；记录并勾选 1.2。
