@@ -92,10 +92,13 @@
 | S4 | SUGGESTION | 存量 | `backend/API.md` 技术栈与数据模型段落仍写 Instructor、Supabase、GPT-4o、Playwright、STAR 旧结构 | 不处理：改动前已过时，与本次删除面无关；记为 I-017 |
 | S5 | SUGGESTION | 存量 | `README.md:96-98` 与 `项目说明文档.md:227,273,278-282` 仍列旧页面与旧接口 | 不处理：改动前已过时，超出本变更范围；记为 I-018 |
 | S6 | SUGGESTION | 存量 | `frontend/src/app/page.tsx:225,428,432` 仍写“自然对话式交互”“AI对话优化细节”“一键导出PDF/Word”，与当前能力不符 | 不处理：D4 明确本变更只改首页链接、不改文案；记为 I-019 |
+| R2 | SUGGESTION | 存量 | `.viberigor/rules/scopes/backend.md` 模块示例只列 `data_entry`（实际 8 个），`services` 仍写“缓存”（`cache_service.py` 已删） | 已修复：补 `point_library`、`resume_snapshot` 示例，改为 LLM 网关/模型配置/用量记录 |
+| R7 | SUGGESTION | 引入 | `.viberigor/rules/scopes/frontend.md` 验证判定“应 0 错误；如出现错误比较改动前后”，给 0 错误开了口子 | 已修复：改为“有错误即不通过” |
+| R8 | SUGGESTION | 存量 | `.viberigor/artifacts/project/context/baseline.md` 仍记已删除页面的 2 条警告与后端 933 passed | 不处理：测试基线按流程在阶段 7 交付后刷新 |
 
 第一轮结论：0 CRITICAL、2 WARNING、6 SUGGESTION；W1/W2 与 S1–S3 已修复，S4–S6 转为范围外问题，无阻塞。
 
-第二轮（复核修复提交 `af4613d..HEAD`）：待填写。
+第二轮（复核 `af4613d..085865e`，同一审查者新上下文）：0 CRITICAL、0 WARNING、3 SUGGESTION；R2/R7 已修复，R8 留待阶段 7 刷新测试基线。无必须修复项，阶段 5 门禁仍待用户确认 W1（前端 5 个场景仅有浏览器 QA 证据）。
 
 ## QA
 
@@ -153,6 +156,7 @@
 
 - W1（前端 5 个场景无仓库内自动化断言）：按 `design.md` D8 不新增前端测试框架，改由任务 3.1 临时环境浏览器 QA（57 项）覆盖；需用户在阶段 5 门禁确认接受该取舍。
 - S4/S5/S6 已记为范围外问题 I-017、I-018、I-019，不在本变更修复：`backend/API.md` 技术栈/数据模型过时、`README.md` 与 `项目说明文档.md` 仍列旧页面接口、首页保留文案与当前能力不符（D4 有意保留文案）。
+- R8：`.viberigor/artifacts/project/context/baseline.md` 仍记已删除页面的警告与 933 passed，按流程在阶段 7 交付后刷新测试基线时更新。
 - `frontend/tsconfig.json` 排除了已入库的过期生成类型 `dist/types/app/onboarding`（对应已删除路由）；`frontend/dist` 不在本变更提交范围，待部署方式确认后另行清理。
 - 未运行类别与原因：CI（项目无 `.github/workflows`）、Git hook（本克隆 `core.hooksPath` 未设置，已运行等效提交信息检查）；前端无单元/组件测试框架（D8）。
 - `point_tagging` 用途保留但当前无调用方：按提案与规格保留，不视为缺陷。
