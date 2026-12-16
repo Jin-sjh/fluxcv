@@ -86,6 +86,56 @@ def test_post_config_saves_key_base_url_and_models(client, env_file):
     assert (settings.DEFAULT_MODEL, settings.INSTRUCTOR_MODEL) == ("new-model", "new-instructor")
 
 
+def test_post_config_resets_clients_so_next_call_uses_saved_values(client, env_file, monkeypatch):
+    created = []
+    calls = []
+
+    class FakeAsyncOpenAI:
+        def __init__(self, *, api_key, base_url=None, max_retries=0):
+            self.api_key = api_key
+            self.base_url = base_url
+            self.max_retries = max_retries
+            created.append(self)
+
+            async def create(**kwargs):
+                calls.append((self, kwargs))
+                msg = types.SimpleNamespace(content="OK")
+                return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+            self.chat = types.SimpleNamespace(
+                completions=types.SimpleNamespace(create=create)
+            )
+
+    monkeypatch.setattr(llm_service, "AsyncOpenAI", FakeAsyncOpenAI)
+    old_client = llm_service.get_async_openai_client()
+    assert old_client.api_key == KEY
+    assert created == [old_client]
+
+    new_key = "new-secret-for-next-call"
+    resp = client.post("/api/config", json={
+        "default_model": "new-model",
+        "instructor_model": "new-instructor",
+        "api_key": new_key,
+        "base_url": "https://new.example/v1",
+    })
+    assert resp.status_code == 200
+
+    test_resp = client.post("/api/test-connection")
+    body = test_resp.json()
+    assert body["success"] is True
+    assert body["model_used"] == "new-model"
+    assert new_key not in test_resp.text
+    assert len(created) == 2
+    new_client = created[1]
+    assert new_client is not old_client
+    assert new_client.api_key == new_key
+    assert new_client.base_url == "https://new.example/v1"
+    assert new_client.max_retries == 0
+    assert len(calls) == 1
+    assert calls[0][0] is new_client
+    assert calls[0][1]["model"] == "new-model"
+
+
 @pytest.mark.parametrize("extra", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "   "}])
 def test_post_config_blank_key_keeps_existing(client, env_file, extra):
     payload = {"default_model": "new-model", **extra}
