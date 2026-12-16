@@ -39,11 +39,11 @@
 ## fluxCV 全局约束
 
 - 仓库是前后端两部分：`frontend/`（Next.js 14 + TypeScript + Tailwind + shadcn/ui，配置为静态导出）和 `backend/`（Python + FastAPI + Pydantic）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`。
-- 项目现状、架构、术语和测试基线在 `.viberigor/artifacts/project/` 下：`context/overview.md`、`architecture/architecture.md`、`architecture/domain-model.md`、`context/baseline.md`。设计和审查以它们为准；术语按 `domain-model.md`，不用其中列为 _Avoid_ 的叫法。
-- 没有登录和鉴权，用户靠前端传来的 `user_id` 区分；LLM Key 由后端从 `backend/.env` 读取，也可经 `POST /api/config` 改写（I-003）。新增接口不得扩大这一暴露面，涉及 Key、`.env` 或用户数据的接口先按安全加固检查。
+- 项目现状、架构、术语和测试基线在 `.viberigor/artifacts/project/` 下：`context/overview.md`、`architecture/architecture.md`、`architecture/domain-model.md`、`context/baseline.md`。`overview.md`、`architecture.md`、`domain-model.md` 是 2026-12-11 的扫描快照，核心工作区与旧代码清理后部分内容已过期；与代码或 `.viberigor/specs/` 冲突时以代码和正式规格为准，测试基线以 `context/baseline.md` 为准。术语尽量按 `domain-model.md`，不用其中列为 _Avoid_ 的叫法。
+- 没有登录和多用户账号，档案靠前端传来的 `user_id` 区分；`/api` 默认要求管理令牌 `FLUXCV_ADMIN_TOKEN`（请求头 `X-Admin-Token` 或 `Authorization: Bearer`），未配置时拒绝请求（503），开放接口只限后端目录规则里的 `PUBLIC_REQUESTS`。LLM Key 与 Base URL 保存在服务端 `backend/.env`，经受令牌保护的 `POST /api/config` 写入、`DELETE /api/config/api-key` 清除，接口不回显密钥。新增接口不得扩大这一暴露面，涉及 Key、`.env` 或用户数据的接口先按安全加固检查。
 - 已知缺陷集中记录在 `.viberigor/issues.md`。做任务时遇到其中的条目，按编号引用，不重复记录。
 - 前后端的数据结构分别定义在 `backend/app/models/` 和 `frontend/src/types/`，没有共享或生成机制，改一边时核对另一边和 api-client。
-- 根目录的 `README.md`、`项目说明文档.md`、`PROJECT_AUDIT_REPORT.md`、`.trae/documents/` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
+- 根目录的 `README.md`、`项目说明文档.md`、`PROJECT_AUDIT_REPORT.md` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
 
 ## 工程流程与恢复入口
 
@@ -84,8 +84,8 @@
 
 | 改了 | 跑 | 检查状态（已接入必经入口／只能手工运行／待接入） |
 |---|---|---|
-| `frontend/` 源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`；两者都有已知失败，判定方法见前端目录规则 | 只能手工运行 |
-| `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，运行前备份 `frontend/dist`（见前端目录规则） | 只能手工运行 |
+| `frontend/` 源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`；两者都应 0 错误（Lint 不应有警告），判定见前端目录规则 | 只能手工运行 |
+| `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，运行后按前端目录规则用 `git restore`/`git clean` 还原 `frontend/dist` | 只能手工运行 |
 | `backend/` | `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过 | 只能手工运行 |
 | 任何提交 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` | 部分覆盖：本地 commit-msg hook 已接入，项目没有 CI |
 

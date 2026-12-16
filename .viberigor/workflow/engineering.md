@@ -7,9 +7,9 @@
 | 用途 | 命令或路径 |
 |---|---|
 | 前端安装依赖 | `cd frontend && npm ci` |
-| 前端构建 | `cd frontend && npm run build`（会改写已入库的 `frontend/dist`，先备份；构建时忽略 ESLint 和类型错误） |
-| 前端 Lint | `cd frontend && npm run lint`（有已知失败） |
-| 前端类型检查 | `cd frontend && npx tsc --noEmit`（有已知失败） |
+| 前端构建 | `cd frontend && npm run build`（会改写已入库的 `frontend/dist`，运行后按前端目录规则用 `git restore`/`git clean` 还原；构建时忽略 ESLint 和类型错误） |
+| 前端 Lint | `cd frontend && npm run lint` |
+| 前端类型检查 | `cd frontend && npx tsc --noEmit` |
 | 后端安装依赖 | `cd backend && python -m venv venv && ./venv/Scripts/python -m pip install -r requirements.txt pytest` |
 | 后端启动 | `cd backend && ./venv/Scripts/python -m app.main`（8000 端口；未在基线中运行） |
 | 后端测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` |
