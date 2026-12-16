@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：9
+- 活跃执行段：14
 - 分支：main
-- 当前阶段与步骤：执行段 13（L1，清理失效入口）已完成，未提交；核心先行方案见 docs/ideas/fluxcv-core-first.md
-- 当前需求及其目录：PRD 重构变更 6“Gap 补点追问”；`.viberigor/changes/gap-fill/`
-- 本任务起点提交与最近一次提交：任务起点 149a3e6（origin/main，PR #7 合并后）
-- 阻塞与所需输入：无；用户在 GitHub 创建 PR（分支 feat/gap-fill 已推送，归档提交未推送）；I-002 到 I-011、I-013、I-014 用户选择全部暂缓
-- 下一动作：下一个任务回到阶段 1
-- 最后更新时间：2026-12-14 21:45
+- 当前阶段与步骤：执行段 14（L3，core-workspace）阶段 7 完成并归档，执行段已关闭；PR #18 已合并（`33656ec`）
+- 当前需求及其目录：无进行中变更；core-workspace 已归档至 `.viberigor/changes/archive/2026-12-16-core-workspace/`
+- 本任务起点提交与最近一次提交：任务起点 `75f65c1`；最近提交 `fab9262`（阶段 7 归档提交见事件记录）
+- 阻塞与所需输入：无；本地阶段 6–7 交付/归档提交尚未推送（推送需用户同意）；规格一致性 W1–W3 已作为未解决项确认；`I-016` 已提交 #19
+- 下一动作：下一个任务回到阶段 1；本地提交推送需另行征求同意
+- 最后更新时间：2026-12-16
 
 ## 安装结果
 
@@ -462,6 +462,7 @@
 | S14-4 续14 | 4 开发 | 任务 4.3 验收 1–10 逐条取证，CP3 停下 | vr-implement | 已完成（待用户确认 CP3） | `verification.md` 验收条件表 1–10 均填证据并结论“通过”；CP3 恢复点 310ae07 | 等用户确认 CP3 后进入阶段 5 |
 | S14-5 | 5 回归与审查 | 规格一致性检查、六类回归验证、独立代码审查与阶段 5 收尾 | vr-spec-verify、vr-code-review | 已完成 | `verification.md` 规格一致性：无 CRITICAL、3 WARNING（W1 前端三个场景缺仓库内自动化断言、W2 设计决定 10 投递界面不在范围、W3 场景选择/录入附加字段未写入规格）、1 SUGGESTION（S1 标题序号措辞）；回归：后端 828 passed、tsc 0 错误、lint 0 错误 2 既有警告、build 通过并已还原 `frontend/dist`、提交信息检查通过；独立审查（子 agent，75f65c1..5fde267）：CRITICAL 0、WARNING 1、SUGGESTION 9，WARNING 渲染崩溃不成立但 `[object Object]` 提示属实且根因存量，记 `I-016`，9 SUGGESTION 中 8 条不处理、1 条已补全，审查表、未覆盖范围、交付状态已填；用户已确认 W1–W3 为未解决项 | 进入阶段 6 |
 | S14-6 | 6 交付 | 规格同步、变更说明、提交，推送并开 PR、合并、范围外问题提交 | vr-spec-sync、vr-git、vr-issue-capture | 已完成 | 正式规格同步（`core-workspace` 新建 Purpose 已补齐、`resume-snapshot` 合并“保存简历”）；变更说明写入 `verification.md`；PR #18 已由 Jin-sjh 创建并以 Merge commit 合并为 `33656ec`，远端分支 `feat/core-workspace` 保留；`I-016` 已提交为 #19；`verification.md` 交付与问题清单已回写 | 进入阶段 7（沉淀与归档） |
+| S14-7 | 7 沉淀与归档 | 写 knowledge.md、归档需求目录、关闭执行段 | vr-spec-archive | 已完成 | `knowledge.md` 已写入并核对 modules/tags；目录齐全（proposal/design/specs/tasks/verification/knowledge），任务 17/17 完成；正式规格 `core-workspace` 与 `resume-snapshot` 均判定已同步；需求目录已 `git mv` 至 `.viberigor/changes/archive/2026-12-16-core-workspace/`，原位置不存在 | 下一个任务回到阶段 1；本地阶段 6–7 提交未推送（推送需用户同意） |
 
 ### 事件历史
 
@@ -488,3 +489,4 @@
 - `2026-12-16` `S14-5`：独立代码审查（全新上下文子 agent，只读，范围 `75f65c1..5fde267`）：CRITICAL 0、WARNING 1、SUGGESTION 9。唯一 WARNING 声称 422 `detail` 数组触发渲染崩溃，经 Node 实测渲染崩溃不成立，但显示 `[object Object]` 属实且根因是既有 `toAPIError`，不影响本任务验收，记范围外问题 `I-016`（待提交）；9 条 SUGGESTION 中 8 条不处理并写明理由，1 条（`verification.md` 模板占位）已补全。`verification.md` 审查表、未覆盖的范围、交付状态已更新，阶段 5 完成，等待用户确认后进入阶段 6。
 - `2026-12-16` `S14-6`：用户确认阶段 5（W1–W3 作为未解决项确认），进入阶段 6。规格同步：`core-workspace` 新建正式规格（Purpose 暂为 `TBD`，待用户提供），`resume-snapshot` 按 MODIFIED “保存简历”整块替换并保留原有场景、新增 2 个无 JD 场景；`verification.md` 写入变更说明并更新交付状态。下一步等待用户提供 Purpose 并同意推送与开 PR。
 - `2026-12-16` `S14-6`：用户在最终 HEAD 复跑验证：后端 828 passed、`tsc --noEmit` 0 错误、`npm run lint` 0 错误 2 个既有警告，`frontend/dist` 已还原干净。用户确认推送并开 PR、账号用 Jin-sjh、Purpose 采用候选文案；已补齐 `core-workspace` 正式规格 Purpose（65eb1b3），新建 `feat/core-workspace` 分支并推送，PR #18 创建（作者 Jin-sjh，标题 `feat(core-workspace): 新增核心工作区并允许快照省略 JD`），项目无 CI。用户确认提交 `I-016`、用 Merge commit 合并 PR #18 并保留远端分支：`I-016` 已提交为 GitHub Issue #19；PR #18 已合并为 `33656ec`，`git merge-base --is-ancestor 65eb1b3 origin/main` 输出 `merged`，远端 `feat/core-workspace` 保留，本地 `main` 已快进到 `33656ec`。`verification.md` 交付与 `issues.md` 状态已回写，阶段 6 完成。
+- `2026-12-16` `S14-7`：写 `knowledge.md`（modules/tags 已填，记录可选 `jd` 契约链、前端测试缺口 W1–W3、审查意见最小复现、正式规格 Purpose 经验）。归档核对：需求目录文件齐全，任务 17/17 完成，正式规格 `core-workspace` 与 `resume-snapshot` 均判定已一致（已同步）；目标目录未占用，用 `git mv` 将需求目录移至 `.viberigor/changes/archive/2026-12-16-core-workspace/`，原位置已不存在；执行段 14 关闭，阶段 7 完成。
