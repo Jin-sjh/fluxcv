@@ -177,12 +177,16 @@
 
 ## 交付
 
-变更说明：项目没有 CHANGELOG。本次 core-workspace 变更：快照创建允许省略 `jd`（各字段为空串），前端新增 `/workspace` 工作区，整合点库录入、手动选点、无 JD 快照与 Markdown/纯文本导出；不修改旧档案与 `backend/data`。
+变更说明（项目没有 CHANGELOG，写在这里）：
+
+- 后端：`POST /api/resumes/{user_id}` 允许省略 `jd`；省略时快照的 `jd.company`、`jd.position`、`jd.text` 均为空字符串，未给标题时仍为“未命名简历”。提供 `jd` 时原有校验与行为不变。
+- 前端：新增 `/workspace` 核心工作区，提供四个互不依赖的入口：录入（写入点库，可手动触发旧档案迁移）、手动选点（仅 `confirmed`/`locked` 可选，不要求 JD）、快照（无 JD 创建、列表、查看、删除；未填标题生成 `YYYY-MM-DD #N`）、导出（Markdown `.md` 与纯文本 `.txt`，内容与接口 `content` 一致）。无需配置 AI Key，不显示 AI 入口。
+- 升级注意：旧 `/onboarding`、`/resume`、`/chat` 页面与旧档案格式不变；点库与导出接口不变；无需数据迁移；调用快照创建接口的旧客户端继续携带 `jd` 不受影响。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | 未开始 | 待用户确认阶段 5 后，阶段 6 执行 `vr-spec-sync` |
-| PR | 未创建 | 待阶段 6 创建 |
+| 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md` 新建（Purpose 暂为 `TBD`，待用户提供）；`.viberigor/specs/resume-snapshot/spec.md` 合并“保存简历” |
+| PR | 未创建 | 等待用户同意推送并开 PR |
 | 合并 | 未合并 | 未开始 |
 | 发布 | 未发布 | 本变更未要求发布 |
 | 发布后验证 | 未执行 | 未发布 |
