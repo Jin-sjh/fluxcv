@@ -1,0 +1,71 @@
+# core-workspace Specification
+
+## Purpose
+核心工作区提供不依赖 AI 与 JD 的确定性简历流程：在单一页面完成经历录入（写入点库）、手动选点、快照创建与管理，以及 Markdown/纯文本导出。
+
+## Requirements
+
+### Requirement: 工作区入口相互独立
+核心工作区 SHALL 提供录入、手动选点、快照、导出四个独立入口。任一入口 MUST 能直接打开，不要求先完成其他入口的操作，页面不规定固定的操作顺序。
+
+#### Scenario: 直接进入某个功能
+- **WHEN** 用户没有录入任何经历，直接打开“快照”入口
+- **THEN** 快照入口可以打开并显示空状态，不跳转到录入
+
+### Requirement: 录入写入点库
+工作区的录入 SHALL 把经历写入点库：用户先选择或新建项目（`POST /api/points/{user_id}/projects`），再提交点（`POST /api/points/{user_id}`，`status` 为 `confirmed`）。录入 MUST NOT 写入旧的档案或经历结构。
+
+#### Scenario: 录入一条经历
+- **WHEN** 用户选择一个已有项目，填写一条描述
+- **THEN** 点库中新增一个 `confirmed` 状态的点，属于该项目；旧的档案文件不变
+
+#### Scenario: 项目不存在
+- **WHEN** 用户提交的点的 `project_id` 不存在
+- **THEN** 界面显示错误，点库不新增记录
+
+### Requirement: 旧档案迁移由用户触发
+工作区 SHALL 提供“迁移旧档案”操作，由用户主动触发，调用 `POST /api/points/{user_id}/migrate`。应用启动或打开工作区时 MUST NOT 自动迁移。
+
+#### Scenario: 未触发迁移
+- **WHEN** 用户打开工作区但没有点击迁移
+- **THEN** 点库不因打开页面而变化
+
+### Requirement: 手动选点不依赖 JD 与 AI
+工作区 SHALL 按项目分组列出点库中的点，用户可以勾选任意已确认或已锁定的点，形成快照的选择。手动选点 MUST NOT 调用 JD 匹配或 LLM，也 MUST NOT 要求填写 JD。
+
+#### Scenario: 没有 JD 也能选点
+- **WHEN** 用户从未填写 JD，在工作区勾选两个点
+- **THEN** 选择可以提交，界面不要求 JD
+
+#### Scenario: 草稿和归档的点不可选
+- **WHEN** 点库中某个点的状态是 `draft` 或 `archived`
+- **THEN** 该点在选点列表中不可勾选，或提交时被后端拒绝并显示错误
+
+### Requirement: 快照创建与管理
+工作区 SHALL 用所选点创建快照（`POST /api/resumes/{user_id}`），可以不带 JD，并支持列出、查看和删除快照。用户未填写标题时，前端 SHALL 生成形如 `2026-12-15 #3` 的标题：日期为创建当天（本地时间），序号为该用户当天已创建快照数加一，用户可以修改。
+
+#### Scenario: 无 JD 创建快照
+- **WHEN** 用户勾选点后直接保存，没有填写 JD 或标题，当天已有 2 份快照
+- **THEN** 快照创建成功，标题为"当天日期 #3"，岗位与 JD 文本为空
+
+#### Scenario: 删除快照
+- **WHEN** 用户删除一个快照
+- **THEN** 该快照不再出现在列表中，点库不变
+
+### Requirement: 导出为 Markdown 与纯文本
+工作区 SHALL 通过 `GET /api/resumes/{user_id}/{resume_id}/export` 导出快照。`format=markup` 的内容保存为 `.md` 文件，`format=text` 的内容保存为 `.txt` 文件；文件内容 MUST 与接口响应的 `content` 字段完全一致。
+
+#### Scenario: 导出 Markdown
+- **WHEN** 用户选择 Markdown 导出一个快照
+- **THEN** 下载的文件扩展名为 `.md`，内容与 `format=markup` 的响应一致
+
+#### Scenario: 导出纯文本
+- **WHEN** 用户选择纯文本导出一个快照
+- **THEN** 下载的文件扩展名为 `.txt`，内容与 `format=text` 的响应一致
+
+### Requirement: 无 Key 时工作区可用
+工作区 MUST 在没有配置任何 LLM Key 时完整可用，且 MUST NOT 显示 AI 入口。本变更不新增任何需要 LLM 的功能。
+
+#### Scenario: 未配置 Key
+- **WHEN** 服务端没有配置 `FLUXCV_API_KEY`，用户打开工作区并完成录入、选点、快照、导出
+- **THEN** 每一步都成功，界面没有 AI 相关入口或报错

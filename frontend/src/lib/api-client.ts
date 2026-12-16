@@ -1,9 +1,19 @@
 import type {
   CompleteOptimizationSessionResponse,
   CreateOptimizationSessionResponse,
+  ExperiencePoint,
+  ExportFormat,
   JDAnalysisResponse,
+  MigrationResult,
+  PointCreate,
+  Project,
+  ProjectCreate,
   ResumeContent,
+  ResumeCreateRequest,
   ResumeEvaluateResponse,
+  ResumeExport,
+  ResumeSnapshot,
+  ResumeSummary,
   SendOptimizationMessageResponse,
   UserProfile,
 } from "@/types";
@@ -263,4 +273,55 @@ export const apiClient = {
         user_id: userId,
       }),
     }),
+
+  // Point library, resume snapshots and export (change core-workspace)
+  listProjects: (userId: string) =>
+    request<Project[]>(`/api/points/${encodeURIComponent(userId)}/projects`),
+
+  createProject: (userId: string, data: ProjectCreate) =>
+    request<Project>(`/api/points/${encodeURIComponent(userId)}/projects`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  listPoints: (userId: string) =>
+    request<ExperiencePoint[]>(`/api/points/${encodeURIComponent(userId)}`),
+
+  createPoint: (userId: string, data: PointCreate) =>
+    request<ExperiencePoint>(`/api/points/${encodeURIComponent(userId)}`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  migratePoints: (userId: string) =>
+    request<MigrationResult>(`/api/points/${encodeURIComponent(userId)}/migrate`, {
+      method: "POST",
+    }),
+
+  createResumeSnapshot: (userId: string, data: ResumeCreateRequest) =>
+    request<ResumeSnapshot>(`/api/resumes/${encodeURIComponent(userId)}`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  listResumeSnapshots: (userId: string) =>
+    request<ResumeSummary[]>(`/api/resumes/${encodeURIComponent(userId)}`),
+
+  getResumeSnapshot: (userId: string, resumeId: string) =>
+    request<ResumeSnapshot>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}`
+    ),
+
+  deleteResumeSnapshot: (userId: string, resumeId: string) =>
+    request<{ success: boolean; id: string }>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}`,
+      { method: "DELETE" }
+    ),
+
+  exportResumeSnapshot: async (userId: string, resumeId: string, format: ExportFormat) => {
+    const data = await request<ResumeExport>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/export?format=${format}`
+    );
+    return data.content;
+  },
 };
