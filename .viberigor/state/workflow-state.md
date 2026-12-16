@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：执行段 17（进行中）
+- 活跃执行段：执行段 17（已关闭）
 - 分支：main
-- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 6 进行中：规格同步与变更说明已完成并提交，等待用户决定是否推送/开 PR
-- 当前需求及其目录：`.viberigor/changes/legacy-cleanup/`
-- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`；任务 1.1 `ea52513`、1.2 `0a3b2b1`、1.3 `d29e9ea`、2.1 `a9c8aa1`、2.2 `75ff94c`、3.1 `ad3df2b`、3.2 `af4613d`；阶段 4 代码恢复点 `75ff94c`；阶段 5 修复提交见事件历史
-- 阻塞与所需输入：推送、开 PR 需要用户当次同意；问题清单 I-017–I-019 待用户决定提交/暂缓/放弃
-- 下一动作：用户确认后推送并开 PR（Jin-sjh 身份），再按阶段 7 写 `knowledge.md` 并归档
+- 当前阶段与步骤：执行段 17（L2，旧页面/旧接口/测试清理）阶段 7 已完成：需求目录已归档，PR #22 已开、待合并
+- 当前需求及其目录：已归档至 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
+- 本任务起点提交与最近一次提交：任务起点 `de98522`（执行段 17 开始前）；阶段 3 规划产物提交 `9331bb8`；任务 1.1 `ea52513`、1.2 `0a3b2b1`、1.3 `d29e9ea`、2.1 `a9c8aa1`、2.2 `75ff94c`、3.1 `ad3df2b`、3.2 `af4613d`；阶段 4 代码恢复点 `75ff94c`；阶段 5 修复 `085865e`、`2d68d21`；阶段 6 规格同步 `177237c`；问题状态回写 `b7c1a24`
+- 阻塞与所需输入：PR #22 待审核合并（远端写操作已获用户当次同意）；无其他阻塞
+- 下一动作：PR #22 合并后同步 main；下一个任务从阶段 1 开始
 - 最后更新时间：2026-12-16
 
 ## 安装结果
@@ -597,7 +597,8 @@
 | S17-3 | 3 规格与任务 | 写 `specs/legacy-cleanup/spec.md`、修改 `specs/llm-management/spec.md`、拆 `tasks.md`，交用户确认 | vr-spec-propose | 已完成 | `.viberigor/changes/legacy-cleanup/specs/legacy-cleanup/spec.md`（新增 4 条需求）；`specs/llm-management/spec.md`（修改 `统一调用入口` 过时场景、`用途配置`、`现有行为不变`）；`tasks.md`（3 组 7 个任务：后端 1.1–1.3、前端 2.1–2.2、验收 3.1–3.2）；用户确认阶段 3（含 `统一调用入口` 场景修正） | 进入阶段 4 |
 | S17-4 | 4 任务执行 | 按 `tasks.md` 逐个执行 1.1–3.2，先测试后实现，每任务提交并记录任务验证 | vr-implement、vr-verify-done | 已完成 | 7 个任务（1.1–1.3、2.1–2.2、3.1–3.2）全部完成并记录于 `.viberigor/changes/legacy-cleanup/verification.md`；后端全量 970 passed/1 skipped；前端 tsc/lint/build 通过并还原 dist；临时环境浏览器 QA 57 项通过；验收条件 1–10 已映射（第 9 条正式规格同步待阶段 6） | 等待用户确认阶段 4 完成后进入阶段 5 |
 | S17-5 | 5 验证 | 规格一致性、六类回归、独立审查与意见处理、QA/验收；修复 W1/W2/S1–S3 并复跑检查 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | `verification.md`：规格一致性（0 CRITICAL、1 WARNING 前端场景按 D8 由 QA 覆盖）；回归（修复后 977 passed/1 skipped，tsc/lint/build 通过，dist 已还原）；审查两轮均 0 CRITICAL/0 WARNING（第二轮 3 SUGGESTION，R2/R7 已修复、R8 留阶段 7），S4–S6 记 I-017–I-019；QA 复核仍有效 | 等待用户确认阶段 5 门禁 |
-| S17-6 | 6 交付 | 同步正式规格、写变更说明并提交；推送/PR 与范围外问题按用户决定 | vr-spec-sync、vr-git、vr-issue-capture | 进行中 | 新建 `.viberigor/specs/legacy-cleanup/spec.md`（4 条需求）；修改 `.viberigor/specs/llm-management/spec.md`（同步路径场景、用途配置、现有行为不变）；`verification.md` 的“交付”节写入变更说明与交付状态；自检通过（无变更标题、场景齐全、无重复需求） | 等待用户决定推送/PR 与 I-017–I-019 去向 |
+| S17-6 | 6 交付 | 同步正式规格、写变更说明并提交；推送/PR 与范围外问题按用户决定 | vr-spec-sync、vr-git、vr-issue-capture | 已完成 | 新建 `.viberigor/specs/legacy-cleanup/spec.md`（4 条需求）；修改 `.viberigor/specs/llm-management/spec.md`（同步路径场景、用途配置、现有行为不变）；`verification.md` 的“交付”节写入变更说明与交付状态；自检通过（无变更标题、场景齐全、无重复需求）；用户同意后推送分支 `refactor/legacy-cleanup` 并开 PR #22（Jin-sjh）；I-017–I-019 提交为 Issues #23–#25 并回写状态（`b7c1a24`） | 进入阶段 7 |
+| S17-7 | 7 沉淀与归档 | 写 `knowledge.md`，归档需求目录，刷新测试基线，提交并关闭执行段 | vr-spec-archive、vr-git | 已完成 | `knowledge.md`（tsconfig/Next lint、删除类验证、基线刷新）；需求目录移至 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`；正式规格判断为已一致；`baseline.md` 刷新为 977 passed/1 skipped、3 个构建路由、Lint 0 警告 | 执行段关闭 |
 
 ### 事件历史
 
@@ -617,4 +618,5 @@
 - `2026-12-16` `S17-5`：用户确认阶段 4，进入阶段 5。按 `vr-spec-verify` 只读核对 `de98522..af4613d`（61 文件，+661/−8847）：任务 7/7、需求 7/7、设计决定 8/8 符合；场景 15 符合、5 个前端场景仅有任务 3.1 浏览器 QA 证据（W1，D8 取舍待用户确认）；0 CRITICAL。六类回归：后端 970 passed/1 skipped、tsc 0 错误、lint 0 错误 0 警告、build 仅 `/`、`/_not-found`、`/workspace` 并还原 dist、依赖未改、提交信息与空白检查通过；无 CI 与 hook。QA 复核确认任务 3.1 证据仍有效。
 - `2026-12-16` `S17-5`：独立子 agent 审查第一轮：0 CRITICAL、2 WARNING、6 SUGGESTION。修复 W1（`tsconfig.json` include/exclude 矛盾：保留 Next 必需 include，仅排除已删路由的 `dist/types/app/onboarding`，连续两次 lint 不改写）、W2（`.viberigor/rules` 旧引用）、S1（路由阈值 `>=47`）、S2（9 个已删模块不可导入）、S3（`design.md` 的 `point_tagging` 表述）；S4–S6 为存量文档/文案问题，记 I-017–I-019 不修。修复后后端全量 977 passed/1 skipped、删除面与用途测试 58 passed、tsc/lint/build 通过且 dist 已还原。
 - `2026-12-16` `S17-5`：`verification.md` 填写审查表、更新回归计数与未覆盖范围；提交 `085865e`（阶段 5 审查修复与验证记录）。第二轮独立复核 `af4613d..085865e`：0 CRITICAL、0 WARNING、3 SUGGESTION；W1/S1–S3 已解决，R2（规则模块/缓存措辞）、R7（前端验证判定措辞）已修复，R8（`baseline.md` 旧计数）留阶段 7 刷新。阶段 5 完成，等待用户确认门禁后进入阶段 6。
-- `2026-12-16` `S17-6`：用户确认阶段 5 门禁（接受 W1 取舍），进入阶段 6。按 `vr-spec-sync` 同步两个能力：新建 `.viberigor/specs/legacy-cleanup/spec.md`；修改 `.viberigor/specs/llm-management/spec.md` 的 `统一调用入口`（同步路径场景改用保留用途）、`用途配置`（收窄为 5 个用途并新增退役用途拒绝场景）、`现有行为不变`（承诺范围限定为保留接口）。同步后自检通过；`verification.md` 的“交付”节写入变更说明、同步明细与交付状态（推送/PR/合并/发布未做）；更新验收条件第 9 条与 W1 表述。
+- `2026-12-16` `S17-6`：用户确认阶段 5 门禁（接受 W1 取舍），进入阶段 6。按 `vr-spec-sync` 同步两个能力：新建 `.viberigor/specs/legacy-cleanup/spec.md`；修改 `.viberigor/specs/llm-management/spec.md` 的 `统一调用入口`（同步路径场景改用保留用途）、`用途配置`（收窄为 5 个用途并新增退役用途拒绝场景）、`现有行为不变`（承诺范围限定为保留接口）。同步后自检通过；`verification.md` 的“交付”节写入变更说明、同步明细与交付状态（推送/PR/合并/发布未做）；更新验收条件第 9 条与 W1 表述。用户同意推送并开 PR；推送分支 `refactor/legacy-cleanup`（Jin-sjh HTTPS 凭据），创建 PR #22；I-017–I-019 经用户同意提交为 Issues #23–#25 并回写 `issues.md`（`b7c1a24`）。
+- `2026-12-16` `S17-7`：按经验记录模板写 `knowledge.md`（Next 14 lint 改写 tsconfig 的稳定修法、删除类需求的行为断言、交付后刷新基线）；`vr-spec-archive` 核对目录齐全、任务 7/7 完成、目标名空闲，判断 `legacy-cleanup` 与 `llm-management` 正式规格均已一致，用 `git mv` 归档到 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`；刷新 `baseline.md`；执行段 17 关闭。
