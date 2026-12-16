@@ -130,7 +130,7 @@
 
 ## 3. 浏览器 QA、验收取证与收尾（CP3）
 
-- [ ] 3.1 在临时环境执行浏览器 QA 并覆盖验收条件 1–7
+- [x] 3.1 在临时环境执行浏览器 QA 并覆盖验收条件 1–7
   - Files: `.viberigor/changes/workspace-ai/verification.md`
   - Steps:
     - 使用 `FLUXCV_ENV_FILE` 指向的临时 env 副本与临时 `DATA_DIR` 启动后端，不改真实 `backend/.env` 与 `backend/data/`；用本地 OpenAI 兼容桩模拟 LLM 响应（正常、坏输出、超时/500 错误、含测试密钥与上游原文的错误文本）。
