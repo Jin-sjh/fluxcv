@@ -740,3 +740,4 @@
 ### 事件历史
 
 - `2026-12-16` `S21-1`：用户确认后修改 `.viberigor/rules/scopes/backend.md` 第 23 行；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 21 关闭。
+- `2026-12-16` `S21-2`：按用户确认推送本地 `main` 领先的 6 个提交（`49c88eb..18d0982`，含 1.0.0 升级迁移提交与后续文档/规则提交）到 `origin/main`；`git push origin main` 成功，`git status -sb` 显示与远端同步。
