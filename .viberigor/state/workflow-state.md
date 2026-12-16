@@ -453,6 +453,7 @@
 | S14-4 续5 | 4 开发 | 任务 3.1 工作区页面骨架 | vr-implement | 已完成 | 新建 `frontend/src/app/workspace/page.tsx`，四个独立标签入口与空状态，无 AI 入口；tsc 0 错误、lint 新文件无消息；`npm run build` 生成 `/workspace` 静态页后已还原 `frontend/dist` | 任务 3.2 录入与任务 3.3 迁移按钮 |
 | S14-4 续6 | 4 开发 | 任务 3.2 录入写点库 | vr-implement | 已完成 | 新增 `workspace/errors.ts`、`workspace/point-entry.tsx`，工作区加载点库项目与点；先建/选项目再提交 `confirmed` 点，失败显示后端错误；tsc 0 错误、lint 改动文件无消息 | 任务 3.3 迁移旧档案按钮 |
 | S14-4 续7 | 4 开发 | 任务 3.3 迁移旧档案按钮 | vr-implement | 已完成 | `point-entry.tsx` 增加“迁移旧档案”按钮，仅点击时调 `migratePoints` 并显示迁移计数、刷新点库；挂载不调用；tsc 0 错误、lint 无新消息 | 任务 3.4 手动选点 |
+| S14-4 续8 | 4 开发 | 任务 3.4 手动选点 | vr-implement | 已完成 | 新增 `workspace/point-selector.tsx`，按项目分组展示点，仅 `confirmed`/`locked` 可勾选；选择点 id 存在 `page.tsx` 并带入快照入口，不含 JD；tsc 0 错误、lint 无新消息 | 任务 3.5 快照创建/列表/删除 |
 
 ### 事件历史
 
@@ -468,3 +469,4 @@
 - `2026-12-16` `S14-4`：任务 3.1 新建 `frontend/src/app/workspace/page.tsx`，四个标签入口（录入、手动选点、快照、导出）与空状态，支持 `?tab=` 直达，无 AI 入口。tsc 退出码 0、lint 新文件无消息；`npm run build` 退出码 0 并生成 `/workspace` 静态路由，随后已还原并清理 `frontend/dist`。
 - `2026-12-16` `S14-4`：任务 3.2 新增 `frontend/src/app/workspace/errors.ts` 与 `point-entry.tsx`；工作区挂载后取当前用户（无则只写 `fluxcv_current_user`，不写旧档案），加载项目与点；录入先建/选项目（`POST /api/points/{uid}/projects`）再提交 `status: "confirmed"` 点（`POST /api/points/{uid}`），失败显示后端错误；tsc 0 错误，lint 无新消息。
 - `2026-12-16` `S14-4`：任务 3.3 在 `point-entry.tsx` 新增“迁移旧档案”按钮，点击后调用 `POST /api/points/{uid}/migrate`，显示新建项目/点/跳过经历计数并刷新点库；组件无 `useEffect`，挂载不迁移。tsc 0 错误，lint 无新消息。
+- `2026-12-16` `S14-4`：任务 3.4 新增 `frontend/src/app/workspace/point-selector.tsx`，按项目分组显示点，仅 `confirmed`/`locked` 可选；选中点 id 由 `page.tsx` 保存并传入快照入口，选择不含 JD；tsc 0 错误，lint 无新消息。
