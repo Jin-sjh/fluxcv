@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | 先 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_service.py`（实现前：6 失败、1 通过、1 跳过）；实现后同命令 | 7 通过、1 跳过（POSIX 权限用例在 Windows 跳过） | `test_cleared_env_file_reads_back_as_not_configured` 为约束类测试，实现前已通过；保存/清除/失败清理/导入路径覆盖均先看到失败 |
+| 1.2 | 先 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_models.py`（实现前：30 失败、4 通过）；实现后同命令 | 34 通过，无警告 | 固定消息改用 `PydanticCustomError`，错误消息不带 `Value error, ` 前缀且不回显输入 |
 
 ## 规格一致性
 
