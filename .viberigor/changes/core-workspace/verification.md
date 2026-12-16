@@ -13,6 +13,7 @@
 | 1.3 | 恢复 `HEAD` 后运行上述 3 条测试及 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py` | 3 通过；快照测试文件 100 通过 | 带 `jd` 的创建、投递、同步、复制、删除等既有测试全部通过 |
 | 1.4 | `grep -n "jd" backend/API.md`；`git diff -- backend/API.md` | 快照章节第 420 行说明 `text` 在提供 `jd` 时必填，第 425 行写明 `jd` 可省略且省略时三个字段为空字符串 | No test needed：只更新接口文档 |
 | 1.5 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 828 通过、0 失败 | 改动前快照测试文件 97 + 新加 3 条；全量实际 828 通过。CP1 通过 |
+| 2.1 | `cd frontend && npx tsc --noEmit`；`npm run lint` | tsc 退出码 0、0 个错误；lint 0 个错误，2 个既有警告（`chat/page.tsx`、`onboarding/page.tsx`），新增的 `types/index.ts` 无消息 | 按 `backend/app/models/point.py`、`resume_snapshot.py`、`resume_export.py` 手工对照新增类型；`ResumeCreateRequest.jd` 为可选 |
 
 ## 规格一致性
 
