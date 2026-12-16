@@ -6,12 +6,16 @@ Experience API Routes (Module 1)
 from fastapi import APIRouter, HTTPException
 from typing import List
 
-from app.models import Experience
+from app.models import Experience, ExperienceStructureRequest, ExperienceStructureResponse
 from app.modules.data_entry import ExperienceService
-from app.utils import get_logger
 
-logger = get_logger(__name__)
 router = APIRouter()
+
+
+@router.post("/structure", response_model=ExperienceStructureResponse)
+async def structure_experience(request: ExperienceStructureRequest):
+    """将原始描述整理为项目信息与点草稿"""
+    return await ExperienceService.structure_experience(request.raw_input)
 
 
 @router.get("/{user_id}", response_model=List[Experience])
@@ -34,14 +38,3 @@ async def delete_experience(user_id: str, experience_id: str):
     if not success:
         raise HTTPException(status_code=404, detail="Experience not found")
     return {"success": True}
-
-
-@router.post("/structure")
-async def structure_experience(raw_input: str):
-    """将原始描述结构化"""
-    try:
-        star_exp = await ExperienceService.structure_experience(raw_input)
-        return {"success": True, "structured": star_exp}
-    except Exception as e:
-        logger.error(f"Failed to structure experience: {e}")
-        raise HTTPException(status_code=500, detail="Failed to structure experience")

@@ -32,6 +32,13 @@ from .resume_snapshot import (
     SummaryJD,
     UnsyncedPoint,
 )
+from .experience_structure import (
+    ExperienceDraftPoint,
+    ExperienceDraftProject,
+    ExperienceStructureRequest,
+    ExperienceStructureResponse,
+    LLMExperienceDraft,
+)
 from .gap_fill import (
     GapAnswerRequest,
     GapAnswerResponse,
@@ -159,6 +166,11 @@ __all__ = [
     "LLMProjectPoints",
     "LLMProjectSelection",
     "LLMRequirements",
+    "ExperienceStructureRequest",
+    "ExperienceStructureResponse",
+    "ExperienceDraftProject",
+    "ExperienceDraftPoint",
+    "LLMExperienceDraft",
     "GapAnswerRequest",
     "GapAnswerResponse",
     "GapQuestionsRequest",
