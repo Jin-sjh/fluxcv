@@ -38,7 +38,7 @@
   - No test needed: 仅文档更新，行为由 1.1–1.2 测试覆盖。
   - Depends on: 1.2
 
-- [ ] 1.4 补充 AI 流程依赖的点库行为测试
+- [x] 1.4 补充 AI 流程依赖的点库行为测试
   - Files: `backend/tests/test_workspace_ai_flow.py`（新建）
   - Steps:
     - 用既有项目/点/状态接口在临时 `DATA_DIR` 测试：新建项目后 `POST /api/points/{user_id}` 以 `status=draft`、不传 `actor` 创建的点 `source=human`；人工 PATCH 该 draft 点后 `source` 仍为 `human`；confirm 后状态 `confirmed` 且默认可选点列表可见（未归档）。
