@@ -24,5 +24,5 @@
 
 | 改了 | 跑 | 判定 |
 |---|---|---|
-| `frontend/` 下的源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit` | 两者应 0 错误（Lint 不应有警告）；如出现错误，比较改动前后并确认改动的文件没有新错误 |
+| `frontend/` 下的源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit` | 两者都应 0 错误（Lint 不应有警告）；有错误即不通过 |
 | 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，之后按上文还原 `frontend/dist` | 应当通过；它不检查类型和 Lint |

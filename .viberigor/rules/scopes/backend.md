@@ -5,8 +5,8 @@
 ## 分层
 
 - `app/routes/`：HTTP 路由，只做参数接收、调用和响应组装。新路由挂到对应子包的 router，再由 `app/routes/__init__.py` 统一加 `/api` 前缀。
-- `app/modules/<业务域>/`：业务逻辑（`data_entry`）。可以依赖 `models`、`database`、`services`、`utils`，不依赖 `routes`。
-- `app/services/`：LLM 调用、缓存等基础服务，不依赖 `routes` 和 `modules`。
+- `app/modules/<业务域>/`：业务逻辑（如 `data_entry`、`point_library`、`resume_snapshot`）。可以依赖 `models`、`database`、`services`、`utils`，不依赖 `routes`。
+- `app/services/`：LLM 网关、模型配置与用量记录等基础服务，不依赖 `routes` 和 `modules`。
 - `app/models/`：Pydantic 数据模型，是前后端数据结构的后端侧定义。
 - 依赖方向保持 `routes → modules → services / models / database`，不新增反向导入。
 
