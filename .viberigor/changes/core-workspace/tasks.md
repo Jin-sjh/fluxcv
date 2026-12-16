@@ -86,7 +86,7 @@
   - Steps: 副本位置在实现时确定；前端指向副本后端
   - Verify: 每一步有记录；导出内容与接口响应一致
   - Depends on: 3.7、1.5
-- [ ] 4.2 确认 `backend/data/` 与 `frontend/dist` 未被本变更改动
+- [x] 4.2 确认 `backend/data/` 与 `frontend/dist` 未被本变更改动
   - Files: 无
   - Verify: `git status` 中这两处没有本次改动产生的新条目
   - Depends on: 4.1
