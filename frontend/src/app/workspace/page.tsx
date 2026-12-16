@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/api-client";
 import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
 import type { ExperiencePoint, Project, ResumeSummary, SelectionItem } from "@/types";
 import { errorMessage } from "./errors";
+import { ExportPanel } from "./export-panel";
 import { PointEntry } from "./point-entry";
 import { PointSelector, isSelectablePoint } from "./point-selector";
 import { SnapshotPanel } from "./snapshot-panel";
@@ -226,15 +227,26 @@ export default function WorkspacePage() {
           </TabsContent>
 
           <TabsContent value="export">
-            <Card>
-              <CardHeader>
-                <CardTitle>导出</CardTitle>
-                <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">还没有可导出的快照。</p>
-              </CardContent>
-            </Card>
+            {userId ? (
+              <ExportPanel
+                userId={userId}
+                snapshots={snapshots}
+                snapshotsLoading={snapshotsLoading}
+                snapshotsError={snapshotsError}
+                onRetrySnapshots={() => void refreshSnapshots(userId)}
+                onGoSnapshot={() => selectTab("snapshot")}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle>导出</CardTitle>
+                  <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-slate-600">正在准备工作区…</p>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
       </div>

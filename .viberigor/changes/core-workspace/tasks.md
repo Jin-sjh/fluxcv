@@ -69,7 +69,7 @@
   - Steps: 标题序号按当天已有快照数加一；删除后刷新列表
   - Verify: 创建无 JD 快照返回 201；标题格式符合规格
   - Depends on: 2.2、3.4
-- [ ] 3.6 导出：`markup` 存为 `.md`，`text` 存为 `.txt`，文件内容为响应的 `content`
+- [x] 3.6 导出：`markup` 存为 `.md`，`text` 存为 `.txt`，文件内容为响应的 `content`
   - Files: 工作区页面的快照或导出组件
   - Steps: 使用 Blob 下载；不提供 PDF 或 Word
   - Verify: 下载文件扩展名与内容正确（在副本上验证，见 4.1）
