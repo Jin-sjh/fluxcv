@@ -557,19 +557,59 @@ SQL、Python
 
 ## 13. 模型配置与大模型调用
 
-所有大模型调用经过统一网关 `app/services/llm_gateway.py`。API 密钥和端点只从服务端环境变量读取（`FLUXCV_API_KEY`、`FLUXCV_BASE_URL`），接口和日志不返回密钥。
+所有大模型调用经过统一网关 `app/services/llm_gateway.py`。API 密钥和端点保存在服务端 `.env`（路径可用进程环境变量 `FLUXCV_ENV_FILE` 覆盖，默认 `backend/.env`），接口响应、错误详情、日志和用量记录不返回或记录密钥。
+
+以下配置接口受管理令牌保护（见“鉴权（管理令牌）”）：未配置令牌返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`，缺失或错误令牌返回 401 `UNAUTHORIZED`。
 
 #### GET /api/config
 
-返回 `{success, config: {base_url, default_model, instructor_model, has_api_key}}`。`has_api_key` 只是布尔值。
+返回 `{success, config: {base_url, default_model, instructor_model, has_api_key}}`。`has_api_key` 只是布尔值，不返回密钥。
 
 #### POST /api/config
 
-请求体只接收模型名（`default_model` 必填，`instructor_model` 可选）。`api_key` 和 `base_url` 会被忽略，不写入 `.env`。`.env` 中已有的 `FLUXCV_API_KEY`、`FLUXCV_BASE_URL` 行保持不变。
+保存模型配置，写入 `.env`（只更新对应变量行，其他行与注释保留）并同步运行时设置、重置已缓存的 LLM 客户端，立即生效，无需重启。
+
+请求体字段：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `default_model` | 是 | 模型名，需匹配 `^[A-Za-z0-9._:/\-]{1,100}$` |
+| `instructor_model` | 否 | 模型名，规则同上；省略或 `null` 时不改写 `.env` 的 `INSTRUCTOR_MODEL` 行，运行时回退 `default_model`；空串非法 |
+| `api_key` | 否 | 去除首尾空白后保存；空白或 `null` 视为未提供，不覆盖也不清除已有密钥；仅允许单行、无内部空白、长度不超过 4096 |
+| `base_url` | 否 | 省略或 `null` 保持原值；显式值须为 `http`/`https`、含主机、无用户名密码、无空白/控制字符、长度不超过 2048 |
+
+成功响应：`{success: true, message: "配置已保存，立即生效", config: {...}}`（`config` 与 `GET /api/config` 同形）。
+保存失败（如写盘错误）返回 HTTP 200 与 `{success: false, message: "保存配置失败"}`，不返回异常原文，原 `.env` 与运行时保持不变。
+
+#### DELETE /api/config/api-key
+
+无请求体，幂等清除已保存的密钥。有效（键名允许两侧空白、重复行全部处理）及注释的 `FLUXCV_API_KEY=` 行改写为空值（注释行保留 `#`）；不存在时追加 `FLUXCV_API_KEY=`。同时清空运行时 `settings` 与进程环境变量中的密钥并重置客户端缓存；`base_url`、模型名与其他 `.env` 行保留。
+
+成功响应：`{success: true, message: "API 密钥已清除", config: {...}}`。清除失败返回 HTTP 200 与 `{success: false, message: "清除 API 密钥失败"}`，不返回异常原文。
 
 #### POST /api/test-connection
 
-无请求体，测试服务端当前配置。返回 `{success, error?, response?, model_used?}`。未配置密钥时 `error` 为“未提供 API 密钥”。
+请求体可省略（兼容旧的空请求体调用）；提供时接受以下可选字段：
+
+| 字段 | 说明 |
+|---|---|
+| `api_key` | 可选；空白视为未提供；非空时去除首尾空白，校验规则同保存接口 |
+| `base_url` | 可选；校验规则同保存接口；显式 `""` 或空白非法 |
+| `model` | 可选；模型名规则同上；显式空串非法 |
+
+未提供或为 `null` 的字段回退服务器当前配置。任一字段提供有效临时值时，本次使用一次性客户端（不重试、30 秒超时、连接测试用途），不修改 `.env`、`settings` 或客户端缓存，测试后关闭客户端；临时密钥及非 `sk-` 形态的任意密钥不会出现在响应、错误详情、日志或用量记录中。
+
+响应为 `{success, timestamp, config: {base_url, model}, error, response?, model_used?, error_type?}`。未配置密钥时 `success` 为 `false`，`error` 为“未提供 API 密钥”；失败提示为固定中文文案（如“API 密钥无效或已过期”“连接超时，请检查 API 端点是否正确”等），不回显密钥。
+
+#### 请求校验错误
+
+`POST /api/config` 与 `POST /api/test-connection` 的请求校验失败（包括畸形 JSON、缺少必填字段、非法字段）统一返回 422，响应体为：
+
+```json
+{"status": "error", "code": "HTTP_ERROR", "message": "..."}
+```
+
+`message` 为固定中文消息，不包含 `detail` 或提交的输入值：密钥非法为“API 密钥格式无效”，Base URL 非法为“API 端点格式无效”，模型名非法或缺少 `default_model` 为“模型名称格式无效”，其余校验错误为“请求参数无效”。
 
 #### 用途表与用量
 

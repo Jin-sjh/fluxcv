@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any, Callable, List, Optional, Type, TypeVar
+from typing import Any, Callable, Iterable, List, Optional, Type, TypeVar
 
 import httpx
 import openai
@@ -111,17 +111,19 @@ def _messages_text(messages: List[dict]) -> str:
     return "\n".join(str(m.get("content", "")) for m in messages)
 
 
-def _log_failure(purpose: str, attempt: int, exc: BaseException) -> None:
+def _log_failure(purpose: str, attempt: int, exc: BaseException,
+                 extra_secrets: Iterable[str] = ()) -> None:
     logger.warning("LLM %s attempt %d failed: %s", purpose, attempt,
-                   redact(f"{type(exc).__name__}: {exc}"))
+                   redact(f"{type(exc).__name__}: {exc}", extra_secrets=extra_secrets))
 
 
 class _Call:
     """Mutable state for one gateway call, used to write the usage line."""
 
-    def __init__(self, purpose: Purpose, messages: List[dict]):
+    def __init__(self, purpose: Purpose, messages: List[dict],
+                 model: Optional[str] = None):
         self.purpose = purpose
-        self.model = _model_name(purpose)
+        self.model = model or _model_name(purpose)
         self.prompt_text = _messages_text(messages)
         self.attempts = 0
         self.prompt_tokens: Optional[int] = None
@@ -175,9 +177,12 @@ def _request_kwargs(purpose: Purpose, model: str, messages: List[dict],
 
 async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any],
                      temperature, max_tokens, json_mode: bool,
-                     max_attempts: Optional[int] = None, timeout: Optional[float] = None):
+                     max_attempts: Optional[int] = None, timeout: Optional[float] = None,
+                     *, model_override: Optional[str] = None,
+                     async_client: Any = None,
+                     extra_secrets: Iterable[str] = ()):
     purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
-    call = _Call(purpose, messages)
+    call = _Call(purpose, messages, model=model_override)
     outcome = "ok"
 
     async def attempts_loop():
@@ -185,7 +190,7 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
         for i in range(purpose.max_attempts):
             call.attempts = i + 1
             try:
-                client = _async_client()
+                client = async_client if async_client is not None else _async_client()
                 kwargs = _request_kwargs(purpose, call.model, messages, temperature,
                                          max_tokens, json_mode)
                 response = await client.chat.completions.create(**kwargs)
@@ -196,14 +201,18 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
             except GatewayError as exc:
                 if exc.kind == KIND_NOT_CONFIGURED:
                     raise  # no point retrying without a key
-                last = exc
-                _log_failure(name, i + 1, exc)
+                if exc.detail:
+                    last = GatewayError(exc.kind, redact(exc.detail, extra_secrets=extra_secrets))
+                else:
+                    last = exc
+                _log_failure(name, i + 1, last, extra_secrets)
             except _TIMEOUT_ERRORS as exc:
                 last = GatewayError(KIND_TIMEOUT)
-                _log_failure(name, i + 1, exc)
+                _log_failure(name, i + 1, exc, extra_secrets)
             except Exception as exc:  # SDK or transport failure
-                last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
-                _log_failure(name, i + 1, exc)
+                last = GatewayError(KIND_UPSTREAM, redact(
+                    f"{type(exc).__name__}: {exc}", extra_secrets=extra_secrets))
+                _log_failure(name, i + 1, exc, extra_secrets)
             if i < purpose.max_attempts - 1:
                 await _pause_async(_backoff(i))
         raise last
@@ -299,6 +308,35 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
         call.finish(outcome)
 
 
-async def check_connection(messages: List[dict]) -> str:
-    """Connection test using the ``connection_test`` purpose (30 s, 1 attempt, temperature 0)."""
-    return await text("connection_test", messages, max_tokens=10)
+async def check_connection(messages: List[dict], *, api_key: Optional[str] = None,
+                           base_url: Optional[str] = None,
+                           model: Optional[str] = None) -> str:
+    """Connection test using the ``connection_test`` purpose (30 s, 1 attempt, temperature 0).
+
+    Without overrides this uses the cached server client. With any override it
+    builds a one-off client from the effective values, redacts the effective
+    key as an extra secret and closes the client in ``finally``.
+    """
+    if api_key is None and base_url is None and model is None:
+        return await text("connection_test", messages, max_tokens=10)
+
+    effective_key = api_key or settings.FLUXCV_API_KEY
+    effective_base_url = base_url or settings.FLUXCV_BASE_URL
+    effective_model = model or settings.DEFAULT_MODEL
+    if not effective_key:
+        return await _run_async(
+            "connection_test", messages, parse=lambda content: content,
+            temperature=None, max_tokens=10, json_mode=False,
+            model_override=effective_model,
+        )
+
+    client = llm_service.create_async_client(effective_key, effective_base_url)
+    try:
+        return await _run_async(
+            "connection_test", messages, parse=lambda content: content,
+            temperature=None, max_tokens=10, json_mode=False,
+            model_override=effective_model, async_client=client,
+            extra_secrets=(effective_key,),
+        )
+    finally:
+        await client.close()

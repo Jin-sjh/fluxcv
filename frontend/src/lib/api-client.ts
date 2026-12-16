@@ -1,10 +1,14 @@
 import type {
+  ClearApiKeyResponse,
   CompleteOptimizationSessionResponse,
   CreateOptimizationSessionResponse,
   ExperiencePoint,
   ExportFormat,
   JDAnalysisResponse,
   MigrationResult,
+  ModelConfigData,
+  ModelConfigRequest,
+  ModelConfigResponse,
   PointCreate,
   Project,
   ProjectCreate,
@@ -15,6 +19,8 @@ import type {
   ResumeSnapshot,
   ResumeSummary,
   SendOptimizationMessageResponse,
+  TestConnectionRequest,
+  TestConnectionResponse,
   UserProfile,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
@@ -88,35 +94,25 @@ export const apiClient = {
 
   // Config
   getModelConfig: () =>
-    request<{
-      success: boolean;
-      config: {
-        base_url: string;
-        default_model: string;
-        instructor_model: string;
-        has_api_key: boolean;
-      };
-    }>("/api/config"),
+    request<{ success: boolean; config: ModelConfigData }>("/api/config"),
 
-  updateModelConfig: (data: {
-    default_model: string;
-    instructor_model: string;
-  }) =>
-    request<{ success: boolean; message: string }>("/api/config", {
+  updateModelConfig: (data: ModelConfigRequest) =>
+    request<ModelConfigResponse>("/api/config", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
-  testConnection: () =>
-    request<{
-      success: boolean;
-      response?: string;
-      error?: string;
-      model_used?: string;
-      config?: { base_url: string; model: string };
-    }>(
+  clearApiKey: () =>
+    request<ClearApiKeyResponse>("/api/config/api-key", {
+      method: "DELETE",
+    }),
+
+  testConnection: (params?: TestConnectionRequest) =>
+    request<TestConnectionResponse>(
       "/api/test-connection",
-      { method: "POST" }
+      params === undefined
+        ? { method: "POST" }
+        : { method: "POST", body: JSON.stringify(params) }
     ),
 
   // Profile

@@ -3,31 +3,84 @@ Configuration API Routes
 Handles model configuration management
 """
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
 from typing import Optional
-import os
+
+from fastapi import APIRouter, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from app.config import settings
+from app.models.model_config import (
+    API_KEY_ERROR,
+    BASE_URL_ERROR,
+    MODEL_NAME_ERROR,
+    ModelConfigRequest,
+    TestConnectionRequest,
+)
 from app.services import llm_gateway
 from app.services.llm_gateway import GatewayError
+from app.services.model_config import clear_api_key, save_config
 from app.utils import get_logger, get_timestamp
 
 logger = get_logger(__name__)
-router = APIRouter()
+
+_GENERIC_VALIDATION_ERROR = "请求参数无效"
+_FIXED_MESSAGES = {API_KEY_ERROR, BASE_URL_ERROR, MODEL_NAME_ERROR}
+_FIELD_MESSAGES = {
+    "api_key": API_KEY_ERROR,
+    "base_url": BASE_URL_ERROR,
+    "default_model": MODEL_NAME_ERROR,
+    "instructor_model": MODEL_NAME_ERROR,
+    "model": MODEL_NAME_ERROR,
+}
+
+
+def _validation_message(exc: RequestValidationError) -> str:
+    for error in exc.errors():
+        for part in error.get("loc", ()):
+            if part in _FIELD_MESSAGES:
+                return _FIELD_MESSAGES[part]
+        msg = error.get("msg")
+        if msg in _FIXED_MESSAGES:
+            return msg
+    return _GENERIC_VALIDATION_ERROR
+
+
+class _ConfigRoute(APIRoute):
+    """Map config request validation errors to fixed text without echoing input."""
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def handler(request: Request):
+            try:
+                return await original(request)
+            except RequestValidationError as exc:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "status": "error",
+                        "code": "HTTP_ERROR",
+                        "message": _validation_message(exc),
+                    },
+                )
+
+        return handler
+
+
+router = APIRouter(route_class=_ConfigRoute)
 # Open routes (no admin token): see app/routes/__init__.py.
 public_router = APIRouter()
 
 
-# A model name is letters, digits and . _ : / - only. This also rejects newlines,
-# so a value can never add a line to .env (for example a FLUXCV_BASE_URL line).
-MODEL_NAME_PATTERN = r"^[A-Za-z0-9._:/\-]{1,100}$"
-
-
-class ModelConfigRequest(BaseModel):
-    """Model names only. The key and the base URL are never accepted here."""
-    default_model: str = Field(pattern=MODEL_NAME_PATTERN)
-    instructor_model: Optional[str] = Field(default=None, pattern=MODEL_NAME_PATTERN)
+def _config_payload() -> dict:
+    return {
+        "base_url": settings.FLUXCV_BASE_URL,
+        "default_model": settings.DEFAULT_MODEL,
+        "instructor_model": settings.INSTRUCTOR_MODEL,
+        "has_api_key": bool(settings.FLUXCV_API_KEY),
+    }
 
 
 @public_router.get("/health")
@@ -43,32 +96,47 @@ async def health_check():
 
 
 @router.post("/test-connection")
-async def test_api_connection():
-    """Test the server's LLM configuration. The request body is ignored."""
+async def test_api_connection(request: Optional[TestConnectionRequest] = None):
+    """Test LLM configuration, optionally with unsaved temporary values."""
     logger.debug("test_api_connection called")
+
+    temp_key = request.api_key if request else None
+    temp_base_url = request.base_url if request else None
+    temp_model = request.model if request else None
+    transient = any(v is not None for v in (temp_key, temp_base_url, temp_model))
+    effective_key = temp_key or settings.FLUXCV_API_KEY
+    effective_base_url = temp_base_url or settings.FLUXCV_BASE_URL
+    effective_model = temp_model or settings.DEFAULT_MODEL
 
     result = {
         "success": False,
         "timestamp": get_timestamp(),
         "config": {
-            "base_url": settings.FLUXCV_BASE_URL,
-            "model": settings.DEFAULT_MODEL,
+            "base_url": effective_base_url,
+            "model": effective_model,
         },
         "error": None
     }
 
-    if not settings.FLUXCV_API_KEY:
+    if not effective_key:
         result["error"] = "未提供 API 密钥"
         return result
 
     try:
-        reply = await llm_gateway.check_connection(
-            [{"role": "user", "content": "Hello, this is a connection test. Please respond with 'OK'."}]
-        )
+        messages = [{"role": "user", "content": "Hello, this is a connection test. Please respond with 'OK'."}]
+        if transient:
+            reply = await llm_gateway.check_connection(
+                messages,
+                api_key=effective_key,
+                base_url=effective_base_url,
+                model=effective_model,
+            )
+        else:
+            reply = await llm_gateway.check_connection(messages)
         if reply:
             result["success"] = True
             result["response"] = "连接成功"
-            result["model_used"] = settings.DEFAULT_MODEL
+            result["model_used"] = effective_model
         else:
             result["error"] = "API 返回空响应"
 
@@ -76,8 +144,8 @@ async def test_api_connection():
         if e.kind == "not_configured":
             result["error"] = "未提供 API 密钥"
             return result
-        error_msg = e.detail or e.kind  # already redacted; never returned to the client
-        logger.error(f"API connection test failed: {error_msg}")
+        error_msg = e.detail or e.kind
+        logger.error("API connection test failed: %s", e.kind)
 
         # 友好的错误提示（error_msg 已脱敏）
         if e.kind == "timeout":
@@ -85,7 +153,7 @@ async def test_api_connection():
         elif "401" in error_msg or "Unauthorized" in error_msg:
             result["error"] = "API 密钥无效或已过期"
         elif "404" in error_msg or "model" in error_msg.lower():
-            result["error"] = f"模型 '{settings.DEFAULT_MODEL}' 不存在或不可用"
+            result["error"] = f"模型 '{effective_model}' 不存在或不可用"
         elif "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
             result["error"] = "连接超时，请检查 API 端点是否正确"
         elif "connect" in error_msg.lower():
@@ -102,66 +170,46 @@ async def get_model_config():
     """Get current model configuration"""
     return {
         "success": True,
-        "config": {
-            "base_url": settings.FLUXCV_BASE_URL,
-            "default_model": settings.DEFAULT_MODEL,
-            "instructor_model": settings.INSTRUCTOR_MODEL,
-            "has_api_key": bool(settings.FLUXCV_API_KEY),
-        }
+        "config": _config_payload(),
     }
 
 
 @router.post("/config")
 async def update_model_config(request: ModelConfigRequest):
-    """Update model names. The key and the base URL are read-only here."""
+    """Update model configuration, optionally saving a new key and base URL."""
     try:
-        env_path = settings.DATA_DIR.parent / ".env"
-
-        env_content = ""
-        if env_path.exists():
-            with open(env_path, "r", encoding="utf-8") as f:
-                env_content = f.read()
-
-        instructor = request.instructor_model or request.default_model
-        wanted = {"DEFAULT_MODEL": request.default_model}
-        if request.instructor_model:
-            wanted["INSTRUCTOR_MODEL"] = request.instructor_model
-
-        lines = env_content.split("\n")
-        updated_lines = []
-        seen = set()
-        for line in lines:
-            key = line.split("=", 1)[0] if "=" in line else None
-            if key in wanted:
-                updated_lines.append(f"{key}={wanted[key]}")
-                seen.add(key)
-            else:
-                updated_lines.append(line)  # includes FLUXCV_API_KEY and FLUXCV_BASE_URL, untouched
-        for key, value in wanted.items():
-            if key not in seen:
-                updated_lines.append(f"{key}={value}")
-
-        with open(env_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(updated_lines))
-
-        os.environ["DEFAULT_MODEL"] = request.default_model
-        if request.instructor_model:
-            os.environ["INSTRUCTOR_MODEL"] = request.instructor_model
-
-        settings.DEFAULT_MODEL = request.default_model
-        settings.INSTRUCTOR_MODEL = instructor
-
-        return {
-            "success": True,
-            "message": "配置已保存，立即生效",
-            "config": {
-                "base_url": settings.FLUXCV_BASE_URL,
-                "default_model": request.default_model,
-                "instructor_model": instructor,
-            }
-        }
-    except Exception as e:
+        save_config(
+            default_model=request.default_model,
+            instructor_model=request.instructor_model,
+            api_key=request.api_key,
+            base_url=request.base_url,
+        )
+    except Exception:
+        logger.error("保存模型配置失败")
         return {
             "success": False,
-            "message": f"保存配置失败: {str(e)}"
+            "message": "保存配置失败",
         }
+    return {
+        "success": True,
+        "message": "配置已保存，立即生效",
+        "config": _config_payload(),
+    }
+
+
+@router.delete("/config/api-key")
+async def clear_model_api_key():
+    """Clear the saved API key. Other configuration stays unchanged."""
+    try:
+        clear_api_key()
+    except Exception:
+        logger.error("清除 API 密钥失败")
+        return {
+            "success": False,
+            "message": "清除 API 密钥失败",
+        }
+    return {
+        "success": True,
+        "message": "API 密钥已清除",
+        "config": _config_payload(),
+    }

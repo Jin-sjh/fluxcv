@@ -195,6 +195,17 @@ def test_sdk_retries_are_disabled_on_clients(monkeypatch):
     llm_service.reset_clients()
 
 
+def test_transient_async_client_disables_sdk_retries():
+    temp_key = "plain-temp-key-no-sk-shape"
+    client = llm_service.create_async_client(temp_key, "https://temp.example/v1")
+    try:
+        assert client.api_key == temp_key
+        assert str(client.base_url).rstrip("/") == "https://temp.example/v1"
+        assert client.max_retries == 0
+    finally:
+        asyncio.run(client.close())
+
+
 # ----- synchronous path (semantic matching) -----
 
 class FakeSyncCompletions:
@@ -268,6 +279,61 @@ def test_check_connection_without_key(env, monkeypatch):
     with pytest.raises(GatewayError) as e:
         asyncio.run(llm_gateway.check_connection([{"role": "user", "content": "ping"}]))
     assert e.value.kind == "not_configured"
+
+
+def _temp_async_client(script):
+    client, comp = _async_client(script)
+    closed = []
+    async def close():
+        closed.append(True)
+    client.close = close
+    return client, comp, closed
+
+
+def test_check_connection_transient_uses_one_off_client_and_closes(env, monkeypatch):
+    temp_key = "plain-temp-secret-123"
+    client, comp, closed = _temp_async_client([_resp("OK")])
+    created = {}
+
+    def create_client(api_key, base_url=None):
+        created["api_key"] = api_key
+        created["base_url"] = base_url
+        return client
+
+    monkeypatch.setattr(llm_service, "create_async_client", create_client)
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "https://server.example/v1")
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "server-model")
+    out = asyncio.run(llm_gateway.check_connection(
+        [{"role": "user", "content": "ping"}],
+        api_key=temp_key, base_url="https://temp.example/v1", model="temp-model"))
+    assert out == "OK"
+    assert created == {"api_key": temp_key, "base_url": "https://temp.example/v1"}
+    assert comp.calls[0]["model"] == "temp-model"
+    assert comp.calls[0]["temperature"] == 0 and comp.calls[0]["max_tokens"] == 10
+    assert len(comp.calls) == 1
+    assert closed == [True]
+    row = _usage_rows(env)[-1]
+    assert row["purpose"] == "connection_test" and row["model"] == "temp-model"
+    assert (settings.FLUXCV_API_KEY, settings.FLUXCV_BASE_URL, settings.DEFAULT_MODEL) == (
+        TEST_KEY, "https://server.example/v1", "server-model")
+    assert temp_key not in json.dumps(row)
+
+
+def test_check_connection_transient_key_is_redacted_and_client_closed_on_failure(env, monkeypatch, caplog):
+    temp_key = "plain-temp-secret-456"
+    client, comp, closed = _temp_async_client([RuntimeError(f"upstream rejected {temp_key}")])
+    monkeypatch.setattr(llm_service, "create_async_client", lambda api_key, base_url=None: client)
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.check_connection(
+            [{"role": "user", "content": "ping"}],
+            api_key=temp_key, base_url="https://temp.example/v1", model="temp-model"))
+    assert e.value.kind == "upstream_error"
+    assert temp_key not in e.value.detail
+    assert temp_key not in caplog.text
+    assert temp_key not in json.dumps(_usage_rows(env))
+    assert len(comp.calls) == 1
+    assert closed == [True]
 
 
 def test_max_attempts_override_applies_to_one_call(env, monkeypatch):
