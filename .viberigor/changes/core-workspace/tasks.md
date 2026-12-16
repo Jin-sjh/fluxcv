@@ -74,7 +74,7 @@
   - Steps: 使用 Blob 下载；不提供 PDF 或 Word
   - Verify: 下载文件扩展名与内容正确（在副本上验证，见 4.1）
   - Depends on: 2.2、3.5
-- [ ] 3.7 CP2：类型检查与 lint 通过
+- [x] 3.7 CP2：类型检查与 lint 通过
   - Files: 无
   - Verify: `npx tsc --noEmit` 0 个错误；`npm run lint` 对改动文件无新消息
   - Depends on: 3.1–3.6
