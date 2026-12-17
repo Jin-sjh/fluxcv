@@ -24,6 +24,45 @@
 
 ## 规格一致性
 
+检查时间：2026-12-17　轮次：第 2 轮（复查）
+改动范围：bb0588f..HEAD，本变更 23 个文件（区间内另含并行变更 llm-provider-abstraction 的提交，不属于本变更范围，未纳入核对）
+检查方式：按规格一致性检查逐条对照 `tasks.md`、规格变更三份、`design.md` 与改动范围代码；前端按设计 D9 无自动化测试框架，场景行为以代码路径与阶段 5 浏览器 QA 记录核对
+复查说明：第 1 轮发现 W1（模块快捷插入光标处不可达），与代码审查意见一并在阶段 5 修复（见审查表与 QA 修复复验）；本轮按同一清单复核，W1 记为符合。
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 13 | 13 | 0 | 0 | 0 |
+| 需求（新增、修改） | 21 | 21 | 0 | 0 | 0 |
+| 需求（删除） | 0 | 0 | 0 | 规格变更无 REMOVED 小节 | 0 |
+| 需求（改名） | 0 | 0 | 0 | 规格变更无 RENAMED 小节 | 0 |
+| 场景 | 88 | 88 | 0 | 0 | 0 |
+| 设计决定 | 9 | 9 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+无。
+
+第 1 轮 W1 复查记录：已修复，记为符合。`frontend/src/components/resume-code-editor.tsx` 快捷插入按钮增加 `onMouseDown={(event) => event.preventDefault()}` 保留 textarea 焦点与选区；浏览器复验：光标 42 点击「专业技能」后 `::skills 专业技能` 插入到索引 42（非末尾）、焦点回到 textarea，无焦点点击仍追加到末尾（见 QA 修复复验）。
+
+### SUGGESTION
+
+无。
+
+### 未核实
+
+无。
+
+### 结论
+
+没有 CRITICAL、WARNING、SUGGESTION；第 1 轮 W1 已修复并复验。本检查未运行测试，验收证据见本文件后续各节。
+
 ## 回归验证
 
 失败项逐个对照测试基线，标明是新增还是历史遗留。
@@ -31,17 +70,22 @@
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
 | 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 0 错误；ESLint `✔ No ESLint warnings or errors` | 无 | 无 |
-| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py tests/test_resume_export.py tests/test_resume_source_api.py tests/test_resume_snapshot.py tests/test_resume_structure.py tests/test_resume_profile.py tests/test_resume_selection.py tests/test_admin_auth.py` | 389 passed（51.17s） | 无 | 无 |
-| 集成 | 隔离后端上的浏览器 QA（列表→编辑→源码/表单→样式→保存→导出→只读/409→复制/同步） | 验收 1–11 通过（见 QA） | 无 | 无 |
-| 兼容性回归 | 全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1089 passed、8 failed、1 skipped（160.17s）；8 failed 均在 `tests/test_llm_gateway.py` | 无（本变更未改 LLM 源码与测试；8 项失败由并行执行段 26 在工作区未提交的 `M backend/app/services/llm_gateway.py`、`M backend/tests/test_llm_gateway.py` 引起，运行于本会话期间，且其任务 1.1–1.4 正处于进行中；本变更改动前的基线为 960 passed、1 skipped） | 无（记录为并行变更的进行中失败，不属于本任务） |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py tests/test_resume_export.py tests/test_resume_source_api.py tests/test_resume_snapshot.py tests/test_resume_structure.py tests/test_resume_profile.py tests/test_resume_selection.py tests/test_admin_auth.py` | 392 passed（61.49s，含阶段 5 新增 3 项回归测试） | 无 | 无 |
+| 集成 | 隔离后端上的浏览器 QA（列表→编辑→源码/表单→样式→保存→导出→只读/409→复制/同步；阶段 5 修复后复验快捷插入光标/末尾、表单滚动与空状态） | 验收 1–11 覆盖，修复复验通过（见 QA） | 无 | 无 |
+| 兼容性回归 | 全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1139 passed、1 skipped（536.35s） | 无 | 无（阶段 4 QA 时并行执行段 26 未提交改动造成的 8 项失败，已在其后提交中修复；阶段 5 复跑全量通过） |
 | 端到端 | 隔离数据副本静态导出页面 + 隔离后端，内置浏览器实际操作 | 验收 1–11 覆盖（见 QA） | 无 | 无 |
 | 性能与安全 | 源码注入 `<script>window.__xss=1</script>`、`<img src=x onerror="window.__xss=2">`、坏指令 `@[broken(`、未知模块；GET/PUT source 权限与 422/409 | `window.__xss` 未定义；预览中 script/img 元素为 0、无 on* 属性；坏行按文本显示；无令牌 401、非法 user 400、缺失资源 404、只读 409、校验 422 | 无 | 无 |
-| 提交信息 | commit-msg hook 校验 | 待 4.1/4.2 提交时确认 | — | — |
+| 提交信息 | commit-msg hook（每次提交自动校验）；`sh tools/check-commit-msg.sh --range bb0588f..HEAD` 等价格式检查（本环境无 `sh`，用 PowerShell 按同一正则逐条核对 `git log` 首行） | bb0588f..HEAD 全部提交首行符合格式；阶段 4/5 提交均经 commit-msg hook 放行 | 无 | 无 |
 
 ## 审查
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| [WARNING][引入] `backend/app/modules/resume_export/source.py:417-424` 纯文本的条目标题拼装逻辑在通用分支（条目不含 `school`、`organization` 或 `project` 字段）没有排除 `time` 字段：该字段会先按 `标签：值` 放入正文，末尾又追加 `｜时间`，于是时间被重复输出（如只填 role 和 time 的经历条目，或只填 major 和 time 的教育条目，导出纯文本会得到 `角色：算法实习生 · 时间：2023｜2023`），并且这与预览的 `角色：算法实习生 — 2023` 不一致；用户可以在编辑模式中新增条目、跳过组织/学校字段，然后触发该问题。依据：spec resume-export / 纯文本（“其他字段按 `标签：值` 用 ` · ` 连接”）及产物未覆盖该输入组合 | 子 agent 第 1 轮 #1 | 成立，已修复：`_entry_heading` 统一跳过 `time` 字段再拼接标题，新增 `test_text_entry_without_school_or_organization_does_not_duplicate_time` 回归测试（392 passed / 全量 1139 passed） |
+| [WARNING][引入] `frontend/src/components/resume-form-editor.tsx:268-277` 编辑模式下点击快捷插入模块时，代码只调用了 `onChange` 把模块追加到 `doc.sections` 末尾，没有实现“滚动到新模块”这一行为；快捷按钮位于表单底部、模块列表下方，因此新模块会渲染在当前视口之外，用户看不到这次改动的结果。依据：design.md D5 模块快捷插入（“编辑模式在 `doc.sections` 末尾追加并滚动到新模块”） | 子 agent 第 1 轮 #2 | 成立，已修复：`appendModule` 标记 `scrollToLastRef`，`useEffect` 在模块变化后对最后一个 `[data-resume-section]` 调用 `scrollIntoView({ block: "nearest" })`；tsc/lint 通过，浏览器复验 `scrollY 0→5258`、新卡片位于视口（见 QA 修复复验） |
+| [WARNING][引入] `backend/tests/test_resume_source.py:210-220` 场景「行首记号」只断言了 `@[x](y)` 输出为 `\@[x](y)`，没有断言段落以 `::模块` 开头时源码必须输出 `\::模块`（`escape_line` 的 `::`、`# `、`- `、`\` 分支均无生成侧断言），导致该场景无法证明；`backend/tests/test_resume_source.py:310-326` 中纯文本非要点行只验证了 `#`、`-` 行首转义，没有验证 `+`、`*`、`>`、`\` 这四个行首（旧测试的参数化覆盖已经删除）。依据：spec resume-export / 场景「行首记号」「用户内容的净化」 | 子 agent 第 1 轮 #3 | 成立，已补测试：`::模块` 源码生成转义与回解析为段落，以及纯文本 `+`、`*`、`>`、`\`、顶层 `-` 行首转义（`test_text_escapes_all_marker_prefixes`）；后端测试通过 |
+| [SUGGESTION][引入] `backend/app/modules/resume_export/source.py:327-329` `_profile_lines` 对 `self_evaluation` 直接把任意形状的 `content` 交给 `clean()`（内部用 `str()` 转换），当历史快照或异常记录中该字段的形状不符合预期（非字符串）时，输出的是 Python repr，而不是按规格跳过该模块。依据：spec resume-export / 档案模块的写法（“内容不是预期形状的模块跳过而不报错”）、design.md Risks 旧快照形状异常容错 | 子 agent 第 1 轮 #4 | 采纳，已修复：`self_evaluation` 非 `str` 时返回空（跳过模块），新增 `test_source_skips_profile_modules_with_unexpected_shapes` 回归测试 |
+| [SUGGESTION][引入] `backend/tests/test_resume_snapshot.py:119` 修改了 `test_model_snapshot_shape` 的字段集合断言，以接受新增的 `markup`；但该文件不在 `tasks.md` 任务 1.2 或 1.3 的 `Files` 清单内（这项改动属于 1.2 快照新增可选 `markup` 字段的测试维护），因此文件范围超出了任务约定。依据：tasks.md 1.2、1.3 Files | 子 agent 第 1 轮 #5 | 不处理：这是接受新增 `markup` 字段对快照形状断言的必要维护，已在任务验证 1.3 备注；不改写历史任务的 Files 清单 |
 
 ## QA
 
@@ -69,7 +113,15 @@
 10. **无 LLM Key**：隔离后端启动日志 `API Key configured: False`，`GET /api/config` `has_api_key=false`；上述全部列表、编辑、预览、保存、导出、只读、复制、同步操作均成功，无 AI 报错或 AI 入口依赖。
 11. **预览视觉**：截图核对与 DOM 实测：白底单栏 A4（210mm×297mm）、默认蓝色 `#2563EB` 模块标题、条目标题前首字徽标（复/腾/美）与粗体标题及内联 `— 2022.06-2022.09`、紧凑行距与一二级圆点要点、`标签：` 与 `**粗体**` 生效；预览文本和 DOM 中无「批注/水印/小红书/红框/高亮」等审阅标注，无 img/script 元素。
 
-## 验收条件
+### 阶段 5 修复复验
+
+环境同上：用 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8017 npm run build` 重新构建前端并在 3002 静态伺服、8017 隔离后端，浏览器操作后停止并还原 `frontend/dist`。
+
+- **W1 光标处插入**：源码模式将光标置于索引 42 后点击「专业技能」，源码长度 653→667，`::skills 专业技能` 出现在索引 42（非末尾，片段 `[phone](电话: 13900000000)\n::skills 专业技能\n@[age](年龄: 25)`），焦点回到 textarea。
+- **无焦点仍在末尾**：切换编辑模式再切回源码模式使 textarea 无焦点后点击「荣誉奖项」，源码长度 667→681 且以 `::honors 荣誉奖项` 结尾。
+- **表单快捷插入滚动**：编辑模式点击「项目经历」后模块卡片由 8 变 9，页面 `scrollY` 0→5258，新卡片 `getBoundingClientRect` top=124.67、bottom=376.50（视口高 410，可见），标题为「项目经历」。
+- **空状态**：源码模式输入空白字符后预览显示「暂无内容，请在左侧输入源码或编辑表单，右侧会实时显示预览。」，无 `[role=alert]` 错误。
+- **静态检查**：`npx tsc --noEmit` exit=0；`npm run lint` `✔ No ESLint warnings or errors`；`npm run build` 通过，之后已还原 `frontend/dist`。
 
 ## 验收条件
 
@@ -80,20 +132,20 @@
 | 1. 列表进入编辑页、立即显示 A4 预览、旧快照生成源码 | 浏览器：列表「预览/编辑」→ `/workspace/resume?resume_id=resume-draft-001`，预览 `793.7×1122.5px`、含全部模块；`resume-draft-001` 与 `resume-old-002` 均无 `markup` 字段，`GET source` 200 且以 `@[name](姓名: 张明)` 生成；浏览器直接打开无报错 | 通过 |
 | 2. 源码编辑即时更新预览；未知/错误行按文本，不崩溃、不执行 HTML/脚本 | 浏览器替换源码后预览即时显示新姓名/标题/模块/要点/粗体；`window.__xss` 未定义，预览 `script=0`/`img=0`、无 `on*` 属性；`<script>`、`<img …>`、`@[broken(` 按字面文本显示；未知模块成为分区 | 通过 |
 | 3. 表单与源码双向同步、增删改不丢 | 浏览器表单修改姓名/新增信息项/标题/简介/模块标题/新增要点并切二级/新增条目/新增模块 → 源码等价（`political_status`、`  - 教育背景要点…`、美团条目、`::work_experience`）→ 切回表单值保留，预览一致；异常行与未知模块保留 | 通过 |
-| 4. 模块快捷插入：源码模式插入 `::模块`，编辑模式末尾追加 | 源码模式点击荣誉奖项/证书与语言/自定义模块得到 `::honors 荣誉奖项`、`::certificates 证书与语言`、`::custom 自定义模块`；编辑模式点击工作经历得到 `::work_experience` 及预览「工作经历」 | 通过 |
+| 4. 模块快捷插入：源码模式插入 `::模块`，编辑模式末尾追加 | 源码模式点击荣誉奖项/证书与语言/自定义模块得到 `::honors 荣誉奖项`、`::certificates 证书与语言`、`::custom 自定义模块`；编辑模式点击工作经历得到 `::work_experience` 及预览「工作经历」；阶段 5 修复复验：光标索引 42 点击「专业技能」插入到索引 42（非末尾），无焦点点击仍追加末尾，编辑模式新模块滚动到视口 | 通过 |
 | 5. 样式工具栏只改预览，不写源码与快照 | 主题墨绿/宋体/16px/1.8 后预览计算样式变化而源码长度/内容不变；localStorage 无样式键；保存后切玫红源码长度仍 653、保存禁用、接口 `updated_at` 与 `markup` 哈希不变，后端无 PUT | 通过 |
 | 6. 草稿保存源码、重开一致、`updated_at` 更新、点库档案不变；已投递/已淘汰只读且 PUT 409 | 「已保存 10:57:46」；`updated_at` 02:54:34→02:57:46；`GET source` 等于 `markup`（653 字符）；刷新后内容保留；档案 SHA256 与 mtime 未变、点库为空；已投递/已淘汰编辑页只读、保存禁用、快捷插入禁用、textarea readOnly；PUT 均 409 `RESUME_STATUS_CONFLICT` 且 `details={status, action:"source"}`、`markup` 未变 | 通过 |
 | 7. `GET source` 返回 `{resume_id, content}`；400 `INVALID_USER_ID`、404 `RESUME_NOT_FOUND`；未保存时返回生成源码 | `qa-api-results.json`：`keys=["content","resume_id"]`；非法 user → 400 `INVALID_USER_ID`；不存在简历 → 404 `RESUME_NOT_FOUND`；无令牌 401；旧记录无 `markup` 返回生成源码 | 通过 |
 | 8. 导出统一新源码、纯文本无 `#`/`---`/`<!--`；保存过源码的导出反映保存内容 | `export?format=markup` 等于保存源码/生成源码；`format=text` 的 `lines_starting_hash=[]`、`has_triple_dash=false`、`has_html_comment=false`，含纯文本断言项；编辑页与工作区导出 UI 均提示导出成功 | 通过 |
 | 9. 同步后保存源码清空并重新生成；复制保留源码 | 复制 201 `copy_markup_equals_saved=true`、`copy_source_equals_saved=true`；同步后 `markup=null`、`GET source` 重新生成（207 字符、以 `# 算法工程师` 开头、不含保存编辑） | 通过 |
-| 10. 后端 pytest 无新增失败；前端 tsc/lint/build；隔离浏览器 QA | 本变更相关测试 389 passed（含 `test_resume_source.py`/`test_resume_export.py`/`test_resume_source_api.py`/`test_resume_snapshot.py` 等）；全量 1089 passed、1 skipped、8 failed 全在并行执行段 26 未提交的 `tests/test_llm_gateway.py`（非本变更）；tsc 0 错误、lint 0 警告/错误、build 通过并还原 dist；浏览器 QA 覆盖 1–11 | 通过（8 项失败归并行变更，不归本变更） |
+| 10. 后端 pytest 无新增失败；前端 tsc/lint/build；隔离浏览器 QA | 本变更相关测试 392 passed（含 3 项阶段 5 新增回归测试）；阶段 5 全量 `pytest -q tests` 1139 passed、1 skipped；tsc 0 错误、lint 0 警告/错误、build 通过并还原 dist；浏览器 QA 覆盖 1–11 与修复复验 | 通过 |
 | 11. 预览按最终样式参考呈现且无审阅标注 | 截图与 DOM：白底单栏 A4、蓝色模块标题 `rgb(37, 99, 235)`、首字徽标 复/腾/美、粗体标题内联 `— 时间`、紧凑行距与圆点要点、`标签：`/`**粗体**` 生效；无批注/水印/红框/高亮文本或元素，无 img/script | 通过 |
 
 ## 未覆盖的范围
 
 - 未使用真实 LLM 验证 AI 入口：本变更不调用 LLM，且验收要求无 Key 可用，已在无 Key 隔离后端覆盖。
 - 未在移动端小视口、Safari/Firefox 等其他浏览器或并发多用户下测试。
-- 全量 `pytest -q tests` 中 `tests/test_llm_gateway.py` 的 8 项失败属于并行执行段 26 未提交改动，本变更未处理；其修复后需在阶段 7 回归时复跑全量。
+- 阶段 4 QA 时全量测试的 8 项 LLM 失败已由并行执行段 26 在其提交中修复；阶段 5 复跑全量为 1139 passed、1 skipped。
 
 ## 交付
 

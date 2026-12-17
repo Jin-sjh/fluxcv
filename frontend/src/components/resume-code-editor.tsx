@@ -54,6 +54,7 @@ export function ResumeCodeEditor({ value, onChange, readOnly }: ResumeCodeEditor
               variant="outline"
               size="sm"
               disabled={readOnly}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => insertModule(module)}
               className="h-7 gap-1 px-2 text-xs"
             >

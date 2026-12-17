@@ -325,6 +325,8 @@ def _profile_lines(key: str, content: Any) -> List[str]:
                 lines.append(f"- {label}：{'、'.join(items)}")
         return lines
     if key == "self_evaluation":
+        if not isinstance(content, str):
+            return []
         text = clean(content)
         return [escape_line(text)] if text else []
     if key == "skills":
@@ -410,14 +412,9 @@ def _entry_heading(fields: List[EntryField]) -> str:
     else:
         parts = []
         known = set()
-    if known:
-        for item in fields:
-            if item.key not in known and item.key != "time" and item.value:
-                parts.append(f"{FIELD_LABELS.get(item.key, item.key)}：{item.value}")
-    else:
-        for item in fields:
-            if item.value:
-                parts.append(f"{FIELD_LABELS.get(item.key, item.key)}：{item.value}")
+    for item in fields:
+        if item.key not in known and item.key != "time" and item.value:
+            parts.append(f"{FIELD_LABELS.get(item.key, item.key)}：{item.value}")
     time = values.get("time", "")
     body = " · ".join(parts)
     if time:
