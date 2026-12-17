@@ -70,7 +70,7 @@
   - Steps: `ModelConfigData`/`ModelConfig` 增加 `provider`、`requires_api_key`/`requiresApiKey`、`llm_available`/`llmAvailable`；`ModelConfigRequest` 增加可选 `provider`；`TestConnectionRequest` 增加可选 `provider`、`instructor_model`；`TestConnectionResponse` 增加 `results` 项类型（`role`/`model`/`success`/`response`/`error`/`error_type`/`latency_ms`）；`useModelConfig` 映射新字段，保存请求带 `provider`，保持密钥不回显、`instructor_model` 留空回退默认模型、清除密钥接口不变
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint` 通过（改动文件无错误）
   - Depends on: 2.3、2.4
-- [ ] 3.2 工作区 AI 可用性与模型配置弹窗
+- [x] 3.2 工作区 AI 可用性与模型配置弹窗
   - Files: `frontend/src/app/workspace/page.tsx`、`frontend/src/components/model-config-modal.tsx`
   - Steps: 工作区 AI 入口改为按 `config.llm_available === true` 显示（保留无令牌不探测、令牌变化重判、隐藏时不显示 AI 报错）；弹窗增加 provider 下拉（auto/openai/moonshot/deepseek/ollama/vllm/custom）与建议 Base URL 回填规则（空或仍等于上次建议值时替换，否则保留用户输入）；按所选 provider/回环地址显示本地免 Key 提示；测试连接发送草稿 `provider`/`base_url`/`api_key`/`model`/`instructor_model`，结果区逐模型显示成功/失败与固定提示、兼容旧顶层字段，测试中禁用按钮、失败保留草稿；保留清除密钥二次确认、不回显密钥、加载/保存/错误/长模型名/375px 窄屏不溢出；用假数据自测各状态并记录待阶段 5 浏览器走查路径
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint`、`npm run build` 通过，之后还原清理 `frontend/dist`
