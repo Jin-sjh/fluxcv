@@ -66,12 +66,12 @@
 
 ## 4. 端到端验收（CP3）
 
-- [ ] 4.1 隔离数据副本浏览器 QA 覆盖验收条件 1–11，结果记入 `verification.md`
+- [x] 4.1 隔离数据副本浏览器 QA 覆盖验收条件 1–11，结果记入 `verification.md`
   - Files: `.viberigor/changes/resume-editor/verification.md`（新建）
   - Steps: 把 `backend/data/` 复制到临时目录（如 `backend/.cache/validation-<日期>`），用临时 `FLUXCV_ADMIN_TOKEN` 与 `DATA_DIR` 副本启动隔离后端（不配 LLM Key）；前端指向隔离后端；按验收条件逐条操作：从列表进入、A4 预览与样式、源码编辑即时更新、异常行与脚本不执行、表单双视图增删改、快捷插入、样式切换不影响源码与保存、保存后重开一致、已投递只读与 409、source 错误码、导出 markup/text 内容与下载、无 Key 可用；记录每条实际观察与命令输出，结束后停止隔离后端
   - Verify: 验收 1–11 每条有证据；`cd backend && ./venv/Scripts/python -m pytest -q tests` 通过
   - Depends on: 1.3、3.6
-- [ ] 4.2 确认 `backend/data/` 与 `frontend/dist` 未被本变更改动
+- [x] 4.2 确认 `backend/data/` 与 `frontend/dist` 未被本变更改动
   - Files: 无
   - Verify: `git status --short` 与 `git diff --stat -- backend/data frontend/dist` 中没有本变更产生的条目
   - Depends on: 4.1
