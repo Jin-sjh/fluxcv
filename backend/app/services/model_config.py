@@ -9,6 +9,7 @@ from typing import Optional
 import app.config as app_config
 from app.config import settings
 from app.services import llm_service
+from app.services.llm_profiles import validate_provider_value
 
 _COMMENT_KEY_LINE = re.compile(r"^(\s*#\s*FLUXCV_API_KEY\s*=).*$")
 
@@ -52,6 +53,11 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
+def _sync_baseline(path: Path) -> None:
+    app_config._ENV_SNAPSHOT = app_config._read_env_file(path)
+    app_config._ENV_SIGNATURE = app_config._file_signature(path)
+
+
 def _apply_updates(lines: list, updates: dict) -> list:
     updated = []
     seen = set()
@@ -75,7 +81,9 @@ def save_config(
     instructor_model: Optional[str] = None,
     api_key: Optional[str] = None,
     base_url: Optional[str] = None,
+    provider: Optional[str] = None,
 ) -> None:
+    normalized_provider = validate_provider_value(provider) if provider is not None else None
     updates = {"DEFAULT_MODEL": default_model}
     if instructor_model is not None:
         updates["INSTRUCTOR_MODEL"] = instructor_model
@@ -83,6 +91,8 @@ def save_config(
         updates["FLUXCV_API_KEY"] = api_key
     if base_url is not None:
         updates["FLUXCV_BASE_URL"] = base_url
+    if normalized_provider is not None:
+        updates["FLUXCV_PROVIDER"] = normalized_provider
 
     path = app_config.ENV_PATH
     lines, newline = _read_lines(path)
@@ -99,6 +109,10 @@ def save_config(
     if base_url is not None:
         os.environ["FLUXCV_BASE_URL"] = base_url
         settings.FLUXCV_BASE_URL = base_url
+    if normalized_provider is not None:
+        os.environ["FLUXCV_PROVIDER"] = normalized_provider
+        settings.FLUXCV_PROVIDER = normalized_provider
+    _sync_baseline(path)
     llm_service.reset_clients()
 
 
@@ -121,4 +135,5 @@ def clear_api_key() -> None:
 
     settings.FLUXCV_API_KEY = None
     os.environ.pop("FLUXCV_API_KEY", None)
+    _sync_baseline(path)
     llm_service.reset_clients()

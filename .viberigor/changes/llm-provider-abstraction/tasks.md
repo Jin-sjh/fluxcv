@@ -36,7 +36,7 @@
   - Steps: 先写失败测试：`ModelConfigRequest.provider` 可选，省略/空白保持原值，允许 7 个合法值，非法值为固定消息“服务提供商无效”且不回显输入；启动时 `FLUXCV_PROVIDER` 非法触发 `ValueError`；`llm_service.get_async_openai_client`/`get_sync_openai_client` 在 ollama/vllm/回环 custom 且无 Key 时用占位密钥 `"not-needed"` 建立并缓存客户端；openai/moonshot/deepseek 无 Key 时抛 `LLMException`；有 Key 时使用真实密钥；`reset_clients` 清缓存；`create_async_client(api_key, base_url=None)` 签名与 `max_retries=0` 不变。再实现模型字段、`llm_service` 的 profile 解析与 Key/占位解析、`main.py` 启动校验与日志
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_models.py tests/test_llm_service_provider.py tests/test_llm_gateway.py` 通过
   - Depends on: 1.2、2.1
-- [ ] 2.3 配置保存/清除与 `GET/POST/DELETE /api/config` 新字段
+- [x] 2.3 配置保存/清除与 `GET/POST/DELETE /api/config` 新字段
   - Files: `backend/app/services/model_config.py`、`backend/app/routes/config.py`、`backend/tests/test_model_config_service.py`、`backend/tests/test_llm_config_routes.py`
   - Steps: 先写失败测试：`GET /api/config` 返回既有字段加 `provider`（配置原始值）、`requires_api_key`、`llm_available`，不返回密钥；`POST /api/config` 带 provider 写入 `.env`、更新运行时、更新签名快照并重置客户端；省略 provider 保持原值；非法 provider 422 且不落盘；保存后模拟第二个读取者按文件签名刷新看到新值；本地 provider 无 Key 可保存且 `llm_available=true`；清除密钥后本地 provider 仍 `llm_available=true`、需要 Key 的 provider 变 `not_configured`；配置接口入口先同步外部文件变化；更新旧测试中精确 `config` 字典断言。再改 `model_config.save_config`（可选 provider、刷新同步）与 `routes/config.py` 配置读写字段、`_config_payload`、provider 校验错误映射
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_service.py tests/test_llm_config_routes.py tests/test_llm_service_provider.py` 通过
