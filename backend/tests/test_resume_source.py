@@ -218,6 +218,19 @@ def test_source_escapes_directive_values_and_leading_markers():
     escaped = s.snapshot_to_source(_snap(
         ResumeModule(key="self_evaluation", title="自我评价", content="@[x](y)"), position=""))
     assert escaped.split("\n") == ["::self_evaluation", "\\@[x](y)", ""]
+    escaped_section = s.snapshot_to_source(_snap(
+        ResumeModule(key="self_evaluation", title="自我评价", content="::模块"), position=""))
+    assert escaped_section.split("\n") == ["::self_evaluation", "\\::模块", ""]
+    parsed = s.parse_source("::self_evaluation\n\\::模块\n")
+    assert [b.text for b in parsed.sections[0].blocks] == ["::模块"]
+    assert parsed.sections[0].entries == []
+
+
+def test_source_skips_profile_modules_with_unexpected_shapes():
+    snap = _snap(
+        ResumeModule(key="self_evaluation", title="自我评价", content={"x": "y"}),
+        position="")
+    assert s.snapshot_to_source(snap) == "\n"
 
 
 # ---------------------------------------------------------------- 2. 解析
@@ -305,6 +318,24 @@ def test_text_entry_heading_rules_for_education_experience_and_generic():
     assert "北京大学 · 计算机科学与技术（硕士）｜2021.09-2024.06" in text.split("\n")
     assert "字节 · 实习生｜2023" in text.split("\n")
     assert "foo：bar · 城市：北京" in text.split("\n")
+
+
+def test_text_entry_without_school_or_organization_does_not_duplicate_time():
+    src = (
+        "::other\n"
+        "@[role](算法实习生) @[time](2023)\n"
+        "::education\n"
+        "@[major](计算机科学与技术) @[degree](硕士) @[time](2021.09-2024.06)\n")
+    lines = s.source_to_text(src).split("\n")
+    assert "角色：算法实习生｜2023" in lines
+    assert "专业：计算机科学与技术 · 学历：硕士｜2021.09-2024.06" in lines
+    assert not any("时间：2023" in line or "时间：2021.09-2024.06" in line for line in lines)
+
+
+def test_text_escapes_all_marker_prefixes():
+    text = s.source_to_text("+ 加号\n* 星号\n> 引用\n\\ 反斜线\n- 顶层横线\n")
+    assert text.split("\n") == [
+        "\\+ 加号", "\\* 星号", "\\> 引用", "\\\\ 反斜线", "\\- 顶层横线", ""]
 
 
 def test_text_never_has_marker_lines_even_when_user_text_looks_like_markers():

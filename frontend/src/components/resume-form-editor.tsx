@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -179,6 +180,17 @@ interface ResumeFormEditorProps {
 }
 
 export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorProps) {
+  const modulesRef = useRef<HTMLElement>(null);
+  const scrollToLastRef = useRef(false);
+
+  useEffect(() => {
+    if (!scrollToLastRef.current) return;
+    scrollToLastRef.current = false;
+    const cards = modulesRef.current?.querySelectorAll<HTMLElement>("[data-resume-section]");
+    const last = cards?.[cards.length - 1];
+    last?.scrollIntoView({ block: "nearest" });
+  }, [doc.sections]);
+
   const updateBasicLabel = (index: number, label: string) => {
     const basicFields = doc.basicFields.map((field, i) => {
       if (i !== index) return field;
@@ -273,6 +285,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
       entries: [],
       blocks: [],
     };
+    scrollToLastRef.current = true;
     onChange({ ...doc, sections: [...doc.sections, section] });
   };
 
@@ -386,7 +399,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section ref={modulesRef} className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-800">简历模块</h3>
         {doc.sections.length === 0 ? (
           <p className="text-xs text-slate-500">还没有模块，可在下方快捷插入。</p>
@@ -394,6 +407,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
           doc.sections.map((section, sectionIndex) => (
             <div
               key={sectionIndex}
+              data-resume-section="true"
               className="space-y-3 rounded-md border border-slate-200 bg-white p-3"
             >
               <div className="flex flex-wrap items-end gap-2">
