@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | 先运行 `pytest -q tests/test_llm_errors.py`（`ModuleNotFoundError: app.services.llm_errors`）；实现后 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_errors.py tests/test_llm_gateway.py`；全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` | Verify 73 passed；全量 996 passed、1 skipped（115.94s），无失败 | 新增 `llm_errors.py`：四类 `KIND_*`、12 个 `CAUSE_*`、`CAUSE_TO_KIND`/`CAUSE_RETRYABLE`、固定 `FAILURE_TEXT`/`failure_text`、扩展 `GatewayError`（旧构造兼容，新增 cause/retryable/retry_after/http_status，retry_after 负值归 0）；`llm_gateway.py` 改为导入并重导出旧符号，删除重复定义；全套 1 skipped 为既有跳过 |
+| 1.2 | 先运行 `pytest -q tests/test_llm_profiles.py`（`ModuleNotFoundError: app.services.llm_profiles`）；实现后 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_profiles.py`；全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` | Verify 50 passed（0.73s）；全量 1046 passed、1 skipped（111.80s），无失败 | 新增 `llm_profiles.py`：7 个 provider 合法值、6 个档案默认 Base URL/Key 规则/占位 Key、host 与回环自动识别（含 11434→ollama、8000→vllm、其他回环→custom）、`requires_api_key` 解析、模型规则（kimi-k2.6 / OpenAI 推理模型 / deepseek-reasoner）、`json_object` 仅 openai 默认 true；纯函数不读 settings；全量为任务 1.1 后新增 50 个测试，1 skipped 为既有跳过 |
 
 ## 规格一致性
 
