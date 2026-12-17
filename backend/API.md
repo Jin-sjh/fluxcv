@@ -259,7 +259,9 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | `POST /api/resumes/{user_id}` | 保存一份草稿 | **201** |
 | `GET /api/resumes/{user_id}?status=` | 摘要列表（无 `modules`），最新保存的在前；`status` 取 `draft`/`submitted`/`archived` | 200 |
 | `GET /api/resumes/{user_id}/{resume_id}` | 读取完整快照 | 200 |
-| `PATCH /api/resumes/{user_id}/{resume_id}` | 只改 `title` 和 `jd`，只限草稿；只改给出的字段，不重算标题 | 200 |
+| `GET /api/resumes/{user_id}/{resume_id}/source` | 读取简历源码（保存过则原样返回，否则由模块生成），只读；见第 6 节 | 200 |
+| `PUT /api/resumes/{user_id}/{resume_id}/source` | 保存草稿源码到 `markup`，只限草稿；见第 6 节 | 200 |
+| `PATCH /api/resumes/{user_id}/{resume_id}` | 只改 `title` 和 `jd`，只限草稿；只改给出的字段，不重算标题；不改 `markup` | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/submit` | 标记已投递，只限草稿；请求体可省略 | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/archive` | 标记已淘汰，草稿或已投递可用；保留投递记录 | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/sync` | 把草稿里已选的点同步成点库最新，只限草稿 | 200 |
@@ -283,11 +285,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 `selection` 是前端传来的最终选择（1–50 个项目，每个 1–200 个点），后端不再自己选。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
 
-**快照**：`id`、`title`、`status`、`scenario`、`jd{company,position,text}`、`modules`、`applied_to`（`{company, position, applied_at, channel}` 或 `null`）、`created_at`、`updated_at`。`modules` 的形状与简历结构接口一致：档案模块原样拷贝；经历模块里只有选中的项目和点，点只保留 `id`、`line`、`tags`、`metric`、`version`，项目只保留 `id`、`name`、`organization`、`role`、`time`、`type`。同一模块里项目和点按请求里的顺序，模块按场景模板的顺序，没有选中项目的经历模块不出现。
+**快照**：`id`、`title`、`status`、`scenario`、`jd{company,position,text}`、`modules`、`markup`（用户保存的源码字符串，未保存过为 `null`）、`applied_to`（`{company, position, applied_at, channel}` 或 `null`）、`created_at`、`updated_at`。`modules` 的形状与简历结构接口一致：档案模块原样拷贝；经历模块里只有选中的项目和点，点只保留 `id`、`line`、`tags`、`metric`、`version`，项目只保留 `id`、`name`、`organization`、`role`、`time`、`type`。同一模块里项目和点按请求里的顺序，模块按场景模板的顺序，没有选中项目的经历模块不出现。列表摘要不含 `modules` 与 `markup`。
 
 **标记已投递**请求体（都可省略）：`company`、`position`（默认取自 JD；两者合起来仍缺任何一个时返回 422 `APPLICATION_INCOMPLETE`）、`applied_at`（默认当前 UTC 时间；不带时区的时间按 UTC；不校验是否在未来）、`channel`。
 
-**同步**响应：`{"resume": 快照, "unsynced_points": [...], "dropped_modules": [...]}`。只刷新已选的点：仍可用且仍属于同一项目的点，刷新 `line`、`tags`、`metric`、`version`；点被归档、删除或挪到别的项目时保留原文，列入 `unsynced_points`（`point_id`、`project_id`、`line`、`reason` 为 `moved` 或 `unavailable`）。项目的 `name`、`organization`、`role`、`time` 取最新，`type` 保持冻结。档案模块以当前档案为准，之前有、现在为空的列入 `dropped_modules`。选择、顺序和所在模块不变，点库里新增的点不会加进来。
+**同步**响应：`{"resume": 快照, "unsynced_points": [...], "dropped_modules": [...]}`。只刷新已选的点：仍可用且仍属于同一项目的点，刷新 `line`、`tags`、`metric`、`version`；点被归档、删除或挪到别的项目时保留原文，列入 `unsynced_points`（`point_id`、`project_id`、`line`、`reason` 为 `moved` 或 `unavailable`）。项目的 `name`、`organization`、`role`、`time` 取最新，`type` 保持冻结。档案模块以当前档案为准，之前有、现在为空的列入 `dropped_modules`。选择、顺序和所在模块不变，点库里新增的点不会加进来。同步成功后清空已保存的源码（`markup` 为 `null`），源码重新由最新模块生成。复制快照保留原简历的 `markup`。
 
 **错误**:
 
@@ -303,55 +305,65 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{user_id}.json`；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
 
-### 6. 简历导出（协议文本与纯文本）
+### 6. 简历源码与导出
+
+#### GET /api/resumes/{user_id}/{resume_id}/source
+
+读取简历源码。**只读**，不写文件、不改变 `updated_at`，不读点库和档案，不调用 LLM、不需要 API Key。保存过源码（`markup` 非 `null`）时原样返回；否则由快照 `modules` 与 JD 岗位按下面语法生成。旧快照记录没有 `markup` 字段时按生成结果返回，不改写文件。
+
+**响应 200**: `{"resume_id": "...", "content": "..."}`
+
+#### PUT /api/resumes/{user_id}/{resume_id}/source
+
+保存草稿快照的源码。**只限 `draft`**；其他状态返回 409 `RESUME_STATUS_CONFLICT`，`details` 为 `{"status": 当前状态, "action": "source"}`。请求体 `{"content": "..."}`（不允许多余字段，`content` 为字符串，最长 100000 个字符，可为空字符串）。成功后写入快照的 `markup` 并更新 `updated_at`，返回 200 和 `{"resume_id": "...", "content": "..."}`；**不修改 `modules`、点库和档案**。
 
 #### GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text
 
-由已保存的简历快照现生成一份文本。**只读，不存储，不调用 LLM，不需要 API Key**；只依据快照里冻结的内容，不读点库和档案，所以同一份简历每次导出的结果逐字相同，点库和档案之后怎么改都不影响。任何状态（草稿、已投递、已淘汰）的简历都可以导出。
+导出一份文本。**只读，不存储，不调用 LLM，不需要 API Key**；只依据快照里保存的内容（`modules` 与 `markup`），不读点库和档案，所以同一份简历每次导出的结果逐字相同，点库和档案之后怎么改都不影响。任何状态（草稿、已投递、已淘汰）的简历都可以导出。
 
 **响应**: `{"resume_id": "...", "format": "markup", "content": "..."}`
 
-**协议文本（`format=markup`）**：类 Markdown，内容与排版解耦，可交给渲染或编辑。
+**源码（`format=markup`）**：`markup` 非 `null` 时原样返回保存的源码，否则由快照按下面语法生成。示例：
 
-```markdown
----
-name: 张明
-target: 数据分析实习生
-contact: { phone: "13800138001", email: "zhangming@pku.edu.cn" }
----
+```text
+@[name](姓名: 张明)
+@[phone](电话: 13800138001)
+@[email](邮箱: zhangming@pku.edu.cn)
 
-## 教育背景
+# 数据分析实习生
 
-### 北京大学 · 计算机科学与技术（硕士）｜2021.09-2024.06
+::education 教育背景
+@[school](北京大学) @[major](计算机科学与技术) @[degree](硕士) @[time](2021.09-2024.06)
 - GPA：3.9/4.0
 
-## 实习经历
-
-### 阿里巴巴 · 算法实习生｜2023.06-2023.09  <!-- tags: #机器学习 #Python -->
+::internship_experience
+@[organization](阿里巴巴) @[role](算法实习生) @[time](2023.06-2023.09)
 - 负责用户行为数据的清洗和特征工程，处理日均千万级数据
 - 参与推荐系统算法优化项目
 
-## 专业技能
-
-SQL、Python
+::skills
+- SQL
+- Python
 ```
 
-- front matter：`name` 取基本信息的姓名，`target` 取简历 JD 的岗位，`contact` 是电话和邮箱；没有值的不写。`name`、`target` 只含字母数字、汉字、空格和 `.·()（）/+-_` 时写裸值，否则写成双引号字符串。
-- 每个模块是一个二级标题，顺序与快照一致；基本信息只进 front matter，不单独成段。
-- 经历项目是三级标题，`标题｜时间`，标题是去重后的组织和项目名再加角色；标题行末尾的注释里是该项目下各点标签（去重、按首次出现的顺序）。点逐条列出，文字就是冻结的原文，**不拼接量化结果 `metric`**。
-- 教育、求职意向、自我评价、技能（一行，用“、”连接）、证书、荣誉各有固定写法，没有的模块不出现。
+- 第一个 `::` 模块前：`@[key](标签: 值)` 是基本信息（标签可省，默认 `name→姓名`、`phone→电话`、`email→邮箱` 等），`# 文本` 是标题（JD 岗位），普通行是简介段落。
+- `::key [标题]` 开启模块，标题与默认中文标题相同时省略；未知 key 按通用模块处理。模块内 `@[key](值)` 行是条目字段（可一行多个指令），`- ` 是要点（行首两个空格加 `- ` 为二级要点），其余行是段落。`**文字**` 为行内粗体；段落和要点开头不超过 8 个字符的 `标签：` 自动加粗。
+- 指令值支持嵌套配对 ASCII 括号并用 `\` 转义 `\(`、`\)`、`\\`；普通行以 `@[`、`::`、`# `、`- ` 或 `\` 开头时行首加一个 `\`。格式错误或未闭合的指令降级为普通文本。
+- 经历条目输出 `@[organization]`（组织为空时改写 `@[project]`，两者不同时都写）、`@[role]`、`@[time]` 与逐点 `- ` 要点，**不输出 `metric` 与标签**；教育输出 `@[school]`、`@[major]`、`@[degree]`、`@[time]` 与 `- GPA：…`、`- 排名：…`、`- 主修课程：a、b`；求职意向、自我评价、技能（每项一行 `- `）、证书、荣誉各有固定写法，空的模块不出现；形状不符或未知模块跳过。
 
-**纯文本（`format=text`，便于机器解析）**：内容和顺序与协议文本一致，但没有 `#`、`---`、`<!-- -->` 和标签；第一行是姓名，其后是目标岗位、电话、邮箱，模块标题和项目标题各占一行，条目用 `- `。
+**纯文本（`format=text`，便于机器解析）**：对同一份源码逐行剥离记号——`name` 输出值本身，其余基本信息输出 `标签：值`；`# 标题` 输出标题；`::key 标题` 输出标题（省略时取默认标题）；条目指令合并为一行标题（教育 `学校 · 专业（学位）｜时间`，经历 `组织 · 项目 · 角色｜时间`，其他字段 `标签：值` 用 ` · ` 连接）；要点保留 `- `（二级保留两个空格缩进）；成对 `**` 去除；顶层、标题与每个模块各自成块、块间空一行。输出不含以 `#` 开头的行、`---` 行与 `<!--`/`-->`。
 
-**用户内容的净化**：为了保证协议结构不被用户内容破坏或伪造，输出前会净化所有来自快照的文字：换行折成一个空格；`<!--` 换成 `&lt;!--`；标题里的全角分隔符 `｜` 在内容中换成半角 `|`；单独成行的文字若以 `#`、`-`、`+`、`*`、`>`、`\` 开头，行首加一个反斜杠；标签里的空白折成 `-`，`--` 压成 `-`。**这是净化，不是可逆编码**：极少见字符会被改动，不承诺字节还原。
+**用户内容的净化**：生成源码与纯文本前，来自快照的文字先净化：换行折成一个空格并去首尾空白；`<!--` 换成 `&lt;!--`，`-->` 换成 `--&gt;`；指令值里的 `\`、`(`、`)` 写成 `\\`、`\(`、`\)`；写为独立行的文字若以 `@[`、`::`、`# `、`- ` 或 `\` 开头，行首加一个 `\`；纯文本的非要点行以 `#`、`-`、`+`、`*`、`>`、`\` 开头或整行为 `---` 时也加一个 `\`。**这是净化，不是可逆编码**：极少见字符会被改动，不承诺字节还原。
 
 **错误**:
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
 | 用户 id 不合法 | 400 | `INVALID_USER_ID` |
-| 简历不存在 | 404 | `RESUME_NOT_FOUND` |
-| 没有 `format` 或取值不是 `markup`、`text` | 422 | FastAPI 默认格式 |
+| 简历不存在或不属于该用户 | 404 | `RESUME_NOT_FOUND` |
+| 对非草稿保存源码 | 409 | `RESUME_STATUS_CONFLICT`，`details.action` 为 `source` |
+| 没有 `format` 或取值不是 `markup`、`text`；`source` 请求体不合法或超过长度 | 422 | FastAPI 默认格式 |
+| 缺少管理令牌 | 401 | `UNAUTHORIZED` |
 
 ### 7. Gap 补点追问
 

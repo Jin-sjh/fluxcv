@@ -13,7 +13,7 @@ from .base import (
     Certificate,
     ScenarioKey,
 )
-from .resume_export import ExportFormat, ResumeExport
+from .resume_export import ExportFormat, ResumeExport, ResumeSource, ResumeSourceUpdate
 from .resume_snapshot import (
     AppliedRecord,
     JDInput,
