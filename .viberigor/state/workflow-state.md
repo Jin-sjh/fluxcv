@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 22（已关闭）
-- 分支：main
-- 当前阶段与步骤：执行段 22（修正全局规则中把已更新文档称为历史文档的表述）已完成
-- 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-16-legacy-cleanup/`（PR #22）
-- 本任务起点提交与最近一次提交：任务起点 `fb4efc1`；执行段 22 提交见执行段 22（`docs(rules): 区分当前文档与历史文档`）
+- 活跃执行段：无（执行段 25 已关闭）
+- 分支：main（交付分支 `feat/resume-editor` 的 PR #26 已合并到 `origin/main`）
+- 当前阶段与步骤：执行段 25（简历源码编辑与实时预览）全部阶段完成并关闭；PR #26 合并 `89722a1`，用户确认跳过发布，阶段 7 完成归档与测试基线更新
+- 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-17-resume-editor/`
+- 本任务起点提交与最近一次提交：执行段 25 任务起点 `bb0588f`；阶段 6 交付提交 `b557597` 见执行段 25；阶段 7 归档与基线提交 `c8aa71d`（本地记录提交 `6e4b034`）
 - 阻塞与所需输入：无
 - 下一动作：下一个任务从阶段 1 开始
-- 最后更新时间：2026-12-16
+- 最后更新时间：2026-12-17
 
 ## 安装结果
 
@@ -760,3 +760,41 @@
 ### 事件历史
 
 - `2026-12-16` `S22-1`：修改 `.viberigor/rules/project.md` 第 46 行，将 `README.md`、`项目说明文档.md` 归为记录当前能力与运行方式的文档，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 归为历史文档；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 22 关闭。
+
+## 执行段 25
+
+- 类型：任务（功能：简历源码编辑与实时预览）
+- 目标与范围：按用户提供的参考界面实现截图风格源码格式与实时 A4 预览；左侧支持编辑模式表单与源码模式双向同步、模块快捷插入；右侧支持字体/字号/行距/主题色样式工具栏；源码保存到草稿快照并可统一导出 Markdown/纯文本。用户已确认：存入草稿快照、导出统一新源码、首版含样式工具栏+模块快捷插入+编辑模式表单、独立编辑页；不含同步滚动、头像上传、智能纠错、翻译、分享、PDF/Word、多套模板、覆盖层。
+- 关联需求或任务编号、需求目录：用户口述需求 + 参考截图；`.viberigor/changes/resume-editor/`
+- 任务等级（L0–L4）：L3（C3 跨前后端新页面与源码解析；R3 修改 resume-export 公共导出格式并写入快照）
+- 开始时间：2026-12-17
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S25-1 | 1 需求与分级 | 明确范围与验收、记录用户 4 项决定、写 proposal.md | vr-spec-propose | 已完成（待用户确认） | `.viberigor/changes/resume-editor/change.yaml`、`proposal.md`（10 条验收，新能力 resume-editor，修改 resume-export、resume-snapshot） | 用户确认提案 |
+| S25-2 | 2 方案 | 写 design.md（9 项决策、CP1–CP3） | vr-spec-propose | 已完成（待用户确认） | `design.md`：源码语法、`markup` 字段与 source 接口、导出统一、前端 AST 双视图与表单/预览/样式、兼容与回退 | 用户确认设计后进阶段 3 |
+| S25-3 | 3 规格与任务 | 写 3 份规格变更（新增 resume-editor，修改 resume-export、resume-snapshot）与 tasks.md（4 组 14 个任务，含 CP1–CP3） | vr-spec-propose | 已完成（待确认） | `specs/resume-editor/spec.md`、`specs/resume-export/spec.md`、`specs/resume-snapshot/spec.md`、`tasks.md`；每个任务有 Files/Steps/Verify 与前置依赖 | 用户确认任务顺序后提交并进入阶段 4 |
+| S25-4 | 4 开发（后端 CP1） | 任务 1.1–1.3：源码纯函数、`markup` 与导出改写、source 接口/保存/同步清空/复制保留、API 文档与全量测试 | vr-implement | 已完成（CP1 已确认） | `verification.md` 任务验证 1.1–1.3；`pytest -q tests` 960 passed、1 skipped；提交 f4012e9、c579f2e 及本任务提交 | — |
+| S25-5 | 4 开发（前端 CP2） | 任务 2.1–3.6：类型与 api-client、`resume-source.ts` AST/解析/序列化、预览组件、样式工具栏、源码编辑器与快捷插入、表单编辑器、独立编辑页与快照列表入口、静态检查与构建还原 | vr-implement | 已完成（CP2 待确认） | `verification.md` 任务验证 2.1–3.6；`npx tsc --noEmit` 0 错误、`npm run lint` 0 错误无警告、`npm run build` 通过（含 `/workspace/resume`）并还原 `frontend/dist`；提交 787d89c、8c10d33、49e3e13、d0340e0、c550a8f、0c9c8dd、1aa8bcc 及本任务提交 | 用户确认 CP2 后做 4.1 隔离数据副本浏览器 QA（CP3） |
+| S25-6 | 4 开发（端到端 CP3） | 任务 4.1–4.2：隔离数据副本与隔离后端上做浏览器 QA 覆盖验收 1–11，记录 `verification.md`；确认 `backend/data/` 与 `frontend/dist` 未被本变更改动 | vr-browser-qa、vr-verify-done、vr-git | 已完成（CP3 待用户确认） | `verification.md` QA/验收条件/回归验证/任务验证 4.1–4.2；验收 1–11 均有观察证据；resume 相关测试 389 passed，tsc/lint 0 错误、build 通过；`git status --short -- frontend/dist` 与 `git diff --stat -- backend/data frontend/dist` 无输出；隔离后端与静态伺服已停止 | 用户确认 CP3 后进入阶段 5 |
+| S25-7 | 5 回归与审查 | 规格一致性检查、六类验证、提交信息核对、独立代码审查与修复复查、修复后浏览器 QA 复验；处理 W1 与审查意见 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-git | 已完成（阶段 5 门禁通过） | `verification.md` 规格一致性（第 2 轮全符合）、回归验证（resume 392 passed、全量 1139 passed/1 skipped）、审查表（3 WARNING + 2 SUGGESTION 已处理/复查通过）、QA 修复复验；修复提交 8223a7e；`git status --short -- frontend/dist` 与 `git diff --stat -- backend/data frontend/dist` 无输出 | 用户确认后进入阶段 6（规格同步/变更说明/PR 等） |
+| S25-8 | 6 交付 | 同步规格变更到正式规格、写变更说明与交付记录、更新 README/项目说明文档、本地提交；推送/PR/合并每一项先取得用户当次明确同意 | vr-spec-sync、vr-git | 已完成（PR #26 已合并进 `origin/main`，用户确认跳过发布与发布后验证） | 新建 `.viberigor/specs/resume-editor/spec.md`（8 需求/35 场景）；修改 `.viberigor/specs/resume-export/spec.md`（6 需求）、`.viberigor/specs/resume-snapshot/spec.md`（7 需求），自检通过且三者一致；`verification.md` 交付节已写规格同步报告、变更说明与 PR/合并状态；README/项目说明文档已补编辑页与 `/source` 接口；用户确认方案 1 后基于 `origin/main`（`c2aab7d`）重放本任务 18 个提交到 `feat/resume-editor`（排除并行执行段 26 改动与 `workflow-state.md`），推送并创建 PR #26；分支验证：后端全量 957 passed/1 skipped、resume 相关 392 passed、tsc 0 错误、lint 无警告无错误；用户同意后合并 PR #26（merge commit `89722a1`），`git fetch origin && git merge-base --is-ancestor ba09dab origin/main` 验证 `merged`；用户确认跳过发布与发布后验证 | 进入阶段 7 |
+| S25-9 | 7 沉淀与归档 | 写 `knowledge.md`，归档需求目录，更新 `baseline.md`，记录发布跳过并关闭执行段 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | `knowledge.md` 已写（`modules`、`tags` 已填）；需求目录完整移至 `.viberigor/changes/archive/2026-12-17-resume-editor/`；归档前核对 13/13 任务已勾选；三份正式规格（`resume-editor`、`resume-export`、`resume-snapshot`）delta 需求块与正式规格逐块一致，判断为已一致；`baseline.md` 更新为基于 `6935dcb`：后端全量 957 passed/1 skipped、resume 相关 392 passed、前端 tsc 0 错误、Lint 0 警告、build 通过并还原 `frontend/dist`；已知失败与覆盖缺口更新；用户确认跳过发布与发布后验证 | 执行段 25 关闭；下一个任务回到阶段 1 |
+
+### 事件历史
+
+- `2026-12-17` `S25-1`：用户指出当前项目没有 MD 渲染与参考界面的核心界面，要求按截图源码格式与实时预览方案实现，先设计。核对现状：后端仅 `resume_export.render_markup` 单向导出旧版 front matter 协议，无解析/渲染；前端 `/workspace` 仅四个 Tab，`react-markdown`/`remark-gfm` 未被引用；PRD 4.6/5.4 标注未实现。向用户确认 4 项：保存到草稿快照、导出统一新源码、首版含样式工具栏+模块快捷插入+编辑模式表单、独立编辑页 `/workspace/resume`。写出 proposal.md。
+- `2026-12-17` `S25-2`：写出 design.md：D1 快照新增可选 `markup` 字段，D2 截图风格行级源码语法与转义/容错，D3 source 接口与同步/复制语义，D4 导出统一源码口径，D5 单一 AST 与源码/表单双向同步，D6 React 预览与样式变量，D7 独立页面与显式保存，D8 安全校验，D9 测试策略；列出 CP1–CP3 与回退。工作区 `frontend/dist` 有本地 dev 运行产生的改动，未处理、不属于本变更。
+- `2026-12-17` `S25-2` 续：用户补充两张「最终简历渲染样式参考」图；确认红框/黄色高亮/手写批注/水印为审阅标注不渲染，将单栏密集排版、蓝色 `#2563EB` 模块标题、条目标题首字徽标与内联 `— 时间`、`标签：` 自动加粗、`**粗体**`、二级要点写入 proposal 验收 11 与 design D2/D6，并追加不抓取第三方 Logo 的非目标。
+- `2026-12-17` `S25-3`：用户确认 proposal 与 design 后写阶段 3 产物：新增能力 `resume-editor` 规格（语法、source 读取/保存、编辑页与实时预览、双视图同步、快捷插入、样式工具栏、渲染样式），修改 `resume-export`（新源码协议结构、经历/档案写法、纯文本剥离、净化、只读冻结）与 `resume-snapshot`（`markup` 字段、保存源码、同步清空、复制保留、读/改/写安全）；写 `tasks.md` 分后端 CP1、前端类型/AST、前端页面 CP2、端到端 CP3 四组。校验需求说明长度除继承自正式规格的「保存简历」外均 ≤500 字符；待用户确认任务顺序。
+- `2026-12-17` 阶段 3 提交 `bb0588f`；进入阶段 4，建立 `verification.md`（任务起点 `bb0588f`）。
+- `2026-12-17` `S25-4`：完成任务 1.1（`source.py` 生成/解析/纯文本，22 passed）、1.2（`ResumeSnapshot.markup` 与 `render.py` 新源码导出，44 passed）、1.3（`source` GET/PUT 路由、`save_source`、同步清空、复制保留、`API.md`；更新既有 `test_model_snapshot_shape` 接受新增 `markup`）。全量 `pytest -q tests`：960 passed、1 skipped。CP1 到达，停下待用户确认后进入前端。
+- `2026-12-17` `S25-5`：用户确认 CP1 后完成前端任务 2.1–3.6：类型与 api-client 源码方法、`resume-source.ts`（解析/序列化/默认标题标签/行内拆分）、A4 预览（主题色/首字徽标/内联时间/圆点要点/空状态）、样式工具栏、源码编辑器与快捷插入、表单编辑器（双视图同步与增删改）、独立编辑页（加载/实时预览/显式保存/只读/导出）与快照列表「预览/编辑」入口。每个任务 `npx tsc --noEmit` 与 `npm run lint` 0 错误，`npm run build` 通过并还原 `frontend/dist`（`next lint` 在 dist 写缓存已清理）。CP2 到达，停下待用户确认后做 4.1 QA。
+- `2026-12-17` `S25-6`：用户确认 CP2 后执行 4.1–4.2。复制 `backend/data/` 到被忽略的 `backend/.cache/validation-20261217`，写入临时 `validation.env`（临时管理令牌、`DATA_DIR` 指副本、无 LLM Key），在 8017 端口启动隔离后端（启动日志 `API Key configured: False`）；预置无 `markup` 旧快照并用内置浏览器 + 静态导出前端（`NEXT_PUBLIC_API_URL=http://127.0.0.1:8017`，本地 3002）逐条验证验收 1–11（列表进入与 A4 预览、源码即时更新与 XSS/坏行安全、表单/源码双视图同步、快捷插入、样式仅改预览、保存重开与更新 `updated_at`、已投递/已淘汰只读与 PUT 409、source 错误码 400/404/401、导出 markup/text 与下载、复制保留/同步清空源码、无 Key 可用、视觉无审阅标注）；结果记入 `verification.md`，tasks 4.1/4.2 打勾。QA 期间发现工作区 `backend/app/services/llm_gateway.py` 与 `backend/tests/test_llm_gateway.py` 被并行执行段 26 修改（未提交），全量测试 1089 passed/1 skipped/8 failed 且 8 项全部来自该文件；resume 相关 389 passed，本变更未触碰这两个文件。停止隔离后端与静态伺服并还原 `frontend/dist`；`backend/data` 与 `frontend/dist` 无本变更改动。CP3 到达，停下待用户确认后再进入阶段 5。
+- `2026-12-17` 用户确认 CP3 后进入阶段 5 `S25-7`：规格一致性第 1 轮发现 W1（源码模式快捷插入按钮点击时按钮先夺焦，导致光标处在中间也追加到末尾，与规格场景不符，归因实现）；独立子 agent 代码审查提出 3 WARNING（纯文本通用分支重复输出 time、表单快捷插入未滚动到新模块、`::模块`/纯文本行首转义缺场景断言）与 2 SUGGESTION（`self_evaluation` 非字符串形状输出 repr、形状断言测试超出任务 Files）。修复提交 `8223a7e`：`source.py` 统一跳过 `time`、`self_evaluation` 非 `str` 跳过；`tests/test_resume_source.py` 新增 3 项回归测试；`resume-code-editor.tsx` 快捷按钮 `onMouseDown` 阻止失焦；`resume-form-editor.tsx` 追加模块后滚动到最后卡片；#5 不处理并在审查表说明。复跑：resume 相关 392 passed、全量 `pytest -q tests` 1139 passed/1 skipped；`npx tsc --noEmit` 0 错误、`npm run lint` 无警告无错误、build 通过并还原 `frontend/dist`；隔离环境重跑浏览器复验 W1 光标 42 插入索引 42、无焦点仍末尾、表单滚动到新卡片可见、空状态提示正常；规格一致性第 2 轮全符合，子 agent 第 2 轮复查通过、无新增问题。阶段 5 门禁通过，停下待用户确认进入阶段 6。
+- `2026-12-17` 用户确认进入阶段 6 `S25-8`：用 vr-spec-sync 同步三份能力——新建 `.viberigor/specs/resume-editor/spec.md`（8 需求/35 场景），合并修改 `.viberigor/specs/resume-export/spec.md`（6 条需求：协议文本的整体结构、经历模块的写法、档案模块的写法、纯文本、用户内容的净化、只读与冻结）与 `.viberigor/specs/resume-snapshot/spec.md`（7 条需求：保存简历、冻结的内容、列表与读取、修改草稿、同步点库最新、复制为新简历、写入安全与不触及其他数据）；结构自检通过（无变更标题、需求有 SHALL/MUST 与场景、无重名、未提及内容顺序不变、与规格变更逐条一致）。`verification.md` 交付节写入规格同步报告与变更说明；同步更新 README.md 与项目说明文档.md 的编辑页、源码格式与 `source` 接口说明。本地提交 `docs(resume-editor): 同步正式规格并补充变更说明`。等待用户对推送与开 PR 当次明确同意。
+- `2026-12-17` 用户确认方案 1（基于 `origin/main` 重放提交并创建独立分支）后完成推送与开 PR：在独立克隆中基于 `origin/main`（`c2aab7d`）重放本任务阶段 1–6 提交（排除并行执行段 26 的 LLM 提交与共享 `workflow-state.md`，仅保留 18 个本任务提交），验证分支：后端全量 `pytest -q tests` 957 passed/1 skipped、resume 相关 8 文件 392 passed、`npx tsc --noEmit` 退出码 0、`npm run lint` 无警告无错误；`verification.md` QA 环境临时令牌值与绝对路径已脱敏（提交 `a380b28`，分支 `da4d11d`）；推送 `feat/resume-editor` 并创建 PR #26（base `main`，https://github.com/SinanHammer/fluxcv/pull/26 ，OPEN）；更新 `verification.md` 交付表与执行记录。等待用户对合并与发布每一步的当次明确同意。
+- `2026-12-17` 用户明确同意合并 PR #26 后执行 `gh pr merge 26 --merge`：PR 状态 `MERGED`，merge commit `89722a1`（2026-12-17T05:37:48Z）；`git fetch origin` 后 `origin/main` 为 `89722a1`，`git merge-base --is-ancestor ba09dab origin/main` 成功（输出 `merged`），确认本任务最后一个提交已进入主干；更新 `verification.md` 交付表合并行与执行记录。发布/发布后验证待用户确认。
+- `2026-12-17` 用户确认跳过发布并进入阶段 7 `S25-9`：写 `.viberigor/changes/resume-editor/knowledge.md`（`modules`、`tags` 已填，记录导出通用分支时间重复/异常形状/转义边界、快捷插入焦点与表单滚动、隔离 QA 脱敏、并行会话失败归属与 PR 重放隔离）；归档前核对需求目录文件齐全、13/13 任务已勾选、三份能力 delta 需求块与正式规格逐块一致（全部已一致）；`git add knowledge.md` 后 `git mv .viberigor/changes/resume-editor .viberigor/changes/archive/2026-12-17-resume-editor`，原路径不存在；按测试基线模板更新 `.viberigor/artifacts/project/context/baseline.md`（基于 `6935dcb`，后端 957 passed/1 skipped、resume 392 passed、tsc 0 错误、Lint 0 警告、build 通过并还原 dist；已知失败与覆盖缺口更新）；记录用户确认跳过发布与发布后验证；执行段 25 关闭。
