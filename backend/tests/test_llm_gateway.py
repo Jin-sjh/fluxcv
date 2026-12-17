@@ -155,6 +155,19 @@ def test_text_without_json_mode_sends_no_response_format(env, monkeypatch):
     assert "max_tokens" not in comp.calls[0]
 
 
+def test_temperature_rejection_falls_back_without_temperature(env, monkeypatch):
+    error = RuntimeError("Error code: 400 - invalid temperature: only 1 is allowed for this model")
+    comp = _use_async(monkeypatch, [error, _resp('{"value": 7}')])
+    out = asyncio.run(llm_gateway.structured("resume_selection", Out,
+                                             [{"role": "user", "content": "x"}]))
+    assert out == Out(value=7)
+    assert len(comp.calls) == 2
+    assert comp.calls[0]["temperature"] == 0.2
+    assert "temperature" not in comp.calls[1]
+    assert env.pauses == []
+    assert _usage_rows(env)[-1]["outcome"] == "ok"
+
+
 def test_success_writes_usage_with_reported_tokens(env, monkeypatch):
     _use_async(monkeypatch, [_resp('{"value": 1}', usage=(11, 4))])
     asyncio.run(llm_gateway.structured("gap_fill", Out, [{"role": "user", "content": "x"}]))
@@ -209,15 +222,16 @@ def test_transient_async_client_disables_sdk_retries():
 # ----- synchronous path -----
 
 class FakeSyncCompletions:
-    def __init__(self, reply):
-        self.reply = reply
+    def __init__(self, script):
+        self.script = list(script) if isinstance(script, list) else [script]
         self.calls = []
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
-        if isinstance(self.reply, BaseException):
-            raise self.reply
-        return self.reply
+        item = self.script.pop(0) if len(self.script) > 1 else self.script[0]
+        if isinstance(item, BaseException):
+            raise item
+        return item
 
 
 def _sync_client(reply):
@@ -252,6 +266,17 @@ def test_text_sync_failure_is_upstream_error(env, monkeypatch):
     with pytest.raises(GatewayError) as e:
         llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
     assert e.value.kind == "upstream_error"
+
+
+def test_text_sync_temperature_rejection_falls_back_without_temperature(env, monkeypatch):
+    error = RuntimeError("Error code: 400 - invalid temperature: only 1 is allowed for this model")
+    client, comp, _ = _sync_client([error, _resp("OK")])
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    out = llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
+    assert out == "OK"
+    assert len(comp.calls) == 2
+    assert comp.calls[0]["temperature"] == 0
+    assert "temperature" not in comp.calls[1]
 
 
 # ----- connection test (task 2.2) -----
@@ -346,12 +371,12 @@ def test_max_attempts_override_applies_to_one_call(env, monkeypatch):
 
 
 def test_no_business_module_builds_or_calls_a_client():
-    """Only the client factory and the gateway may touch the SDK directly."""
+    """Only the client factory, the protocol adapter and the gateway may touch the SDK directly."""
     import re
     from pathlib import Path
 
     app_dir = Path(llm_gateway.__file__).resolve().parent.parent  # backend/app
-    allowed = {"llm_service.py", "llm_gateway.py"}
+    allowed = {"llm_service.py", "llm_adapter.py", "llm_gateway.py"}
     pattern = re.compile(r"\bOpenAI\(|chat\.completions|get_async_openai_client|get_sync_openai_client")
     offenders = []
     for path in app_dir.rglob("*.py"):
