@@ -3,7 +3,7 @@ LLM 调用封装。
 
 - 业务代码只经 call_llm 调 LLM，测试在这一层打桩；
 - 每次调用有总超时（含重试和等待），最多 2 次尝试；
-- 任何失败都包装成 ResumeSelectionException：未配置 Key 是 503，其余是 502；
+- 任何失败都包装成 ResumeSelectionException：未配置可用 LLM 是 503，其余是 502；
   details 只给失败类别，上游的原始错误文本只写日志，不返回给调用方。
 """
 
@@ -12,8 +12,7 @@ from typing import List, Type, TypeVar
 
 from pydantic import BaseModel
 
-from app.config import settings
-from app.exceptions import LLMException, ResumeSelectionException
+from app.exceptions import ResumeSelectionException
 from app.services import llm_gateway
 from app.services import llm_redact
 from app.services.llm_gateway import GatewayError
@@ -24,8 +23,6 @@ CALL_TIMEOUT_SECONDS = 45
 MAX_ATTEMPTS = 2
 
 T = TypeVar("T", bound=BaseModel)
-
-_INVALID_OUTPUT_HINTS = ("validation error", "Failed to parse JSON", "Empty response", "must be a mapping")
 
 
 def _failed(reason: str) -> ResumeSelectionException:
@@ -42,17 +39,6 @@ def _not_configured() -> ResumeSelectionException:
     )
 
 
-def _classify(exc: Exception) -> ResumeSelectionException:
-    original = ""
-    if isinstance(exc, LLMException):
-        original = str(exc.details.get("original_error", "")) + " " + exc.message
-    else:
-        original = str(exc)
-    if any(hint in original for hint in _INVALID_OUTPUT_HINTS):
-        return _failed("invalid_output")
-    return _failed("upstream_error")
-
-
 async def create_instructor_response_async(response_model, messages, max_retries, purpose, timeout):
     """Structured call through the gateway; the timeout is the total budget."""
     return await llm_gateway.structured(
@@ -62,8 +48,6 @@ async def create_instructor_response_async(response_model, messages, max_retries
 async def call_llm(response_model: Type[T], messages: List[dict],
                    max_retries: int = MAX_ATTEMPTS, timeout: float = CALL_TIMEOUT_SECONDS,
                    purpose: str = "resume_selection") -> T:
-    if not settings.FLUXCV_API_KEY:
-        raise _not_configured()
     try:
         # The gateway owns the timeout, so a timed-out call is recorded as "timeout".
         return await create_instructor_response_async(
@@ -78,4 +62,4 @@ async def call_llm(response_model: Type[T], messages: List[dict],
         raise _failed(exc.kind)
     except Exception as exc:  # the original text goes to the log only, redacted
         logger.error("LLM call failed: %s", llm_redact.redact(str(exc)))
-        raise _classify(exc)
+        raise _failed("upstream_error")

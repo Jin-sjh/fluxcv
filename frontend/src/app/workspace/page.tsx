@@ -128,7 +128,7 @@ export default function WorkspacePage() {
       try {
         const response = await apiClient.getModelConfig();
         if (active && seq === probeSeq) {
-          setAiAvailable(response.success === true && response.config?.has_api_key === true);
+          setAiAvailable(response.success === true && response.config?.llm_available === true);
         }
       } catch {
         if (active && seq === probeSeq) setAiAvailable(false);

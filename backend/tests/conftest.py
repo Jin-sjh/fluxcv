@@ -4,8 +4,10 @@ Test setup for the characterization tests.
 Isolation:
 - DATA_DIR points at a temporary directory before the app is imported,
   so tests never read or write backend/data/.
-- The LLM API key is cleared after import (app/config.py loads backend/.env
-  and overrides the environment), so no test can reach a real LLM service.
+- FLUXCV_ENV_FILE points at an empty temporary file before the app is
+  imported, so tests never read the real backend/.env.
+- The LLM API key is cleared after import, so no test can reach a real LLM
+  service.
 """
 
 import os
@@ -20,6 +22,9 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 _TMP_ROOT = Path(tempfile.mkdtemp(prefix="fluxcv-tests-"))
 os.environ["DATA_DIR"] = str(_TMP_ROOT / "data")
+_TEST_ENV_FILE = _TMP_ROOT / "test.env"
+_TEST_ENV_FILE.write_text("", encoding="utf-8")
+os.environ["FLUXCV_ENV_FILE"] = str(_TEST_ENV_FILE)
 
 from app.config import settings  # noqa: E402
 
@@ -41,6 +46,8 @@ _CONFIG_FIELDS = (
     "FLUXCV_BASE_URL",
     "DEFAULT_MODEL",
     "INSTRUCTOR_MODEL",
+    "FLUXCV_PROVIDER",
+    "FLUXCV_PRICING_FILE",
     "FLUXCV_ADMIN_TOKEN",
     "DATA_DIR",
 )
@@ -49,16 +56,20 @@ _ENV_VARS = (
     "FLUXCV_BASE_URL",
     "DEFAULT_MODEL",
     "INSTRUCTOR_MODEL",
+    "FLUXCV_PROVIDER",
+    "FLUXCV_PRICING_FILE",
     "FLUXCV_ENV_FILE",
 )
 
 
 @pytest.fixture(autouse=True)
 def _restore_config():
-    """Restore runtime settings, environment and ENV_PATH after every test."""
+    """Restore runtime settings, environment, ENV_PATH and file baseline."""
     saved_settings = {name: getattr(settings, name) for name in _CONFIG_FIELDS}
     saved_env_path = app_config.ENV_PATH
     saved_env = {name: os.environ.get(name) for name in _ENV_VARS}
+    saved_env_signature = app_config._ENV_SIGNATURE
+    saved_env_snapshot = dict(app_config._ENV_SNAPSHOT)
     settings.FLUXCV_API_KEY = None
     reset_clients()
     yield
@@ -70,6 +81,8 @@ def _restore_config():
             os.environ.pop(name, None)
         else:
             os.environ[name] = value
+    app_config._ENV_SIGNATURE = saved_env_signature
+    app_config._ENV_SNAPSHOT = saved_env_snapshot
     reset_clients()
 
 
