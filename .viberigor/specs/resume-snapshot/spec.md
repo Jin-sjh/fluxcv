@@ -7,11 +7,11 @@
 ## Requirements
 
 ### Requirement: 保存简历
-`POST /api/resumes/{user_id}` SHALL 接收 `{"title"?, "scenario"?, "jd"?: {"company"?, "position"?, "text"}, "selection": [{"project_id", "point_ids"}]}`，成功时返回 201 和完整的简历快照，状态为 `draft`，带新生成的 `id`、`created_at`、`updated_at`，`applied_to` 为 null。请求体不允许多余字段。`jd` MAY 省略；省略时快照的 `jd.company`、`jd.position`、`jd.text` 均为空字符串。提供 `jd` 时，`jd.text` 去首尾空白后 MUST 非空且不超过 10000 个字符；`title`、`company`、`position` 各不超过 100 个字符；`selection` 至少 1 项且不超过 50 项，每项的 `point_ids` 至少 1 个且不超过 200 个，所有 id 不超过 64 个字符；违反时返回 422，且不保存任何东西。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit` 或 null。
+`POST /api/resumes/{user_id}` SHALL 接收 `{"title"?, "scenario"?, "jd"?: {"company"?, "position"?, "text"}, "selection": [{"project_id", "point_ids"}]}`，成功时返回 201 和完整的简历快照，状态为 `draft`，带新生成的 `id`、`created_at`、`updated_at`，`applied_to` 为 null，`markup` 为 null。请求体不允许多余字段。`jd` MAY 省略；省略时快照的 `jd.company`、`jd.position`、`jd.text` 均为空字符串。提供 `jd` 时，`jd.text` 去首尾空白后 MUST 非空且不超过 10000 个字符；`title`、`company`、`position` 各不超过 100 个字符；`selection` 至少 1 项且不超过 50 项，每项的 `point_ids` 至少 1 个且不超过 200 个，所有 id 不超过 64 个字符；违反时返回 422，且不保存任何东西。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit` 或 null。
 
 #### Scenario: 保存成功
 - **WHEN** 用户有已确认的点，请求带合法的 JD 和选择
-- **THEN** 返回 201，响应里有 `id`、`status` 为 `draft`、`scenario`、`jd`、`modules`、`applied_to` 为 null、`created_at`、`updated_at`
+- **THEN** 返回 201，响应里有 `id`、`status` 为 `draft`、`scenario`、`jd`、`modules`、`markup` 为 null、`applied_to` 为 null、`created_at`、`updated_at`
 
 #### Scenario: 没给标题
 - **WHEN** 请求没有 `title`，`jd.company` 为"字节"、`jd.position` 为"产品实习生"
@@ -64,7 +64,7 @@
 - **THEN** 分别返回 `duplicate_project`、`duplicate_point`
 
 ### Requirement: 冻结的内容
-保存时 SHALL 把选中的内容拷贝进快照：每个选中的点保存 `id`、`line`、`tags`、`metric` 和保存时的 `version`，每个项目保存 `id`、`name`、`organization`、`role`、`time`、`type`，档案模块（基本信息、求职意向、自我评价、教育、技能、证书与语言、荣誉，按场景模板，空的不出现）取保存当时的内容；经历模块按场景模板的顺序排列，同一模块内项目和点的顺序与请求一致，没有被选中的项目的模块不出现。快照 MUST NOT 保存点的状态、来源等内部字段。读取快照时 MUST 只依据快照自己的内容，不再读点库和档案。
+保存时 SHALL 把选中的内容拷贝进快照：每个选中的点保存 `id`、`line`、`tags`、`metric` 和保存时的 `version`，每个项目保存 `id`、`name`、`organization`、`role`、`time`、`type`，档案模块（基本信息、求职意向、自我评价、教育、技能、证书与语言、荣誉，按场景模板，空的不出现）取保存当时的内容；经历模块按场景模板的顺序排列，同一模块内项目和点的顺序与请求一致，没有被选中的项目的模块不出现。快照 MUST NOT 保存点的状态、来源等内部字段。读取快照时 MUST 只依据快照自己的内容，不再读点库和档案；快照可选保存用户源码 `markup`，读取时原样返回，保存源码不改变 `modules`。
 
 #### Scenario: 保存后点库改变
 - **WHEN** 保存之后，点库里的点被修改、归档或删除，档案的教育被修改
@@ -82,8 +82,12 @@
 - **WHEN** 读取快照
 - **THEN** 点里没有 `status`、`source` 等字段，只有 `id`、`line`、`tags`、`metric`、`version`
 
+#### Scenario: 源码随快照保存
+- **WHEN** 草稿保存源码后读取快照
+- **THEN** 响应里的 `markup` 是保存的源码，`modules` 与保存源码前完全一致
+
 ### Requirement: 列表与读取
-`GET /api/resumes/{user_id}` SHALL 返回该用户的简历摘要列表，最新保存的在前，每项含 `id`、`title`、`status`、`scenario`、`jd.company`、`jd.position`、`applied_to`、`created_at`、`updated_at`，不含模块内容；可用 `?status=` 按 `draft`、`submitted`、`archived` 筛选，其他取值返回 422；没有简历时返回空列表。`GET /api/resumes/{user_id}/{resume_id}` SHALL 返回完整快照，不存在返回 404 `RESUME_NOT_FOUND`（`details` 里回显的 id 截断到 64 个字符）。一个用户 MUST NOT 读到另一个用户的简历。
+`GET /api/resumes/{user_id}` SHALL 返回该用户的简历摘要列表，最新保存的在前，每项含 `id`、`title`、`status`、`scenario`、`jd.company`、`jd.position`、`applied_to`、`created_at`、`updated_at`，不含模块内容与 `markup`；可用 `?status=` 按 `draft`、`submitted`、`archived` 筛选，其他取值返回 422；没有简历时返回空列表。`GET /api/resumes/{user_id}/{resume_id}` SHALL 返回完整快照，含可空字段 `markup`（保存过的源码字符串或 null），不存在返回 404 `RESUME_NOT_FOUND`（`details` 里回显的 id 截断到 64 个字符）。一个用户 MUST NOT 读到另一个用户的简历。
 
 #### Scenario: 列表顺序与筛选
 - **WHEN** 先后保存 A、B 两份，再把 A 标记已投递
@@ -97,8 +101,12 @@
 - **WHEN** 用户甲保存了简历，用用户乙的路径读取甲的简历 id
 - **THEN** 返回 404
 
+#### Scenario: 读取包含源码字段
+- **WHEN** 读取一份新建未保存源码的快照
+- **THEN** 完整快照包含 `markup` 且为 null；列表摘要不含 `markup`
+
 ### Requirement: 修改草稿
-`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title` 和 `jd`（`company`、`position`、`text` 各自可选，限制同保存），只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
+`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title` 和 `jd`（`company`、`position`、`text` 各自可选，限制同保存），只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。`PATCH` MUST NOT 改变快照已保存的源码 `markup`。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
 
 #### Scenario: 只改给出的字段
 - **WHEN** 草稿只提交 `{"jd": {"company": "美团"}}`
@@ -107,6 +115,10 @@
 #### Scenario: 非草稿不能改
 - **WHEN** 已投递的简历被 PATCH
 - **THEN** 返回 409 `RESUME_STATUS_CONFLICT`，简历不变
+
+#### Scenario: 修改不改变已保存源码
+- **WHEN** 草稿保存过源码后，用 PATCH 修改标题或 JD
+- **THEN** 快照的 `markup` 保持原值
 
 ### Requirement: 标记已投递
 `POST /api/resumes/{user_id}/{resume_id}/submit` SHALL 把草稿变为 `submitted` 并写入 `applied_to`：`company`、`position`、`applied_at`、`channel`。请求体可以不带；`company`、`position` 没给时各自取 `jd` 里的，任何一个最后仍为空时返回 422 `APPLICATION_INCOMPLETE`；`applied_at` 没给取当前时间（UTC），没带时区按 UTC；`channel` 默认为空，不超过 100 个字符。只有草稿可以投递，其他状态返回 409 `RESUME_STATUS_CONFLICT`。已投递的简历整份冻结：除标记已淘汰和删除外，没有任何写操作。
@@ -135,7 +147,7 @@
 - **THEN** 返回 409 `RESUME_STATUS_CONFLICT`
 
 ### Requirement: 同步点库最新
-`POST /api/resumes/{user_id}/{resume_id}/sync` SHALL 只对 `draft` 有效（其他状态返回 409 `RESUME_STATUS_CONFLICT`），按快照里的场景把简历刷新成点库和档案的当前内容，不重新选点，不修改点库和档案。快照里的点以（项目 id，点 id）为键：仍可用且属于同一项目的，内容换成当前值；否则保留原文，并列入响应的 `unsynced_points`（点 id、项目 id、原文、`reason`，取 `moved` 或 `unavailable`）。档案模块以当前为准，原来有、现在为空的模块列入 `dropped_modules`。顺序、模块归属和选了哪些点不变，`updated_at` 总是更新。响应为 `{"resume", "unsynced_points", "dropped_modules"}`。
+`POST /api/resumes/{user_id}/{resume_id}/sync` SHALL 只对 `draft` 有效（其他状态返回 409 `RESUME_STATUS_CONFLICT`），按快照里的场景把简历刷新成点库和档案的当前内容，不重新选点，不修改点库和档案。快照里的点以（项目 id，点 id）为键：仍可用且属于同一项目的，内容换成当前值；否则保留原文，并列入响应的 `unsynced_points`（点 id、项目 id、原文、`reason`，取 `moved` 或 `unavailable`）。档案模块以当前为准，原来有、现在为空的模块列入 `dropped_modules`。同步成功后 MUST 把快照已保存的源码清空为 null，使源码重新由最新模块生成。顺序、模块归属和选了哪些点不变，`updated_at` 总是更新。响应为 `{"resume", "unsynced_points", "dropped_modules"}`。
 
 #### Scenario: 点被修改
 - **WHEN** 草稿里的点在点库里被改了原文，调用同步
@@ -165,8 +177,12 @@
 - **WHEN** 对已投递的简历调用同步
 - **THEN** 返回 409 `RESUME_STATUS_CONFLICT`，内容不变
 
+#### Scenario: 同步清空已保存源码
+- **WHEN** 草稿保存过源码后调用同步
+- **THEN** 响应的 `resume.markup` 为 null，之后读取 source 返回由最新模块生成的源码
+
 ### Requirement: 复制为新简历
-`POST /api/resumes/{user_id}/{resume_id}/copy` SHALL 对任意状态的简历复制出一份新的草稿，返回 201 和完整快照：新 id，`scenario`、`jd`、`modules` 与原简历一致，`applied_to` 为 null，标题为"原标题（副本）"，超过 100 个字符时截掉原标题的末尾；`created_at`、`updated_at` 是新的；原简历不变。
+`POST /api/resumes/{user_id}/{resume_id}/copy` SHALL 对任意状态的简历复制出一份新的草稿，返回 201 和完整快照：新 id，`scenario`、`jd`、`modules`、`markup` 与原简历一致，`applied_to` 为 null，标题为"原标题（副本）"，超过 100 个字符时截掉原标题的末尾；`created_at`、`updated_at` 是新的；原简历不变。
 
 #### Scenario: 复制已投递的简历
 - **WHEN** 复制一份已投递的简历
@@ -176,6 +192,10 @@
 - **WHEN** 原标题恰好 100 个字符
 - **THEN** 新标题为 96 个字符加"（副本）"，共 100 个字符
 
+#### Scenario: 复制保留源码
+- **WHEN** 复制一份保存过源码的简历
+- **THEN** 新简历的 `markup` 与原简历逐字相同；复制未保存过源码的简历时新快照 `markup` 为 null
+
 ### Requirement: 删除简历
 `DELETE /api/resumes/{user_id}/{resume_id}` SHALL 删除这一份简历（任何状态），返回 200 和 `{"success": true, "id": <resume_id>}`，不可恢复；简历不存在时返回 404 `RESUME_NOT_FOUND`。删除 MUST NOT 影响该用户的其他简历、点库和档案。
 
@@ -184,14 +204,14 @@
 - **THEN** 返回 200，之后读取它返回 404，该用户的其他简历仍在
 
 ### Requirement: 写入安全与不触及其他数据
-保存、修改、投递、淘汰、同步、复制、删除每次 SHALL 要么完全生效，要么什么都不改：校验失败、状态冲突、简历不存在时简历文件内容 MUST 不变，写入用整文件原子替换。简历数据 MUST 存在独立于 `user_*.json` 和点库的文件里；所有操作 MUST NOT 修改 `user_*.json` 和点库文件；列表和读取 MUST NOT 写任何文件。这些接口 MUST NOT 调用 LLM，不需要 API Key。
+保存、修改、保存源码、投递、淘汰、同步、复制、删除每次 SHALL 要么完全生效，要么什么都不改：校验失败、状态冲突、简历不存在时简历文件内容 MUST 不变，写入用整文件原子替换。简历数据 MUST 存在独立于 `user_*.json` 和点库的文件里；所有操作 MUST NOT 修改 `user_*.json` 和点库文件；列表和读取 MUST NOT 写任何文件。这些接口 MUST NOT 调用 LLM，不需要 API Key。
 
 #### Scenario: 失败不留痕
-- **WHEN** 保存时选择无效，或对已投递的简历调用修改
+- **WHEN** 保存时选择无效，或对已投递的简历调用修改或保存源码
 - **THEN** 该用户的简历文件内容与操作前完全一致
 
 #### Scenario: 不动档案和点库
-- **WHEN** 依次执行保存、修改、投递、同步、复制、删除
+- **WHEN** 依次执行保存、修改、保存源码、投递、同步、复制、删除
 - **THEN** `user_*.json` 和点库文件的内容与操作前完全一致
 
 #### Scenario: 状态检查在读取内容之后
