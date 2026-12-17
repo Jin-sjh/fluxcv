@@ -8,7 +8,7 @@
   - Files: `backend/app/services/llm_errors.py`（新建）、`backend/app/services/llm_gateway.py`、`backend/tests/test_llm_errors.py`（新建）、`backend/tests/test_llm_gateway.py`
   - Steps: 先写失败测试，覆盖：旧构造 `GatewayError(kind, detail)` 兼容且 `.kind`/`.detail` 保持；`cause` 省略时按同名或 `upstream_error` 推导；`kind` 四类映射（`not_configured`/`timeout`/`invalid_output`/其余 `upstream_error`）；`retryable` 按 cause 表（`rate_limited` 的 `insufficient_quota` 不可重试、`invalid_output` 可重试、auth/model/bad_request/context_length/content_filter/temperature_rejected 不可重试）；`failure_text` 固定中文且不含上游文本；`GatewayError` 增加 `cause`/`retryable`/`retry_after`/`http_status` 默认值。再实现 `llm_errors.py`，网关改为从该模块导入并重导出 `GatewayError`、`failure_text` 与 `KIND_*`，删除网关内重复定义
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_errors.py tests/test_llm_gateway.py` 通过
-- [ ] 1.2 厂商档案与模型能力解析
+- [x] 1.2 厂商档案与模型能力解析
   - Files: `backend/app/services/llm_profiles.py`（新建）、`backend/tests/test_llm_profiles.py`（新建）
   - Steps: 先写失败测试矩阵，覆盖：`auto`/`openai`/`moonshot`/`deepseek`/`ollama`/`vllm`/`custom` 合法值、默认 Base URL、host 自动识别（`api.openai.com`/`api.moonshot.cn`/`api.deepseek.com`/回环 11434）、回环判定（`localhost`/`127.0.0.1`/`::1`）、`requires_api_key`（ollama/vllm 否、custom 回环免远程要、openai/moonshot/deepseek 是）与占位密钥 `"not-needed"`；模型规则：`kimi-k2.6` 温度 omit、`o1`/`o3`/`o4`/`gpt-5` 温度 omit + `max_completion_tokens`、`deepseek-reasoner` 温度 omit、未知模型用档案默认；`supports_json_object` 只有 openai 默认 true；非法 provider 与大小写/空白处理。再实现纯函数 `resolve_profile(provider, base_url)`、`resolve_capabilities(profile, model)`、`resolve_requires_api_key(profile, base_url)`、`validate_provider_value(value)`，不读 settings
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_profiles.py` 通过
