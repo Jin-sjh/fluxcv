@@ -11,6 +11,7 @@
 | 1.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py` | 22 passed（0.62s）；首次运行 1 失败（纯文本顶层基本信息与 `#` 标题之间缺少空行），修正后全部通过 | 先写测试再实现 `source.py`；覆盖黄金源码/纯文本、默认标签与标题、模块顺序与未知模块跳过、净化转义、解析容错与括号反转义、行首记号 |
 | 1.2 | 先运行新 `tests/test_resume_export.py`（旧实现 10 failed / 12 passed）；改模型与 `render.py` 后运行 `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_export.py tests/test_resume_source.py` | 44 passed（3.80s） | 新增 `ResumeSnapshot.markup: Optional[str] = None`；`render.py` 改为 `markup` 非 null 原样返回、否则 `snapshot_to_source`，`text` 从同一份源码剥离；旧 front matter 生成代码删除；覆盖导出黄金文本、保存源码原样导出、旧记录无字段兼容、空快照与 HTTP 导出错误码 |
 | 1.3 | 先运行 `tests/test_resume_source_api.py`（旧实现 14 failed，均为 404）；实现后运行该文件 14 passed；全量 `cd backend && ./venv/Scripts/python -m pytest -q tests` 首次 959 passed / 1 failed / 1 skipped，失败为既有 `test_resume_snapshot.py::test_model_snapshot_shape` 未包含新增的 `markup` 键，更新断言后重跑全量 | 960 passed、1 skipped（101.59s） | 新增 `ResumeSource`/`ResumeSourceUpdate` 模型、GET/PUT `/source` 路由、`service.save_source`、同步清空 `markup`、复制保留 `markup`；更新 `backend/API.md` 第 5、6 节；更新 `test_resume_snapshot.py` 形状断言接受新增 `markup` 字段（提案允许的 additive 变更）。CP1 通过 |
+| 2.1 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | `ResumeSnapshot` 增加 `markup?: string \| null`；新增 `ResumeSource`；`getResumeSource` / `saveResumeSource` URL 与 `backend/app/routes/resume_export.py` 的 GET/PUT `/api/resumes/{user_id}/{resume_id}/source` 一致 |
 
 ## 规格一致性
 
