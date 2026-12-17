@@ -26,7 +26,7 @@
 
 ## 2. 配置、路由、业务模块与用量（CP2）
 
-- [ ] 2.1 配置加载优先级、文件签名刷新与测试隔离
+- [x] 2.1 配置加载优先级、文件签名刷新与测试隔离
   - Files: `backend/app/config.py`、`backend/tests/conftest.py`、`backend/tests/test_config_loading.py`（新建）、`backend/tests/test_model_config_service.py`
   - Steps: 先改 `conftest.py`：在导入 `app.config` 前把 `FLUXCV_ENV_FILE` 指向临时空文件，`_ENV_VARS` 增加 `FLUXCV_PROVIDER`、`FLUXCV_PRICING_FILE`，保存/恢复 `settings`、`os.environ`、`ENV_PATH`、文件签名基线；写失败测试：子进程同键冲突时进程环境变量优先；`.env` 独有键（含 `LLM_PURPOSE_*`）生效；同一路径修改 `.env` 后 `refresh_settings_from_env_file()` 更新 settings/os.environ 并返回相关变更；删除键恢复默认/清空；路径变化只重置基线不覆盖运行时；运行中写入非法 `FLUXCV_PROVIDER` 忽略并告警；`FLUXCV_PRICING_FILE` 读取。再实现 `config.py`：增加字段、`load_dotenv(override=False)`、记录 `_PROCESS_ENV_KEYS` 与文件签名/快照、`refresh_settings_from_env_file()`；同步更新 `test_model_config_service.py` 中依赖旧强制覆盖或字段集合的用例
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_config_loading.py tests/test_model_config_service.py` 通过，且测试不读取本机 `backend/.env`
