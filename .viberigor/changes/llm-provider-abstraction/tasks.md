@@ -31,7 +31,7 @@
   - Steps: 先改 `conftest.py`：在导入 `app.config` 前把 `FLUXCV_ENV_FILE` 指向临时空文件，`_ENV_VARS` 增加 `FLUXCV_PROVIDER`、`FLUXCV_PRICING_FILE`，保存/恢复 `settings`、`os.environ`、`ENV_PATH`、文件签名基线；写失败测试：子进程同键冲突时进程环境变量优先；`.env` 独有键（含 `LLM_PURPOSE_*`）生效；同一路径修改 `.env` 后 `refresh_settings_from_env_file()` 更新 settings/os.environ 并返回相关变更；删除键恢复默认/清空；路径变化只重置基线不覆盖运行时；运行中写入非法 `FLUXCV_PROVIDER` 忽略并告警；`FLUXCV_PRICING_FILE` 读取。再实现 `config.py`：增加字段、`load_dotenv(override=False)`、记录 `_PROCESS_ENV_KEYS` 与文件签名/快照、`refresh_settings_from_env_file()`；同步更新 `test_model_config_service.py` 中依赖旧强制覆盖或字段集合的用例
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_config_loading.py tests/test_model_config_service.py` 通过，且测试不读取本机 `backend/.env`
   - Depends on: 无
-- [ ] 2.2 Provider 请求校验、启动校验与本地免 Key 客户端
+- [x] 2.2 Provider 请求校验、启动校验与本地免 Key 客户端
   - Files: `backend/app/models/model_config.py`、`backend/app/services/llm_service.py`、`backend/app/main.py`、`backend/tests/test_model_config_models.py`、`backend/tests/test_llm_service_provider.py`（新建）
   - Steps: 先写失败测试：`ModelConfigRequest.provider` 可选，省略/空白保持原值，允许 7 个合法值，非法值为固定消息“服务提供商无效”且不回显输入；启动时 `FLUXCV_PROVIDER` 非法触发 `ValueError`；`llm_service.get_async_openai_client`/`get_sync_openai_client` 在 ollama/vllm/回环 custom 且无 Key 时用占位密钥 `"not-needed"` 建立并缓存客户端；openai/moonshot/deepseek 无 Key 时抛 `LLMException`；有 Key 时使用真实密钥；`reset_clients` 清缓存；`create_async_client(api_key, base_url=None)` 签名与 `max_retries=0` 不变。再实现模型字段、`llm_service` 的 profile 解析与 Key/占位解析、`main.py` 启动校验与日志
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_models.py tests/test_llm_service_provider.py tests/test_llm_gateway.py` 通过

@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.services.llm_profiles import PROVIDER_ERROR, validate_provider_value
+
 MODEL_NAME_PATTERN = r"^[A-Za-z0-9._:/\-]{1,100}$"
 _MODEL_NAME_RE = re.compile(MODEL_NAME_PATTERN)
 
@@ -48,6 +50,13 @@ def _check_api_key(value: Any) -> Optional[str]:
     return trimmed
 
 
+def _check_provider(value: Any) -> Optional[str]:
+    try:
+        return validate_provider_value(value)
+    except (ValueError, TypeError) as exc:
+        raise PydanticCustomError("invalid_format", PROVIDER_ERROR) from exc
+
+
 def _check_base_url(value: Any) -> Optional[str]:
     if value is None:
         return None
@@ -72,6 +81,7 @@ class ModelConfigRequest(BaseModel):
     instructor_model: Optional[str] = None
     api_key: Optional[str] = None
     base_url: Optional[str] = None
+    provider: Optional[str] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -99,6 +109,11 @@ class ModelConfigRequest(BaseModel):
     @classmethod
     def _validate_base_url(cls, value: Any) -> Optional[str]:
         return _check_base_url(value)
+
+    @field_validator("provider", mode="before")
+    @classmethod
+    def _validate_provider(cls, value: Any) -> Optional[str]:
+        return _check_provider(value)
 
 
 class TestConnectionRequest(BaseModel):

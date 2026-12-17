@@ -82,6 +82,38 @@ def test_save_request_requires_default_model():
     assert "模型名称格式无效" in _errors(exc)
 
 
+@pytest.mark.parametrize("provider", [
+    "auto", "openai", "moonshot", "deepseek", "ollama", "vllm", "custom",
+])
+def test_save_request_accepts_supported_providers(provider):
+    req = ModelConfigRequest(default_model="gpt-4o-mini", provider=provider)
+    assert req.provider == provider
+
+
+@pytest.mark.parametrize("provider", [None, "", "   "])
+def test_save_request_blank_provider_is_treated_as_omitted(provider):
+    req = ModelConfigRequest(default_model="gpt-4o-mini", provider=provider)
+    assert req.provider is None
+
+
+def test_save_request_normalizes_provider_case_and_whitespace():
+    req = ModelConfigRequest(default_model="gpt-4o-mini", provider="  DeepSeek  ")
+    assert req.provider == "deepseek"
+
+
+@pytest.mark.parametrize("bad_provider", [
+    "anthropic",
+    "openai2",
+    "not a provider",
+    "bogus-provider-secret-value",
+])
+def test_save_request_rejects_invalid_provider_without_echo(bad_provider):
+    with pytest.raises(ValidationError) as exc:
+        ModelConfigRequest(default_model="gpt-4o-mini", provider=bad_provider)
+    assert "服务提供商无效" in _errors(exc)
+    assert bad_provider not in " ".join(_errors(exc))
+
+
 def test_test_connection_request_fields_optional_and_blank_key_falls_back():
     req = TestConnectionRequest()
     assert (req.api_key, req.base_url, req.model) == (None, None, None)
