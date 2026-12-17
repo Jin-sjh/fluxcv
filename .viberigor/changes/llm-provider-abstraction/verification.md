@@ -179,3 +179,56 @@
 - 未做前端组件自动化测试、专项无障碍与性能剖析：项目无前端测试框架；阶段 5 以真实浏览器 QA 覆盖主要路径，构建产物未做包体/首屏专项测量。
 - 并行变更 `resume-editor` 的文件与归档提交不在本任务范围，未纳入审查与回归。
 - 阶段 6 交付（规格同步、PR、推送、合并）尚未执行，待阶段 5 门禁确认后另行推进。
+
+## 交付
+
+### 规格同步报告
+
+同步变更：`llm-provider-abstraction`；范围：`specs/` 下 5 个能力；动笔前逐能力定性均为“合并”（正式规格均存在，无新建、退役、已同步或阻塞）。正式规格 Purpose 均沿用原文（规格变更未另写 Purpose，无待修改项）。
+
+| 能力 | 正式规格 | 结果 | 新增需求 | 修改需求 | 删除 | 改名 |
+|---|---|---|---|---|---|---|
+| `llm-management` | `.viberigor/specs/llm-management/spec.md` | 合并 | 厂商档案与请求适配；配置持久化与跨进程可见；连接测试逐模型结果（3） | 统一调用入口；超时与重试；密钥边界；输出校验与失败分类；用量记录；现有行为不变（6） | 无 | 无 |
+| `workspace-ai` | `.viberigor/specs/workspace-ai/spec.md` | 合并 | 无 | AI 增强入口按 Key 显示（1；按 `llm_available` 口径更新，新增“本地模型免 Key 时显示 AI 入口”，原“未配置 Key 时隐藏”改写为“LLM 不可用时隐藏”） | 无 | 无 |
+| `core-workspace` | `.viberigor/specs/core-workspace/spec.md` | 合并 | 无 | 无 Key 时工作区可用（1；按 `llm_available` 口径更新两个场景） | 无 | 无 |
+| `resume-selection` | `.viberigor/specs/resume-selection/spec.md` | 合并 | 无 | LLM 失败的处理（1；增加“本地模型免密钥可调用”） | 无 | 无 |
+| `gap-fill` | `.viberigor/specs/gap-fill/spec.md` | 合并 | 无 | LLM 失败（1；增加“本地模型免密钥可调用”） | 无 | 无 |
+
+门禁前待处理：无（无阻塞能力、无新建 TBD Purpose、无退役能力）。
+
+自检：用临时脚本逐份解析正式规格和 5 份规格变更，结果 `ALL_OK`——无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 残留；需求数量 11/7/7/9/8，无重名；每条需求含 SHALL 或 MUST、至少一个场景、每个场景有 WHEN/GIVEN 与 THEN；规格变更的 9/1/1/1/1 个需求块与正式规格同名块逐字一致；未提及内容与顺序保持不变；每份正式规格 Purpose 仍在。
+
+### 变更说明（给使用者）
+
+**改了什么**
+- 支持 OpenAI、Moonshot、DeepSeek、OpenAI 兼容自定义服务与本地 Ollama/vLLM；新增 `FLUXCV_PROVIDER`（默认 `auto`，可按 Base URL 主机识别，也可显式指定）。
+- 模型配置弹窗新增“服务提供商”选择；本地 provider（Ollama/vLLM/回环地址）无需 API Key 即可保存、测试连接与正常调用 LLM；配置支持通过 `FLUXCV_ENV_FILE` 指向的 `.env` 跨进程刷新；`GET /api/config` 新增 `provider`、`requires_api_key`、`llm_available`（不返回密钥或占位密钥）。
+- 连接测试支持逐模型结果：未传 `model` 且默认模型与结构化输出模型不同时同时测试两者，草稿传 `model` + `instructor_model` 可测两个草稿模型；返回 `results` 数组与固定中文错误文案，不包含上游原文、地址或密钥。
+- 统一错误模型：SDK 异常按类型/状态码归类为 `not_configured`/`timeout`/`upstream_error`/`invalid_output` 与细分原因；只重试可恢复原因（超时、连接失败、限流、5xx/未知上游、无效输出），鉴权/模型不存在/参数错误/上下文超限/内容拦截不重试；429 遵守 `Retry-After` 且不越过总超时；未知模型 temperature 被拒时适配层去温度回退一次且不占网关尝试次数。
+- 用量 `DATA_DIR/llm_usage.jsonl` 保留旧字段，新增 `total_tokens`、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`、`cost`、`currency`；配置本地价格表（`FLUXCV_PRICING_FILE`，缺省为 `.env` 同目录 `llm-pricing.json`）时估算费用，缺失/非法时不报错；旧用量行仍可读取，`summarize` 返回结构不变；用量写入失败不影响业务。
+- 工作区 AI 区域按 `llm_available` 显示：保存了密钥或使用本地免 Key 模型时显示，需要密钥且未配置时隐藏；业务接口错误契约保持 503 `LLM_NOT_CONFIGURED` / 502 `LLM_FAILED` 与 `details.reason`。
+
+**对使用的影响**
+- 现有 `.env` 中的 `FLUXCV_API_KEY`、`FLUXCV_BASE_URL`、模型名继续有效，无需迁移；`FLUXCV_PROVIDER` 不填时为 `auto`。本地模型需在服务端设为 `ollama`/`vllm` 或填写回环 Base URL，才按免 Key 处理。
+- `POST /api/config` 与 `DELETE /api/config/api-key` 的响应新增 `provider`、`requires_api_key`、`llm_available`；`POST /api/test-connection` 新增 `results` 字段，旧顶层字段与旧客户端兼容。`POST /api/config` 的 `api_key`/`base_url` 留空行为保持不变，新增可选 `provider`（非法值固定 422“服务提供商无效”）。
+- 行为变化：401/404/400/上下文超限/内容拦截不再重试；429 按 `Retry-After` 等待并可因总超时直接结束；`POST /api/test-connection` 不带 `model` 时可能同时测试两个模型；本地免 Key 模型不再返回 503，而需要密钥且未配置时仍返回 503。
+- 配置优先级变为进程环境变量 > `.env` > 默认值；另一进程保存 `.env` 后，运行中的进程在下次配置接口或 LLM 调用时自动检测文件变化并刷新，无需重启；`.env` 删除键（非进程环境变量提供）会恢复默认或清空。
+
+**升级注意**
+- 生产部署若在 `.env` 中设置了 `FLUXCV_PROVIDER`，请使用允许的 7 个值（`auto`、`openai`、`moonshot`、`deepseek`、`ollama`、`vllm`、`custom`），非法值会导致启动报错或保存被拒。
+- 首次使用本地模型时，请在配置弹窗选择对应 provider 或填写回环 Base URL；仅修改模型名不会自动切换为免 Key。
+- 如需费用估算，按 `backend/API.md` 的 `llm-pricing.json` 结构提供本地价格表；不提供时费用为空，不影响调用与用量统计。
+
+### 交付状态
+
+| 项目 | 状态 | 实际记录与说明 |
+|---|---|---|
+| 规格同步 | 已完成 | 5 个能力合并到 `.viberigor/specs/`，自检 `ALL_OK` |
+| 变更说明 | 已完成 | 见本节“变更说明（给使用者）”；项目无 CHANGELOG，未新建文件 |
+| 本地提交 | 已完成 | 规格同步、交付记录与执行记录本地提交（提交信息 `docs(llm): 同步正式规格并记录交付`） |
+| 推送 | 未做 | 等待用户当次明确同意 |
+| 开 PR | 未做 | 等待用户当次明确同意；PR 描述按项目注册的通用 PR 模板准备（无项目自有模板） |
+| CI 与审批 | 未做 | 项目未配置 CI；推送并开 PR 后确认 |
+| 合并 | 未做 | 等待用户当次明确同意 |
+| 发布及发布后验证 | 未做 | 项目无发布流程配置，等待用户确认是否需要 |
+| 范围外问题 | 本任务未新增 | `.viberigor/issues.md` 无本任务新增待提交条目；本任务修复/行为见阶段 5 记录 |
