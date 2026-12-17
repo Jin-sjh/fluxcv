@@ -178,7 +178,7 @@
 - 未连接真实 OpenAI/Moonshot/DeepSeek/Ollama/vLLM 服务：外部网络错误、真实限流/额度/超时行为以 SDK 异常模拟、本机 mock 端点与隔离联调验证；真实服务的端到端压测不在本次范围。
 - 未做前端组件自动化测试、专项无障碍与性能剖析：项目无前端测试框架；阶段 5 以真实浏览器 QA 覆盖主要路径，构建产物未做包体/首屏专项测量。
 - 并行变更 `resume-editor` 的文件与归档提交不在本任务范围，未纳入审查与回归。
-- 阶段 6 交付（规格同步、PR、推送、合并）尚未执行，待阶段 5 门禁确认后另行推进。
+- 阶段 6 交付已完成（规格同步、PR #27 已合并）；阶段 7 归档后补充归档路径与测试基线更新。
 
 ## 交付
 
@@ -228,7 +228,7 @@
 | 本地提交 | 已完成 | 规格同步、交付记录与执行记录本地提交（提交信息 `docs(llm): 同步正式规格并记录交付`） |
 | 推送 | 已完成 | 分支 `feat/llm-provider-abstraction` 已推送至 `origin/feat/llm-provider-abstraction`；分支基于 `origin/main` 重放本任务 22 个提交（排除并行 `resume-editor` 提交与共享 `workflow-state.md`），重放分支验证：后端全量 1242 passed、1 skipped，`npx tsc --noEmit`、`npm run lint`、`npm run build` 均通过，提交信息检查退出码 0 |
 | 开 PR | 已完成 | 以 Jin-sjh 创建 [PR #27](https://github.com/SinanHammer/fluxcv/pull/27)（base `main`，head `feat/llm-provider-abstraction`），描述按项目注册的通用 PR 模板填写（无项目自有模板） |
-| CI 与审批 | 未做 | 项目未配置 CI；PR 待审查与合并，合并需用户另行当次明确同意 |
-| 合并 | 未做 | 等待用户当次明确同意 |
-| 发布及发布后验证 | 未做 | 项目无发布流程配置，等待用户确认是否需要 |
+| CI 与审批 | 不适用 | 项目未配置 CI；PR 由 Jin-sjh 创建并在用户明确同意后合并 |
+| 合并 | 已完成 | 用户明确同意后执行 `gh pr merge 27 --merge`：PR 状态 `MERGED`，merge commit `62bd62e`（2026-12-17T08:40:48Z），`f2861ed` 已进入 `origin/main` |
+| 发布及发布后验证 | 未做 | 项目无发布流程配置，用户未要求发布 |
 | 范围外问题 | 本任务未新增 | `.viberigor/issues.md` 无本任务新增待提交条目；本任务修复/行为见阶段 5 记录 |
