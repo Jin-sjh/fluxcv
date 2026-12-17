@@ -6,7 +6,7 @@ Centralized configuration management with environment variables
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from pydantic import Field
+from pydantic import Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import dotenv_values, load_dotenv
 
@@ -150,9 +150,14 @@ def _apply_env_change(key: str, value: Optional[str],
                 return False
             value = normalized or "auto"
         if field is not None:
-            name, _ = field
-            if getattr(settings, name) != value or os.environ.get(key) != value:
-                setattr(settings, name, value)
+            name, info = field
+            try:
+                coerced = TypeAdapter(info.annotation).validate_python(value)
+            except ValidationError:
+                logger.warning("忽略 .env 中无效的 %s 配置", key)
+                return False
+            if getattr(settings, name) != coerced or os.environ.get(key) != value:
+                setattr(settings, name, coerced)
                 os.environ[key] = value
                 changed = True
         elif os.environ.get(key) != value:

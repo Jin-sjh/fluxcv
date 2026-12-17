@@ -25,7 +25,45 @@
 
 ## 规格一致性
 
-5 份规格变更（`llm-management`、`workspace-ai`、`core-workspace`、`resume-selection`、`gap-fill`）由任务 1.1–3.3 的实现与测试覆盖；未发现规格与实现偏差。
+检查时间：2026-12-17　轮次：第 1 轮
+改动范围：b17f603..HEAD，本变更 36 个文件（区间内另含并行变更 resume-editor 的归档/规格提交，不属于本变更范围，未纳入核对）
+检查方式：按规格一致性检查逐条对照 `tasks.md`、5 份规格变更、`design.md` 与改动范围代码；前端按设计 D10 无自动化测试框架，弹窗与工作区场景以代码路径和阶段 5 浏览器 QA 记录核对
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 14 | 14 | 0 | 0 | 0 |
+| 需求（新增、修改） | 13 | 13 | 0 | 0 | 0 |
+| 需求（删除） | 0 | 0 | 0 | 规格变更无 REMOVED 小节 | 0 |
+| 需求（改名） | 0 | 0 | 0 | 规格变更无 RENAMED 小节 | 0 |
+| 场景 | 65 | 65 | 0 | 0 | 0 |
+| 设计决定 | 10 | 10 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+- **W1** 设计 D6 / 需求“配置持久化与跨进程可见”要求刷新把 `.env` 变化写入运行时配置，但运行时刷新把非字符串类型字段写成原始字符串
+  - 位置：`backend/app/config.py:152-160`（修复前直接 `setattr(settings, name, value)`）。`Settings.DATA_DIR` 是 `Path`、`DEBUG` 是 `bool`；`backend/API.md:699` 已把 `# DATA_DIR=C:/path/to/data` 列为 `.env` 可配置项。另一进程修改 `.env`（例如保存模型配置）后，刷新会把 `settings.DATA_DIR` 设为 `str`，随后 `llm_usage.record` 中 `settings.DATA_DIR / FILE_NAME` 抛 `TypeError`（只捕获 `OSError`），会打断业务调用，违背用量记录的“写入失败不影响结果”与跨进程刷新承诺
+  - 归因：实现 → 阶段 4（规格与设计口径清楚，代码未按字段类型落入运行时值）
+  - 修法：刷新应用单个 `.env` 键时按 `Settings.model_fields` 的字段类型转换（如 `TypeAdapter(info.annotation).validate_python(value)`），转换失败记录告警并保持上一个值；在 `backend/tests/test_config_loading.py` 增加 `.env` 中 `DATA_DIR`、`DEBUG` 刷新后类型正确的测试
+  - 处理：已修复（`backend/app/config.py:152-162` 增加字段类型转换与非法值告警；`backend/tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，`tests/test_config_loading.py tests/test_model_config_service.py tests/test_llm_config_routes.py` 84 passed、1 skipped；提交见阶段 5 修复提交）
+
+### SUGGESTION
+
+无。
+
+### 未核实
+
+无。
+
+### 结论
+
+没有 CRITICAL；WARNING 1 个（W1，归因实现，已修复并复测通过）；SUGGESTION 0 个。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 

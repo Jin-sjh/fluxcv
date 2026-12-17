@@ -215,6 +215,28 @@ def test_refresh_path_change_only_reseeds_baseline(tmp_path, monkeypatch):
     assert settings.DEFAULT_MODEL == "from-b-2"
 
 
+def test_refresh_coerces_env_values_to_setting_types(tmp_path, monkeypatch):
+    _clean_process_keys(monkeypatch)
+    # The test harness sets DATA_DIR in the process env; let .env own it here.
+    monkeypatch.setattr(app_config, "_PROCESS_ENV_KEYS", app_config._PROCESS_ENV_KEYS - {"DATA_DIR"})
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    path = tmp_path / ".env"
+    path.write_text("DEFAULT_MODEL=seed\n", encoding="utf-8")
+    monkeypatch.setattr(app_config, "ENV_PATH", path)
+    assert app_config.refresh_settings_from_env_file() is False
+
+    data_dir = tmp_path / "runtime-data"
+    path.write_text(
+        f"DEFAULT_MODEL=changed\nDATA_DIR={data_dir.as_posix()}\nDEBUG=true\n",
+        encoding="utf-8",
+    )
+    assert app_config.refresh_settings_from_env_file() is True
+    assert settings.DEFAULT_MODEL == "changed"
+    assert isinstance(settings.DATA_DIR, Path)
+    assert settings.DATA_DIR == data_dir
+    assert settings.DEBUG is True
+
+
 def test_refresh_ignores_invalid_provider_and_warns(tmp_path, monkeypatch, caplog):
     _clean_process_keys(monkeypatch)
     path = tmp_path / ".env"
