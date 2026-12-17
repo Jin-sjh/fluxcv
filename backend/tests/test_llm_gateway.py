@@ -529,6 +529,98 @@ def test_check_connection_transient_key_is_redacted_and_client_closed_on_failure
     assert closed == [True]
 
 
+def test_check_connection_model_only_uses_cached_client(env, monkeypatch):
+    comp = _use_async(monkeypatch, [_resp("OK")])
+    monkeypatch.setattr(
+        llm_service, "create_async_client",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not create one-off client")),
+    )
+    out = asyncio.run(llm_gateway.check_connection(
+        [{"role": "user", "content": "ping"}], model="other-model"))
+    assert out == "OK"
+    assert comp.calls[0]["model"] == "other-model"
+    assert comp.calls[0]["temperature"] == 0 and comp.calls[0]["max_tokens"] == 10
+
+
+def test_check_connection_provider_only_uses_one_off_client_with_saved_key(env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "https://api.moonshot.cn/v1")
+    client, comp, closed = _temp_async_client([_resp("OK")])
+    created = {}
+
+    def create_client(api_key, base_url=None):
+        created["api_key"] = api_key
+        created["base_url"] = base_url
+        return client
+
+    monkeypatch.setattr(llm_service, "create_async_client", create_client)
+    out = asyncio.run(llm_gateway.check_connection(
+        [{"role": "user", "content": "ping"}],
+        provider="moonshot", model="kimi-k2.6"))
+    assert out == "OK"
+    assert created == {"api_key": TEST_KEY, "base_url": "https://api.moonshot.cn/v1"}
+    assert comp.calls[0]["model"] == "kimi-k2.6"
+    assert "temperature" not in comp.calls[0]
+    assert closed == [True]
+    assert TEST_KEY not in json.dumps(_usage_rows(env))
+
+
+def test_check_connection_keyless_local_provider_uses_placeholder(env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+    client, comp, closed = _temp_async_client([_resp("")])
+    created = {}
+
+    def create_client(api_key, base_url=None):
+        created["api_key"] = api_key
+        created["base_url"] = base_url
+        return client
+
+    monkeypatch.setattr(llm_service, "create_async_client", create_client)
+    out = asyncio.run(llm_gateway.check_connection(
+        [{"role": "user", "content": "ping"}], provider="ollama", model="llama3"))
+    assert out == ""
+    assert created == {"api_key": "not-needed", "base_url": "http://localhost:11434/v1"}
+    assert comp.calls[0]["model"] == "llama3"
+    assert closed == [True]
+
+
+def test_check_connection_keyless_loopback_detected_automatically(env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    client, comp, closed = _temp_async_client([_resp("OK")])
+    created = {}
+
+    def create_client(api_key, base_url=None):
+        created["api_key"] = api_key
+        created["base_url"] = base_url
+        return client
+
+    monkeypatch.setattr(llm_service, "create_async_client", create_client)
+    out = asyncio.run(llm_gateway.check_connection(
+        [{"role": "user", "content": "ping"}],
+        base_url="http://localhost:11434/v1", model="llama3"))
+    assert out == "OK"
+    assert created == {"api_key": "not-needed", "base_url": "http://localhost:11434/v1"}
+    assert closed == [True]
+
+
+def test_check_connection_transient_requires_key_without_key_does_not_create_client(
+        env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setattr(
+        llm_service, "create_async_client",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not create client")),
+    )
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.check_connection(
+            [{"role": "user", "content": "ping"}], provider="openai", model="gpt-4o-mini"))
+    assert e.value.kind == "not_configured"
+    assert e.value.cause == "not_configured"
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "not_configured"
+    assert row["model"] == "gpt-4o-mini"
+
+
 def test_max_attempts_override_applies_to_one_call(env, monkeypatch):
     comp = _use_async(monkeypatch, [RuntimeError("boom")])
     with pytest.raises(GatewayError):

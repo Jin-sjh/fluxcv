@@ -21,6 +21,7 @@ from typing import Any, Callable, Iterable, List, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+import app.config as app_config
 from app.config import settings
 from app.exceptions import LLMException
 from app.services import llm_service
@@ -35,9 +36,11 @@ from app.services.llm_errors import (
     failure_text,
 )
 from app.services.llm_profiles import (
+    API_KEY_PLACEHOLDER,
     PROVIDER_AUTO,
     ProviderProfile,
     resolve_profile,
+    resolve_requires_api_key,
 )
 from app.services.llm_purposes import Purpose, get_purpose, with_overrides
 from app.services.llm_redact import redact
@@ -62,6 +65,12 @@ def _pause_sync(seconds: float) -> None:
 def _backoff(attempt_index: int) -> float:
     """Seconds to wait after failed attempt ``attempt_index`` (0-based)."""
     return BACKOFF_SECONDS[min(attempt_index, len(BACKOFF_SECONDS) - 1)]
+
+
+def _sync_config() -> None:
+    """Pick up .env changes made by other processes at the start of each call."""
+    if app_config.refresh_settings_from_env_file():
+        llm_service.reset_clients()
 
 
 def _async_client():
@@ -193,6 +202,7 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
                      async_client: Any = None,
                      extra_secrets: Iterable[str] = (),
                      profile: Optional[ProviderProfile] = None):
+    _sync_config()
     purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
     call = _Call(purpose, messages, model=model_override)
     outcome = "ok"
@@ -283,6 +293,7 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
 
     The purpose timeout is a deadline shared by all attempts and backoff waits.
     """
+    _sync_config()
     purpose = get_purpose(name)
     call = _Call(purpose, messages)
     outcome = "ok"
@@ -335,34 +346,46 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
 
 async def check_connection(messages: List[dict], *, api_key: Optional[str] = None,
                            base_url: Optional[str] = None,
+                           provider: Optional[str] = None,
                            model: Optional[str] = None) -> str:
     """Connection test using the ``connection_test`` purpose (30 s, 1 attempt, temperature 0).
 
-    Without overrides this uses the cached server client. With any override it
-    builds a one-off client from the effective values, redacts the effective
-    key as an extra secret and closes the client in ``finally``.
+    Without an explicit ``api_key``, ``base_url`` or ``provider`` this uses the
+    cached server client (``model`` may still override the model name). With
+    any of those overrides it resolves the profile/key from the effective
+    values, builds a one-off client, redacts the effective key as an extra
+    secret and closes the client in ``finally``. Keyless local providers use
+    the placeholder key and need no saved key.
     """
-    if api_key is None and base_url is None and model is None:
-        return await text("connection_test", messages, max_tokens=10)
-
-    effective_key = api_key or settings.FLUXCV_API_KEY
-    effective_base_url = base_url or settings.FLUXCV_BASE_URL
-    effective_model = model or settings.DEFAULT_MODEL
-    profile = _profile_for(effective_base_url)
-    if not effective_key:
+    _sync_config()
+    if api_key is None and base_url is None and provider is None:
         return await _run_async(
             "connection_test", messages, parse=lambda content: content,
             temperature=None, max_tokens=10, json_mode=False,
-            model_override=effective_model, profile=profile,
+            model_override=model, profile=_profile_for(),
         )
 
-    client = llm_service.create_async_client(effective_key, effective_base_url)
+    effective_base_url = base_url or settings.FLUXCV_BASE_URL
+    effective_provider = (
+        provider or getattr(settings, "FLUXCV_PROVIDER", None) or PROVIDER_AUTO
+    )
+    profile = resolve_profile(effective_provider, effective_base_url)
+    effective_model = model or settings.DEFAULT_MODEL
+    effective_key = api_key or settings.FLUXCV_API_KEY
+    if resolve_requires_api_key(profile, effective_base_url) and not effective_key:
+        call = _Call(get_purpose("connection_test"), messages, model=effective_model)
+        call.finish(KIND_NOT_CONFIGURED)
+        raise GatewayError(KIND_NOT_CONFIGURED)
+
+    resolved_key = effective_key or profile.api_key_placeholder or API_KEY_PLACEHOLDER
+    client = llm_service.create_async_client(resolved_key, effective_base_url)
     try:
         return await _run_async(
             "connection_test", messages, parse=lambda content: content,
             temperature=None, max_tokens=10, json_mode=False,
             model_override=effective_model, async_client=client,
-            extra_secrets=(effective_key,), profile=profile,
+            extra_secrets=(effective_key,) if effective_key else (),
+            profile=profile,
         )
     finally:
         await client.close()
