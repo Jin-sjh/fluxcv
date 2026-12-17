@@ -157,7 +157,12 @@ class _Call:
         self.attempts = 0
         self.prompt_tokens: Optional[int] = None
         self.completion_tokens: Optional[int] = None
+        self.total_tokens: Optional[int] = None
+        self.reasoning_tokens: Optional[int] = None
+        self.cached_tokens: Optional[int] = None
         self.completion_text = ""
+        self.provider: Optional[str] = None
+        self.started = time.perf_counter()
 
     def take_usage(self, response: Any) -> None:
         usage = getattr(response, "usage", None)
@@ -165,8 +170,12 @@ class _Call:
             return
         self.prompt_tokens = getattr(usage, "prompt_tokens", None)
         self.completion_tokens = getattr(usage, "completion_tokens", None)
+        self.total_tokens = getattr(usage, "total_tokens", None)
+        self.reasoning_tokens = getattr(usage, "reasoning_tokens", None)
+        self.cached_tokens = getattr(usage, "cached_tokens", None)
 
-    def finish(self, outcome: str) -> None:
+    def finish(self, outcome: str, outcome_reason: Optional[str] = None) -> None:
+        latency_ms = max(0, int(round((time.perf_counter() - self.started) * 1000)))
         record_usage(
             purpose=self.purpose.name,
             model=self.model,
@@ -174,6 +183,12 @@ class _Call:
             outcome=outcome,
             prompt_tokens=self.prompt_tokens,
             completion_tokens=self.completion_tokens,
+            total_tokens=self.total_tokens,
+            reasoning_tokens=self.reasoning_tokens,
+            cached_tokens=self.cached_tokens,
+            latency_ms=latency_ms,
+            provider=self.provider,
+            outcome_reason=outcome_reason,
             prompt_text=self.prompt_text,
             completion_text=self.completion_text,
         )
@@ -204,9 +219,12 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
                      profile: Optional[ProviderProfile] = None):
     _sync_config()
     purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
+    resolved_profile = profile or _profile_for()
     call = _Call(purpose, messages, model=model_override)
+    call.provider = resolved_profile.id
     outcome = "ok"
-    adapter = _async_adapter(profile or _profile_for(), async_client)
+    outcome_reason: Optional[str] = None
+    adapter = _async_adapter(resolved_profile, async_client)
     request_temperature = purpose.temperature if temperature is None else temperature
 
     async def attempts_loop():
@@ -250,15 +268,18 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
         return await asyncio.wait_for(attempts_loop(), timeout=purpose.timeout)
     except asyncio.TimeoutError as exc:
         outcome = KIND_TIMEOUT
+        outcome_reason = KIND_TIMEOUT
         raise GatewayError(KIND_TIMEOUT) from exc
     except GatewayError as exc:
         outcome = exc.kind
+        outcome_reason = exc.cause
         raise
     except asyncio.CancelledError:
         outcome = "cancelled"
+        outcome_reason = "cancelled"
         raise
     finally:
-        call.finish(outcome)
+        call.finish(outcome, outcome_reason)
 
 
 async def structured(name: str, response_model: Type[T], messages: List[dict], *,
@@ -295,10 +316,13 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
     """
     _sync_config()
     purpose = get_purpose(name)
+    resolved_profile = _profile_for()
     call = _Call(purpose, messages)
+    call.provider = resolved_profile.id
     outcome = "ok"
+    outcome_reason: Optional[str] = None
     deadline = time.monotonic() + purpose.timeout
-    adapter = _sync_adapter(_profile_for())
+    adapter = _sync_adapter(resolved_profile)
     request_temperature = purpose.temperature if temperature is None else temperature
     try:
         last: Optional[GatewayError] = None
@@ -339,9 +363,10 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
         raise last
     except GatewayError as exc:
         outcome = exc.kind
+        outcome_reason = exc.cause
         raise
     finally:
-        call.finish(outcome)
+        call.finish(outcome, outcome_reason)
 
 
 async def check_connection(messages: List[dict], *, api_key: Optional[str] = None,
@@ -374,7 +399,8 @@ async def check_connection(messages: List[dict], *, api_key: Optional[str] = Non
     effective_key = api_key or settings.FLUXCV_API_KEY
     if resolve_requires_api_key(profile, effective_base_url) and not effective_key:
         call = _Call(get_purpose("connection_test"), messages, model=effective_model)
-        call.finish(KIND_NOT_CONFIGURED)
+        call.provider = profile.id
+        call.finish(KIND_NOT_CONFIGURED, KIND_NOT_CONFIGURED)
         raise GatewayError(KIND_NOT_CONFIGURED)
 
     resolved_key = effective_key or profile.api_key_placeholder or API_KEY_PLACEHOLDER
