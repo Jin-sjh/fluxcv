@@ -142,6 +142,15 @@ def update(user_id: str, resume_id: str, request: ResumeUpdateRequest) -> Resume
     return _transition(user_id, resume_id, "update", ("draft",), change)
 
 
+def save_source(user_id: str, resume_id: str, content: str) -> ResumeSnapshot:
+    """保存草稿源码到 `markup`；不动 `modules`、点库和档案。"""
+    def change(snapshot: ResumeSnapshot) -> bool:
+        snapshot.markup = content
+        return True
+
+    return _transition(user_id, resume_id, "source", ("draft",), change)
+
+
 def submit(user_id: str, resume_id: str, request: SubmitRequest) -> ResumeSnapshot:
     def change(snapshot: ResumeSnapshot) -> bool:
         company = request.company or snapshot.jd.company
@@ -186,6 +195,7 @@ async def sync(user_id: str, resume_id: str) -> ResumeSyncResult:
     def change(snapshot: ResumeSnapshot) -> bool:
         modules, unsynced, dropped = refresh(snapshot.modules, structure)
         snapshot.modules = modules
+        snapshot.markup = None  # 源码是人工覆盖；同步后重新由最新模块生成
         result["unsynced"], result["dropped"] = unsynced, dropped
         return True
 

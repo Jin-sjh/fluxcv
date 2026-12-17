@@ -178,6 +178,7 @@ export interface ResumeSnapshot {
   scenario: ScenarioKey;
   jd: SnapshotJD;
   modules: ResumeModule[];
+  markup?: string | null;
   applied_to?: AppliedRecord | null;
   created_at: string;
   updated_at: string;
@@ -204,6 +205,11 @@ export type ExportFormat = 'markup' | 'text';
 export interface ResumeExport {
   resume_id: string;
   format: ExportFormat;
+  content: string;
+}
+
+export interface ResumeSource {
+  resume_id: string;
   content: string;
 }
 

@@ -21,6 +21,7 @@ import type {
   ResumeSelectionRequest,
   ResumeSelectionResponse,
   ResumeSnapshot,
+  ResumeSource,
   ResumeSummary,
   StatusChange,
   TestConnectionRequest,
@@ -205,6 +206,20 @@ export const apiClient = {
     request<{ success: boolean; id: string }>(
       `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}`,
       { method: "DELETE" }
+    ),
+
+  getResumeSource: (userId: string, resumeId: string) =>
+    request<ResumeSource>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/source`
+    ),
+
+  saveResumeSource: (userId: string, resumeId: string, content: string) =>
+    request<ResumeSource>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/source`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ content }),
+      }
     ),
 
   exportResumeSnapshot: async (userId: string, resumeId: string, format: ExportFormat) => {
