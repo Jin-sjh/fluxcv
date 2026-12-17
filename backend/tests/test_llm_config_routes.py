@@ -4,6 +4,7 @@ The LLM client is stubbed; nothing reaches a real service.
 """
 
 import logging
+import os
 import types
 
 import pytest
@@ -73,6 +74,9 @@ def test_post_config_saves_key_base_url_and_models(client, env_file):
         "default_model": "new-model",
         "instructor_model": "new-instructor",
         "has_api_key": True,
+        "provider": "auto",
+        "requires_api_key": True,
+        "llm_available": True,
     }
     assert "new-secret-key-12345" not in resp.text
 
@@ -169,6 +173,10 @@ def test_post_config_blank_key_keeps_existing(client, env_file, extra):
         {"api_key": "leaky-secret-value"},
         "模型名称格式无效",
     ),
+    (
+        {"default_model": "new-model", "provider": "invalid-provider-secret"},
+        "服务提供商无效",
+    ),
 ])
 def test_post_config_validation_failure_does_not_touch_env_or_echo(
         client, env_file, caplog, payload, expected):
@@ -185,6 +193,7 @@ def test_post_config_validation_failure_does_not_touch_env_or_echo(
     assert "evil.example" not in resp.text
     assert "line1" not in resp.text
     assert "leaky-secret-value" not in caplog.text
+    assert "invalid-provider-secret" not in resp.text
     assert env_file.read_text(encoding="utf-8") == before
     assert settings.FLUXCV_API_KEY == KEY
     assert settings.FLUXCV_BASE_URL == BASE_URL
@@ -238,6 +247,9 @@ def test_delete_api_key_clears_and_is_idempotent(client, env_file):
         "default_model": "old-model",
         "instructor_model": "old-instructor",
         "has_api_key": False,
+        "provider": "auto",
+        "requires_api_key": True,
+        "llm_available": False,
     }
     assert KEY not in first.text
     env_text = env_file.read_text(encoding="utf-8")
@@ -309,7 +321,191 @@ def test_get_config_reports_only_a_flag(client, env_file):
     body = client.get("/api/config").json()
     assert body["success"] is True
     assert body["config"]["has_api_key"] is True
+    assert body["config"]["provider"] == "auto"
+    assert body["config"]["requires_api_key"] is True
+    assert body["config"]["llm_available"] is True
     assert KEY not in client.get("/api/config").text
+
+
+def test_post_config_saves_provider_and_updates_runtime(client, env_file, monkeypatch):
+    reset_calls = []
+    monkeypatch.setattr(llm_service, "reset_clients", lambda: reset_calls.append(True))
+    resp = client.post("/api/config", json={
+        "default_model": "new-model",
+        "provider": "  DeepSeek  ",
+    })
+    assert resp.status_code == 200
+    config = resp.json()["config"]
+    assert config["provider"] == "deepseek"
+    assert config["requires_api_key"] is True
+    assert config["llm_available"] is True
+    env_text = env_file.read_text(encoding="utf-8")
+    assert "FLUXCV_PROVIDER=deepseek" in env_text
+    assert settings.FLUXCV_PROVIDER == "deepseek"
+    assert os.environ["FLUXCV_PROVIDER"] == "deepseek"
+    assert app_config._ENV_SNAPSHOT.get("FLUXCV_PROVIDER") == "deepseek"
+    assert app_config._ENV_SIGNATURE == app_config._file_signature(env_file)
+    assert reset_calls == [True]
+
+
+def test_post_config_omitted_or_blank_provider_keeps_existing(client, env_file):
+    first = client.post("/api/config", json={"default_model": "m1", "provider": "moonshot"})
+    assert first.status_code == 200
+    assert first.json()["config"]["provider"] == "moonshot"
+    for payload in ({"default_model": "m2"}, {"default_model": "m3", "provider": "   "}):
+        resp = client.post("/api/config", json=payload)
+        assert resp.status_code == 200
+        assert resp.json()["success"] is True
+        assert resp.json()["config"]["provider"] == "moonshot"
+    assert "FLUXCV_PROVIDER=moonshot" in env_file.read_text(encoding="utf-8")
+    assert settings.FLUXCV_PROVIDER == "moonshot"
+
+
+def test_post_config_invalid_provider_returns_fixed_message_without_echo(client, env_file, caplog):
+    before = env_file.read_text(encoding="utf-8")
+    secret_value = "bogus-provider-secret-xyz"
+    caplog.set_level(logging.DEBUG)
+    resp = client.post("/api/config", json={
+        "default_model": "new-model",
+        "provider": secret_value,
+    })
+    assert resp.status_code == 422
+    assert resp.json() == {
+        "status": "error",
+        "code": "HTTP_ERROR",
+        "message": "服务提供商无效",
+    }
+    assert secret_value not in resp.text
+    assert secret_value not in caplog.text
+    assert env_file.read_text(encoding="utf-8") == before
+    assert settings.FLUXCV_PROVIDER == "auto"
+
+
+@pytest.mark.parametrize(("provider", "base_url"), [
+    ("ollama", "http://localhost:11434/v1"),
+    ("vllm", "http://localhost:8000/v1"),
+    ("custom", "http://127.0.0.1:9000/v1"),
+])
+def test_local_provider_can_be_saved_without_key(
+        client, env_file, monkeypatch, provider, base_url):
+    client.delete("/api/config/api-key")
+    resp = client.post("/api/config", json={
+        "default_model": "local-model",
+        "provider": provider,
+        "base_url": base_url,
+    })
+    assert resp.status_code == 200
+    body = resp.json()
+    config = body["config"]
+    assert config["has_api_key"] is False
+    assert config["provider"] == provider
+    assert config["base_url"] == base_url
+    assert config["requires_api_key"] is False
+    assert config["llm_available"] is True
+    assert "not-needed" not in resp.text
+    env_text = env_file.read_text(encoding="utf-8")
+    assert f"FLUXCV_PROVIDER={provider}" in env_text
+    assert f"FLUXCV_BASE_URL={base_url}" in env_text
+    assert "not-needed" not in env_text
+    assert settings.FLUXCV_PROVIDER == provider
+    assert settings.FLUXCV_BASE_URL == base_url
+
+
+def test_clear_key_after_local_config_keeps_llm_available(client, env_file):
+    saved = client.post("/api/config", json={
+        "default_model": "local-model",
+        "provider": "ollama",
+        "base_url": "http://localhost:11434/v1",
+    })
+    assert saved.status_code == 200
+    assert saved.json()["config"]["has_api_key"] is True
+    assert saved.json()["config"]["requires_api_key"] is False
+    assert saved.json()["config"]["llm_available"] is True
+
+    cleared = client.delete("/api/config/api-key")
+    assert cleared.status_code == 200
+    config = cleared.json()["config"]
+    assert config["has_api_key"] is False
+    assert config["provider"] == "ollama"
+    assert config["base_url"] == "http://localhost:11434/v1"
+    assert config["requires_api_key"] is False
+    assert config["llm_available"] is True
+    assert KEY not in cleared.text
+
+
+def test_config_route_refreshes_external_env_file_before_reading(client, env_file, monkeypatch):
+    reset_calls = []
+    monkeypatch.setattr(llm_service, "reset_clients", lambda: reset_calls.append(True))
+    first = client.get("/api/config")
+    assert first.json()["config"]["default_model"] == "old-model"
+    assert reset_calls == []
+
+    env_file.write_text(
+        f"FLUXCV_API_KEY={KEY}\n"
+        "FLUXCV_BASE_URL=https://external.example/v1\n"
+        "DEFAULT_MODEL=external-model\n"
+        "INSTRUCTOR_MODEL=external-instructor\n"
+        "FLUXCV_PROVIDER=moonshot\n",
+        encoding="utf-8",
+    )
+    resp = client.get("/api/config")
+    config = resp.json()["config"]
+    assert config["default_model"] == "external-model"
+    assert config["instructor_model"] == "external-instructor"
+    assert config["base_url"] == "https://external.example/v1"
+    assert config["provider"] == "moonshot"
+    assert config["requires_api_key"] is True
+    assert config["llm_available"] is True
+    assert settings.DEFAULT_MODEL == "external-model"
+    assert reset_calls == [True]
+
+
+def test_saved_config_visible_to_second_reader_after_signature_refresh(
+        client, env_file, monkeypatch):
+    first = client.get("/api/config")
+    assert first.json()["config"]["default_model"] == "old-model"
+    old_signature = app_config._ENV_SIGNATURE
+    old_snapshot = dict(app_config._ENV_SNAPSHOT)
+    reset_calls = []
+    monkeypatch.setattr(llm_service, "reset_clients", lambda: reset_calls.append(True))
+
+    new_key = "new-secret-key-for-second-reader-23456"
+    saved = client.post("/api/config", json={
+        "default_model": "new-model",
+        "instructor_model": "new-instructor",
+        "api_key": new_key,
+        "base_url": "https://new.example/v1",
+        "provider": "deepseek",
+    })
+    assert saved.status_code == 200
+    assert saved.json()["config"]["default_model"] == "new-model"
+
+    # Simulate another process still holding the old baseline and old runtime values.
+    app_config._ENV_SIGNATURE = old_signature
+    app_config._ENV_SNAPSHOT = old_snapshot
+    settings.DEFAULT_MODEL = "old-model"
+    settings.INSTRUCTOR_MODEL = "old-instructor"
+    settings.FLUXCV_API_KEY = KEY
+    settings.FLUXCV_BASE_URL = BASE_URL
+    settings.FLUXCV_PROVIDER = "auto"
+    reset_calls.clear()
+
+    resp = client.get("/api/config")
+    config = resp.json()["config"]
+    assert config["default_model"] == "new-model"
+    assert config["instructor_model"] == "new-instructor"
+    assert config["has_api_key"] is True
+    assert config["base_url"] == "https://new.example/v1"
+    assert config["provider"] == "deepseek"
+    assert config["requires_api_key"] is True
+    assert config["llm_available"] is True
+    assert new_key not in resp.text
+    assert settings.DEFAULT_MODEL == "new-model"
+    assert settings.INSTRUCTOR_MODEL == "new-instructor"
+    assert settings.FLUXCV_API_KEY == new_key
+    assert settings.FLUXCV_BASE_URL == "https://new.example/v1"
+    assert settings.FLUXCV_PROVIDER == "deepseek"
+    assert reset_calls == [True]
 
 
 @pytest.mark.parametrize("body", [None, {}])
