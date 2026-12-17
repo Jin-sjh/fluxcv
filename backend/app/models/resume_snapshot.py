@@ -189,6 +189,7 @@ class ResumeSnapshot(BaseModel):
     scenario: ScenarioKey
     jd: SnapshotJD
     modules: List[ResumeModule] = Field(default_factory=list)
+    markup: Optional[str] = None
     applied_to: Optional[AppliedRecord] = None
     created_at: datetime
     updated_at: datetime

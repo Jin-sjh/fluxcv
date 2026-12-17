@@ -1,0 +1,648 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  DEFAULT_BASIC_LABELS,
+  FIELD_LABELS,
+  QUICK_MODULES,
+  basicKeyForLabel,
+  defaultModuleTitle,
+  type BasicField,
+  type BlockKind,
+  type EntryField,
+  type QuickModule,
+  type ResumeBlock,
+  type ResumeDocument,
+  type ResumeEntry,
+  type ResumeSection,
+} from "@/lib/resume-source";
+
+const EXPERIENCE_KEYS = [
+  "internship_experience",
+  "work_experience",
+  "project_experience",
+  "campus_experience",
+  "research_experience",
+  "other_experience",
+];
+
+function preferredEntryKeys(sectionKey: string): string[] {
+  if (sectionKey === "education") return ["school", "major", "degree", "time"];
+  if (EXPERIENCE_KEYS.includes(sectionKey)) {
+    return ["organization", "project", "role", "time"];
+  }
+  return [];
+}
+
+function nextBasicKey(fields: BasicField[]): string {
+  let index = 1;
+  while (fields.some((field) => field.key === `extra_${index}`)) index += 1;
+  return `extra_${index}`;
+}
+
+function nextEntryFieldKey(entryFields: EntryField[], sectionKey: string): string {
+  const preferred = preferredEntryKeys(sectionKey);
+  for (const key of preferred) {
+    if (!entryFields.some((field) => field.key === key)) return key;
+  }
+  let index = 1;
+  while (entryFields.some((field) => field.key === `field_${index}`)) index += 1;
+  return `field_${index}`;
+}
+
+function newEntry(sectionKey: string): ResumeEntry {
+  const preferred = preferredEntryKeys(sectionKey);
+  const fields =
+    preferred.length > 0
+      ? preferred.map((key) => ({ key, value: "" }))
+      : [{ key: "title", value: "" }];
+  return { fields, blocks: [] };
+}
+
+interface BlocksEditorProps {
+  blocks: ResumeBlock[];
+  onChange: (blocks: ResumeBlock[]) => void;
+  readOnly: boolean;
+}
+
+function BlocksEditor({ blocks, onChange, readOnly }: BlocksEditorProps) {
+  const updateBlock = (index: number, patch: Partial<ResumeBlock>) => {
+    onChange(blocks.map((block, i) => (i === index ? { ...block, ...patch } : block)));
+  };
+
+  const addBlock = (kind: BlockKind) => {
+    onChange([...blocks, { kind, level: 1, text: "" }]);
+  };
+
+  return (
+    <div className="space-y-2">
+      {blocks.map((block, index) => (
+        <div key={index} className="flex flex-wrap items-start gap-1.5">
+          <Select
+            value={block.kind}
+            onValueChange={(value) =>
+              updateBlock(index, {
+                kind: value as BlockKind,
+                level: 1,
+              })
+            }
+            disabled={readOnly}
+          >
+            <SelectTrigger className="h-8 w-[76px] text-xs" aria-label="块类型">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="paragraph">段落</SelectItem>
+              <SelectItem value="bullet">要点</SelectItem>
+            </SelectContent>
+          </Select>
+          {block.kind === "bullet" && (
+            <Select
+              value={String(block.level)}
+              onValueChange={(value) =>
+                updateBlock(index, { level: Number(value) === 2 ? 2 : 1 })
+              }
+              disabled={readOnly}
+            >
+              <SelectTrigger className="h-8 w-[76px] text-xs" aria-label="要点级别">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">一级</SelectItem>
+                <SelectItem value="2">二级</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          <Input
+            value={block.text}
+            onChange={(event) => updateBlock(index, { text: event.target.value })}
+            disabled={readOnly}
+            aria-label={block.kind === "bullet" ? "要点文本" : "段落文本"}
+            placeholder={block.kind === "bullet" ? "要点文本" : "段落文本"}
+            className="h-8 min-w-[160px] flex-1 text-xs"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={readOnly}
+            aria-label="删除块"
+            onClick={() => onChange(blocks.filter((_, i) => i !== index))}
+            className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={readOnly}
+          onClick={() => addBlock("bullet")}
+          className="h-7 gap-1 px-2 text-xs"
+        >
+          <Plus className="h-3 w-3" aria-hidden />
+          添加要点
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={readOnly}
+          onClick={() => addBlock("paragraph")}
+          className="h-7 gap-1 px-2 text-xs"
+        >
+          <Plus className="h-3 w-3" aria-hidden />
+          添加段落
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+interface ResumeFormEditorProps {
+  doc: ResumeDocument;
+  onChange: (next: ResumeDocument) => void;
+  readOnly: boolean;
+}
+
+export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorProps) {
+  const modulesRef = useRef<HTMLElement>(null);
+  const scrollToLastRef = useRef(false);
+
+  useEffect(() => {
+    if (!scrollToLastRef.current) return;
+    scrollToLastRef.current = false;
+    const cards = modulesRef.current?.querySelectorAll<HTMLElement>("[data-resume-section]");
+    const last = cards?.[cards.length - 1];
+    last?.scrollIntoView({ block: "nearest" });
+  }, [doc.sections]);
+
+  const updateBasicLabel = (index: number, label: string) => {
+    const basicFields = doc.basicFields.map((field, i) => {
+      if (i !== index) return field;
+      let key = field.key;
+      if (field.key.startsWith("extra_")) {
+        const mapped = basicKeyForLabel(label);
+        if (mapped) key = mapped;
+      }
+      return { ...field, key, label };
+    });
+    onChange({ ...doc, basicFields });
+  };
+
+  const updateBasicValue = (index: number, value: string) => {
+    const basicFields = doc.basicFields.map((field, i) =>
+      i === index ? { ...field, value } : field
+    );
+    onChange({ ...doc, basicFields });
+  };
+
+  const addBasicField = () => {
+    const field: BasicField = {
+      key: nextBasicKey(doc.basicFields),
+      label: "",
+      value: "",
+    };
+    onChange({ ...doc, basicFields: [...doc.basicFields, field] });
+  };
+
+  const removeBasicField = (index: number) => {
+    onChange({
+      ...doc,
+      basicFields: doc.basicFields.filter((_, i) => i !== index),
+    });
+  };
+
+  const updateSummary = (index: number, value: string) => {
+    onChange({
+      ...doc,
+      summary: doc.summary.map((paragraph, i) => (i === index ? value : paragraph)),
+    });
+  };
+
+  const removeSummary = (index: number) => {
+    onChange({
+      ...doc,
+      summary: doc.summary.filter((_, i) => i !== index),
+    });
+  };
+
+  const updateSection = (
+    sectionIndex: number,
+    updater: (section: ResumeSection) => ResumeSection
+  ) => {
+    onChange({
+      ...doc,
+      sections: doc.sections.map((section, i) => (i === sectionIndex ? updater(section) : section)),
+    });
+  };
+
+  const updateEntry = (
+    sectionIndex: number,
+    entryIndex: number,
+    updater: (entry: ResumeEntry) => ResumeEntry
+  ) => {
+    updateSection(sectionIndex, (section) => ({
+      ...section,
+      entries: section.entries.map((entry, i) => (i === entryIndex ? updater(entry) : entry)),
+    }));
+  };
+
+  const moveSection = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= doc.sections.length) return;
+    const sections = [...doc.sections];
+    [sections[index], sections[target]] = [sections[target], sections[index]];
+    onChange({ ...doc, sections });
+  };
+
+  const removeSection = (index: number) => {
+    onChange({
+      ...doc,
+      sections: doc.sections.filter((_, i) => i !== index),
+    });
+  };
+
+  const appendModule = (module: QuickModule) => {
+    if (readOnly) return;
+    const section: ResumeSection = {
+      key: module.key,
+      title: module.title,
+      entries: [],
+      blocks: [],
+    };
+    scrollToLastRef.current = true;
+    onChange({ ...doc, sections: [...doc.sections, section] });
+  };
+
+  return (
+    <div className="space-y-5">
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-800">基本信息</h3>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={readOnly}
+            onClick={addBasicField}
+            className="h-7 gap-1 px-2 text-xs"
+          >
+            <Plus className="h-3 w-3" aria-hidden />
+            添加信息项
+          </Button>
+        </div>
+        {doc.basicFields.length === 0 ? (
+          <p className="text-xs text-slate-500">还没有基本信息项。</p>
+        ) : (
+          <div className="space-y-2">
+            {doc.basicFields.map((field, index) => (
+              <div key={index} className="flex flex-wrap items-start gap-1.5">
+                <Input
+                  value={field.label}
+                  onChange={(event) => updateBasicLabel(index, event.target.value)}
+                  disabled={readOnly}
+                  aria-label="标签"
+                  placeholder={DEFAULT_BASIC_LABELS[field.key] ?? field.key}
+                  className="h-8 w-24 text-xs"
+                />
+                <Input
+                  value={field.value}
+                  onChange={(event) => updateBasicValue(index, event.target.value)}
+                  disabled={readOnly}
+                  aria-label="值"
+                  placeholder="值"
+                  className="h-8 min-w-[160px] flex-1 text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={readOnly}
+                  aria-label="删除信息项"
+                  onClick={() => removeBasicField(index)}
+                  className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-slate-800">标题与简介</h3>
+        <div className="space-y-1">
+          <label htmlFor="resume-headline" className="block text-xs text-slate-500">
+            标题（#）
+          </label>
+          <Input
+            id="resume-headline"
+            value={doc.headline}
+            onChange={(event) => onChange({ ...doc, headline: event.target.value })}
+            disabled={readOnly}
+            placeholder="例如：算法工程师 | 推荐系统方向"
+            className="h-8 text-xs"
+          />
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500">简介段落</p>
+          {doc.summary.map((paragraph, index) => (
+            <div key={index} className="flex items-start gap-1.5">
+              <Textarea
+                value={paragraph}
+                onChange={(event) => updateSummary(index, event.target.value)}
+                disabled={readOnly}
+                aria-label="简介段落"
+                rows={2}
+                className="min-h-[52px] flex-1 text-xs"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={readOnly}
+                aria-label="删除简介段落"
+                onClick={() => removeSummary(index)}
+                className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={readOnly}
+            onClick={() => onChange({ ...doc, summary: [...doc.summary, ""] })}
+            className="h-7 gap-1 px-2 text-xs"
+          >
+            <Plus className="h-3 w-3" aria-hidden />
+            添加简介段落
+          </Button>
+        </div>
+      </section>
+
+      <section ref={modulesRef} className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-800">简历模块</h3>
+        {doc.sections.length === 0 ? (
+          <p className="text-xs text-slate-500">还没有模块，可在下方快捷插入。</p>
+        ) : (
+          doc.sections.map((section, sectionIndex) => (
+            <div
+              key={sectionIndex}
+              data-resume-section="true"
+              className="space-y-3 rounded-md border border-slate-200 bg-white p-3"
+            >
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[160px] flex-1 space-y-1">
+                  <label
+                    htmlFor={`resume-section-title-${sectionIndex}`}
+                    className="block text-xs text-slate-500"
+                  >
+                    模块标题
+                  </label>
+                  <Input
+                    id={`resume-section-title-${sectionIndex}`}
+                    value={section.title}
+                    onChange={(event) =>
+                      updateSection(sectionIndex, (current) => ({
+                        ...current,
+                        title: event.target.value,
+                      }))
+                    }
+                    disabled={readOnly}
+                    placeholder={defaultModuleTitle(section.key)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <span className="rounded bg-slate-100 px-1.5 py-1 font-mono text-[11px] text-slate-500">
+                  ::{section.key}
+                </span>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={readOnly || sectionIndex === 0}
+                    aria-label="上移模块"
+                    onClick={() => moveSection(sectionIndex, -1)}
+                    className="h-8 w-8"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={readOnly || sectionIndex === doc.sections.length - 1}
+                    aria-label="下移模块"
+                    onClick={() => moveSection(sectionIndex, 1)}
+                    className="h-8 w-8"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={readOnly}
+                    aria-label="删除模块"
+                    onClick={() => removeSection(sectionIndex)}
+                    className="h-8 w-8 text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs text-slate-500">模块内段落与要点</p>
+                <BlocksEditor
+                  blocks={section.blocks}
+                  onChange={(blocks) =>
+                    updateSection(sectionIndex, (current) => ({ ...current, blocks }))
+                  }
+                  readOnly={readOnly}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">条目</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={readOnly}
+                    onClick={() =>
+                      updateSection(sectionIndex, (current) => ({
+                        ...current,
+                        entries: [...current.entries, newEntry(current.key)],
+                      }))
+                    }
+                    className="h-7 gap-1 px-2 text-xs"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden />
+                    添加条目
+                  </Button>
+                </div>
+                {section.entries.map((entry, entryIndex) => (
+                  <div
+                    key={entryIndex}
+                    className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">
+                        条目 {entryIndex + 1}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={readOnly}
+                        aria-label="删除条目"
+                        onClick={() =>
+                          updateSection(sectionIndex, (current) => ({
+                            ...current,
+                            entries: current.entries.filter((_, i) => i !== entryIndex),
+                          }))
+                        }
+                        className="h-7 px-2 text-xs text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                        删除条目
+                      </Button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {entry.fields.map((field, fieldIndex) => (
+                        <div key={fieldIndex} className="flex flex-wrap items-start gap-1.5">
+                          <Input
+                            value={field.key}
+                            onChange={(event) =>
+                              updateEntry(sectionIndex, entryIndex, (current) => ({
+                                ...current,
+                                fields: current.fields.map((item, i) =>
+                                  i === fieldIndex ? { ...item, key: event.target.value } : item
+                                ),
+                              }))
+                            }
+                            disabled={readOnly}
+                            aria-label="字段 key"
+                            placeholder="key"
+                            className="h-8 w-28 font-mono text-xs"
+                          />
+                          <Input
+                            value={field.value}
+                            onChange={(event) =>
+                              updateEntry(sectionIndex, entryIndex, (current) => ({
+                                ...current,
+                                fields: current.fields.map((item, i) =>
+                                  i === fieldIndex ? { ...item, value: event.target.value } : item
+                                ),
+                              }))
+                            }
+                            disabled={readOnly}
+                            aria-label="字段值"
+                            placeholder={FIELD_LABELS[field.key] ?? "值"}
+                            className="h-8 min-w-[140px] flex-1 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={readOnly}
+                            aria-label="删除字段"
+                            onClick={() =>
+                              updateEntry(sectionIndex, entryIndex, (current) => ({
+                                ...current,
+                                fields: current.fields.filter((_, i) => i !== fieldIndex),
+                              }))
+                            }
+                            className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={readOnly}
+                        onClick={() =>
+                          updateEntry(sectionIndex, entryIndex, (current) => ({
+                            ...current,
+                            fields: [
+                              ...current.fields,
+                              { key: nextEntryFieldKey(current.fields, section.key), value: "" },
+                            ],
+                          }))
+                        }
+                        className="h-7 gap-1 px-2 text-xs"
+                      >
+                        <Plus className="h-3 w-3" aria-hidden />
+                        添加字段
+                      </Button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-slate-500">条目要点与段落</p>
+                      <BlocksEditor
+                        blocks={entry.blocks}
+                        onChange={(blocks) =>
+                          updateEntry(sectionIndex, entryIndex, (current) => ({
+                            ...current,
+                            blocks,
+                          }))
+                        }
+                        readOnly={readOnly}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <p className="text-xs text-slate-500">快捷插入模块（追加到末尾）</p>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_MODULES.map((module) => (
+            <Button
+              key={module.key}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={readOnly}
+              onClick={() => appendModule(module)}
+              className="h-7 gap-1 px-2 text-xs"
+            >
+              <Plus className="h-3 w-3" aria-hidden />
+              {module.title}
+            </Button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

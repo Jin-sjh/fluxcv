@@ -116,8 +116,8 @@ def _snapshot(**overrides):
 def test_model_snapshot_shape():
     snap = ResumeSnapshot(**_snapshot())
     dumped = snap.model_dump(mode="json")
-    assert set(dumped) == {"id", "title", "status", "scenario", "jd", "modules", "applied_to", "created_at", "updated_at"}
-    assert dumped["applied_to"] is None and dumped["modules"][1]["content"][0]["points"][0]["version"] == 3
+    assert set(dumped) == {"id", "title", "status", "scenario", "jd", "modules", "markup", "applied_to", "created_at", "updated_at"}
+    assert dumped["markup"] is None and dumped["applied_to"] is None and dumped["modules"][1]["content"][0]["points"][0]["version"] == 3
     applied = {"company": "字节", "position": "产品实习生", "applied_at": "2026-12-15T09:00:00Z", "channel": ""}
     assert ResumeSnapshot(**_snapshot(status="submitted", applied_to=applied)).applied_to.company == "字节"
 
