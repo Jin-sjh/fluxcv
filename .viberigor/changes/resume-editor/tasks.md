@@ -8,7 +8,7 @@
   - Files: `backend/app/modules/resume_export/source.py`（新建）、`backend/tests/test_resume_source.py`（新建）
   - Steps: 先写失败测试，覆盖 `snapshot_to_source`（基本信息默认标签、`# 岗位`、模块默认标题省略与自定义标题、经历/教育/求职意向/自我评价/技能/证书/荣誉、块间空行与单个结尾换行、未知或坏形状模块跳过、点原文与字段净化转义）与 `source_to_text`（顶层/模块块结构、条目合并标题、一二级要点、`**` 清除、行首记号转义）+ 解析辅助（嵌套括号、`\(`/`\)`/`\\` 反转义、未闭合指令降级、`\` 行首转义、未知行保留）→ 实现 `source.py` 最小实现让测试通过 → 运行
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py` 全部通过
-- [ ] 1.2 快照新增可选 `markup` 字段，导出改为新源码口径与黄金测试
+- [x] 1.2 快照新增可选 `markup` 字段，导出改为新源码口径与黄金测试
   - Files: `backend/app/models/resume_snapshot.py`、`backend/app/modules/resume_export/render.py`、`backend/tests/test_resume_export.py`
   - Steps: 先把 `tests/test_resume_export.py` 改为新的黄金源码/黄金纯文本、保存过源码时原样导出、`markup` 字段默认 null、协议文本与纯文本结构断言（旧 front matter 测试删除）；运行确认失败 → `ResumeSnapshot` 增加 `markup: Optional[str] = None`；重写 `render.py`：`render_markup` 在 `snapshot.markup` 非 null 时原样返回、否则 `snapshot_to_source`，`render_text` 对同一份源码调用 `source_to_text`，删除旧 front matter 生成代码 → 运行
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py tests/test_resume_export.py` 全部通过
