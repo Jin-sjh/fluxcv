@@ -130,7 +130,7 @@
 
 #### POST /api/experience/structure
 
-把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置 `FLUXCV_API_KEY`；受管理令牌保护，只做整理，不写点库或旧经历档案。
+把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受管理令牌保护，只做整理，不写点库或旧经历档案。
 
 **请求体**（JSON，不允许多余字段）:
 ```json
@@ -168,7 +168,7 @@
 |---|---|---|
 | 未配置或缺少/错误管理令牌 | 503 / 401 | `ADMIN_TOKEN_NOT_CONFIGURED` / `UNAUTHORIZED` |
 | 请求体校验失败 | 422 | FastAPI 默认格式，不调用 LLM |
-| 没有配置 API Key | 503 | `LLM_NOT_CONFIGURED`，消息提示设置 `FLUXCV_API_KEY` |
+| 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`，消息提示设置 `FLUXCV_API_KEY`；本地免 Key 服务商不返回 503 |
 | LLM 超时、上游出错、输出格式不对或清洗后无有效内容 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
 
 响应和错误详情不包含 API Key 或上游原始文字；用量记录的 purpose 为 `experience_structuring`。
@@ -178,7 +178,7 @@
 #### POST /api/resume-selection/{user_id}
 按职位描述（JD）先选经历、再在入选经历里选描述，每一项都带命中理由，并列出没被覆盖的 JD 要求。候选只来自简历结构（点库里 `confirmed` 或 `locked` 的点，且场景没有隐藏它的项目类型）。接口只读，不保存结果，不改点库。
 
-**会调用 LLM，产生费用**：每次请求约 3 次调用（提取要求、选经历、选描述），单次调用超时 45 秒，最多尝试 2 次。需要配置 `FLUXCV_API_KEY`。
+**会调用 LLM，产生费用**：每次请求约 3 次调用（提取要求、选经历、选描述），单次调用超时 45 秒，最多尝试 2 次。需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）。
 
 **请求体**（不允许多余字段）:
 ```json
@@ -243,7 +243,7 @@
 | 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
 | 当前场景下没有可选的点（含点只在被场景隐藏的类型里） | 400 | `NO_CANDIDATE_POINTS` |
 | `jd_text` 为空或过长、多余字段、`scenario` 取值非法 | 422 | FastAPI 默认格式 |
-| 没配置 `FLUXCV_API_KEY` | 503 | `LLM_NOT_CONFIGURED` |
+| 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`；本地免 Key 服务商不返回 503 |
 | LLM 调用失败 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
 
 LLM 失败时没有降级结果，也不返回部分结果；上游的原始错误只写日志，不在响应里。
@@ -367,7 +367,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ### 7. Gap 补点追问
 
-对简历选点（第 4 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置 API Key；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
+对简历选点（第 4 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
 
 #### POST /api/gap-fill/{user_id}/questions
 
@@ -419,7 +419,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | 请求体不合格（空白、超长、多余字段、`history` 超过 6 轮） | 422 | FastAPI 默认格式 |
 | 用户 id 不合法（请求体合法时） | 400 | `INVALID_USER_ID` |
 | 项目不存在（包括 LLM 调用期间被删除） | 404 | `PROJECT_NOT_FOUND` |
-| 没有配置 API Key | 503 | `LLM_NOT_CONFIGURED` |
+| 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`；本地免 Key 服务商不返回 503 |
 | LLM 超时、上游出错、输出格式不对 | 502 | `LLM_FAILED`（`details.reason` 是失败类别，不回显上游的原始文字） |
 
 注意：请求体校验（422）在用户 id 校验（400）之前，所以用户 id 和请求体都不合法时返回 422。任何失败都不写点库。
@@ -432,7 +432,13 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 #### GET /api/config
 
-返回 `{success, config: {base_url, default_model, instructor_model, has_api_key}}`。`has_api_key` 只是布尔值，不返回密钥。
+返回 `{success, config: {base_url, default_model, instructor_model, has_api_key, provider, requires_api_key, llm_available}}`。`has_api_key` 只是布尔值，不返回密钥。
+
+- `provider`：配置里的原始值（`auto` 或显式档案 id，不回传自动解析后的档案），空时按 `auto` 返回。
+- `requires_api_key`：当前 `provider`/`base_url` 是否需要密钥。
+- `llm_available`：当前是否有可用 LLM，即 `has_api_key` 为真或不需要密钥。
+
+支持的服务提供商：`auto`、`openai`、`moonshot`、`deepseek`、`ollama`、`vllm`、`custom`（大小写不敏感，规范化后保存）。`auto` 按 Base URL 主机识别（`api.openai.com`、`api.moonshot.cn`、`api.deepseek.com`、回环 11434 等），未识别时为 `custom`。`ollama`、`vllm` 以及回环地址（`localhost`/`127.0.0.1`/`::1`）不要求密钥，客户端使用占位密钥 `not-needed`，本地模型无需保存密钥即可调用。
 
 #### POST /api/config
 
@@ -446,9 +452,12 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | `instructor_model` | 否 | 模型名，规则同上；省略或 `null` 时不改写 `.env` 的 `INSTRUCTOR_MODEL` 行，运行时回退 `default_model`；空串非法 |
 | `api_key` | 否 | 去除首尾空白后保存；空白或 `null` 视为未提供，不覆盖也不清除已有密钥；仅允许单行、无内部空白、长度不超过 4096 |
 | `base_url` | 否 | 省略或 `null` 保持原值；显式值须为 `http`/`https`、含主机、无用户名密码、无空白/控制字符、长度不超过 2048 |
+| `provider` | 否 | 服务提供商，取值 `auto`/`openai`/`moonshot`/`deepseek`/`ollama`/`vllm`/`custom`；省略、`null` 或空白保持当前值；非法值返回 422 固定消息“服务提供商无效”且不落盘 |
 
 成功响应：`{success: true, message: "配置已保存，立即生效", config: {...}}`（`config` 与 `GET /api/config` 同形）。
 保存失败（如写盘错误）返回 HTTP 200 与 `{success: false, message: "保存配置失败"}`，不返回异常原文，原 `.env` 与运行时保持不变。
+
+配置优先级与刷新：进程环境变量优先于 `.env`（`.env` 不再覆盖同名进程环境变量），`.env` 独有的键（含 `LLM_PURPOSE_*`）仍生效。保存/清除配置会更新 `.env` 文件签名快照；其他进程在下一次配置接口或 LLM 调用入口按文件签名（路径、`mtime_ns`、size）发现变更并刷新设置、重置客户端；`.env` 里删除的键恢复默认值，运行时写入的非法 `FLUXCV_PROVIDER` 被忽略并告警。
 
 #### DELETE /api/config/api-key
 
@@ -464,11 +473,35 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 |---|---|
 | `api_key` | 可选；空白视为未提供；非空时去除首尾空白，校验规则同保存接口 |
 | `base_url` | 可选；校验规则同保存接口；显式 `""` 或空白非法 |
-| `model` | 可选；模型名规则同上；显式空串非法 |
+| `model` | 可选；模型名规则同上；显式空串或空白非法（固定消息“模型名称格式无效”） |
+| `provider` | 可选；取值与校验同保存接口的 `provider`，空白视为未提供，非法返回固定消息“服务提供商无效” |
+| `instructor_model` | 可选；草稿中的结构化输出模型，模型名规则同上；空白、非法返回固定消息“模型名称格式无效” |
 
-未提供或为 `null` 的字段回退服务器当前配置。任一字段提供有效临时值时，本次使用一次性客户端（不重试、30 秒超时、连接测试用途），不修改 `.env`、`settings` 或客户端缓存，测试后关闭客户端；临时密钥及非 `sk-` 形态的任意密钥不会出现在响应、错误详情、日志或用量记录中。
+未提供或为 `null` 的字段回退服务器当前配置。目标模型规则：
 
-响应为 `{success, timestamp, config: {base_url, model}, error, response?, model_used?, error_type?}`。未配置密钥时 `success` 为 `false`，`error` 为“未提供 API 密钥”；失败提示为固定中文文案（如“API 密钥无效或已过期”“连接超时，请检查 API 端点是否正确”等），不回显密钥。
+- 未传 `model`：测试已保存的 `DEFAULT_MODEL`；若 `INSTRUCTOR_MODEL` 非空且与默认模型不同，同时测试结构化输出模型。
+- 传了 `model` 且未传 `instructor_model`（或两者相同）：只测这一个模型（兼容旧调用方）。
+- 同时传 `model` 与不同的 `instructor_model`：测试草稿中的两个模型，不修改 `.env`、`settings` 或客户端缓存。
+
+只有请求显式提供 `api_key`、`base_url` 或 `provider`（非 None）时，本次才使用一次性客户端（不重试、30 秒超时、连接测试用途），不修改 `.env`、`settings` 或客户端缓存，测试后关闭；只覆盖 `model`/`instructor_model` 时仍使用缓存的服务器客户端。需要密钥的服务商未配置密钥时目标按 `not_configured` 失败且不创建客户端；本地免 Key 服务商无密钥时使用占位密钥 `not-needed`。多个目标并发测试（`asyncio.gather`），每个目标写一条 `connection_test` 用量行（双模型即两条）。临时密钥及非 `sk-` 形态的任意密钥不会出现在响应、错误详情、日志或用量记录中。
+
+响应为 `{success, timestamp, config: {base_url, model}, error, response?, model_used?, error_type?, results}`。`config.model` 为主模型（请求的 `model` 或已保存的 `DEFAULT_MODEL`）；`results` 按目标顺序给出每项 `{role, model, success, response, error, error_type, latency_ms}`：`role` 为 `default`（默认模型）或 `instructor`（结构化输出模型）；`latency_ms` 为该目标墙钟耗时（整数毫秒，含重试与等待）；成功项 `response` 为“连接成功”、`error`/`error_type` 为 `null`，失败项 `response` 为 `null`、`error` 为固定中文文案、`error_type` 为公开类别（`not_configured`、`timeout`、`upstream_error`、`invalid_output`）。
+
+全部目标成功时顶层 `success=true`、`response="连接成功"`、`model_used` 为主模型、`error=null`，不设置 `error_type`。存在失败时顶层 `success=false`、`error_type` 取首个失败项的类别；只测一个模型时 `error` 为该目标的固定文案，测两个模型时为 `"{默认模型|结构化输出模型}（{model}）：{固定文案}"`。模型调用完成即视为连接成功（推理模型在 `max_tokens` 较小时可能只返回推理内容、`content` 为空；空回复同样算成功）；若上游因 `temperature` 参数拒绝（如仅接受 `temperature=1` 的模型），适配器自动去掉 `temperature` 重试一次，不增加网关尝试次数。失败提示由适配器分类的失败原因映射为固定文案，路由不匹配上游文本、不回显密钥：
+
+| 失败原因 | 固定文案 |
+|---|---|
+| `not_configured` | 未提供 API 密钥 |
+| `timeout` | 连接超时，请检查 API 端点是否正确 |
+| `auth_failed` | API 密钥无效或已过期 |
+| `model_not_found` | 模型 '<model>' 不存在或不可用 |
+| `temperature_rejected` | 模型不支持当前 temperature 参数 |
+| `rate_limited` | 请求过于频繁或额度不足，请稍后重试 |
+| `bad_request` | 请求参数被服务拒绝，请检查模型名称与配置 |
+| `context_length` | 输入内容超出模型上下文长度限制 |
+| `content_filter` | 模型返回内容被安全策略拦截 |
+| `connection_error` | 无法连接到 API 端点，请检查网络或 URL 是否正确 |
+| `upstream_error`（及其他未列原因） | 连接失败，请检查服务端配置或稍后重试 |
 
 #### 请求校验错误
 
@@ -478,11 +511,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 {"status": "error", "code": "HTTP_ERROR", "message": "..."}
 ```
 
-`message` 为固定中文消息，不包含 `detail` 或提交的输入值：密钥非法为“API 密钥格式无效”，Base URL 非法为“API 端点格式无效”，模型名非法或缺少 `default_model` 为“模型名称格式无效”，其余校验错误为“请求参数无效”。
+`message` 为固定中文消息，不包含 `detail` 或提交的输入值：密钥非法为“API 密钥格式无效”，Base URL 非法为“API 端点格式无效”，模型名非法或缺少 `default_model` 为“模型名称格式无效”，`provider` 非法为“服务提供商无效”，其余校验错误为“请求参数无效”。
 
 #### 用途表与用量
 
-每次调用声明一个用途，超时、最多尝试次数和温度取自用途表。可用环境变量覆盖：`LLM_PURPOSE_<用途>_TIMEOUT`、`LLM_PURPOSE_<用途>_MAX_ATTEMPTS`、`LLM_PURPOSE_<用途>_TEMPERATURE`（用途名大写，如 `LLM_PURPOSE_RESUME_SELECTION_TIMEOUT`）。非法值启动时拒绝。
+每次调用声明一个用途，超时、最多尝试次数和温度取自用途表。可用环境变量覆盖：`LLM_PURPOSE_<用途>_TIMEOUT`、`LLM_PURPOSE_<用途>_MAX_ATTEMPTS`、`LLM_PURPOSE_<用途>_TEMPERATURE`（用途名大写，如 `LLM_PURPOSE_RESUME_SELECTION_TIMEOUT`）。非法值启动时拒绝。若模型以包含 `temperature` 的错误拒绝请求，网关在该次尝试内去掉 `temperature` 重试一次，使用服务商默认温度。
 
 | 用途 | 模型 | 超时 | 最多尝试 | 温度 |
 |---|---|---|---|---|
@@ -492,7 +525,27 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
 | connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
 
-每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、token 数，以及 token 数是否为估算。文件不含提示词、回答或密钥，已加入 `.gitignore`。
+每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：
+
+- 原有字段：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、`prompt_tokens`、`completion_tokens`、`tokens_estimated`（token 数是否为估算）。
+- 新增字段：`total_tokens`（未提供时用最终 `prompt_tokens + completion_tokens`，含估算值）、`reasoning_tokens`、`cached_tokens`、`latency_ms`（整数墙钟毫秒，含重试与等待）、`provider`（解析后的档案 id）、`outcome_reason`（失败 cause，成功为 `null`）、`cost`、`currency`。
+
+旧用量行可直接读取，`summarize` 返回结构不变（`calls`、`prompt_tokens`、`completion_tokens`）。文件不含提示词、回答或密钥，已加入 `.gitignore`；用量写入失败只记日志，不影响业务返回。
+
+**本地价格表与费用估算（可选）**：价格表路径优先取环境变量 `FLUXCV_PRICING_FILE`（非空时），否则为 `.env` 同目录的 `llm-pricing.json`（`ENV_PATH` 所在目录）。读取结果按 `(path, mtime_ns, size)` 缓存；按解析后的 `provider` id 与模型名精确匹配。格式示例：
+
+```json
+{
+  "openai": {
+    "gpt-4o-mini": {"input_per_1m": 0.15, "output_per_1m": 0.6, "currency": "USD"}
+  },
+  "moonshot": {
+    "kimi-k2.6": {"input_per_1m": 2, "output_per_1m": 10, "currency": "CNY"}
+  }
+}
+```
+
+费用公式：`(prompt_tokens * input_per_1m + completion_tokens * output_per_1m) / 1_000_000`，保留 6 位小数。文件缺失、非法 JSON、项缺失或费率非数字时 `cost` 和 `currency` 为 `null`，不抛错、不影响调用。
 
 ## 9. 标签词表
 
@@ -603,18 +656,31 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ## 环境变量配置
 
-创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）：
+创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）；同名进程环境变量优先于 `.env`：
 
 ```env
 # LLM API Configuration
 FLUXCV_API_KEY=your_api_key_here
 FLUXCV_BASE_URL=https://api.openai.com/v1
+# auto | openai | moonshot | deepseek | ollama | vllm | custom
+FLUXCV_PROVIDER=auto
 DEFAULT_MODEL=gpt-4o-mini
 INSTRUCTOR_MODEL=gpt-4o-mini
+
+# Local providers (no API key needed for ollama/vllm or loopback endpoints)
+# FLUXCV_PROVIDER=ollama
+# FLUXCV_BASE_URL=http://localhost:11434/v1
+# DEFAULT_MODEL=qwen2.5:7b
+# FLUXCV_PROVIDER=vllm
+# FLUXCV_BASE_URL=http://localhost:8000/v1
 
 # Optional per-purpose overrides (see API.md section 8)
 # LLM_PURPOSE_RESUME_SELECTION_TIMEOUT=60
 # LLM_PURPOSE_RESUME_SELECTION_MAX_ATTEMPTS=2
+
+# Optional: local pricing table for usage cost estimates
+# Default: llm-pricing.json next to .env
+# FLUXCV_PRICING_FILE=C:/path/to/llm-pricing.json
 
 # Optional: override the .env path loaded at startup (default: backend/.env)
 # FLUXCV_ENV_FILE=C:/path/to/your/.env

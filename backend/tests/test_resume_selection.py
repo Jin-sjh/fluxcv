@@ -1083,3 +1083,106 @@ def test_service_exactly_four_points_is_low_coverage(client, monkeypatch):
     _sel_user(client, uid, [("某实习", "internship", "2023.06-2023.09", ["一", "二", "三", "四"])])
     FakeLLM(monkeypatch)
     assert "LOW_POINT_COVERAGE" in _run(selection_service.select(uid, "jd", "internship")).hints
+
+
+# ---------------------------------------------------------------- task 2.5: classification-driven failures
+
+from app.services.llm_gateway import GatewayError  # noqa: E402
+
+
+@pytest.mark.parametrize("cause", [
+    "auth_failed", "model_not_found", "bad_request", "rate_limited",
+    "connection_error", "upstream_error",
+])
+def test_call_llm_upstream_causes_are_502_upstream_error(monkeypatch, cause):
+    settings.FLUXCV_API_KEY = "test-key"
+
+    async def boom(**kwargs):
+        raise GatewayError(cause=cause, detail="upstream 401 model not found secret")
+
+    monkeypatch.setattr(selection_llm, "create_instructor_response_async", boom)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    exc = err.value
+    assert (exc.status_code, exc.code, exc.details) == (502, "LLM_FAILED", {"reason": "upstream_error"})
+    assert "secret" not in json.dumps(exc.to_dict()) and "401" not in json.dumps(exc.to_dict())
+
+
+@pytest.mark.parametrize("kind", ["invalid_output", "timeout"])
+def test_call_llm_invalid_output_and_timeout_mapping_unchanged(monkeypatch, kind):
+    settings.FLUXCV_API_KEY = "test-key"
+
+    async def boom(**kwargs):
+        raise GatewayError(kind=kind, detail="x")
+
+    monkeypatch.setattr(selection_llm, "create_instructor_response_async", boom)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    assert (err.value.status_code, err.value.code, err.value.details) == (
+        502, "LLM_FAILED", {"reason": kind})
+
+
+@pytest.mark.parametrize("message", [
+    "validation error for LLMRequirements",
+    "Failed to parse JSON",
+    "Empty response",
+    "must be a mapping",
+])
+def test_call_llm_ignores_upstream_text_hints(monkeypatch, message):
+    async def create(**kwargs):
+        raise RuntimeError(message)
+
+    _fake_llm(monkeypatch, create)
+    with pytest.raises(ResumeSelectionException) as err:
+        _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    assert err.value.details == {"reason": "upstream_error"}
+
+
+def test_call_llm_without_saved_key_does_not_precheck(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+
+    async def reply(**kwargs):
+        return LLMRequirements(requirements=["a"])
+
+    monkeypatch.setattr(selection_llm, "create_instructor_response_async", reply)
+    assert _run(call_llm(LLMRequirements, MESSAGES)) == LLMRequirements(requirements=["a"])
+
+
+def test_call_llm_local_provider_without_key_succeeds(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    monkeypatch.setattr(settings, "FLUXCV_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+
+    async def create(**kwargs):
+        return SimpleNamespace(choices=[SimpleNamespace(
+            message=SimpleNamespace(content='{"requirements": ["本地要求"]}'))])
+
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+    result = _run(call_llm(LLMRequirements, MESSAGES, max_retries=1))
+    assert result.requirements == ["本地要求"]
+
+
+def test_route_local_provider_without_key_is_not_503(client, monkeypatch):
+    uid = _sel_uid()
+    _sel_user(client, uid, _FIVE)
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+    monkeypatch.setattr(settings, "FLUXCV_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+    replies = [
+        '{"requirements": ["要求甲"]}',
+        '{"selected": [{"project": "p1", "reason": "相关"}]}',
+        '{"projects": [{"project": "p1", "points": '
+        '[{"point": "q1", "reason": "对应要求", "requirements": ["R1"]}]}]}',
+    ]
+
+    async def create(**kwargs):
+        content = replies.pop(0)
+        return SimpleNamespace(choices=[SimpleNamespace(
+            message=SimpleNamespace(content=content))])
+
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+    resp = _post(client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"})
+    assert resp.status_code == 200
+    assert resp.json()["modules"][0]["projects"][0]["points"][0]["line"] == "清洗数据"

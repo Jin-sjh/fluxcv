@@ -341,3 +341,66 @@ class TestStructureRoute:
         assert resp.status_code == 502
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "timeout"}
+
+    @pytest.mark.parametrize("cause", ["auth_failed", "model_not_found", "bad_request", "upstream_error"])
+    def test_gateway_upstream_causes_are_502_upstream_error(self, client, monkeypatch, cause):
+        from app.services import llm_gateway
+        from app.services.llm_errors import GatewayError
+
+        self._configure_llm(monkeypatch)
+
+        async def boom(purpose, response_model, messages, **kwargs):
+            raise GatewayError(cause=cause, detail="upstream 401 model secret")
+
+        monkeypatch.setattr(llm_gateway, "structured", boom)
+        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        assert resp.status_code == 502
+        body = resp.json()
+        assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "upstream_error"}
+        assert body["message"] == "The LLM call failed (upstream_error)"
+        assert "secret" not in resp.text and "401" not in resp.text
+
+    @pytest.mark.parametrize("message", [
+        "validation error for LLMExperienceDraft",
+        "Failed to parse JSON",
+        "Empty response",
+        "must be a mapping",
+    ])
+    def test_upstream_text_hints_are_not_invalid_output(self, client, monkeypatch, message):
+        from app.services import llm_gateway
+
+        self._configure_llm(monkeypatch)
+
+        async def boom(purpose, response_model, messages, **kwargs):
+            raise RuntimeError(message)
+
+        monkeypatch.setattr(llm_gateway, "structured", boom)
+        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        assert resp.status_code == 502
+        assert resp.json()["details"] == {"reason": "upstream_error"}
+
+    def test_local_provider_without_key_is_not_503(self, client, monkeypatch):
+        import json as _json
+        import types
+
+        from app.config import settings
+        from app.services import llm_service
+
+        monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+        monkeypatch.setattr(settings, "FLUXCV_PROVIDER", "ollama")
+        monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+
+        async def create(**kwargs):
+            content = _json.dumps({
+                "project": {"name": "本地项目", "type": "project"},
+                "points": [{"line": "完成本地整理", "tags": [], "metric": None}],
+            }, ensure_ascii=False)
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(
+                message=types.SimpleNamespace(content=content))])
+
+        fake = types.SimpleNamespace(chat=types.SimpleNamespace(
+            completions=types.SimpleNamespace(create=create)))
+        monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        assert resp.status_code == 200
+        assert resp.json()["project"]["name"] == "本地项目"

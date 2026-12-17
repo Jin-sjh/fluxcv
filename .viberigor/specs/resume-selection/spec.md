@@ -178,11 +178,15 @@
 - **THEN** `uncovered_requirements` 为空列表
 
 ### Requirement: LLM 失败的处理
-LLM 未配置、调用失败、超时或整个响应结构不合规时，接口 MUST 返回错误，不返回部分结果，也不降级成规则选点。未配置 Key 返回 503 `LLM_NOT_CONFIGURED`；其余返回 502 `LLM_FAILED`。每次 LLM 调用的总时间不超过 45 秒，最多 2 次尝试。错误的 `details` MUST 只含失败类别（`timeout`、`upstream_error`、`invalid_output`），不含上游的原始错误文本。响应里列表中的单个坏项不算整体失败，按各自的规则丢弃并告警。
+LLM 未配置（所选 provider 需要密钥但未配置）、调用失败、超时或整个响应结构不合规时，接口 MUST 返回错误，不返回部分结果，也不降级成规则选点。未配置可用 LLM 返回 503 `LLM_NOT_CONFIGURED`；本地免 Key provider 配置后正常调用，不因没有 `FLUXCV_API_KEY` 返回 503；其余失败返回 502 `LLM_FAILED`。每次 LLM 调用的总时间不超过 45 秒，最多 2 次尝试。错误的 `details` MUST 只含失败类别（`timeout`、`upstream_error`、`invalid_output`），不含上游的原始错误文本。响应里列表中的单个坏项不算整体失败，按各自的规则丢弃并告警。
 
 #### Scenario: 没有配置 Key
-- **WHEN** `FLUXCV_API_KEY` 为空，请求其他方面都合法
+- **WHEN** 当前 provider 需要密钥且 `FLUXCV_API_KEY` 为空，请求其他方面都合法
 - **THEN** 返回 503 `LLM_NOT_CONFIGURED`
+
+#### Scenario: 本地模型免密钥可调用
+- **WHEN** 当前 provider 为本地免密钥服务（如 `ollama`）且 `FLUXCV_API_KEY` 为空，请求其他方面都合法
+- **THEN** 正常调用 LLM 并返回选择结果，不返回 503 `LLM_NOT_CONFIGURED`
 
 #### Scenario: 调用失败
 - **WHEN** 第二层的 LLM 调用抛出异常
