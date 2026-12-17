@@ -93,7 +93,7 @@
 ### 环境
 
 - 隔离数据副本：`backend/.cache/validation-20261217`（从 `backend/data/` 复制，`backend/.cache/` 被 `.gitignore` 忽略；未改动 `backend/data/`）。
-- 隔离配置：`backend/.cache/validation.env`，仅含临时 `FLUXCV_ADMIN_TOKEN=validation-admin-token-20261217` 与 `DATA_DIR=D:\Code\03-AI-ML\fluxcv\backend\.cache\validation-20261217`；经 `FLUXCV_ENV_FILE` 指向它启动后端，未加载 `backend/.env` 的 LLM Key。
+- 隔离配置：`backend/.cache/validation.env`（被 `.gitignore` 忽略），仅含临时管理令牌与指向 `backend/.cache/validation-20261217` 的 `DATA_DIR`；经 `FLUXCV_ENV_FILE` 指向它启动后端，未加载 `backend/.env` 的 LLM Key。
 - 隔离后端：`backend\venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8017`（cwd `backend`）。启动日志 `API Key configured: False`；`GET /api/config` 返回 `has_api_key: false`。
 - 预置旧格式数据：脚本 `backend/.cache/seed_validation.py` 写入 `resumes/<uid>.json` 一份无 `markup` 字段的草稿快照 `resume-draft-001`（`basic_info`/`education`/`internship_experience`/`skills`/`honors`，JD 岗位「算法工程师」），并复制档案到动态生成的本地用户 id；另在隔离副本中写入一份同结构旧记录 `resume-old-002` 供导出接口核对。
 - 前端：`cd frontend && $env:NEXT_PUBLIC_API_URL="http://127.0.0.1:8017"; npm run build` 通过；静态产物由临时脚本 `backend/.cache/validation_static_server.py` 在 `http://localhost:3002` 伺服（默认 CORS 允许 `localhost:3000-3005`）。浏览器通过内置浏览器工具（`browser_navigate`/`browser_snapshot`/`browser_click`/`browser_fill`/`browser_press_key`/`browser_evaluate`/`browser_take_screenshot`）操作。
