@@ -25,7 +25,7 @@
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`
   - Steps: `ResumeSnapshot` 增加 `markup?: string | null`；新增 `ResumeSource`（`resume_id`、`content`）；新增 `getResumeSource(userId, resumeId)` 与 `saveResumeSource(userId, resumeId, content)`（PUT，body `{content}`），不改已有方法签名与路径；对照后端模型与路由核对
   - Verify: `cd frontend && npx tsc --noEmit` 0 错误；方法 URL 与 `backend/app/routes/resume_export.py` 一致
-- [ ] 2.2 `resume-source.ts`：AST、解析、序列化、默认标题与标签映射
+- [x] 2.2 `resume-source.ts`：AST、解析、序列化、默认标题与标签映射
   - Files: `frontend/src/lib/resume-source.ts`（新建）
   - Steps: 定义 `ResumeDocument`（`basicFields`、`headline`、`summary`、`sections`）、`ResumeSection`（`key`、`title`、`entries`、`blocks`）、`ResumeEntry`（`fields`、`blocks`）、文本块（段落/一级要点/二级要点）等类型；实现 `parseResumeSource`（与后端 `source.py` 同语法：多指令一行、嵌套括号与 `\` 转义、未闭合行降级段落、`\` 行首反转义、未知模块与行保留）与 `serializeResumeDocument`（规范化输出，块间空行、单个结尾换行）；导出 `DEFAULT_MODULE_TITLES`、`DEFAULT_BASIC_LABELS`、要点标签/粗体解析辅助
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint` 均为 0 错误；同一组黄金源码在 4.1 QA 中与后端导出逐行对照
