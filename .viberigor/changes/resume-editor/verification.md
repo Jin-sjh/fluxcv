@@ -172,8 +172,8 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/resume-editor/spec.md`（新建）、`.viberigor/specs/resume-export/spec.md`、`.viberigor/specs/resume-snapshot/spec.md`；本阶段提交 `docs(resume-editor): 同步正式规格并补充变更说明` |
-| PR | 未做 | 等待用户同意推送与开 PR；PR 描述已按模板准备 |
-| 合并 | 未做 | 待 PR 流程 |
+| PR | 已完成 | [#26](https://github.com/SinanHammer/fluxcv/pull/26)（base `main`，head `feat/resume-editor`，OPEN）；独立分支基于 `origin/main`（`c2aab7d`）重放本任务 18 个提交，排除并行执行段 26 改动与共享 `workflow-state.md`；分支验证：后端全量 `957 passed, 1 skipped`、resume 相关 8 文件 `392 passed`、`npx tsc --noEmit` 0 错误、`npm run lint` 无警告无错误 |
+| 合并 | 未做 | PR #26 等待用户当次明确同意后合并 |
 | 发布 | 未做 | 本项目当前无固定生产发布流程，本次为本地功能交付 |
 | 发布后验证 | 未做 | 同上 |
 
