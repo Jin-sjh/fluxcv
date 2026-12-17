@@ -16,6 +16,7 @@
 | 3.1 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-preview.tsx`：React 文本节点渲染（无 HTML 注入）；210mm 白底 A4、16mm 边距；`name` 大号粗体、其余 `标签：值`、`#` 标题与简介；主题色模块标题；首字徽标 + 粗体标题 + 内联 `— 时间`；教育 `学校 · 专业（学位）`、经历 `组织 · 项目 · 角色`（空字段跳过、重复去重）；一二级圆点要点；`标签：` 与 `**粗体**`；空状态；字体/字号/行距/主题色通过 CSS 变量接收，默认 `#2563EB`；未渲染任何审阅标注 |
 | 3.2 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-style-controls.tsx`：字体（系统默认/宋体/黑体）、字号、行距、主题色预设与自定义取色（默认 `#2563EB`）；只回调父组件 `onChange` 本地 state，不写源码、不调保存、不写 localStorage |
 | 3.3 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-code-editor.tsx`：受控 textarea 即时回调；10 个模块快捷插入按钮（含自定义 `::custom 自定义模块`），光标处插入并保证独立成行，无焦点时追加到末尾，插入后恢复光标与焦点；只读时 textarea 只读且插入按钮禁用 |
+| 3.4 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-form-editor.tsx`：基本信息项增删改（新增项标签匹配默认标签时自动取 `age` 等 key）、`#` 标题与简介段落增删改、模块标题修改/上移下移/删除/快捷追加、条目增删与字段增删改（教育/经历默认字段）、要点与段落增删及一级/二级切换、异常行作为段落块保留编辑；只读时全部控件禁用 |
 
 ## 规格一致性
 

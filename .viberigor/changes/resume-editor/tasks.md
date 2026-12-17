@@ -48,7 +48,7 @@
   - Steps: 受控 textarea 修改即时回调解析；模块快捷插入按钮（教育经历、实习经历、工作经历、项目经历、专业技能、荣誉奖项、证书与语言、自我评价、其他经历、自定义模块）在光标处插入 `::key 标题`（无焦点在末尾，自定义为 `::custom 自定义模块`），插入后恢复光标；只读时禁用输入与插入
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 确认即时预览与插入位置
   - Depends on: 3.1
-- [ ] 3.4 编辑模式表单 `resume-form-editor.tsx`
+- [x] 3.4 编辑模式表单 `resume-form-editor.tsx`
   - Files: `frontend/src/components/resume-form-editor.tsx`（新建）
   - Steps: 基本信息项增删改（标签/值）、`#` 标题与简介段落编辑、模块标题与上下移动/删除/新增、条目字段增删改与条目增删、要点增删与一级/二级切换、段落块保留与编辑（含异常行）、模块快捷插入在末尾追加；只读时全部禁用
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 确认双视图一致与内容不丢
