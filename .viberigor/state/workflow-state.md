@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 25 已关闭）
-- 分支：main（交付分支 `feat/resume-editor` 的 PR #26 已合并到 `origin/main`）
-- 当前阶段与步骤：执行段 25（简历源码编辑与实时预览）全部阶段完成并关闭；PR #26 合并 `89722a1`，用户确认跳过发布，阶段 7 完成归档与测试基线更新
-- 当前需求及其目录：无进行中需求；最近归档 `.viberigor/changes/archive/2026-12-17-resume-editor/`
-- 本任务起点提交与最近一次提交：执行段 25 任务起点 `bb0588f`；阶段 6 交付提交 `b557597` 见执行段 25；阶段 7 归档与基线提交 `c8aa71d`（本地记录提交 `6e4b034`）
-- 阻塞与所需输入：无
-- 下一动作：下一个任务从阶段 1 开始
+- 活跃执行段：无（执行段 26 LLM 统一抽象与多厂商适配已完成并关闭；执行段 25 已关闭）
+- 分支：main（已同步到 `origin/main` 的合并提交 `62bd62e`；`feat/llm-provider-abstraction` 的 PR #27 已合并）
+- 当前阶段与步骤：执行段 26 全部阶段完成并关闭（PR #27 合并 `62bd62e`、阶段 7 已写 `knowledge.md`、需求目录归档、刷新 `baseline.md`）；发布未做（项目无发布流程配置，用户未要求）
+- 当前需求及其目录：执行段 25 归档于 `.viberigor/changes/archive/2026-12-17-resume-editor/`；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
+- 本任务起点提交与最近一次提交：执行段 26 任务起点 `b17f603`（阶段 1–3 已提交 `8f2ec88`、`a3a0965`、`b17f603`），阶段 4 提交 `780a08c`、`a484753`、`7b35197`、`f59de4d`、`215807d`、`a977fe1`、`3c1ee86`、`f23c44a`、`6b08b35`、`492443f`、`a778db3`、`141e644`、`e2cfd86`、`44a253f`，阶段 5 修复与验证提交 `8e97e08`、`4c1b9c0`、`af8badd`，阶段 6 交付提交 `7e4a4c2`、`e2cb446`、`f2861ed`，PR #27 已合并进 `origin/main`（merge commit `62bd62e`），阶段 7 归档与基线提交见本次提交；执行段 25 全部阶段完成并关闭（PR #26 合并 `89722a1`，归档于 `archive/2026-12-17-resume-editor/`）
+- 阻塞与所需输入：无（执行段 25、26 均已关闭）；发布未做（项目无发布流程配置，用户未要求）
+- 下一动作：下一个任务回到阶段 1
 - 最后更新时间：2026-12-17
 
 ## 安装结果
@@ -761,6 +761,54 @@
 
 - `2026-12-16` `S22-1`：修改 `.viberigor/rules/project.md` 第 46 行，将 `README.md`、`项目说明文档.md` 归为记录当前能力与运行方式的文档，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 归为历史文档；重新登记哈希并 `verify` 通过；提交本次规则改动，执行段 22 关闭。
 
+## 执行段 23
+
+- 类型：产品假设验证（非代码任务）
+- 目标与范围：按 `docs/ideas/fluxcv-core-first.md` 的 6 条 Key Assumptions 开始验证；本地可独立完成假设 2（无 AI 手动选点到导出）与假设 6（单人串行维护），写回验证记录；假设 1/3/4/5 依赖目标用户、LLM Key 与真实样本，待用户提供后继续。不改业务代码。
+- 关联需求或任务编号、需求目录：`docs/ideas/fluxcv-core-first.md`；无需求目录
+- 任务等级（L0–L4）：L0（非代码验证与文档记录）
+- 开始时间：2026-12-16
+- 结束时间：2026-12-16
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S23-1 | 假设 2 验证 | 在演示数据副本上以无 Key 环境完成迁移、人工选点、校招快照保存与 markup/text 导出 | — | 已完成 | 隔离目录 `backend/.cache/validation-231216`（含数据副本、临时 env、脚本与导出样张）；`GET /api/config` 返回 `has_api_key: false`；迁移 2 项目/10 点（`confirmed`）；人工选 7 点（阿里巴巴 3、北京大学 4）；`POST /api/resumes/user_demo_001` 返回 201；`markup` 与 `text` 导出均 200，连续两次逐字一致（`markup` 1174 字节、`text` 971 字节）；样张为 `export-markup.txt`、`export-text.txt` | 观察汇总 |
+| S23-2 | 假设 6 复盘 | 汇总核心先行计划 5 个交付与 13 个归档变更的执行节奏、维护负担信号 | — | 已完成 | 2026-12-12 至 2026-12-16 按变更串行交付（清理入口→核心工作区→模型配置→工作区 AI→旧代码清理），执行段 19–22 单线收尾；13 个归档变更；维护观察项：无前端自动化测试、I-017–I-019 文档漂移、依赖审计未例行 | 写回文档 |
+| S23-3 | 记录与提交 | 更新 `docs/ideas/fluxcv-core-first.md` 勾选与验证记录，登记执行记录，核对受保护路径并提交 | — | 已完成 | `docs/ideas/fluxcv-core-first.md` 假设 2、6 勾选并新增“验证记录”节；真实 `backend/data/`、`frontend/dist` 无改动（`git status --short` 干净，隔离数据仅在 `.cache`）；提交 `docs(ideas): 记录产品假设 2 与 6 的本地验证结果` | 等用户配置 Key 与样本后继续假设 3/4/5，假设 1 待目标用户反馈 |
+
+### 事件历史
+
+- `2026-12-16` `S23-1`：检查本机无 `backend/.env`、`backend/.env.local` 与 `FLUXCV_API_KEY`；在 `backend/.cache/validation-231216` 复制 `backend/data/*.json`、生成临时 `FLUXCV_ADMIN_TOKEN` 与 `DATA_DIR` 指向副本的 env，无 Key 启动隔离后端（127.0.0.1:8011）；按 `POST /api/points/user_demo_001/migrate` → `GET /api/points/user_demo_001` → `POST /api/resumes/user_demo_001`（`campus_recruit`）→ 双格式导出完成验证，确认导出稳定与无 AI 可用；未在真实用户处试用，界面路径沿用既有浏览器 QA 证据。
+- `2026-12-16` `S23-2`：复盘执行段 13–17 与归档目录（13 个变更）及 2026-12-12 至 2026-12-16 提交日期分布，确认单人串行、一次推进一个变更；同时记录无前端自动化测试、文档漂移与依赖审计三项长期维护观察项。
+- `2026-12-16` `S23-3`：将假设 2、6 结果与后续待办写回 `docs/ideas/fluxcv-core-first.md`；停止隔离后端，确认工作区除文档记录外无改动；用户选择“配置 Key 后试跑 #3/#4/#5”与“写回文档并提交”，随后提交本次记录，执行段 23 关闭。
+
+## 执行段 24
+
+- 类型：任务（L1 Bug 修复：模型配置连接测试失败与错误提示误导）
+- 目标与范围：修复 `POST /api/test-connection` 使用 Moonshot `kimi-k2.6` 时报告“模型不存在或不可用”的问题；根因为该模型只接受 `temperature=1`，网关默认温度 0/0.2 被上游 400 拒绝，且模型推理占满 `max_tokens=10` 导致 `content` 为空，路由又把含 `model` 字样的上游错误误判为模型不存在。不改对外接口路径与响应结构。
+- 关联需求或任务编号、需求目录：用户反馈“当前模型配置的功能存在问题”；无需求目录（L1）
+- 任务等级（L0–L4）：L1
+- 开始时间：2026-12-17
+- 结束时间：2026-12-17
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S24-1 | 复现与根因 | 从后端日志与实测上游请求确认连接测试失败的真实原因 | vr-debug | 已完成 | 日志 `BadRequestError: Error code: 400 - invalid temperature: only 1 is allowed for this model`；用已保存配置实测：`temperature=0.2` 返回 400，省略 `temperature` 与 `temperature=1` 返回 200；`max_tokens=10` 时 `content=""`（`reasoning_content` 非空），`max_tokens=64` 返回 `OK` | 先写失败测试 |
+| S24-2 | 回归测试 | 在网关与路由测试中补充能复现缺陷的用例并确认先失败 | vr-implement | 已完成 | 新增 6 个用例：网关异步/同步温度回退、路由温度错误提示、404 模型提示保留、空响应仍成功、临时值重试成功；修复前 5 个失败 1 个通过 | 最小修复 |
+| S24-3 | 最小修复 | 网关在温度被拒时去掉 `temperature` 重试一次（异步与同步）；连接测试以调用完成视为成功；路由细化错误分类 | vr-implement | 已完成 | `backend/app/services/llm_gateway.py` 增加 `_without_temperature` 与异步/同步回退包装；`backend/app/routes/config.py` 成功分支不再要求非空 `content`，错误分类新增 `temperature` 分支并收窄模型不存在匹配；`backend/API.md` 同步说明 | 全量验证 |
+| S24-4 | 验证与记录 | 跑全量后端测试，重启本机后端用真实 Moonshot 配置复验，更新文档并提交 | vr-verify-done、vr-git | 已完成 | `pytest -q tests`：983 passed，1 skipped；重启后端（隔离 `DATA_DIR` 不变）后 `POST /api/test-connection` 返回 `success=True, model_used=kimi-k2.6`，日志显示先 400 后自动重试 200；提交见执行段记录 | 等用户复测并继续人工测试假设 3/4 |
+
+### 事件历史
+
+- `2026-12-17` `S24-1`：读取 `backend/.env`（已含用户保存的 Moonshot 配置与密钥，文件被忽略不提交）与运行日志；用临时脚本直连上游验证温度与 `max_tokens` 行为；确认问题由 `temperature` 限制与空 `content` 两处不兼容叠加导致，错误分类 `"model" in error_msg` 造成误导提示。
+- `2026-12-17` `S24-2`：先新增失败用例并运行，确认 5 个新用例在旧代码上失败。
+- `2026-12-17` `S24-3`：修改 `llm_gateway.py`、`routes/config.py` 与 `backend/API.md`；目标用例 7 项全部通过。
+- `2026-12-17` `S24-4`：全量后端测试 983 passed / 1 skipped；重启本机后端并用已保存配置实测连接测试成功；同步执行记录与接口文档后提交一次，执行段 24 关闭。
+
 ## 执行段 25
 
 - 类型：任务（功能：简历源码编辑与实时预览）
@@ -798,3 +846,51 @@
 - `2026-12-17` 用户确认方案 1（基于 `origin/main` 重放提交并创建独立分支）后完成推送与开 PR：在独立克隆中基于 `origin/main`（`c2aab7d`）重放本任务阶段 1–6 提交（排除并行执行段 26 的 LLM 提交与共享 `workflow-state.md`，仅保留 18 个本任务提交），验证分支：后端全量 `pytest -q tests` 957 passed/1 skipped、resume 相关 8 文件 392 passed、`npx tsc --noEmit` 退出码 0、`npm run lint` 无警告无错误；`verification.md` QA 环境临时令牌值与绝对路径已脱敏（提交 `a380b28`，分支 `da4d11d`）；推送 `feat/resume-editor` 并创建 PR #26（base `main`，https://github.com/SinanHammer/fluxcv/pull/26 ，OPEN）；更新 `verification.md` 交付表与执行记录。等待用户对合并与发布每一步的当次明确同意。
 - `2026-12-17` 用户明确同意合并 PR #26 后执行 `gh pr merge 26 --merge`：PR 状态 `MERGED`，merge commit `89722a1`（2026-12-17T05:37:48Z）；`git fetch origin` 后 `origin/main` 为 `89722a1`，`git merge-base --is-ancestor ba09dab origin/main` 成功（输出 `merged`），确认本任务最后一个提交已进入主干；更新 `verification.md` 交付表合并行与执行记录。发布/发布后验证待用户确认。
 - `2026-12-17` 用户确认跳过发布并进入阶段 7 `S25-9`：写 `.viberigor/changes/resume-editor/knowledge.md`（`modules`、`tags` 已填，记录导出通用分支时间重复/异常形状/转义边界、快捷插入焦点与表单滚动、隔离 QA 脱敏、并行会话失败归属与 PR 重放隔离）；归档前核对需求目录文件齐全、13/13 任务已勾选、三份能力 delta 需求块与正式规格逐块一致（全部已一致）；`git add knowledge.md` 后 `git mv .viberigor/changes/resume-editor .viberigor/changes/archive/2026-12-17-resume-editor`，原路径不存在；按测试基线模板更新 `.viberigor/artifacts/project/context/baseline.md`（基于 `6935dcb`，后端 957 passed/1 skipped、resume 392 passed、tsc 0 错误、Lint 0 警告、build 通过并还原 dist；已知失败与覆盖缺口更新）；记录用户确认跳过发布与发布后验证；执行段 25 关闭。
+
+## 执行段 26
+
+- 类型：任务（架构重构 + 功能：LLM 统一抽象与多厂商适配设计）
+- 目标与范围：为 LLM 管理设计协议无关的统一抽象层，厂商差异以能力档案适配；支持 OpenAI 兼容服务与本地模型（Ollama/vLLM，可无 Key）；统一错误模型与按原因重试；修复配置持久化优先级与连接测试；扩展用量与费用。保持现有业务错误契约、网关入口、用途配置与 `.env` 兼容。用户已确认：使用现有 `openai` SDK 作为传输层（不引入 LiteLLM 或每家适配器类）、单一当前配置、本地模型允许无 Key。
+- 关联需求或任务编号、需求目录：用户口述；`.viberigor/changes/llm-provider-abstraction/`
+- 任务等级（L0–L4）：L3（C3：跨网关、适配层、配置、路由、业务模块与前端；R3：修改公共错误/配置契约与核心 LLM 调用链）
+- 开始时间：2026-12-17
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S26-1 | 1 需求与分级 | 核实现状与范围，写 proposal.md | vr-spec-propose | 已完成 | `.viberigor/changes/llm-provider-abstraction/change.yaml`、`proposal.md`：现状缺陷、范围、需保留行为、10 条验收、4 项已确认决定、修改 5 个能力；用户已确认，提交 `8f2ec88` | 阶段 2 写 design.md |
+| S26-2 | 2 方案 | 写 design.md 并经独立工程评审 | vr-spec-propose、vr-module-design、vr-interface-design、vr-frontend、vr-security、vr-critique | 已完成 | `.viberigor/changes/llm-provider-abstraction/design.md`：Context、Goals/Non-Goals、Impact Analysis（契约清单）、Decisions D1–D10、Compatibility、Regression Scope、Rollback、Checkpoints CP1–CP3、Risks；独立评审 2 项必须解决问题与建议项已修订（连接测试草稿/缓存客户端判定、错误字段口径、无状态温度回退、配置删除键/非法 provider、测试隔离与验收自动化）；提案验收 1 增补温度回退探测括号澄清；用户已确认契约清单，提交 `a3a0965` | 阶段 3 写规格变更与 tasks.md |
+| S26-3 | 3 规格与任务 | 写 5 份规格变更与 tasks.md，交阶段 3 门禁 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/llm-provider-abstraction/specs/{llm-management,workspace-ai,core-workspace,resume-selection,gap-fill}/spec.md`、`tasks.md`：5 个能力修改/新增需求块（含场景），任务 1.1–3.3 分 CP1/CP2/CP3，每项含 Files/Steps/Verify/Depends on；用户已确认任务顺序 | 阶段 4 任务 1.1 |
+| S26-4 | 4 实现（CP1） | 任务 1.1–1.4 已完成，CP1 已由用户确认 | vr-implement | 已完成 | 1.1：`llm_errors.py` + 测试，Verify 73 passed、全量 996 passed/1 skipped；1.2：`llm_profiles.py` + 测试，Verify 50 passed、全量 1046 passed/1 skipped；1.3：`llm_adapter.py` + 测试，Verify 41 passed、全量 1087 passed/1 skipped；1.4：网关接入适配层并按 cause 重试/Retry-After/脱敏，Verify 193 passed、全量 1097 passed/1 skipped；CP1 代码恢复点 `f59de4d`；用户已确认继续任务 2.1 | 继续任务 2.2 |
+| S26-5 | 4 实现（CP2） | 任务 2.1–2.7 已完成，CP2 检查点停下等用户确认 | vr-implement | 已完成（已确认） | 2.1：配置加载优先级、文件签名刷新与测试隔离完成；Verify 13 passed、1 skipped、全量 1103 passed、1 skipped；2.2：Provider 请求校验、启动校验与本地免 Key 客户端完成；Verify 114 passed、全量 1139 passed、1 skipped；2.3：配置保存/清除与 `/api/config` 新字段完成；Verify 75 passed、全量 1153 passed、1 skipped；2.4：连接测试逐模型结果、草稿测试、缓存/一次性客户端与固定错误提示完成；Verify 118 passed、全量 1178 passed、1 skipped；2.5：业务模块去掉字符串分类与 Key 预检查、接入统一错误映射完成；Verify 338 passed、全量 1215 passed、1 skipped；2.6：用量扩展、本地价格表费用估算与网关传参完成；Verify 81 passed、全量 1239 passed、1 skipped；2.7：API.md 与 .env.example 文档同步完成（检索核对一致）；CP2 恢复点 `a778db3`；用户已确认进入 CP3 | 继续 CP3 任务 3.1 |
+| S26-6 | 4 实现（CP3） | 任务 3.1–3.3 已完成，CP3 检查点停下等用户确认 | vr-implement | 已完成（已确认） | 3.1：前端类型（provider/requires_api_key/llm_available、provider 请求字段、TestConnectionResult/results）与 `useModelConfig` 映射/保存 provider/清除密钥回退完成；`npx tsc --noEmit` 0 错误、`npm run lint` 0 错误/0 警告；3.2：工作区 AI 可用性改读 `llm_available`，模型配置弹窗 provider 下拉/建议 Base URL/本地免 Key 提示/草稿双模型测试/逐模型结果与旧字段兼容完成；`npx tsc --noEmit`、`npm run lint`、`npm run build` 全部通过；3.3：隔离 A/B 双进程 + mock OpenAI 端点联调 `ALL E2E CHECKS PASSED`，验收 1–10 证据写入 `verification.md`，后端全量 1239 passed/1 skipped，还原 `frontend/dist` 后 `git status` 干净；CP3 恢复点 `44a253f` | 用户确认 CP3 后进入阶段 5 |
+| S26-7 | 5 回归与审查 | 规格一致性检查、六类验证、提交信息核对、独立代码审查与修复复查、真实浏览器 QA、完成前验证；处理 W1 与审查意见 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 已完成（阶段 5 门禁通过） | `verification.md` 补齐规格一致性（第 2 轮全符合）、回归验证（全量 1242 passed/1 skipped；tsc 0 错误；lint 无警告无错误；build 通过）、审查表（2 WARNING + 1 SUGGESTION 均修复并经同一审查者第 2 轮复查通过）、QA 记录、验收条件 1–10 逐条证据与未覆盖范围；W1 修复提交 `8e97e08`、审查修复提交 `4c1b9c0`；隔离 QA 服务已停止、`frontend/dist` 已还原、`git status` 干净 | 用户确认后进入阶段 6（规格同步/变更说明/PR 等） |
+| S26-8 | 6 交付 | 同步 5 份规格变更到正式规格，写变更说明与交付状态，本地提交；推送/开 PR/合并/发布每一步先取得用户当次明确同意 | vr-spec-sync、vr-git | 已完成（PR #27 已合并 `62bd62e`；发布未做） | 5 个能力（`llm-management`/`workspace-ai`/`core-workspace`/`resume-selection`/`gap-fill`）均为合并、无阻塞/新建/退役；自检 `ALL_OK`（正式规格 11/7/7/9/8 条需求，无重名、无变更标题、场景完整、规格变更 9/1/1/1/1 个需求块逐字一致）；`verification.md` 已写交付节（同步报告、使用者变更说明、交付状态表），并已回写推送/开 PR/合并状态；用户确认方案后基于 `origin/main` 新建 `feat/llm-provider-abstraction` 重放本任务 22 个提交（排除并行 `resume-editor` 提交与共享 `workflow-state.md`），重放分支后端全量 1242 passed/1 skipped、前端 tsc/lint/build 通过、提交信息检查退出码 0，推送后以 Jin-sjh 创建 PR #27（https://github.com/SinanHammer/fluxcv/pull/27，base `main`）；用户明确同意后 `gh pr merge 27 --merge` 合并为 `62bd62e`（MERGED） | 已完成；发布未做（项目无发布流程配置，用户未要求） |
+| S26-9 | 7 沉淀与归档 | 写 `knowledge.md`，归档需求目录，更新测试基线并关闭执行段 | vr-spec-archive、vr-test-baseline | 已完成 | 写 `.viberigor/changes/llm-provider-abstraction/knowledge.md`（`modules`、`tags`、`problem_type=架构`，记录结构化错误分类、刷新变化键与类型转换、本地免 Key、auto 建议 Base URL 等经验）；归档前核对目录文件齐全、14/14 任务已勾选、5 份规格变更与正式规格逐块一致（`ALL_OK`），目标不存在；`git mv` 归档到 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`（原路径已不存在，11 个文件）；按测试基线模板更新 `.viberigor/artifacts/project/context/baseline.md`（基于合并提交 `62bd62e`，测试运行于内容一致的 `f2861ed`：后端 1242 passed/1 skipped、tsc 0 错误、lint 0 警告、build 通过、提交信息检查通过）；本地 main 已同步到 `origin/main`（`62bd62e`）并保留执行记录 | 执行段 26 关闭；下一个任务回到阶段 1 |
+
+### 事件历史
+
+- `2026-12-17` `S26-1`：核对 `llm_gateway.py`、`llm_service.py`、`model_config.py`、`llm_usage.py`、`config.py`、`routes/config.py`、`resume_selection/llm.py`、`experience_service.py`、前端模型配置与工作区 AI 可用性判断及 `llm-management` 等正式规格；写出提案，待用户确认后进入阶段 2 写 design.md。工作区同时存在执行段 25（简历源码编辑，规划文件未提交），本执行段不触碰其文件。
+- `2026-12-17` `S26-2`：核对安装的 `openai 3.70.0` 异常类与 usage 字段；写 design.md（LLM 错误/档案/适配层拆分、网关重试与用量、配置优先级与刷新、连接测试双模型与草稿测试、前端模型配置状态、安全防线与回滚）；独立评审提出 2 项必须解决（连接测试契约与弹窗/缓存客户端冲突）、多项建议，全部已修订并复核：新增 `instructor_model` 测试字段、`model` 单独覆盖走缓存客户端、无状态温度回退、错误字段口径与测试清单补全；待用户确认设计后进入阶段 3。并同步澄清提案验收 1 的文字口径（`temperature` 兼容探测只在适配层，不参与分类）。用户于同日确认契约清单，阶段 2 提交 `a3a0965`。
+- `2026-12-17` `S26-3`：核对正式规格 5 份中的需求块与行号，写 5 份规格变更（`llm-management` 修改 6 个需求 + 新增 3 个需求；`workspace-ai`/`core-workspace`/`resume-selection`/`gap-fill` 各修改相关需求并覆盖本地免 Key 与 `llm_available` 口径）；写 `tasks.md` 共 14 个任务分 3 组对应 CP1（1.1–1.4）、CP2（2.1–2.7）、CP3（3.1–3.3），每项含 Files/Steps/Verify/Depends on；经任务拆解检查移除把检查点当任务的项、确认验收 1–10 与影响文件均有任务承接；待用户确认任务顺序后提交并开始任务 1.1。
+- `2026-12-17` `S26-4` 任务 1.1：先写 `backend/tests/test_llm_errors.py` 并运行到导入失败；实现 `backend/app/services/llm_errors.py` 与网关重导出；Verify `tests/test_llm_errors.py tests/test_llm_gateway.py` 73 passed；全量 `pytest -q tests` 996 passed、1 skipped；记录 `verification.md`、`tasks.md` 1.1 打勾并提交。
+- `2026-12-17` `S26-4` 任务 1.2：先写 `backend/tests/test_llm_profiles.py` 并运行到导入失败；实现 `backend/app/services/llm_profiles.py`；Verify 50 passed；全量 `pytest -q tests` 1046 passed、1 skipped；记录 `verification.md`、`tasks.md` 1.2 打勾并提交。
+- `2026-12-17` `S26-4` 任务 1.3：先写 `backend/tests/test_llm_adapter.py` 并运行到导入失败；实现 `backend/app/services/llm_adapter.py`；Verify 41 passed；全量首次因 `test_no_business_module_builds_or_calls_a_client` 白名单未含 `llm_adapter.py` 1 失败，补白名单后全量 1087 passed、1 skipped；记录 `verification.md`、`tasks.md` 1.3 打勾并提交。
+- `2026-12-17` `S26-4` 任务 1.4：先写 `backend/tests/test_llm_gateway.py` 的失败用例（旧实现 8 失败）；改 `backend/app/services/llm_gateway.py` 接入 profile/adapter、按 `cause.retryable` 重试、`Retry-After`/预算超时、同步与异步 detail 脱敏；Verify 6 个测试文件 193 passed；全量首次因旧 `test_llm_config_routes.py` kimi-k2.6 温度回退用例 1 失败，按设计 D7 改写后全量 1097 passed、1 skipped；记录 `verification.md`、`tasks.md` 1.4 打勾并提交 `f59de4d`；到达 CP1（代码恢复点 `f59de4d`），停下等用户确认后再进入任务 2.1。
+- `2026-12-17` `S26-5` 任务 2.1：用户确认 CP1 后开始；先改 `backend/tests/conftest.py` 隔离 `FLUXCV_ENV_FILE` 并保存/恢复字段与文件签名基线，新建 `backend/tests/test_config_loading.py`、更新 `backend/tests/test_model_config_service.py`，在旧实现上运行到缺字段/缺基线的预期失败；实现 `backend/app/config.py` 优先级与 `refresh_settings_from_env_file()`；Verify 2 文件 13 passed、1 skipped；全量 `pytest -q tests` 1103 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.1 打勾并提交；继续任务 2.2。
+- `2026-12-17` `S26-5` 任务 2.2：先写 `backend/tests/test_model_config_models.py` 新增 provider 用例与 `backend/tests/test_llm_service_provider.py` 并在旧实现上运行到按预期失败；实现 `models/model_config.py` provider 校验、`llm_service.py` profile/Key/占位解析与刷新调用、`main.py` 启动 provider 校验与日志；测试桩替换 `AsyncOpenAI`/`OpenAI` 构造器避免本机 SSL 初始化耗时；Verify 114 passed；全量 1139 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.2 打勾并提交；继续任务 2.3。
+- `2026-12-17` `S26-5` 任务 2.3：先更新 `test_model_config_service.py`/`test_llm_config_routes.py` 并在旧实现上运行到预期失败；实现 `model_config.save_config` 的 provider 写入、运行时同步、文件签名快照更新与 `clear_api_key` 基线同步，`routes/config.py` 入口刷新、`config` 新字段与 provider 校验映射；Verify 75 passed、1 skipped；全量 1153 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.3 打勾并提交；继续任务 2.4。
+- `2026-12-17` `S26-5` 任务 2.4：先更新 `test_llm_config_routes.py`/`test_llm_gateway.py` 并在旧实现上运行到多项预期失败；实现 `TestConnectionRequest` 的 `provider`/`instructor_model` 校验，`check_connection` 的 `provider` 参数、瞬态一次性客户端判定、免 Key 占位与缺 Key 不建客户端，网关入口配置刷新，路由双模型/草稿目标解析、并发收集、固定文案表与 `results`/顶层组装并删除字符串分类；Verify 118 passed；全量 `pytest -q tests` 1178 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.4 打勾并提交；继续任务 2.5。
+- `2026-12-17` `S26-5` 任务 2.5：先新增 `test_llm_no_text_classification.py` 静态扫描与三个业务测试文件用例，在旧实现上运行到 17 项预期失败；删除两业务模块的 `_INVALID_OUTPUT_HINTS`/`_classify` 与 `call_llm` Key 预检查，未知异常脱敏日志后归 `upstream_error`；Verify 338 passed；全量 `pytest -q tests` 1215 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.5 打勾并提交；继续任务 2.6。
+- `2026-12-17` `S26-5` 任务 2.6：先扩展 `test_llm_usage.py`/`test_llm_gateway.py` 并在旧实现上运行到 30 项预期失败；实现 `llm_usage.record` 新字段与价格表读取/缓存/费用估算，网关 `_Call` 写入耗时、provider、outcome_reason、完整 usage 与自动费用；Verify 81 passed；全量 `pytest -q tests` 1239 passed、1 skipped；记录 `verification.md`、`tasks.md` 2.6 打勾并提交；继续任务 2.7。
+- `2026-12-17` `S26-5` 任务 2.7：更新 `backend/API.md` 与 `backend/.env.example`（provider、本地免 Key、配置新字段与优先级刷新、连接测试双模型/草稿/results/固定文案、用量新增字段与价格表、环境变量示例与本地 Base URL）；按任务 Verify 检索两文件关键字命中并与实现契约核对一致；仅文档变更无新测试；记录 `verification.md`、`tasks.md` 2.7 打勾并提交；到达 CP2，停下等用户确认后进入任务 3.1。
+- `2026-12-17` `S26-5` CP2 完成：任务 2.1–2.7 全部打勾，`verification.md` 均有验证记录；后端全量最近一次 1239 passed、1 skipped；CP2 代码恢复点 `a778db3`；本执行段只提交自己的文件（未触碰并发会话的 resume-editor/frontend/dist 等改动）。用户确认 CP2 后进入 CP3。
+- `2026-12-17` `S26-6` 任务 3.1：用户确认 CP2 后开始；更新 `frontend/src/types/index.ts` 与 `frontend/src/hooks/useModelConfig.ts` 映射新配置字段与连接测试 `results`，保存请求带 `provider`；首次 `npx tsc --noEmit` 因弹窗尚未传 provider 报 1 错误，将 `ModelConfigSaveInput.provider` 暂设为可选并在 3.2 弹窗传入后通过；`npx tsc --noEmit` 退出码 0、`npm run lint` 0 错误/0 警告；记录 `verification.md`、`tasks.md` 3.1 打勾并提交（只提交源码，不提交 `frontend/dist`）；继续任务 3.2。
+- `2026-12-17` `S26-6` 任务 3.2：更新 `frontend/src/app/workspace/page.tsx` 改读 `llm_available`；重写 `model-config-modal.tsx` 加入 provider 下拉与建议 URL 回填、本地免 Key 提示与密钥状态、草稿 provider/model/instructor_model 测试、逐模型结果（含旧响应无 results 回退）、保存传 provider 与清除确认文案；`npx tsc --noEmit` 退出码 0、`npm run lint` 0 错误/0 警告、`npm run build` 通过生成 3 条静态路由；记录状态清单与阶段 5 浏览器路径、`verification.md`、`tasks.md` 3.2 打勾并提交（不提交 dist）；继续任务 3.3。
+- `2026-12-17` `S26-6` 任务 3.3：写临时隔离联调脚本（本机 mock OpenAI 端点 + 两个 uvicorn/FastAPI 进程共享临时 `.env`/`DATA_DIR`），验证本地 provider 无 Key 保存、`/api/config` 三新字段、跨进程刷新、无 body 双模型与草稿双模型连接测试、部分失败固定错误、清除 Key 后本地可用与远程 503、用量文件新字段与无提示词/密钥，输出 `ALL E2E CHECKS PASSED`；后端全量 `pytest -q tests` 1239 passed、1 skipped（127.53s）；用户确认后还原 `frontend/dist`，`git status --short` 为空；在 `verification.md` 记录验收 1–10 对照与联调记录、`tasks.md` 3.3 打勾并提交；到达 CP3，等用户确认后进入阶段 5。
+- `2026-12-17` `S26-6` CP3 完成：任务 3.1–3.3 全部打勾，`verification.md` 验收 1–10 均有测试名/命令输出/隔离联调记录；阶段 4 任务清单全部完成；CP3 代码恢复点 `44a253f`；本执行段只提交自己的文件，未读取真实 `backend/.env`/`backend/data/`，`frontend/dist` 已还原；停下等用户确认 CP3 后进入阶段 5。
+- `2026-12-17` 用户确认 CP3 后进入阶段 5 `S26-7`：vr-spec-verify 第 1 轮对照 14 个任务、13 条新增/修改需求、65 个场景、10 个设计决定全部符合，发现 W1（`config.py` 刷新把 `DATA_DIR`/`DEBUG` 等非字符串字段写成原始字符串，随后 `llm_usage.record` 的 `str / str` 抛 `TypeError` 会打断业务调用；归因实现）；修复提交 `8e97e08`：按 `Settings.model_fields` 类型用 `TypeAdapter` 转换并对非法值告警，`tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，规格一致性第 2 轮复查记为符合。六类验证：后端全量 `pytest -q tests` 1242 passed、1 skipped（315.10s）；`npx tsc --noEmit` 退出码 0；`npm run lint` 无警告无错误；`npm run build` 通过；提交信息检查 `sh tools/check-commit-msg.sh --range b17f603..HEAD` 退出码 0，`core.hooksPath=tools/git-hooks` 已在当前克隆生效。独立子 agent 只读审查（范围 `b17f603..8e97e08`）提出 2 WARNING（刷新未变化键会回退 `save_config` 省略 `instructor_model` 的运行时回退值；弹窗从 `auto` 切到 Ollama/vLLM 不更新默认 OpenAI Base URL）与 1 SUGGESTION（`BadRequestError` 有非温度结构化 `param`/`code` 时仍按文本探测 `temperature`）；修复提交 `4c1b9c0`：刷新只处理新增/变更/删除键、`auto` 建议 Base URL 设为 `https://api.openai.com/v1`、温度判定结构化字段优先且仅两者缺失才回退文本，新增 2 条先失败后通过的回归测试，相关 6 个测试文件 189 passed、1 skipped；同一审查者第 2 轮复查 3 项均确认解决、无新问题（CRITICAL 0/WARNING 0/SUGGESTION 0）。浏览器 QA 使用隔离后端（临时 `FLUXCV_ENV_FILE`/`DATA_DIR`/`FLUXCV_ADMIN_TOKEN`）+ 本机 mock OpenAI 端点 + 以 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100` 构建的静态前端（`localhost:3100`）复验：默认 `auto` 切 `Ollama` 自动回填 `http://localhost:11434/v1`；本地免 Key 草稿双模型测试成功并保存，本地配置下 `/workspace` 显示 AI 增强、弹窗状态为“服务器未配置密钥（本地服务无需密钥，AI 功能仍可使用）”；`missing-model` 部分失败显示固定中文且无英文上游原文；密钥 `fake-key-xyz` 保存后不回显；远端 `OpenAI` 清除密钥有二次确认，清除后 `/workspace` 隐藏 AI 增强、测试连接返回“未提供 API 密钥（10 ms）”；清除管理令牌隐藏 AI 增强且无错误弹窗；控制台 0 条 error。验证后隔离 QA 服务已停止，清理 `next lint` 在 `frontend/dist/cache` 生成的缓存并还原 `frontend/dist`，`git status --porcelain` 仅剩本阶段验证记录与执行记录改动。阶段 5 门禁通过，停下等用户确认进入阶段 6。
+- `2026-12-17` 用户确认进入阶段 6 `S26-8`：按 vr-spec-sync 定性 5 个能力均为“合并”（正式规格均存在、无阻塞/新建/退役，正式 Purpose 沿用），在同一文件内按同名块整块替换修改需求、在 `## Requirements` 末尾追加 `llm-management` 的 3 条新增需求，正式规格改动：`llm-management`（修改 6 + 新增 3）、`workspace-ai`（修改 1）、`core-workspace`（修改 1）、`resume-selection`（修改 1，新增本地免密钥场景）、`gap-fill`（修改 1，新增本地免密钥场景）；临时脚本自检 `ALL_OK`（正式需求数 11/7/7/9/8、无重名、无变更标题、每条需求有 SHALL/MUST 与场景、规格变更需求块与正式规格逐字一致）。`verification.md` 新增“交付”节（规格同步报告、给使用者的变更说明、交付状态表：规格同步/变更说明/本地提交已完成，推送/开 PR/CI/合并/发布未做并等待用户当次明确同意；本任务未新增范围外问题）。本地提交规格同步与交付记录；下一步向用户展示 PR 描述并征求推送/开 PR 同意。
+- `2026-12-17` 用户授权按方案推送并创建 PR（`S26-8`）：本地 `main` 与 `origin/main` 分叉（本地领先 48/落后 22 为并行执行段交错提交），保留本地 `main` 记录，基于 `origin/main`（`de9b918`）新建分支 `feat/llm-provider-abstraction`，按提交文件重放本任务 22 个提交（规划 `8f2ec88` 提案、`a3a0965` 设计，及 `b17f603..e2cb446` 阶段 3–6，排除并行 `resume-editor` 提交与共享 `workflow-state.md`）；重放后本任务 49 个路径内容与本地完成态 `e2cb446` 逐字一致。重放分支验证：后端全量 `pytest -q tests` 1242 passed、1 skipped（1332.04s，与前端构建并行期间系统较慢）；`npx tsc --noEmit` 退出码 0；`npm run lint` 无警告无错误；`npm run build` 退出码 0；提交信息检查 `sh tools/check-commit-msg.sh --range origin/main..HEAD` 退出码 0；还原 `frontend/dist` 后 `git status --porcelain` 干净。`git push -u origin feat/llm-provider-abstraction` 成功；`gh pr create --base main --head feat/llm-provider-abstraction` 以 Jin-sjh 创建 PR #27（https://github.com/SinanHammer/fluxcv/pull/27，状态 OPEN，作者 Jin-sjh，base `main`）。分支提交 `f2861ed` 与本地 `main` 提交 `0cf8755` 回写 `verification.md` 交付状态（推送/开 PR 已完成，CI 未配置、合并/发布未做）；`workflow-state.md` 同步记录。合并与发布未做，等待用户当次明确同意。
+- `2026-12-17` 用户明确同意合并 PR #27 并进入阶段 7：`gh pr merge 27 --merge` 成功，PR 状态 `MERGED`，merge commit `62bd62e`（2026-12-17T08:40:48Z），`git fetch origin` 后确认 `f2861ed` 为 `origin/main` 祖先；本地分支切换为基于 `origin/main`（`62bd62e`）的 `main`（旧本地 main 重命名为 `main-before-llm-merge` 保留记录），并将执行记录 `workflow-state.md` 带回；确认 `git diff f2861ed 62bd62e` 为空（合并树与已验证分支树一致）。阶段 7 归档 `S26-9`：写归档目录 `knowledge.md`；更新 `verification.md` 交付表合并状态（MERGED `62bd62e`、发布未做）；`git mv .viberigor/changes/llm-provider-abstraction .viberigor/changes/archive/2026-12-17-llm-provider-abstraction`（原路径不存在，归档 11 个文件）；更新 `baseline.md`（基于 `62bd62e`，记录 1242 passed/1 skipped、tsc/lint/build、提交信息检查与已知失败/覆盖缺口）；执行段 26 关闭。归档后正式规格 5 个能力均“已同步”；目录齐全、14/14 任务完成，无警告。阶段 7 提交本地完成，等待用户同意推送到 `origin/main`。
