@@ -51,7 +51,7 @@
   - Steps: 先写失败测试：业务接口遇到 `GatewayError(kind="upstream_error")`（含原 401/模型不存在/参数错误来源）仍返回 502 `LLM_FAILED` 且 `details.reason` 为 `upstream_error`；`invalid_output`/`timeout` 映射不变；未配置可用 LLM 返回 503，本地免 Key 模型不返回 503；删除只靠 `_INVALID_OUTPUT_HINTS` 才通过的旧测试并改用分类异常驱动；新增静态扫描测试：`backend/app` 除 `llm_adapter.py` 外不出现 `_INVALID_OUTPUT_HINTS`、按 `"401"`/`"404"`/`"connect"`/`"validation error"` 等上游文本分类，`temperature` 探测只在 `llm_adapter.py`；再改两个模块：删除字符串分类与 `call_llm` 的 Key 预检查，按 `GatewayError.kind` 映射，未知异常记录脱敏日志后归 `upstream_error`。`gap_fill` 的 `validation.invalid_output` 保持不变
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_selection.py tests/test_experience_structure.py tests/test_gap_fill.py tests/test_llm_no_text_classification.py` 通过
   - Depends on: 1.4、2.2
-- [ ] 2.6 用量扩展与本地价格表费用估算
+- [x] 2.6 用量扩展与本地价格表费用估算
   - Files: `backend/app/services/llm_usage.py`、`backend/app/services/llm_gateway.py`、`backend/tests/test_llm_usage.py`、`backend/tests/test_llm_gateway.py`
   - Steps: 先写失败测试：旧 `record(...)` 调用仍通过且旧字段语义不变；新增 `total_tokens`（未给时求和）、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`（失败 cause、成功 null）、`cost`/`currency`；旧用量行可读、`summarize` 返回结构不变；价格表按 `FLUXCV_PRICING_FILE`/`ENV_PATH.parent/llm-pricing.json` 查找、按 `(path, mtime_ns, size)` 缓存、公式与 6 位小数、缺失/非法/无匹配为 null 不抛错；网关记录耗时、解析后的 provider、失败原因与完整 usage；写入失败不影响业务、无提示词/回答/密钥。再实现 `llm_usage` 扩展与网关传参
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_usage.py tests/test_llm_gateway.py` 通过

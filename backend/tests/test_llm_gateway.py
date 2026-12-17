@@ -25,12 +25,27 @@ class Out(BaseModel):
     value: int
 
 
-def _resp(content, usage=None, finish_reason=None):
+def _resp(content, usage=None, finish_reason=None, *,
+          total_tokens=None, reasoning_tokens=None, cached_tokens=None):
     msg = types.SimpleNamespace(content=content)
     choice = types.SimpleNamespace(message=msg, finish_reason=finish_reason)
     u = None
     if usage is not None:
-        u = types.SimpleNamespace(prompt_tokens=usage[0], completion_tokens=usage[1])
+        completion_details = (
+            types.SimpleNamespace(reasoning_tokens=reasoning_tokens)
+            if reasoning_tokens is not None else None
+        )
+        prompt_details = (
+            types.SimpleNamespace(cached_tokens=cached_tokens)
+            if cached_tokens is not None else None
+        )
+        u = types.SimpleNamespace(
+            prompt_tokens=usage[0],
+            completion_tokens=usage[1],
+            total_tokens=total_tokens,
+            completion_tokens_details=completion_details,
+            prompt_tokens_details=prompt_details,
+        )
     return types.SimpleNamespace(choices=[choice], usage=u)
 
 
@@ -628,6 +643,112 @@ def test_max_attempts_override_applies_to_one_call(env, monkeypatch):
                                            [{"role": "user", "content": "x"}], max_attempts=1))
     assert len(comp.calls) == 1
     assert env.pauses == []
+
+
+# ----- task 2.6: extended usage, provider, latency, outcome reason and pricing -----
+
+def _write_pricing(tmp_path, provider="openai", model="gpt-4o-mini",
+                   input_per_1m=2.0, output_per_1m=4.0, currency="CNY"):
+    path = tmp_path / "prices.json"
+    path.write_text(json.dumps({
+        provider: {model: {
+            "input_per_1m": input_per_1m,
+            "output_per_1m": output_per_1m,
+            "currency": currency,
+        }},
+    }), encoding="utf-8")
+    return path
+
+
+def test_gateway_usage_row_records_full_usage_provider_latency_and_cost(
+        env, monkeypatch, tmp_path):
+    pricing = _write_pricing(tmp_path)
+    monkeypatch.setattr(settings, "FLUXCV_PRICING_FILE", str(pricing))
+    _use_async(monkeypatch, [_resp(
+        "hello", usage=(100, 50), total_tokens=150, reasoning_tokens=7, cached_tokens=4,
+    )])
+    asyncio.run(llm_gateway.text(
+        "connection_test",
+        [{"role": "user", "content": "PROMPT-SECRET-123"}],
+    ))
+    row = _usage_rows(env)[-1]
+    assert (row["prompt_tokens"], row["completion_tokens"], row["total_tokens"]) == (100, 50, 150)
+    assert (row["reasoning_tokens"], row["cached_tokens"]) == (7, 4)
+    assert row["tokens_estimated"] is False
+    assert row["provider"] == "openai"
+    assert row["outcome"] == "ok" and row["outcome_reason"] is None
+    assert isinstance(row["latency_ms"], int) and row["latency_ms"] >= 0
+    assert row["cost"] == round((100 * 2.0 + 50 * 4.0) / 1_000_000, 6)
+    assert row["currency"] == "CNY"
+    dumped = json.dumps(row)
+    assert "PROMPT-SECRET-123" not in dumped and TEST_KEY not in dumped
+
+
+def test_gateway_usage_row_records_failure_cause_as_outcome_reason(env, monkeypatch):
+    _use_async(monkeypatch, [_sdk_error(
+        openai.AuthenticationError, 401, body={"error": {"message": "bad key"}})])
+    with pytest.raises(GatewayError):
+        asyncio.run(llm_gateway.structured(
+            "resume_selection", Out, [{"role": "user", "content": "x"}]))
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "upstream_error"
+    assert row["outcome_reason"] == "auth_failed"
+    assert row["provider"] == "openai"
+    assert isinstance(row["latency_ms"], int) and row["latency_ms"] >= 0
+
+
+def test_gateway_usage_row_timeout_has_timeout_reason(env, monkeypatch):
+    monkeypatch.setenv("LLM_PURPOSE_RESUME_SELECTION_TIMEOUT", "0.05")
+
+    async def hang():
+        await asyncio.sleep(10)
+
+    _use_async(monkeypatch, [hang])
+    with pytest.raises(GatewayError):
+        asyncio.run(llm_gateway.structured(
+            "resume_selection", Out, [{"role": "user", "content": "x"}]))
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "timeout" and row["outcome_reason"] == "timeout"
+
+
+def test_gateway_usage_provider_is_the_resolved_profile_id(env, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+    _use_async(monkeypatch, [_resp("OK")])
+    asyncio.run(llm_gateway.text("connection_test", [{"role": "user", "content": "x"}]))
+    row = _usage_rows(env)[-1]
+    assert row["provider"] == "ollama"
+    assert row["outcome_reason"] is None
+
+
+def test_gateway_sync_usage_row_records_provider_latency_and_failure_reason(env, monkeypatch):
+    client, comp, _ = _sync_client(_resp("0.8", usage=(2, 1)))
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
+    row = _usage_rows(env)[-1]
+    assert row["provider"] == "openai"
+    assert row["outcome"] == "ok" and row["outcome_reason"] is None
+    assert isinstance(row["latency_ms"], int) and row["latency_ms"] >= 0
+    assert row["total_tokens"] == 3
+
+    error = _sdk_error(openai.AuthenticationError, 401, body={"error": {"message": "bad key"}})
+    client, comp, _ = _sync_client(error)
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    with pytest.raises(GatewayError):
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
+    failure_row = _usage_rows(env)[-1]
+    assert failure_row["outcome"] == "upstream_error"
+    assert failure_row["outcome_reason"] == "auth_failed"
+    assert failure_row["provider"] == "openai"
+
+
+def test_gateway_usage_write_failure_does_not_break_the_call(env, monkeypatch, tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a dir", encoding="utf-8")
+    monkeypatch.setattr(settings, "DATA_DIR", blocker)
+    _use_async(monkeypatch, [_resp("still works")])
+    out = asyncio.run(llm_gateway.text("connection_test", [{"role": "user", "content": "x"}]))
+    assert out == "still works"
 
 
 def test_no_business_module_builds_or_calls_a_client():
