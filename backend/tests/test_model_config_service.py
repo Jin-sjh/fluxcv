@@ -116,6 +116,21 @@ def test_save_config_without_key_keeps_existing_key_and_instructor_omitted_falls
     assert settings.FLUXCV_API_KEY == OLD_KEY
 
 
+def test_external_refresh_does_not_revert_omitted_instructor_runtime_fallback(env_file):
+    path, _ = env_file
+    model_config.save_config(default_model="newer-default", instructor_model=None)
+    assert settings.INSTRUCTOR_MODEL == "newer-default"
+
+    # Another process changes an unrelated key; the INSTRUCTOR_MODEL line is untouched.
+    text = path.read_text(encoding="utf-8").replace(
+        "DEFAULT_MODEL=newer-default", "DEFAULT_MODEL=external-default"
+    )
+    path.write_text(text, encoding="utf-8")
+    assert app_config.refresh_settings_from_env_file() is True
+    assert settings.DEFAULT_MODEL == "external-default"
+    assert settings.INSTRUCTOR_MODEL == "newer-default"
+
+
 def test_clear_key_empties_active_and_commented_lines_and_runtime(env_file):
     path, reset_calls = env_file
     path.write_text(
