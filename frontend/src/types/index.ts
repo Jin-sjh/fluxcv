@@ -3,11 +3,16 @@
  * Shared type definitions for the application
  */
 
+export type ProviderId = 'auto' | 'openai' | 'moonshot' | 'deepseek' | 'ollama' | 'vllm' | 'custom';
+
 export interface ModelConfig {
   hasApiKey: boolean;
   baseUrl: string;
   defaultModel: string;
   instructorModel: string;
+  provider: ProviderId;
+  requiresApiKey: boolean;
+  llmAvailable: boolean;
 }
 
 export interface ModelConfigData {
@@ -15,6 +20,9 @@ export interface ModelConfigData {
   default_model: string;
   instructor_model: string;
   has_api_key: boolean;
+  provider: ProviderId;
+  requires_api_key: boolean;
+  llm_available: boolean;
 }
 
 export interface ModelConfigRequest {
@@ -22,6 +30,7 @@ export interface ModelConfigRequest {
   instructor_model?: string;
   api_key?: string;
   base_url?: string;
+  provider?: ProviderId;
 }
 
 export interface ModelConfigResponse {
@@ -40,6 +49,20 @@ export interface TestConnectionRequest {
   api_key?: string;
   base_url?: string;
   model?: string;
+  provider?: ProviderId;
+  instructor_model?: string;
+}
+
+export type TestConnectionRole = 'default' | 'instructor';
+
+export interface TestConnectionResult {
+  role: TestConnectionRole;
+  model: string;
+  success: boolean;
+  response?: string | null;
+  error?: string | null;
+  error_type?: string | null;
+  latency_ms: number;
 }
 
 export interface TestConnectionResponse {
@@ -49,6 +72,7 @@ export interface TestConnectionResponse {
   model_used?: string;
   error_type?: string;
   config?: { base_url: string; model: string };
+  results?: TestConnectionResult[];
 }
 
 // ============================================

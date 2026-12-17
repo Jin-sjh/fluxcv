@@ -65,7 +65,7 @@
 
 ## 3. 前端与集成验证（CP3）
 
-- [ ] 3.1 前端类型、接口参数与 `useModelConfig` 扩展
+- [x] 3.1 前端类型、接口参数与 `useModelConfig` 扩展
   - Files: `frontend/src/types/index.ts`、`frontend/src/hooks/useModelConfig.ts`
   - Steps: `ModelConfigData`/`ModelConfig` 增加 `provider`、`requires_api_key`/`requiresApiKey`、`llm_available`/`llmAvailable`；`ModelConfigRequest` 增加可选 `provider`；`TestConnectionRequest` 增加可选 `provider`、`instructor_model`；`TestConnectionResponse` 增加 `results` 项类型（`role`/`model`/`success`/`response`/`error`/`error_type`/`latency_ms`）；`useModelConfig` 映射新字段，保存请求带 `provider`，保持密钥不回显、`instructor_model` 留空回退默认模型、清除密钥接口不变
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint` 通过（改动文件无错误）
