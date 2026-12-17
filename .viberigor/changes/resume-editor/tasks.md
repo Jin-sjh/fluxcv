@@ -43,7 +43,7 @@
   - Steps: 字体（系统默认/宋体/黑体）、字号、行距、主题色（默认 `#2563EB`，预设与自定义取色）；只回调父组件本地 state，不写源码、不调用保存、不写 localStorage
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 确认切换只改预览
   - Depends on: 3.1
-- [ ] 3.3 源码模式编辑与模块快捷插入 `resume-code-editor.tsx`
+- [x] 3.3 源码模式编辑与模块快捷插入 `resume-code-editor.tsx`
   - Files: `frontend/src/components/resume-code-editor.tsx`（新建）
   - Steps: 受控 textarea 修改即时回调解析；模块快捷插入按钮（教育经历、实习经历、工作经历、项目经历、专业技能、荣誉奖项、证书与语言、自我评价、其他经历、自定义模块）在光标处插入 `::key 标题`（无焦点在末尾，自定义为 `::custom 自定义模块`），插入后恢复光标；只读时禁用输入与插入
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 确认即时预览与插入位置
