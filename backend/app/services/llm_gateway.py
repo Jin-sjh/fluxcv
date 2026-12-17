@@ -1,11 +1,12 @@
 """
 LLM gateway: the only way business code calls a language model.
 
-Every call names a purpose (see ``llm_purposes``). The gateway applies the
-purpose's total timeout and attempt limit, classifies failures into four
-kinds (``not_configured``, ``timeout``, ``upstream_error``,
-``invalid_output``), logs with secrets redacted, and appends one usage line
-per call. The API key is only read from server settings.
+Every call names a purpose (see ``llm_purposes``). The gateway resolves the
+provider profile, delegates protocol details to the adapter, applies the
+purpose's total timeout and attempt limit, retries only retryable failure
+causes (honouring ``Retry-After`` within the total budget), logs with secrets
+redacted, and appends one usage line per call. The API key is only read from
+server settings.
 
 Clients are looked up on ``llm_service`` at call time, so tests can stub
 them there.
@@ -18,13 +19,12 @@ import json
 import time
 from typing import Any, Callable, Iterable, List, Optional, Type, TypeVar
 
-import httpx
-import openai
 from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 from app.exceptions import LLMException
 from app.services import llm_service
+from app.services.llm_adapter import LLMRequest, OpenAICompatibleAdapter
 from app.services.llm_errors import (
     FAILURE_TEXT,
     GatewayError,
@@ -33,6 +33,11 @@ from app.services.llm_errors import (
     KIND_TIMEOUT,
     KIND_UPSTREAM,
     failure_text,
+)
+from app.services.llm_profiles import (
+    PROVIDER_AUTO,
+    ProviderProfile,
+    resolve_profile,
 )
 from app.services.llm_purposes import Purpose, get_purpose, with_overrides
 from app.services.llm_redact import redact
@@ -44,9 +49,6 @@ logger = get_logger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 BACKOFF_SECONDS = (2, 4)
-
-# SDK-level timeouts; these are classified as ``timeout``, not ``upstream_error``.
-_TIMEOUT_ERRORS = (openai.APITimeoutError, httpx.TimeoutException)
 
 
 async def _pause_async(seconds: float) -> None:
@@ -77,6 +79,44 @@ def _sync_client():
         raise GatewayError(KIND_NOT_CONFIGURED) from exc
 
 
+def _profile_for(base_url: Optional[str] = None) -> ProviderProfile:
+    provider = getattr(settings, "FLUXCV_PROVIDER", None) or PROVIDER_AUTO
+    return resolve_profile(provider, base_url or settings.FLUXCV_BASE_URL)
+
+
+def _async_adapter(profile: ProviderProfile,
+                   async_client: Any = None) -> OpenAICompatibleAdapter:
+    def getter():
+        return async_client if async_client is not None else _async_client()
+
+    return OpenAICompatibleAdapter(profile, async_client_getter=getter)
+
+
+def _sync_adapter(profile: ProviderProfile) -> OpenAICompatibleAdapter:
+    return OpenAICompatibleAdapter(
+        profile,
+        async_client_getter=_async_client,
+        sync_client_getter=_sync_client,
+    )
+
+
+def _redact_error(exc: GatewayError,
+                  extra_secrets: Iterable[str] = ()) -> GatewayError:
+    if not exc.detail:
+        return exc
+    detail = redact(exc.detail, extra_secrets=extra_secrets)
+    if detail == exc.detail:
+        return exc
+    return GatewayError(
+        exc.kind,
+        detail,
+        cause=exc.cause,
+        retryable=exc.retryable,
+        retry_after=exc.retry_after,
+        http_status=exc.http_status,
+    )
+
+
 def _model_name(purpose: Purpose) -> str:
     if purpose.model == "instructor":
         return settings.INSTRUCTOR_MODEL
@@ -89,8 +129,12 @@ def _messages_text(messages: List[dict]) -> str:
 
 def _log_failure(purpose: str, attempt: int, exc: BaseException,
                  extra_secrets: Iterable[str] = ()) -> None:
+    if isinstance(exc, GatewayError) and exc.detail:
+        text = f"{type(exc).__name__} ({exc.cause}): {exc.detail}"
+    else:
+        text = f"{type(exc).__name__}: {exc}"
     logger.warning("LLM %s attempt %d failed: %s", purpose, attempt,
-                   redact(f"{type(exc).__name__}: {exc}", extra_secrets=extra_secrets))
+                   redact(text, extra_secrets=extra_secrets))
 
 
 class _Call:
@@ -136,46 +180,10 @@ def _parse_structured(content: str, response_model: Type[T]) -> T:
         raise GatewayError(KIND_INVALID) from exc
 
 
-def _request_kwargs(purpose: Purpose, model: str, messages: List[dict],
-                    temperature: Optional[float], max_tokens: Optional[int],
-                    json_mode: bool) -> dict:
-    kwargs = {
-        "model": model,
-        "messages": messages,
-        "temperature": purpose.temperature if temperature is None else temperature,
-    }
-    if max_tokens is not None:
-        kwargs["max_tokens"] = max_tokens
-    if json_mode:
-        kwargs["response_format"] = {"type": "json_object"}
-    return kwargs
-
-
-def _without_temperature(kwargs: dict) -> dict:
-    return {k: v for k, v in kwargs.items() if k != "temperature"}
-
-
-async def _create_async_with_fallback(client, kwargs: dict):
-    """Call the model, retrying once without temperature if the model rejects it.
-
-    Some models only accept temperature=1 (e.g. kimi-k2.6); omitting the
-    parameter lets the provider apply its own default.
-    """
-    try:
-        return await client.chat.completions.create(**kwargs)
-    except Exception as exc:
-        if "temperature" not in str(exc).lower():
-            raise
-        return await client.chat.completions.create(**_without_temperature(kwargs))
-
-
-def _create_sync_with_fallback(client, kwargs: dict):
-    try:
-        return client.chat.completions.create(**kwargs)
-    except Exception as exc:
-        if "temperature" not in str(exc).lower():
-            raise
-        return client.chat.completions.create(**_without_temperature(kwargs))
+def _wait_for_attempt(attempt_index: int, err: Optional[GatewayError]) -> float:
+    if err is not None and err.retry_after is not None:
+        return err.retry_after
+    return _backoff(attempt_index)
 
 
 async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any],
@@ -183,41 +191,48 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
                      max_attempts: Optional[int] = None, timeout: Optional[float] = None,
                      *, model_override: Optional[str] = None,
                      async_client: Any = None,
-                     extra_secrets: Iterable[str] = ()):
+                     extra_secrets: Iterable[str] = (),
+                     profile: Optional[ProviderProfile] = None):
     purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
     call = _Call(purpose, messages, model=model_override)
     outcome = "ok"
+    adapter = _async_adapter(profile or _profile_for(), async_client)
+    request_temperature = purpose.temperature if temperature is None else temperature
 
     async def attempts_loop():
         last: Optional[GatewayError] = None
+        deadline = time.monotonic() + purpose.timeout
         for i in range(purpose.max_attempts):
             call.attempts = i + 1
             try:
-                client = async_client if async_client is not None else _async_client()
-                kwargs = _request_kwargs(purpose, call.model, messages, temperature,
-                                         max_tokens, json_mode)
-                response = await _create_async_with_fallback(client, kwargs)
+                request = LLMRequest(
+                    model=call.model,
+                    messages=messages,
+                    temperature=request_temperature,
+                    max_tokens=max_tokens,
+                    json_mode=json_mode,
+                )
+                response = await adapter.chat(request)
                 call.take_usage(response)
-                content = response.choices[0].message.content or ""
-                call.completion_text = content
-                return parse(content)
+                call.completion_text = response.content
+                return parse(response.content)
             except GatewayError as exc:
-                if exc.kind == KIND_NOT_CONFIGURED:
-                    raise  # no point retrying without a key
-                if exc.detail:
-                    last = GatewayError(exc.kind, redact(exc.detail, extra_secrets=extra_secrets))
-                else:
-                    last = exc
-                _log_failure(name, i + 1, last, extra_secrets)
-            except _TIMEOUT_ERRORS as exc:
-                last = GatewayError(KIND_TIMEOUT)
+                err = _redact_error(exc, extra_secrets)
+                _log_failure(name, i + 1, err, extra_secrets)
+                if not err.retryable:
+                    raise err
+                last = err
+            except Exception as exc:  # defensive fallback: unexpected non-SDK error
+                detail = redact(f"{type(exc).__name__}: {exc}",
+                                extra_secrets=extra_secrets)
+                err = GatewayError(KIND_UPSTREAM, detail)
                 _log_failure(name, i + 1, exc, extra_secrets)
-            except Exception as exc:  # SDK or transport failure
-                last = GatewayError(KIND_UPSTREAM, redact(
-                    f"{type(exc).__name__}: {exc}", extra_secrets=extra_secrets))
-                _log_failure(name, i + 1, exc, extra_secrets)
+                last = err
             if i < purpose.max_attempts - 1:
-                await _pause_async(_backoff(i))
+                wait = _wait_for_attempt(i, last)
+                if time.monotonic() + wait >= deadline:
+                    raise GatewayError(KIND_TIMEOUT)
+                await _pause_async(wait)
         raise last
 
     try:
@@ -272,6 +287,8 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
     call = _Call(purpose, messages)
     outcome = "ok"
     deadline = time.monotonic() + purpose.timeout
+    adapter = _sync_adapter(_profile_for())
+    request_temperature = purpose.temperature if temperature is None else temperature
     try:
         last: Optional[GatewayError] = None
         for i in range(purpose.max_attempts):
@@ -280,26 +297,31 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
                 raise GatewayError(KIND_TIMEOUT)
             call.attempts = i + 1
             try:
-                client = _sync_client().with_options(timeout=remaining)
-                kwargs = _request_kwargs(purpose, call.model, messages, temperature, None, json_mode)
-                response = _create_sync_with_fallback(client, kwargs)
+                request = LLMRequest(
+                    model=call.model,
+                    messages=messages,
+                    temperature=request_temperature,
+                    max_tokens=None,
+                    json_mode=json_mode,
+                    timeout=remaining,
+                )
+                response = adapter.chat_sync(request)
                 call.take_usage(response)
-                content = response.choices[0].message.content or ""
-                call.completion_text = content
-                return content
+                call.completion_text = response.content
+                return response.content
             except GatewayError as exc:
-                if exc.kind == KIND_NOT_CONFIGURED:
-                    raise
-                last = exc
+                err = _redact_error(exc)
+                _log_failure(name, i + 1, err)
+                if not err.retryable:
+                    raise err
+                last = err
+            except Exception as exc:  # defensive fallback: unexpected non-SDK error
+                detail = redact(f"{type(exc).__name__}: {exc}")
+                err = GatewayError(KIND_UPSTREAM, detail)
                 _log_failure(name, i + 1, exc)
-            except _TIMEOUT_ERRORS as exc:
-                last = GatewayError(KIND_TIMEOUT)
-                _log_failure(name, i + 1, exc)
-            except Exception as exc:
-                last = GatewayError(KIND_UPSTREAM, redact(f"{type(exc).__name__}: {exc}"))
-                _log_failure(name, i + 1, exc)
+                last = err
             if i < purpose.max_attempts - 1:
-                wait = _backoff(i)
+                wait = _wait_for_attempt(i, last)
                 if time.monotonic() + wait >= deadline:
                     raise GatewayError(KIND_TIMEOUT)
                 _pause_sync(wait)
@@ -326,11 +348,12 @@ async def check_connection(messages: List[dict], *, api_key: Optional[str] = Non
     effective_key = api_key or settings.FLUXCV_API_KEY
     effective_base_url = base_url or settings.FLUXCV_BASE_URL
     effective_model = model or settings.DEFAULT_MODEL
+    profile = _profile_for(effective_base_url)
     if not effective_key:
         return await _run_async(
             "connection_test", messages, parse=lambda content: content,
             temperature=None, max_tokens=10, json_mode=False,
-            model_override=effective_model,
+            model_override=effective_model, profile=profile,
         )
 
     client = llm_service.create_async_client(effective_key, effective_base_url)
@@ -339,7 +362,7 @@ async def check_connection(messages: List[dict], *, api_key: Optional[str] = Non
             "connection_test", messages, parse=lambda content: content,
             temperature=None, max_tokens=10, json_mode=False,
             model_override=effective_model, async_client=client,
-            extra_secrets=(effective_key,),
+            extra_secrets=(effective_key,), profile=profile,
         )
     finally:
         await client.close()
