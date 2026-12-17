@@ -122,6 +122,8 @@ class TestConnectionRequest(BaseModel):
     api_key: Optional[str] = None
     base_url: Optional[str] = None
     model: Optional[str] = None
+    provider: Optional[str] = None
+    instructor_model: Optional[str] = None
 
     @field_validator("api_key", mode="before")
     @classmethod
@@ -136,4 +138,14 @@ class TestConnectionRequest(BaseModel):
     @field_validator("model", mode="before")
     @classmethod
     def _validate_model(cls, value: Any) -> Optional[str]:
+        return _check_optional_model_name(value)
+
+    @field_validator("provider", mode="before")
+    @classmethod
+    def _validate_provider(cls, value: Any) -> Optional[str]:
+        return _check_provider(value)
+
+    @field_validator("instructor_model", mode="before")
+    @classmethod
+    def _validate_instructor_model(cls, value: Any) -> Optional[str]:
         return _check_optional_model_name(value)

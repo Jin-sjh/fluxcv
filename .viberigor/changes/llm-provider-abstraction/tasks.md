@@ -41,7 +41,7 @@
   - Steps: 先写失败测试：`GET /api/config` 返回既有字段加 `provider`（配置原始值）、`requires_api_key`、`llm_available`，不返回密钥；`POST /api/config` 带 provider 写入 `.env`、更新运行时、更新签名快照并重置客户端；省略 provider 保持原值；非法 provider 422 且不落盘；保存后模拟第二个读取者按文件签名刷新看到新值；本地 provider 无 Key 可保存且 `llm_available=true`；清除密钥后本地 provider 仍 `llm_available=true`、需要 Key 的 provider 变 `not_configured`；配置接口入口先同步外部文件变化；更新旧测试中精确 `config` 字典断言。再改 `model_config.save_config`（可选 provider、刷新同步）与 `routes/config.py` 配置读写字段、`_config_payload`、provider 校验错误映射
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_model_config_service.py tests/test_llm_config_routes.py tests/test_llm_service_provider.py` 通过
   - Depends on: 2.1、2.2
-- [ ] 2.4 连接测试：逐模型结果、草稿测试、缓存/一次性客户端与固定错误提示
+- [x] 2.4 连接测试：逐模型结果、草稿测试、缓存/一次性客户端与固定错误提示
   - Files: `backend/app/models/model_config.py`、`backend/app/routes/config.py`、`backend/app/services/llm_gateway.py`、`backend/tests/test_llm_config_routes.py`、`backend/tests/test_llm_gateway.py`
   - Steps: 先更新/新增失败测试：`TestConnectionRequest` 增加 `provider`、`instructor_model`（空白/非法校验固定消息）；401/404 用例改用 `openai.AuthenticationError`/`openai.NotFoundError`，新增 429/400/上下文超限/连接超时/内容拦截固定中文提示断言；只传 `model` 保持单模型；无请求体且默认与结构化模型不同时测两个模型（`results` 两条、顶层字段规则）；同时传草稿 `model`+`instructor_model` 时测两个草稿模型且不改 `.env`/缓存；`model` 单独覆盖走缓存客户端，`api_key`/`base_url`/`provider` 显式覆盖才用一次性 `create_async_client` 并在结束后关闭；本地 provider 无 Key 连接测试成功；空回复成功；部分失败顶层 `error` 含角色/模型名/固定原因；kimi-k2.6 已知档案首次请求不发 temperature；双模型测试写两条用量行且并发收齐结果；`check_connection` 新增 provider 参数与新的 transient 判定。再实现路由目标解析、并发收集、文案映射、`results` 组装与网关 `check_connection` 改动，删除路由内全部字符串匹配
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_config_routes.py tests/test_llm_gateway.py` 通过
