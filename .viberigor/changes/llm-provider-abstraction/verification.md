@@ -25,8 +25,8 @@
 
 ## 规格一致性
 
-检查时间：2026-12-17　轮次：第 1 轮
-改动范围：b17f603..HEAD，本变更 36 个文件（区间内另含并行变更 resume-editor 的归档/规格提交，不属于本变更范围，未纳入核对）
+检查时间：2026-12-17　轮次：第 1 轮 + 修复后第 2 轮复查
+改动范围：b17f603..4c1b9c0，本变更 36 个文件（区间内另含并行变更 resume-editor 的归档/规格提交，不属于本变更范围，未纳入核对）
 检查方式：按规格一致性检查逐条对照 `tasks.md`、5 份规格变更、`design.md` 与改动范围代码；前端按设计 D10 无自动化测试框架，弹窗与工作区场景以代码路径和阶段 5 浏览器 QA 记录核对
 
 ### 对照汇总
@@ -51,7 +51,7 @@
   - 位置：`backend/app/config.py:152-160`（修复前直接 `setattr(settings, name, value)`）。`Settings.DATA_DIR` 是 `Path`、`DEBUG` 是 `bool`；`backend/API.md:699` 已把 `# DATA_DIR=C:/path/to/data` 列为 `.env` 可配置项。另一进程修改 `.env`（例如保存模型配置）后，刷新会把 `settings.DATA_DIR` 设为 `str`，随后 `llm_usage.record` 中 `settings.DATA_DIR / FILE_NAME` 抛 `TypeError`（只捕获 `OSError`），会打断业务调用，违背用量记录的“写入失败不影响结果”与跨进程刷新承诺
   - 归因：实现 → 阶段 4（规格与设计口径清楚，代码未按字段类型落入运行时值）
   - 修法：刷新应用单个 `.env` 键时按 `Settings.model_fields` 的字段类型转换（如 `TypeAdapter(info.annotation).validate_python(value)`），转换失败记录告警并保持上一个值；在 `backend/tests/test_config_loading.py` 增加 `.env` 中 `DATA_DIR`、`DEBUG` 刷新后类型正确的测试
-  - 处理：已修复（提交 `8e97e08`；`backend/app/config.py:152-162` 增加字段类型转换与非法值告警；`backend/tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，`tests/test_config_loading.py tests/test_model_config_service.py tests/test_llm_config_routes.py` 84 passed、1 skipped）
+  - 处理：已修复（提交 `8e97e08`；`backend/app/config.py:152-162` 增加字段类型转换与非法值告警；`backend/tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，`tests/test_config_loading.py tests/test_model_config_service.py tests/test_llm_config_routes.py` 84 passed、1 skipped）；第 2 轮复查记为符合
 
 ### SUGGESTION
 
@@ -61,9 +61,17 @@
 
 无。
 
+### 第 2 轮复查
+
+复查范围：`8e97e08..4c1b9c0`（W1 修复提交与代码审查第 1 轮修复提交）。逐项重读修复后的 `backend/app/config.py`、`backend/app/services/llm_adapter.py`、`frontend/src/components/model-config-modal.tsx` 及相关测试：
+
+- W1（字段类型转换）：已修复，标记为符合（提交 `8e97e08`）；`DATA_DIR`/`DEBUG` 在刷新后保持 `Path`/`bool`，非法值告警并保持上一个值。
+- 审查第 1 轮修复仅纠正实现，不新增或改变规格场景的对外行为：刷新跳过未变化的 `.env` 键（新增/变更/删除键继续应用，非法 provider 告警与路径变化重设基线不变）；`BadRequestError` 温度判定按结构化字段优先；前端 `auto` 建议 Base URL 为默认 OpenAI 地址。所有需求、场景、设计决定仍为符合。
+- 规格外行为：未发现。
+
 ### 结论
 
-没有 CRITICAL；WARNING 1 个（W1，归因实现，已修复并复测通过）；SUGGESTION 0 个。本检查未运行测试，验收证据见本文件后续各节。
+第 1 轮：没有 CRITICAL，WARNING 1 个（W1，已修复）；SUGGESTION 0 个。第 2 轮复查：CRITICAL 0、WARNING 0、SUGGESTION 0、未核实 0。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 
@@ -71,13 +79,15 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`tests/test_llm_no_text_classification.py` | tsc 0 错误；lint 0 错误/0 警告；静态扫描通过 | 无 | 无 |
-| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1239 passed、1 skipped（127.53s，CP3 复跑） | 无 | 无 |
-| 集成 | `tests/test_llm_config_routes.py tests/test_llm_gateway.py` 及隔离联调脚本 | 118 passed；隔离联调 `ALL E2E CHECKS PASSED` | 无 | 无 |
-| 兼容性回归 | 后端全量（含旧用量行可读、`summarize` 结构、旧连接测试字段、业务 503/502 契约、旧请求校验） | 1239 passed、1 skipped | 无 | 无 |
-| 端到端 | 隔离 A/B 双进程 + mock OpenAI 端点脚本 | 见下方联调记录 | 无 | 无 |
-| 性能与安全 | 密钥/上游文本脱敏、无提示词回答密钥入用量、用量写入失败不影响业务、鉴权与 CORS 既有测试 | 全部通过；联调响应/日志/用量不含临时密钥或提示词 | 无 | 无 |
-| 提交信息 | `git log` 本变更提交（1.1–3.3） | 均为中文 conventional commits，范围限定本执行段文件 | 无 | 无 |
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`tests/test_llm_no_text_classification.py` | 阶段 5 修复后：tsc 退出码 0（0 错误）；lint 输出 `No ESLint warnings or errors`；静态扫描测试随全量通过 | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1242 passed、1 skipped（315.10s，阶段 5 W1 与审查修复后全量复跑） | 无 | 无 |
+| 集成 | `tests/test_llm_config_routes.py tests/test_llm_gateway.py` 及隔离联调脚本；审查修复后相关 6 个测试文件 | 118 passed（CP3）；阶段 5 审查修复后 `test_config_loading.py test_model_config_service.py test_llm_adapter.py test_llm_gateway.py test_llm_config_routes.py test_llm_no_text_classification.py` 189 passed、1 skipped；隔离联调 `ALL E2E CHECKS PASSED` | 无 | 无 |
+| 兼容性回归 | 后端全量（含旧用量行可读、`summarize` 结构、旧连接测试字段、业务 503/502 契约、旧请求校验） | 1242 passed、1 skipped | 无 | 无 |
+| 端到端 | 隔离 A/B 双进程 + mock OpenAI 端点脚本（任务 3.3）；阶段 5 浏览器 QA（隔离后端 + mock 端点 + 静态前端） | CP3 `ALL E2E CHECKS PASSED`（见联调记录）；阶段 5 浏览器 QA 路径全部通过（见 QA） | 无 | 无 |
+| 性能与安全 | 密钥/上游文本脱敏、无提示词回答密钥入用量、用量写入失败不影响业务、鉴权与 CORS 既有测试；浏览器 QA 检查密钥不回显与错误无上游原文 | 全部通过；联调响应/日志/用量不含临时密钥或提示词；QA 弹窗不回显密钥、错误文案为固定中文 | 无 | 无 |
+| 提交信息 | `sh tools/check-commit-msg.sh --range b17f603..HEAD`（`core.hooksPath=tools/git-hooks` 已启用） | 退出码 0，区间内提交全部符合；最终提交由启用中的 commit-msg 钩子校验 | 无 | 无 |
+
+阶段 5 修复轮次记录：W1 修复提交 `8e97e08`（`test_config_loading.py` 新增类型转换测试，先失败后通过）；审查第 1 轮修复提交 `4c1b9c0`（`test_model_config_service.py`、`test_llm_adapter.py` 各新增回归测试，先失败后通过，相关 6 个测试文件 189 passed、1 skipped）。阶段 5 未产生新增失败，测试基线无历史遗留失败。
 
 ## CP3 验收对照
 
@@ -117,12 +127,55 @@
 
 ## 审查
 
-审查范围：`b17f603..8e97e08`（本轮代码审查前 HEAD），独立子 agent 只读审查（未参与实现）；阶段 5 修复提交后交回同一审查者复查，记录见下。
+审查范围：`b17f603..8e97e08`（本轮代码审查前 HEAD），独立子 agent 只读审查（未参与实现）；修复提交 `4c1b9c0` 后交回同一审查者复查（范围 `8e97e08..4c1b9c0`）。
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
-| [WARNING][引入] `backend/app/config.py:203-208` 刷新会对新快照所有键逐一调用 `_apply_env_change`（含未变键），而 `backend/app/services/model_config.py:103` 保存时省略 `instructor_model` 仅把当前进程 `settings.INSTRUCTOR_MODEL` 设为 `default_model`、`.env` 的 `INSTRUCTOR_MODEL` 行保持旧值；外部 `.env` 变更触发刷新时会把这个运行时值改回文件旧值，保存响应与其他进程看到的 `instructor_model` 不一致；依据：design D6、spec llm-management / 配置持久化与跨进程可见、API.md | 子 agent 第 1 轮 #1 | 成立，已修复：`backend/app/config.py:203-206` 刷新只处理旧快照与本次文件值不同的键（新增、变更、删除），未变化的键不再覆盖运行时值；新增回归测试 `tests/test_model_config_service.py::test_external_refresh_does_not_revert_omitted_instructor_runtime_fallback`（先失败后通过）；相关 6 个测试文件 189 passed、1 skipped |
-| [WARNING][引入] `frontend/src/components/model-config-modal.tsx:183-199` 切换 provider 只在上一个建议 Base URL 非空且当前 Base URL 等于它时替换 URL，而 `auto` 建议值为空；默认配置（`auto` + `https://api.openai.com/v1`）切到 `ollama`/`vllm` 不更新 Base URL，保存后会以显式本地 provider + OpenAI 地址发请求（占位密钥被拒）且配置显示可用；依据：产物未覆盖（design D10 未覆盖 auto 初始 URL 恰为其他 provider 默认地址的场景）、spec workspace-ai / 本地模型免 Key | 子 agent 第 1 轮 #2 | 成立，已修复：`frontend/src/components/model-config-modal.tsx:56-61` 将 `auto` 的建议 Base URL 设为 `https://api.openai.com/v1`，默认配置切到 Ollama/vLLM 时按 D10 规则回填本地地址，自定义 Base URL 仍保留；`npx tsc --noEmit` 通过；浏览器复验见 QA |
-| [SUGGESTION][引入] `backend/app/services/llm_adapter.py:168-175` `_is_temperature_rejection` 对 `BadRequestError` 在 `param`/`code` 已给出其他字段时仍用消息文本含 `temperature` 判定，与 design D2“结构化字段缺失时才回退检查错误文本”不一致，可能把其他 400 误判为温度被拒并额外请求一次；依据：design D2 / 验收 1、2 | 子 agent 第 1 轮 #3 | 成立，已修复：`backend/app/services/llm_adapter.py:168-179` 仅当 `param` 为 `temperature` 或 `code` 命中温度码时判定，`param`/`code` 已有其他值时直接判否，两者均缺失才检查文本；新增回归测试 `tests/test_llm_adapter.py::test_structured_bad_request_with_other_param_does_not_fall_back_to_text_probe`（先失败后通过）；相关测试 189 passed、1 skipped |
+| [WARNING][引入] `backend/app/config.py:203-208` 刷新会对新快照所有键逐一调用 `_apply_env_change`（含未变键），而 `backend/app/services/model_config.py:103` 保存时省略 `instructor_model` 仅把当前进程 `settings.INSTRUCTOR_MODEL` 设为 `default_model`、`.env` 的 `INSTRUCTOR_MODEL` 行保持旧值；外部 `.env` 变更触发刷新时会把这个运行时值改回文件旧值，保存响应与其他进程看到的 `instructor_model` 不一致；依据：design D6、spec llm-management / 配置持久化与跨进程可见、API.md | 子 agent 第 1 轮 #1 | 成立，已修复（提交 `4c1b9c0`）：`backend/app/config.py:203-206` 刷新只处理旧快照与本次文件值不同的键（新增、变更、删除），未变化的键不再覆盖运行时值；新增回归测试 `tests/test_model_config_service.py::test_external_refresh_does_not_revert_omitted_instructor_runtime_fallback`（先失败后通过）；相关 6 个测试文件 189 passed、1 skipped |
+| [WARNING][引入] `frontend/src/components/model-config-modal.tsx:183-199` 切换 provider 只在上一个建议 Base URL 非空且当前 Base URL 等于它时替换 URL，而 `auto` 建议值为空；默认配置（`auto` + `https://api.openai.com/v1`）切到 `ollama`/`vllm` 不更新 Base URL，保存后会以显式本地 provider + OpenAI 地址发请求（占位密钥被拒）且配置显示可用；依据：产物未覆盖（design D10 未覆盖 auto 初始 URL 恰为其他 provider 默认地址的场景）、spec workspace-ai / 本地模型免 Key | 子 agent 第 1 轮 #2 | 成立，已修复（提交 `4c1b9c0`）：`frontend/src/components/model-config-modal.tsx:56-61` 将 `auto` 的建议 Base URL 设为 `https://api.openai.com/v1`，默认配置切到 Ollama/vLLM 时按 D10 规则回填本地地址，自定义 Base URL 仍保留；`npx tsc --noEmit` 通过；浏览器复验见 QA |
+| [SUGGESTION][引入] `backend/app/services/llm_adapter.py:168-175` `_is_temperature_rejection` 对 `BadRequestError` 在 `param`/`code` 已给出其他字段时仍用消息文本含 `temperature` 判定，与 design D2“结构化字段缺失时才回退检查错误文本”不一致，可能把其他 400 误判为温度被拒并额外请求一次；依据：design D2 / 验收 1、2 | 子 agent 第 1 轮 #3 | 成立，已修复（提交 `4c1b9c0`）：`backend/app/services/llm_adapter.py:168-179` 仅当 `param` 为 `temperature` 或 `code` 命中温度码时判定，`param`/`code` 已有其他值时直接判否，两者均缺失才检查文本；新增回归测试 `tests/test_llm_adapter.py::test_structured_bad_request_with_other_param_does_not_fall_back_to_text_probe`（先失败后通过）；相关测试 189 passed、1 skipped |
+| 复查：第 1 轮 3 项（WARNING 2、SUGGESTION 1）已确认解决，复查未发现新问题；刷新变化键判定不破坏新增/删除/非法 provider 告警与路径变化重设基线，前端 `auto` 建议值不改其他 provider 切换行为，温度判定保留既有结构化与文本回退分支 | 子 agent 第 2 轮复查 | 无需处理；门禁提示：CRITICAL 0 条、WARNING 0 条、SUGGESTION 0 条 |
 
-门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 1 条。
+门禁提示（第 1 轮）：CRITICAL 0 条、WARNING 2 条、SUGGESTION 1 条；3 项均已修复并经同一审查者第 2 轮复查通过。
+
+## 验收条件
+
+逐条对应 `proposal.md` 的验收条件；阶段 4 证据见“CP3 验收对照”，阶段 5 复验使用本轮实际运行的命令与 QA 记录。
+
+| 验收条件 | 阶段 5 证据 | 状态 |
+|---|---|---|
+| 1 无按上游文本分类 | `tests/test_llm_no_text_classification.py` 静态扫描（全量套件通过）；`tests/test_llm_adapter.py` SDK 异常映射；审查修复 #3 后温度结构化字段优先，回归测试通过 | 通过 |
+| 2 适配层请求构造与能力档案 | `tests/test_llm_profiles.py`、`tests/test_llm_adapter.py`、`tests/test_llm_gateway.py` 全量通过（含 kimi-k2.6 省略温度、OpenAI 推理模型 `max_completion_tokens`、未知模型温度拒绝单次回退） | 通过 |
+| 3 本地模型无 Key | 后端测试全量通过；隔离联调记录（本地 provider `llm_available=true`、双模型连接成功、业务接口 200）；浏览器 QA：默认 `auto` 切 `Ollama` 自动回填本地 Base URL，无 Key 测试连接两条成功、保存后 `/workspace` 显示 AI 增强 | 通过 |
+| 4 统一错误模型 | `tests/test_llm_errors.py`、`test_llm_adapter.py`、`test_llm_gateway.py` 全量通过；浏览器 QA 部分失败与未配置密钥固定文案符合 | 通过 |
+| 5 业务错误契约不变 | `tests/test_resume_selection.py`、`test_experience_structure.py`、`test_gap_fill.py` 全量通过；隔离联调 503 `LLM_NOT_CONFIGURED` 与四类 `details.reason` | 通过 |
+| 6 连接测试逐模型结果 | `tests/test_llm_config_routes.py`、`test_llm_gateway.py` 全量通过；浏览器 QA：无 body/草稿双模型成功、`missing-model` 部分失败显示 `结构化输出模型：missing-model 模型 'missing-model' 不存在或不可用` 且无上游原文 | 通过 |
+| 7 配置优先级与可见性 | `tests/test_config_loading.py`（含 W1 修复后的类型转换测试）、`test_model_config_service.py`、`test_llm_config_routes.py` 全量通过；不改写真实 `.env` | 通过 |
+| 8 用量记录与费用 | `tests/test_llm_usage.py`、`test_llm_gateway.py` 全量通过；隔离联调用量文件核对记录见上（不含提示词与密钥） | 通过 |
+| 9 前端配置弹窗与工作区可用性 | `npx tsc --noEmit` 0 错误、`npm run lint` 0 错误/0 警告、`npm run build`（指向隔离后端）通过；浏览器 QA 覆盖本地免 Key 测试/保存、密钥不回显与清除二次确认、需要 Key 未配置时 `/workspace` 隐藏 AI 增强、清除管理令牌隐藏；`frontend/dist` 已还原 | 通过 |
+| 10 后端全量通过、文档同步 | 阶段 5 修复后全量 `pytest -q tests` 见“回归验证”；`backend/API.md`、`backend/.env.example` 已在任务 2.7 更新并随全量静态扫描通过 | 通过 |
+
+## QA
+
+环境：独立隔离后端（`127.0.0.1:8100`，临时 `FLUXCV_ENV_FILE`、临时 `DATA_DIR`、`FLUXCV_ADMIN_TOKEN=qa-admin-token`，清除继承的 `FLUXCV_*`/`LLM_PURPOSE_*`/模型环境变量）+ 本机 mock OpenAI 兼容端点（`http://127.0.0.1:8911/v1`，模型名含 `missing` 返回 404，其余返回 200 聊天响应与 usage）+ 以 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100` 构建的静态前端（`http://localhost:3100`，`output: export`）；使用真实浏览器（Chromium）操作，不读写真实 `backend/.env` 与 `backend/data/`。验证结束后已停止隔离服务、删除前端构建产物并执行 `git restore --source=HEAD --staged --worktree -- frontend/dist` 与 `git clean -fd -- frontend/dist`，`git status --porcelain` 为空。
+
+| 路径 | 操作与预期 | 结果 |
+|---|---|---|
+| 首页配置弹窗与本地免 Key | 输入管理令牌 `qa-admin-token` 保存并重新加载后打开“模型配置”；从默认 `auto` 切到 `Ollama`，确认 Base URL 自动回填 `http://localhost:11434/v1`（审查 #2 修复）；改 Base URL 为 `http://127.0.0.1:8911/v1`、默认模型 `mock-good`、结构化输出模型 `mock-instructor`，不填密钥点“测试连接” | 通过：出现两条成功行（`默认模型：mock-good 连接成功`、`结构化输出模型：mock-instructor 连接成功`）；保存成功、弹窗关闭 |
+| 工作区 AI 可见性（本地） | 保存 Ollama 无 Key 配置后进入 `/workspace`；另以隔离接口写入本地配置并重开弹窗核对状态 | 通过：`/workspace` 显示“AI 增强（JD 匹配选点、缺口追问补点、导入抽取、AI 草稿审阅）”；弹窗显示“服务器未配置密钥（本地服务无需密钥，AI 功能仍可使用）”，无“清除 API 密钥”按钮 |
+| 双模型部分失败 | 将结构化输出模型改为 `missing-model` 点“测试连接”；恢复 `mock-instructor` 并保存 | 通过：显示“连接失败”，两条结果分别为 `默认模型：mock-good 连接成功` 与 `结构化输出模型：missing-model 模型 'missing-model' 不存在或不可用`；页面无英文上游原文；恢复保存成功 |
+| 保存与不回显密钥 | 在密钥输入框输入 `fake-key-xyz` 保存后重开弹窗 | 通过：API 密钥输入框为空（placeholder 为“留空则保持已保存的密钥”），显示“服务器已配置”与“清除 API 密钥”按钮，未回显密钥 |
+| 清除密钥（需 Key 的远端 provider） | 在 `OpenAI` 已保存密钥状态下点击“清除 API 密钥”并确认 | 通过：出现二次确认“确认清除 / 服务器上已保存的 API 密钥？需要密钥的服务商清除后将无法调用模型，需重新填写密钥；本地免 Key 服务不受影响。”；确认后状态变为“服务器未配置”，`/workspace` 隐藏“AI 增强”且无错误提示，核心工作区正常；弹窗点“测试连接”返回“连接失败 — 未提供 API 密钥（10 ms）”，未发起上游请求 |
+| 清除管理令牌 | `/workspace` 可见“AI 增强”时点击“清除管理令牌” | 通过：“AI 增强”立即隐藏、“清除管理令牌”按钮消失，无错误对话框或额外提示，核心工作区仍可用 |
+| 控制台 | 本地免 Key 配置访问 `/workspace` 后读取浏览器控制台 | 通过：0 条 error |
+
+### 无障碍
+
+未做专项无障碍检查：本次界面改动仅把 `auto` 的建议 Base URL 设为默认 OpenAI 地址，未新增或改动自定义交互控件与文案结构；既有弹窗与按钮沿用原有组件。如后续做无障碍验收再按无障碍能力补充。
+
+## 未覆盖的范围
+
+- 未连接真实 OpenAI/Moonshot/DeepSeek/Ollama/vLLM 服务：外部网络错误、真实限流/额度/超时行为以 SDK 异常模拟、本机 mock 端点与隔离联调验证；真实服务的端到端压测不在本次范围。
+- 未做前端组件自动化测试、专项无障碍与性能剖析：项目无前端测试框架；阶段 5 以真实浏览器 QA 覆盖主要路径，构建产物未做包体/首屏专项测量。
+- 并行变更 `resume-editor` 的文件与归档提交不在本任务范围，未纳入审查与回归。
+- 阶段 6 交付（规格同步、PR、推送、合并）尚未执行，待阶段 5 门禁确认后另行推进。
