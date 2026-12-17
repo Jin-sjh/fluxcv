@@ -40,10 +40,12 @@ def env_file(tmp_path, monkeypatch):
     return path, reset_calls
 
 
-def test_env_file_env_override_is_read_at_import(tmp_path):
+def test_env_file_is_read_at_import(tmp_path):
     custom = tmp_path / "custom.env"
     custom.write_text("DEFAULT_MODEL=from-custom-file\n", encoding="utf-8")
     env = dict(os.environ)
+    for key in ("DEFAULT_MODEL", "FLUXCV_API_KEY", "FLUXCV_BASE_URL", "FLUXCV_PROVIDER"):
+        env.pop(key, None)
     env["FLUXCV_ENV_FILE"] = str(custom)
     backend = Path(__file__).resolve().parent.parent
     out = subprocess.run(
