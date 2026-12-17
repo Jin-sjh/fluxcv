@@ -43,7 +43,7 @@
 
 ## Acceptance Criteria
 
-1. 网关、路由和业务模块中不再出现按上游错误文本做分类的代码（如 `"temperature"`、`"401"`、`"404"`、`"model"`、`"connect"`、`"validation error"` 等字符串匹配）；错误分类由适配层把 SDK 异常类型和状态码映射为统一原因，并有对应单元测试。
+1. 网关、路由和业务模块中不再出现按上游错误文本做分类的代码（如 `"temperature"`、`"401"`、`"404"`、`"model"`、`"connect"`、`"validation error"` 等字符串匹配）；错误分类由适配层把 SDK 异常类型和状态码映射为统一原因，并有对应单元测试。（适配层为兼容温度被拒所做的一次回退探测除外，见验收 2；它只决定是否去掉温度重试，不参与 `kind`/`cause` 分类。）
 2. 适配层统一构造请求：能力档案决定温度策略（如 kimi-k2.6 省略/固定温度）、token 上限字段和 `response_format`；未知模型被上游拒绝 temperature 时仍只回退一次；测试覆盖 OpenAI/Moonshot/DeepSeek/Ollama/vLLM 档案的差异。
 3. 本地模型（Ollama/vLLM 或本机回环地址）在未设置 `FLUXCV_API_KEY` 时：`GET /api/config` 显示可用、`POST /api/test-connection` 成功、`structured`/`text` 正常调用，`POST /api/config` 无 Key 可保存；需要 Key 的 provider 未配置时仍分类为 `not_configured`，业务接口仍返回 503。
 4. 统一错误模型：对 SDK 的 `AuthenticationError`、`PermissionDeniedError`、`NotFoundError`、`BadRequestError`、`RateLimitError`、`APITimeoutError`、`APIConnectionError`、`InternalServerError` 分别映射到对应原因、`retryable`、`http_status`、`retry_after`；只重试可重试原因，`Retry-After` 生效且总耗时不超过用途超时；不可重试原因只请求一次。
