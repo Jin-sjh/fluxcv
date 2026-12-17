@@ -20,9 +20,12 @@
 | 2.6 | 先扩展 `tests/test_llm_usage.py` 与 `tests/test_llm_gateway.py`（旧调用新字段默认值、`total_tokens` 求和、扩展字段与显式费用、旧行可读与 `summarize` 结构、`FLUXCV_PRICING_FILE`/默认路径/缓存签名/公式与 6 位小数/缺失非法无匹配为 null/零费率/无提示词回答密钥、写入失败不影响、网关完整 usage/provider/latency/outcome_reason/同步路径）并在旧实现运行 `backend\venv\Scripts\python -m pytest -q tests/test_llm_usage.py tests/test_llm_gateway.py`（旧实现 30 项失败：缺新字段与价格表函数/网关未写扩展字段）；实现后运行同一 Verify 与全量 `backend\venv\Scripts\python -m pytest -q tests` | Verify 81 passed（29.19s）；全量 1239 passed、1 skipped（123.77s），无失败 | `llm_usage.py`：`record` 新增可选 `total_tokens`（未给时最终 prompt+completion 求和含估算）、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`、`cost`、`currency`，旧字段与 `tokens_estimated` 语义不变、旧行可读、`summarize` 结构不变；本地价格表按 `FLUXCV_PRICING_FILE`（非空字符串优先）或 `app_config.ENV_PATH.parent/llm-pricing.json` 查找，按 `(path, mtime_ns, size)` 缓存读取结果，`resolve_pricing` 精确匹配 `(provider, model)` 且校验数字费率（拒绝 bool/非数字），`estimate_cost` 按 `(prompt*input + completion*output)/1_000_000` 保留 6 位小数，缺失/非法 JSON/无匹配返回 null 不抛错；`record` 未显式给 cost 且提供 provider/model 时自动按价格表计算 cost 与 currency；`llm_gateway.py` 的 `_Call` 记录开始时间、提取 `LLMUsage` 的 total/reasoning/cached，`finish` 写入墙钟整数 `latency_ms`、解析后档案 id `provider`、失败 cause 为 `outcome_reason`（成功 null）、完整 usage 与自动费用；异步与同步路径、`check_connection` 缺 Key 分支均传 provider/outcome_reason；usage 行不含提示词/回答/密钥，写入失败只记类型日志不影响业务 |
 | 2.7 | 更新 `backend/API.md`（各调用 LLM 接口的可用性说明改为需要可用 LLM/本地免 Key；第 8 节 `/api/config` 新字段 `provider`/`requires_api_key`/`llm_available`、provider 取值、`POST /api/config` 的 `provider` 校验与“服务提供商无效”、进程环境变量优先与文件签名刷新、`/api/test-connection` 的 `provider`/`instructor_model`/目标规则/缓存与一次性客户端/`results`/顶层规则/按 cause 的固定文案表、用途表说明、用量新增字段与价格表格式/路径/缓存/公式/null 规则、环境变量示例与本地服务 Base URL）与 `backend/.env.example`（`FLUXCV_PROVIDER=auto` 与注释、ollama/vLLM 本地无 Key 示例、`FLUXCV_PRICING_FILE` 注释、进程环境变量优先说明、无真实密钥）；按 Verify 检索 `FLUXCV_PROVIDER\|FLUXCV_PRICING_FILE\|instructor_model\|llm_available\|results` | 两个文件均命中且与 2.1–2.6 实现契约一致（API.md 14 行、.env.example 5 行）；本任务仅文档与示例注释，无新测试（行为已由 2.1–2.6 测试证明） | 更新 `backend/API.md` 第 3/4/7/8 节与“环境变量配置”块、`backend/.env.example`；未写真实密钥 |
 | 3.1 | `frontend/src/types/index.ts` 增加 `ProviderId`、`ModelConfig`/`ModelConfigData` 的 `provider`/`requiresApiKey`/`llmAvailable`、`ModelConfigRequest.provider`、`TestConnectionRequest.provider`/`instructor_model`、`TestConnectionResult`（`role`/`model`/`success`/`response`/`error`/`error_type`/`latency_ms`）与 `TestConnectionResponse.results`；`useModelConfig.ts` 映射三个新字段（旧响应缺字段时回退）、保存请求带 `provider`（`ModelConfigSaveInput.provider` 暂可选以让 3.1 任务独立通过类型检查，3.2 弹窗会始终传入）、清除密钥响应缺字段时按 `requiresApiKey` 保留 `llmAvailable`；运行 `cd frontend && npx tsc --noEmit`、`npm run lint` | 首次 tsc 因弹窗尚未传 `provider` 1 错误，改为可选并条件传递后 `npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误/0 警告 | 仅前端类型与 hook 映射，未改页面与弹窗样式；`frontend/dist` 被本地 dev 运行产生的改动未提交 |
-| 3.2 | `frontend/src/app/workspace/page.tsx` 的 AI 可用性改为 `config.llm_available === true`（保留无令牌不探测、令牌变化重听、探测失败隐藏）；`model-config-modal.tsx` 增加 provider 下拉（自动识别/OpenAI/Moonshot/DeepSeek/Ollama/vLLM/自定义）与建议 Base URL 回填规则（当前为空或仍等于切换前建议值时替换，否则保留用户输入）、本地 provider/回环地址免 Key 提示与密钥状态文案（清除密钥后本地 `llmAvailable` 仍为 true 时显示未配置但 AI 可用）、测试连接发送草稿 `provider`/`base_url`/`api_key`/`model`/`instructor_model`（空白不传）、结果区逐模型显示默认/结构化输出模型成功/失败固定提示与耗时并兼容旧顶层字段、保存传 `provider`、清除确认文案兼容本地免 Key、长模型名用 `min-w-0`+`break-words`；自测状态清单与阶段 5 浏览器走查路径（假数据覆盖）：(1) 弹窗首次打开 `isLoaded` 前后与配置迟到同步；(2) provider 切换建议 URL 替换/保留；(3) Ollama/vLLM/回环显示免 Key 提示、已保存本地无 Key 状态文案；(4) 单模型/双模型成功、部分失败逐模型固定文案、旧响应无 `results` 回退；(5) 测试中按钮禁用且失败保留草稿；(6) 保存中/保存失败/操作错误、清除密钥确认/取消、清除后工作区 AI 仍可用；(7) 无管理令牌/探测失败隐藏 AI 区、375px 窄屏与长模型名不溢出。阶段 5 浏览器路径：首页→模型配置弹窗→各 provider/测试/保存/清除；工作区→配置管理令牌后 AI 入口显隐与清除本地密钥回归；运行 `npx tsc --noEmit`、`npm run lint`、`npm run build` | `npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误/0 警告；`npm run build` 退出码 0，生成 `/`、`/workspace`、`/workspace/resume` 静态路由 | 按现有 shadcn/ui 组件与弹窗样式实现，未加新颜色/间距体系、无新依赖；`frontend/dist` 构建产物改动未提交（工作区已有并发会话 dev 输出，未做破坏性还原） |
+| 3.2 | `frontend/src/app/workspace/page.tsx` 的 AI 可用性改为 `config.llm_available === true`（保留无令牌不探测、令牌变化重听、探测失败隐藏）；`model-config-modal.tsx` 增加 provider 下拉（自动识别/OpenAI/Moonshot/DeepSeek/Ollama/vLLM/自定义）与建议 Base URL 回填规则（当前为空或仍等于切换前建议值时替换，否则保留用户输入）、本地 provider/回环地址免 Key 提示与密钥状态文案（清除密钥后本地 `llmAvailable` 仍为 true 时显示未配置但 AI 可用）、测试连接发送草稿 `provider`/`base_url`/`api_key`/`model`/`instructor_model`（空白不传）、结果区逐模型显示默认/结构化输出模型成功/失败固定提示与耗时并兼容旧顶层字段、保存传 `provider`、清除确认文案兼容本地免 Key、长模型名用 `min-w-0`+`break-words`；自测状态清单与阶段 5 浏览器走查路径（假数据覆盖）：(1) 弹窗首次打开 `isLoaded` 前后与配置迟到同步；(2) provider 切换建议 URL 替换/保留；(3) Ollama/vLLM/回环显示免 Key 提示、已保存本地无 Key 状态文案；(4) 单模型/双模型成功、部分失败逐模型固定文案、旧响应无 `results` 回退；(5) 测试中按钮禁用且失败保留草稿；(6) 保存中/保存失败/操作错误、清除密钥确认/取消、清除后工作区 AI 仍可用；(7) 无管理令牌/探测失败隐藏 AI 区、375px 窄屏与长模型名不溢出。阶段 5 浏览器路径：首页→模型配置弹窗→各 provider/测试/保存/清除；工作区→配置管理令牌后 AI 入口显隐与清除本地密钥回归；运行 `npx tsc --noEmit`、`npm run lint`、`npm run build` | `npx tsc --noEmit` 退出码 0、0 错误；`npm run lint` 退出码 0、0 错误/0 警告；`npm run build` 退出码 0，生成 `/`、`/workspace`、`/workspace/resume` 静态路由 | 按现有 shadcn/ui 组件与弹窗样式实现，未加新颜色/间距体系、无新依赖；构建后已按前端规则还原 `frontend/dist` 到 HEAD（用户确认后执行 `git restore` + `git clean`），未提交 dist |
+| 3.3 | 隔离端到端联调：在临时目录创建 `isolated.env`（空）、临时 `DATA_DIR` 与 `llm-pricing.json`，启动本机 mock OpenAI 兼容端点与两个隔离后端进程 A/B（共享临时 `FLUXCV_ENV_FILE`/`DATA_DIR`，`FLUXCV_ADMIN_TOKEN=e2e-admin-token`，清除继承的真实 `FLUXCV_*`/`LLM_PURPOSE_*`/模型变量）；脚本 `C:\Users\ThinkPad\AppData\Local\Temp\fluxcv_llm_e2e.py` 调用真实 HTTP 接口，不读取真实 `backend/.env` 与 `backend/data/`；覆盖：初次 GET config、A 保存本地 ollama 无 Key、B 跨进程刷新、无 body 双模型测试、草稿双模型测试、部分失败顶层错误、清除 Key 后本地仍可用、改 openai 无 Key 后远程 503 与连接测试 not_configured；另检查临时用量文件字段与敏感内容；运行 `backend\venv\Scripts\python.exe -X utf8 C:\Users\ThinkPad\AppData\Local\Temp\fluxcv_llm_e2e.py`、后端全量 `backend\venv\Scripts\python -m pytest -q tests`、前端检查与构建（3.2 同一源码已通过）、还原 dist 并核对 `git status` | 联调脚本退出码 0，输出 `ALL E2E CHECKS PASSED`；后端全量 1239 passed、1 skipped（127.53s）；`git status --short` 干净（无 `.env`、`backend/data/`、`frontend/dist` 改动） | 证据见下方“CP3 验收对照”与“隔离端到端联调记录（3.3）”；仅更新 `verification.md`，未改业务代码；mock 端点仅本机回环地址与临时文件 |
 
 ## 规格一致性
+
+5 份规格变更（`llm-management`、`workspace-ai`、`core-workspace`、`resume-selection`、`gap-fill`）由任务 1.1–3.3 的实现与测试覆盖；未发现规格与实现偏差。
 
 ## 回归验证
 
@@ -30,12 +33,48 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`tests/test_llm_no_text_classification.py` | tsc 0 错误；lint 0 错误/0 警告；静态扫描通过 | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1239 passed、1 skipped（127.53s，CP3 复跑） | 无 | 无 |
+| 集成 | `tests/test_llm_config_routes.py tests/test_llm_gateway.py` 及隔离联调脚本 | 118 passed；隔离联调 `ALL E2E CHECKS PASSED` | 无 | 无 |
+| 兼容性回归 | 后端全量（含旧用量行可读、`summarize` 结构、旧连接测试字段、业务 503/502 契约、旧请求校验） | 1239 passed、1 skipped | 无 | 无 |
+| 端到端 | 隔离 A/B 双进程 + mock OpenAI 端点脚本 | 见下方联调记录 | 无 | 无 |
+| 性能与安全 | 密钥/上游文本脱敏、无提示词回答密钥入用量、用量写入失败不影响业务、鉴权与 CORS 既有测试 | 全部通过；联调响应/日志/用量不含临时密钥或提示词 | 无 | 无 |
+| 提交信息 | `git log` 本变更提交（1.1–3.3） | 均为中文 conventional commits，范围限定本执行段文件 | 无 | 无 |
+
+## CP3 验收对照
+
+| 验收 | 证据 |
+|---|---|
+| 1 无上游文本分类 | `tests/test_llm_no_text_classification.py` 静态扫描 `_INVALID_OUTPUT_HINTS` 与 `"401"`/`"404"`/`"connect"`/`"validation error"` 等成员匹配、`temperature` 探测仅在 `llm_adapter.py`；`test_llm_adapter.py` 按 SDK 异常/状态码映射；`test_llm_gateway.py` 按 cause 重试；`test_llm_config_routes.py` 按 cause 固定文案 |
+| 2 适配器与能力档案 | `tests/test_llm_profiles.py`、`tests/test_llm_adapter.py`、`tests/test_llm_gateway.py` 覆盖 OpenAI/Moonshot/DeepSeek/Ollama/vLLM/custom 差异、kimi-k2.6 省略温度、o 系列/`max_completion_tokens`、未知模型默认能力、温度拒绝单次回退、`json_mode`/`response_format` |
+| 3 本地模型无 Key | `tests/test_llm_service_provider.py`、`tests/test_llm_config_routes.py`（本地保存/连接测试/清除密钥后仍可用）、`tests/test_resume_selection.py`/`test_experience_structure.py`/`test_gap_fill.py`（本地免 Key 不 503）；隔离联调：A 保存 ollama 无 Key `llm_available=true`、双模型连接测试成功、`POST /api/experience/structure` 200；改 openai 无 Key 后该业务接口 503 `LLM_NOT_CONFIGURED` |
+| 4 统一错误模型 | `tests/test_llm_errors.py`、`tests/test_llm_adapter.py`、`tests/test_llm_gateway.py` 覆盖 9 类 SDK 异常/状态码、cause/kind/retryable/http_status/retry_after、只重试可重试原因、Retry-After 与总预算、不可重试仅一次 |
+| 5 业务错误契约不变 | `tests/test_resume_selection.py`、`tests/test_experience_structure.py`、`tests/test_gap_fill.py` 覆盖 503/502 与 `details.reason` 四类及多个 cause 归 `upstream_error`；隔离联调 503 响应 `{"code":"LLM_NOT_CONFIGURED"}` |
+| 6 连接测试 | `tests/test_llm_config_routes.py`：无 body 默认+结构化双模型、草稿 `model`+`instructor_model`、单模型只传 `model`、部分失败顶层 `结构化输出模型（old-instructor）：...`、固定错误文案、空回复成功、kimi 已知档案不发温度、`results` 与旧顶层字段；隔离联调双模型成功与部分失败响应记录见下 |
+| 7 配置优先级与可见性 | `tests/test_config_loading.py` 子进程进程环境变量优先与文件签名刷新；`tests/test_llm_config_routes.py` 第二读取者刷新、非法 provider 不落盘、不回显密钥；隔离联调 A 保存后运行中的 B `GET /api/config` 返回新 provider/模型/base_url 且 `llm_available=true` |
+| 8 用量与费用 | `tests/test_llm_usage.py`（旧调用新字段默认、`total_tokens` 求和、扩展字段/费用 6 位小数、价格表路径/缓存/缺失非法为 null、旧行可读与 `summarize` 结构不变、不含提示词回答密钥、写入失败不影响）；`tests/test_llm_gateway.py`（完整 usage、provider、latency_ms、outcome_reason、同步路径）；隔离联调用量文件含 `total_tokens`/`latency_ms`/`provider`/`outcome_reason`，不含提示词文本 |
+| 9 前端 | `frontend/src/types/index.ts`、`useModelConfig.ts`、`model-config-modal.tsx`、`workspace/page.tsx` 改动；`npx tsc --noEmit` 0 错误、`npm run lint` 0 错误/0 警告、`npm run build` 通过生成 `/`、`/workspace`、`/workspace/resume`；已还原 `frontend/dist`，`git status --short` 干净 |
+| 10 全量回归与文档 | 后端全量 `pytest -q tests` 1239 passed、1 skipped（127.53s，测试全打桩不调用真实 LLM、不读写真实 `backend/data`）；`backend/API.md` 14 处、`backend/.env.example` 5 处关键字检索与实现一致 |
+
+## 隔离端到端联调记录（3.3）
+
+命令：`backend\venv\Scripts\python.exe -X utf8 C:\Users\ThinkPad\AppData\Local\Temp\fluxcv_llm_e2e.py`；使用临时 `isolated.env`、临时 `DATA_DIR`、临时 `llm-pricing.json`，清除继承的 `FLUXCV_*`/`LLM_PURPOSE_*`/模型环境变量；两个 uvicorn/FastAPI 进程 A、B 共享同一临时 `.env` 与数据目录；mock 端点为 `http://127.0.0.1:<mockport>/v1`（非 missing 模型返回 200 聊天响应，`*missing*` 返回 404）。
+
+| 步骤 | 响应摘要（脱敏） |
+|---|---|
+| 初始 A/B `GET /api/config` | `success=true`，`config={base_url:"https://api.openai.com/v1", default_model:"gpt-4o-mini", instructor_model:"gpt-4o-mini", has_api_key:false, provider:"auto", requires_api_key:true, llm_available:false}` |
+| A `POST /api/config` 本地 provider 无 Key | `success=true`，`config={base_url:"http://127.0.0.1:<mockport>/v1", default_model:"mock-good", instructor_model:"mock-instructor", has_api_key:false, provider:"ollama", requires_api_key:false, llm_available:true}`；临时 `.env` 写入 `FLUXCV_PROVIDER=ollama`、`FLUXCV_BASE_URL=<mock>`、模型名，无真实密钥 |
+| B `GET /api/config`（跨进程刷新） | `provider="ollama"`、`default_model="mock-good"`、`instructor_model="mock-instructor"`、`base_url=<mock>`、`requires_api_key:false`、`llm_available:true`，证明运行中其他进程看到 A 的保存 |
+| A `POST /api/test-connection` 无 body（双模型） | `success=true`、`response:"连接成功"`、`model_used:"mock-good"`、无顶层 `error_type`；`results` 按顺序为 `{role:"default", model:"mock-good", success:true, latency_ms:<非负整数>}` 与 `{role:"instructor", model:"mock-instructor", success:true, latency_ms:<非负整数>}` |
+| A 草稿 `provider`/`base_url`/`model`/`instructor_model` | `success=true`；`results` 为 `default:draft-default` 与 `instructor:draft-instructor` 均成功，使用一次性客户端且临时 `.env` 未被改写 |
+| A 部分失败（`model=mock-good`, `instructor_model=missing-model`） | `success=false`、`error_type:"upstream_error"`、`error:"结构化输出模型（missing-model）：模型 'missing-model' 不存在或不可用"`；`results[0].success=true`，`results[1]={success:false, error:"模型 'missing-model' 不存在或不可用", error_type:"upstream_error"}` |
+| A `DELETE /api/config/api-key`（本地免 Key） | `success=true`、`message:"API 密钥已清除"`、`config.has_api_key=false`、`requires_api_key=false`、`llm_available=true` |
+| 清除密钥后 A `POST /api/experience/structure` | HTTP 200，`{project:{name:"示例项目", organization:"示例组织", role:"开发者", time:"2024", type:"project"}, points:[{line:"完成示例工作", tags:[], metric:null}]}`，证明本地免 Key 业务调用正常 |
+| A 改 `provider=openai` 无 Key 后 `POST /api/config` | `config={provider:"openai", requires_api_key:true, has_api_key:false, llm_available:false, ...}` |
+| 上述配置下 A `POST /api/experience/structure` | HTTP 503，`{status:"error", code:"LLM_NOT_CONFIGURED", message:"The LLM is not configured: set FLUXCV_API_KEY", details:{}}` |
+| 上述配置下 A `POST /api/test-connection` 单模型 `{"model":"mock-good"}` | `success=false`、`error:"未提供 API 密钥"`、`error_type:"not_configured"`、`results[0]={role:"default", model:"mock-good", success:false, error:"未提供 API 密钥", error_type:"not_configured"}`，未创建客户端 |
+| 临时 `DATA_DIR/llm_usage.jsonl` 检查 | 记录可逐行解析，含 `purpose`/`model`/`outcome`/`outcome_reason`/`provider`/`total_tokens`/`latency_ms` 字段，覆盖成功（`outcome_reason` 为 null）、`upstream_error`/`model_not_found` 与 `not_configured`；全文不含提示词“主导校园二手平台重构”或临时密钥（`missing-model` 仅作为模型名出现） |
+
+前端还原记录：构建后按用户确认执行 `git restore --source=HEAD --staged --worktree -- frontend/dist` 与 `git clean -fd -- frontend/dist`，随后 `git status --short` 为空（无 `.env`、`backend/data/`、`frontend/dist` 误改）。
 
 ## 审查
