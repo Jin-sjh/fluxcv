@@ -226,9 +226,9 @@
 | 规格同步 | 已完成 | 5 个能力合并到 `.viberigor/specs/`，自检 `ALL_OK` |
 | 变更说明 | 已完成 | 见本节“变更说明（给使用者）”；项目无 CHANGELOG，未新建文件 |
 | 本地提交 | 已完成 | 规格同步、交付记录与执行记录本地提交（提交信息 `docs(llm): 同步正式规格并记录交付`） |
-| 推送 | 未做 | 等待用户当次明确同意 |
-| 开 PR | 未做 | 等待用户当次明确同意；PR 描述按项目注册的通用 PR 模板准备（无项目自有模板） |
-| CI 与审批 | 未做 | 项目未配置 CI；推送并开 PR 后确认 |
+| 推送 | 已完成 | 分支 `feat/llm-provider-abstraction` 已推送至 `origin/feat/llm-provider-abstraction`；分支基于 `origin/main` 重放本任务 22 个提交（排除并行 `resume-editor` 提交与共享 `workflow-state.md`），重放分支验证：后端全量 1242 passed、1 skipped，`npx tsc --noEmit`、`npm run lint`、`npm run build` 均通过，提交信息检查退出码 0 |
+| 开 PR | 已完成 | 以 Jin-sjh 创建 [PR #27](https://github.com/SinanHammer/fluxcv/pull/27)（base `main`，head `feat/llm-provider-abstraction`），描述按项目注册的通用 PR 模板填写（无项目自有模板） |
+| CI 与审批 | 未做 | 项目未配置 CI；PR 待审查与合并，合并需用户另行当次明确同意 |
 | 合并 | 未做 | 等待用户当次明确同意 |
 | 发布及发布后验证 | 未做 | 项目无发布流程配置，等待用户确认是否需要 |
 | 范围外问题 | 本任务未新增 | `.viberigor/issues.md` 无本任务新增待提交条目；本任务修复/行为见阶段 5 记录 |
