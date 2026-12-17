@@ -13,7 +13,7 @@
   - Steps: 先把 `tests/test_resume_export.py` 改为新的黄金源码/黄金纯文本、保存过源码时原样导出、`markup` 字段默认 null、协议文本与纯文本结构断言（旧 front matter 测试删除）；运行确认失败 → `ResumeSnapshot` 增加 `markup: Optional[str] = None`；重写 `render.py`：`render_markup` 在 `snapshot.markup` 非 null 时原样返回、否则 `snapshot_to_source`，`render_text` 对同一份源码调用 `source_to_text`，删除旧 front matter 生成代码 → 运行
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_source.py tests/test_resume_export.py` 全部通过
   - Depends on: 1.1
-- [ ] 1.3 source 接口、草稿保存、同步清空源码、复制保留源码与接口文档
+- [x] 1.3 source 接口、草稿保存、同步清空源码、复制保留源码与接口文档
   - Files: `backend/app/models/resume_export.py`、`backend/app/models/__init__.py`、`backend/app/routes/resume_export.py`、`backend/app/modules/resume_snapshot/service.py`、`backend/API.md`、`backend/tests/test_resume_source_api.py`（新建）
   - Steps: 先写失败测试：GET source（未保存时生成、保存后原样返回、旧记录无 `markup` 字段可读、不写文件不改 `updated_at`、400/404/用户隔离、无令牌 401）；PUT source（保存成功且 `updated_at` 更新、`modules` 与点库档案不变、空字符串可保存、422 缺字段/多余字段/非字符串/超过 100000 字符、`submitted` 与 `archived` 返回 409 且 `details` 为 `{"status", "action": "source"}`、失败时快照文件不变）；同步清空 `markup`；复制保留 `markup`；PATCH 不改 `markup` → 增加 `ResumeSource`、`ResumeSourceUpdate`（`extra="forbid"`、`max_length=100000`）模型并导出 → `routes/resume_export.py` 增加 GET/PUT `/resumes/{user_id}/{resume_id}/source`（沿用受保护路由）→ `service.save_source` 用 `_transition(..., "source", ("draft",), change)` 保存 `markup`，`sync` 的 `change` 中清空 `markup`（`copy` 经 `model_copy` 已保留，加断言确认）→ 更新 `backend/API.md` 的 source 接口与导出口径 → 运行全量后端测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests` 全部通过（记录通过与跳过数，不低于改动前 983 passed/1 skipped）
