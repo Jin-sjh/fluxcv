@@ -51,7 +51,7 @@
   - 位置：`backend/app/config.py:152-160`（修复前直接 `setattr(settings, name, value)`）。`Settings.DATA_DIR` 是 `Path`、`DEBUG` 是 `bool`；`backend/API.md:699` 已把 `# DATA_DIR=C:/path/to/data` 列为 `.env` 可配置项。另一进程修改 `.env`（例如保存模型配置）后，刷新会把 `settings.DATA_DIR` 设为 `str`，随后 `llm_usage.record` 中 `settings.DATA_DIR / FILE_NAME` 抛 `TypeError`（只捕获 `OSError`），会打断业务调用，违背用量记录的“写入失败不影响结果”与跨进程刷新承诺
   - 归因：实现 → 阶段 4（规格与设计口径清楚，代码未按字段类型落入运行时值）
   - 修法：刷新应用单个 `.env` 键时按 `Settings.model_fields` 的字段类型转换（如 `TypeAdapter(info.annotation).validate_python(value)`），转换失败记录告警并保持上一个值；在 `backend/tests/test_config_loading.py` 增加 `.env` 中 `DATA_DIR`、`DEBUG` 刷新后类型正确的测试
-  - 处理：已修复（`backend/app/config.py:152-162` 增加字段类型转换与非法值告警；`backend/tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，`tests/test_config_loading.py tests/test_model_config_service.py tests/test_llm_config_routes.py` 84 passed、1 skipped；提交见阶段 5 修复提交）
+  - 处理：已修复（提交 `8e97e08`；`backend/app/config.py:152-162` 增加字段类型转换与非法值告警；`backend/tests/test_config_loading.py::test_refresh_coerces_env_values_to_setting_types` 先失败后通过，`tests/test_config_loading.py tests/test_model_config_service.py tests/test_llm_config_routes.py` 84 passed、1 skipped）
 
 ### SUGGESTION
 
@@ -116,3 +116,13 @@
 前端还原记录：构建后按用户确认执行 `git restore --source=HEAD --staged --worktree -- frontend/dist` 与 `git clean -fd -- frontend/dist`，随后 `git status --short` 为空（无 `.env`、`backend/data/`、`frontend/dist` 误改）。
 
 ## 审查
+
+审查范围：`b17f603..8e97e08`（本轮代码审查前 HEAD），独立子 agent 只读审查（未参与实现）；阶段 5 修复提交后交回同一审查者复查，记录见下。
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+| [WARNING][引入] `backend/app/config.py:203-208` 刷新会对新快照所有键逐一调用 `_apply_env_change`（含未变键），而 `backend/app/services/model_config.py:103` 保存时省略 `instructor_model` 仅把当前进程 `settings.INSTRUCTOR_MODEL` 设为 `default_model`、`.env` 的 `INSTRUCTOR_MODEL` 行保持旧值；外部 `.env` 变更触发刷新时会把这个运行时值改回文件旧值，保存响应与其他进程看到的 `instructor_model` 不一致；依据：design D6、spec llm-management / 配置持久化与跨进程可见、API.md | 子 agent 第 1 轮 #1 | 成立，已修复：`backend/app/config.py:203-206` 刷新只处理旧快照与本次文件值不同的键（新增、变更、删除），未变化的键不再覆盖运行时值；新增回归测试 `tests/test_model_config_service.py::test_external_refresh_does_not_revert_omitted_instructor_runtime_fallback`（先失败后通过）；相关 6 个测试文件 189 passed、1 skipped |
+| [WARNING][引入] `frontend/src/components/model-config-modal.tsx:183-199` 切换 provider 只在上一个建议 Base URL 非空且当前 Base URL 等于它时替换 URL，而 `auto` 建议值为空；默认配置（`auto` + `https://api.openai.com/v1`）切到 `ollama`/`vllm` 不更新 Base URL，保存后会以显式本地 provider + OpenAI 地址发请求（占位密钥被拒）且配置显示可用；依据：产物未覆盖（design D10 未覆盖 auto 初始 URL 恰为其他 provider 默认地址的场景）、spec workspace-ai / 本地模型免 Key | 子 agent 第 1 轮 #2 | 成立，已修复：`frontend/src/components/model-config-modal.tsx:56-61` 将 `auto` 的建议 Base URL 设为 `https://api.openai.com/v1`，默认配置切到 Ollama/vLLM 时按 D10 规则回填本地地址，自定义 Base URL 仍保留；`npx tsc --noEmit` 通过；浏览器复验见 QA |
+| [SUGGESTION][引入] `backend/app/services/llm_adapter.py:168-175` `_is_temperature_rejection` 对 `BadRequestError` 在 `param`/`code` 已给出其他字段时仍用消息文本含 `temperature` 判定，与 design D2“结构化字段缺失时才回退检查错误文本”不一致，可能把其他 400 误判为温度被拒并额外请求一次；依据：design D2 / 验收 1、2 | 子 agent 第 1 轮 #3 | 成立，已修复：`backend/app/services/llm_adapter.py:168-179` 仅当 `param` 为 `temperature` 或 `code` 命中温度码时判定，`param`/`code` 已有其他值时直接判否，两者均缺失才检查文本；新增回归测试 `tests/test_llm_adapter.py::test_structured_bad_request_with_other_param_does_not_fall_back_to_text_probe`（先失败后通过）；相关测试 189 passed、1 skipped |
+
+门禁提示：CRITICAL 0 条、WARNING 2 条、SUGGESTION 1 条。

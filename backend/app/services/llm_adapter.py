@@ -167,11 +167,12 @@ def _error_message_text(exc: BaseException) -> str:
 
 def _is_temperature_rejection(exc: BaseException) -> bool:
     if isinstance(exc, openai.BadRequestError):
-        if _error_param(exc) == "temperature":
-            return True
+        param = _error_param(exc)
         code = (_error_code(exc) or "").lower()
-        if code in _TEMPERATURE_CODES or "temperature" in code:
+        if param == "temperature" or code in _TEMPERATURE_CODES or "temperature" in code:
             return True
+        if param is not None or code:
+            return False
         return "temperature" in _error_message_text(exc)
     if isinstance(exc, (openai.APIError, httpx.HTTPError)):
         return False

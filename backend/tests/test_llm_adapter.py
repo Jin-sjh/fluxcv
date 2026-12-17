@@ -417,6 +417,29 @@ def test_temperature_rejection_by_sdk_code_retries_once_without_temperature():
     assert "temperature" not in client.completions.calls[1]
 
 
+def test_structured_bad_request_with_other_param_does_not_fall_back_to_text_probe():
+    rejected = _sdk_error(
+        openai.BadRequestError,
+        400,
+        body={"error": {"message": "unknown model temperature-v2", "param": "model"}},
+        message="unknown model temperature-v2",
+    )
+    adapter, client = _async_adapter(
+        resolve_profile(PROVIDER_OPENAI, None),
+        [rejected],
+    )
+
+    with pytest.raises(GatewayError) as exc_info:
+        _chat(adapter, LLMRequest(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": "hi"}],
+            temperature=0.2,
+        ))
+
+    assert len(client.completions.calls) == 1
+    assert exc_info.value.cause == CAUSE_BAD_REQUEST
+
+
 def test_temperature_rejection_by_legacy_runtime_error_retries_once_without_temperature():
     rejected = RuntimeError("Error code: 400 - invalid temperature: only 1 is allowed for this model")
     adapter, client = _async_adapter(

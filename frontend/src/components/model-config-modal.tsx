@@ -54,7 +54,11 @@ interface ProviderOption {
 }
 
 const PROVIDER_OPTIONS: ProviderOption[] = [
-  { value: "auto", label: "自动识别", suggestedBaseUrl: "" },
+  {
+    value: "auto",
+    label: "自动识别",
+    suggestedBaseUrl: "https://api.openai.com/v1",
+  },
   { value: "openai", label: "OpenAI", suggestedBaseUrl: "https://api.openai.com/v1" },
   { value: "moonshot", label: "Moonshot", suggestedBaseUrl: "https://api.moonshot.cn/v1" },
   { value: "deepseek", label: "DeepSeek", suggestedBaseUrl: "https://api.deepseek.com/v1" },

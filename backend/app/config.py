@@ -202,6 +202,8 @@ def refresh_settings_from_env_file() -> bool:
     changed = False
     for key in sorted(set(old_values) | set(new_values)):
         if key in new_values:
+            if old_values.get(key) == new_values[key]:
+                continue
             if _apply_env_change(key, new_values[key], fields):
                 changed = True
         elif _apply_env_change(key, None, fields):
