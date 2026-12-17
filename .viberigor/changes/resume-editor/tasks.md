@@ -33,7 +33,7 @@
 
 ## 3. 前端：编辑页、双视图与预览（CP2）
 
-- [ ] 3.1 预览组件 `resume-preview.tsx`
+- [x] 3.1 预览组件 `resume-preview.tsx`
   - Files: `frontend/src/components/resume-preview.tsx`（新建）
   - Steps: 按 AST 用 React 文本节点渲染（不使用 `dangerouslySetInnerHTML` 或 `react-markdown`）：白色 A4 单栏与页边距、姓名大号粗体、其余基本信息 `标签：值`、`#` 标题与简介、主题色粗体模块标题、首字徽标与粗体条目标题及内联 `— 时间`（教育 `学校 · 专业（学位） — 时间`，经历 `组织 · 项目 · 角色 — 时间`）、一二级圆点要点、`标签：` 与配对 `**粗体**`、空状态；通过 CSS 变量接收字体/字号/行距/主题色，默认主题色 `#2563EB`
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 核对样式与审阅标注不出现
