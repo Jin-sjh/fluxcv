@@ -56,7 +56,7 @@
   - Steps: 先写失败测试：旧 `record(...)` 调用仍通过且旧字段语义不变；新增 `total_tokens`（未给时求和）、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`（失败 cause、成功 null）、`cost`/`currency`；旧用量行可读、`summarize` 返回结构不变；价格表按 `FLUXCV_PRICING_FILE`/`ENV_PATH.parent/llm-pricing.json` 查找、按 `(path, mtime_ns, size)` 缓存、公式与 6 位小数、缺失/非法/无匹配为 null 不抛错；网关记录耗时、解析后的 provider、失败原因与完整 usage；写入失败不影响业务、无提示词/回答/密钥。再实现 `llm_usage` 扩展与网关传参
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_usage.py tests/test_llm_gateway.py` 通过
   - Depends on: 1.4
-- [ ] 2.7 同步接口与配置文档
+- [x] 2.7 同步接口与配置文档
   - Files: `backend/API.md`、`backend/.env.example`
   - Steps: `API.md` 更新 `/api/config` 新字段、`provider` 取值与校验、本地免 Key 说明、`/api/test-connection` 的 `provider`/`instructor_model`/`results`/双模型与固定错误提示、`FLUXCV_PROVIDER` 与 `FLUXCV_PRICING_FILE`、价格表格式与用量新增字段；`.env.example` 增加 `FLUXCV_PROVIDER`、`FLUXCV_PRICING_FILE` 注释与本地服务 Base URL 示例，不写真实密钥
   - Verify: `grep -n "FLUXCV_PROVIDER\|FLUXCV_PRICING_FILE\|instructor_model\|llm_available\|results" backend/API.md backend/.env.example` 与实现契约一致
