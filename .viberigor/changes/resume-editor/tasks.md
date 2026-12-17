@@ -53,7 +53,7 @@
   - Steps: 基本信息项增删改（标签/值）、`#` 标题与简介段落编辑、模块标题与上下移动/删除/新增、条目字段增删改与条目增删、要点增删与一级/二级切换、段落块保留与编辑（含异常行）、模块快捷插入在末尾追加；只读时全部禁用
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 确认双视图一致与内容不丢
   - Depends on: 2.2
-- [ ] 3.5 独立编辑页 `/workspace/resume`、保存与只读、快照列表入口
+- [x] 3.5 独立编辑页 `/workspace/resume`、保存与只读、快照列表入口
   - Files: `frontend/src/app/workspace/resume/page.tsx`（新建）、`frontend/src/app/workspace/snapshot-panel.tsx`
   - Steps: 页面读取 `resume_id` 查询参数与本地当前用户，加载 `getResumeSnapshot` 与 `getResumeSource`；左侧编辑模式/源码模式切换与快捷插入，右侧样式工具栏与预览；显式保存按钮（草稿且有改动时可用，成功显示"已保存 HH:mm:ss"，失败显示后端错误）；`submitted`/`archived` 只读提示与保存禁用；顶部返回工作区、标题与导出 `.md`（复用导出方法）；`useSearchParams` 包在 Suspense 内以兼容静态导出；快照列表每行增加「预览/编辑」链接，保留原查看/删除
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 覆盖加载、实时预览、保存重开、只读与导出
