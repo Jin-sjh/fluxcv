@@ -513,6 +513,63 @@ def test_test_connection_401_message(client, env_file, monkeypatch):
     assert body["error"] == "API 密钥无效或已过期"
 
 
+def test_test_connection_404_model_message(client, env_file, monkeypatch):
+    _stub_server_client(monkeypatch, error=RuntimeError("Error code: 404 - The model does not exist"))
+    body = client.post("/api/test-connection").json()
+    assert body["success"] is False
+    assert body["error"] == "模型 'old-model' 不存在或不可用"
+
+
+def test_test_connection_temperature_error_is_not_reported_as_missing_model(
+        client, env_file, monkeypatch):
+    _stub_server_client(monkeypatch, error=RuntimeError(
+        "Error code: 400 - invalid temperature: only 1 is allowed for this model"))
+    body = client.post("/api/test-connection").json()
+    assert body["success"] is False
+    assert body["error"] == "模型不支持当前 temperature 参数"
+
+
+def test_test_connection_empty_reply_still_succeeds(client, env_file, monkeypatch):
+    async def create(**kwargs):
+        msg = types.SimpleNamespace(content="")
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+    stub = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))
+    )
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", KEY)
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: stub)
+    body = client.post("/api/test-connection").json()
+    assert body["success"] is True
+
+
+def test_test_connection_known_profile_omits_temperature_without_fallback(
+        client, env_file, monkeypatch):
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        msg = types.SimpleNamespace(content="")
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+    async def close():
+        pass
+
+    stub = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create)),
+        close=close,
+    )
+    monkeypatch.setattr(llm_service, "create_async_client", lambda api_key, base_url=None: stub)
+    body = client.post("/api/test-connection", json={
+        "api_key": "temp-key-123",
+        "base_url": "https://api.moonshot.cn/v1",
+        "model": "kimi-k2.6",
+    }).json()
+    assert body["success"] is True
+    assert len(calls) == 1
+    assert "temperature" not in calls[0]
+
+
 def test_test_connection_error_never_echoes_the_key(client, env_file, monkeypatch, caplog):
     _stub_server_client(monkeypatch, error=RuntimeError(f"weird failure near {KEY}"))
     caplog.set_level(logging.DEBUG)

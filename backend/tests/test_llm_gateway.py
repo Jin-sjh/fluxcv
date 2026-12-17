@@ -8,6 +8,7 @@ import json
 import logging
 import types
 
+import httpx
 import openai
 import pytest
 from pydantic import BaseModel
@@ -24,13 +25,19 @@ class Out(BaseModel):
     value: int
 
 
-def _resp(content, usage=None):
+def _resp(content, usage=None, finish_reason=None):
     msg = types.SimpleNamespace(content=content)
-    choice = types.SimpleNamespace(message=msg)
+    choice = types.SimpleNamespace(message=msg, finish_reason=finish_reason)
     u = None
     if usage is not None:
         u = types.SimpleNamespace(prompt_tokens=usage[0], completion_tokens=usage[1])
     return types.SimpleNamespace(choices=[choice], usage=u)
+
+
+def _sdk_error(cls, status, *, headers=None, body=None, message="upstream error"):
+    request = httpx.Request("POST", "https://api.example.com/v1/chat/completions")
+    response = httpx.Response(status, request=request, headers=headers or {})
+    return cls(message, response=response, body=body)
 
 
 class FakeAsyncCompletions:
@@ -57,6 +64,10 @@ def _async_client(script):
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_API_KEY", TEST_KEY)
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
+    # Pin the OpenAI profile so these tests do not depend on the local .env file.
+    monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "https://api.openai.com/v1")
+    monkeypatch.setattr(settings, "DEFAULT_MODEL", "gpt-4o-mini")
+    monkeypatch.setattr(settings, "INSTRUCTOR_MODEL", "gpt-4o-mini")
     pauses = []
 
     async def no_wait(seconds):
@@ -103,6 +114,8 @@ def test_bad_output_is_invalid_output(env, monkeypatch, content):
     with pytest.raises(GatewayError) as e:
         asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
     assert e.value.kind == "invalid_output"
+    assert env.pauses == [2]
+    assert _usage_rows(env)[-1]["attempts"] == 2
 
 
 def test_retries_follow_purpose_attempts_with_backoff(env, monkeypatch):
@@ -166,6 +179,7 @@ def test_temperature_rejection_falls_back_without_temperature(env, monkeypatch):
     assert "temperature" not in comp.calls[1]
     assert env.pauses == []
     assert _usage_rows(env)[-1]["outcome"] == "ok"
+    assert _usage_rows(env)[-1]["attempts"] == 1
 
 
 def test_success_writes_usage_with_reported_tokens(env, monkeypatch):
@@ -192,6 +206,7 @@ def test_upstream_text_with_key_is_redacted_in_logs(env, monkeypatch, caplog):
         asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
     assert TEST_KEY not in caplog.text
     assert TEST_KEY not in str(e.value)
+    assert e.value.detail and TEST_KEY not in e.value.detail
     assert TEST_KEY not in json.dumps(_usage_rows(env))
 
 
@@ -217,6 +232,129 @@ def test_transient_async_client_disables_sdk_retries():
         assert client.max_retries == 0
     finally:
         asyncio.run(client.close())
+
+
+# ----- failure causes, retry decisions and Retry-After -----
+
+@pytest.mark.parametrize(
+    ("factory", "expected_cause", "expected_status"),
+    [
+        (
+            lambda: _sdk_error(
+                openai.AuthenticationError, 401,
+                body={"error": {"message": "bad key"}},
+            ),
+            "auth_failed",
+            401,
+        ),
+        (
+            lambda: _sdk_error(
+                openai.NotFoundError, 404,
+                body={"error": {"message": "no such model"}},
+            ),
+            "model_not_found",
+            404,
+        ),
+        (
+            lambda: _sdk_error(
+                openai.BadRequestError, 400,
+                body={"error": {"message": "bad param"}},
+            ),
+            "bad_request",
+            400,
+        ),
+    ],
+)
+def test_non_retryable_sdk_errors_request_once(
+        env, monkeypatch, factory, expected_cause, expected_status):
+    comp = _use_async(monkeypatch, [factory()])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "upstream_error"
+    assert e.value.cause == expected_cause
+    assert e.value.http_status == expected_status
+    assert e.value.retryable is False
+    assert len(comp.calls) == 1
+    assert env.pauses == []
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "upstream_error" and row["attempts"] == 1
+
+
+def test_retryable_sdk_server_error_retries_per_purpose(env, monkeypatch):
+    error = _sdk_error(openai.InternalServerError, 500, body={"error": {"message": "boom"}})
+    comp = _use_async(monkeypatch, [error])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "upstream_error"
+    assert e.value.cause == "upstream_error"
+    assert e.value.http_status == 500
+    assert len(comp.calls) == 2
+    assert env.pauses == [2]
+    assert _usage_rows(env)[-1]["attempts"] == 2
+
+
+def test_content_filter_is_not_retried(env, monkeypatch):
+    comp = _use_async(monkeypatch, [_resp('{"value": 1}', finish_reason="content_filter")])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "upstream_error"
+    assert e.value.cause == "content_filter"
+    assert e.value.retryable is False
+    assert len(comp.calls) == 1
+    assert env.pauses == []
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "upstream_error" and row["attempts"] == 1
+
+
+def test_rate_limit_waits_for_retry_after_before_next_attempt(env, monkeypatch):
+    error = _sdk_error(
+        openai.RateLimitError, 429,
+        headers={"retry-after": "3"},
+        body={"error": {"message": "slow down"}},
+    )
+    comp = _use_async(monkeypatch, [error, _resp('{"value": 7}')])
+    out = asyncio.run(llm_gateway.structured("resume_selection", Out,
+                                             [{"role": "user", "content": "x"}]))
+    assert out == Out(value=7)
+    assert len(comp.calls) == 2
+    assert env.pauses == [3.0]
+    assert _usage_rows(env)[-1]["attempts"] == 2
+
+
+def test_retry_after_beyond_total_budget_ends_as_timeout(env, monkeypatch):
+    monkeypatch.setenv("LLM_PURPOSE_RESUME_SELECTION_TIMEOUT", "1")
+    error = _sdk_error(
+        openai.RateLimitError, 429,
+        headers={"retry-after": "5"},
+        body={"error": {"message": "slow down"}},
+    )
+    comp = _use_async(monkeypatch, [error])
+    with pytest.raises(GatewayError) as e:
+        asyncio.run(llm_gateway.structured("resume_selection", Out, [{"role": "user", "content": "x"}]))
+    assert e.value.kind == "timeout"
+    assert e.value.cause == "timeout"
+    assert len(comp.calls) == 1
+    assert env.pauses == []
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "timeout" and row["attempts"] == 1
+
+
+def test_temperature_fallback_is_one_adapter_retry_not_gateway_attempt(env, monkeypatch):
+    error = _sdk_error(
+        openai.BadRequestError, 400,
+        body={"error": {"message": "bad temperature", "param": "temperature"}},
+        message="bad temperature",
+    )
+    comp = _use_async(monkeypatch, [error, _resp('{"value": 7}')])
+    out = asyncio.run(llm_gateway.structured("resume_selection", Out,
+                                             [{"role": "user", "content": "x"}]))
+    assert out == Out(value=7)
+    assert len(comp.calls) == 2
+    assert "temperature" in comp.calls[0]
+    assert "temperature" not in comp.calls[1]
+    assert env.pauses == []
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "ok" and row["attempts"] == 1
 
 
 # ----- synchronous path -----
@@ -277,6 +415,36 @@ def test_text_sync_temperature_rejection_falls_back_without_temperature(env, mon
     assert len(comp.calls) == 2
     assert comp.calls[0]["temperature"] == 0
     assert "temperature" not in comp.calls[1]
+    assert _usage_rows(env)[-1]["attempts"] == 1
+
+
+def test_sync_non_retryable_sdk_error_requests_once(env, monkeypatch):
+    monkeypatch.setenv("LLM_PURPOSE_CONNECTION_TEST_MAX_ATTEMPTS", "3")
+    error = _sdk_error(openai.AuthenticationError, 401, body={"error": {"message": "bad key"}})
+    client, comp, _ = _sync_client([error])
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    with pytest.raises(GatewayError) as e:
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
+    assert e.value.kind == "upstream_error"
+    assert e.value.cause == "auth_failed"
+    assert e.value.http_status == 401
+    assert len(comp.calls) == 1
+    assert env.pauses == []
+    row = _usage_rows(env)[-1]
+    assert row["outcome"] == "upstream_error" and row["attempts"] == 1
+
+
+def test_sync_failure_detail_and_log_are_redacted(env, monkeypatch, caplog):
+    client, comp, _ = _sync_client(RuntimeError(f"upstream rejected {TEST_KEY}"))
+    monkeypatch.setattr(llm_service, "get_sync_openai_client", lambda: client)
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(GatewayError) as e:
+        llm_gateway.text_sync("connection_test", [{"role": "user", "content": "u"}])
+    assert e.value.kind == "upstream_error"
+    assert e.value.detail and TEST_KEY not in e.value.detail
+    assert TEST_KEY not in str(e.value)
+    assert TEST_KEY not in caplog.text
+    assert TEST_KEY not in json.dumps(_usage_rows(env))
 
 
 # ----- connection test (task 2.2) -----
