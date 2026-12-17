@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 _VALID_PROJECT_TYPES = {"internship", "work", "project", "campus", "research", "other"}
 _LINE_BREAKS = re.compile(r"[\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029]+")
-_INVALID_OUTPUT_HINTS = ("validation error", "Failed to parse JSON", "Empty response", "must be a mapping")
 
 
 def generate_uuid():
@@ -52,13 +51,6 @@ def _not_configured() -> ExperienceStructureException:
         message="The LLM is not configured: set FLUXCV_API_KEY",
         code="LLM_NOT_CONFIGURED", status_code=503,
     )
-
-
-def _classify(exc: Exception) -> ExperienceStructureException:
-    original = str(exc)
-    if any(hint in original for hint in _INVALID_OUTPUT_HINTS):
-        return _failed("invalid_output")
-    return _failed("upstream_error")
 
 
 def invalid_output() -> ExperienceStructureException:
@@ -247,5 +239,5 @@ class ExperienceService:
             raise _failed(exc.kind)
         except Exception as exc:  # the original text goes to the log only, redacted
             logger.error("LLM call failed: %s", llm_redact.redact(str(exc)))
-            raise _classify(exc)
+            raise _failed("upstream_error")
         return clean_experience_draft(draft)

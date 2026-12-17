@@ -801,6 +801,64 @@ def test_route_llm_exception_from_the_wrapper_is_passed_through(client, monkeypa
 
 # ---- no side effects elsewhere, injection, docs
 
+class TestGapLLMFailureMapping:
+    @pytest.mark.parametrize("cause", ["auth_failed", "model_not_found", "bad_request", "upstream_error"])
+    def test_gateway_upstream_causes_are_502_upstream_error(self, client, monkeypatch, cause):
+        from app.services.llm_gateway import GatewayError
+
+        uid, pid = _gap_user(client)
+        before = _lib_bytes(uid)
+        settings.FLUXCV_API_KEY = "test-key"
+
+        async def boom(**kwargs):
+            raise GatewayError(cause=cause, detail="upstream 401 model secret")
+
+        monkeypatch.setattr(selection_llm, "create_instructor_response_async", boom)
+        resp = _post_q(client, uid, _qbody(pid))
+        assert resp.status_code == 502
+        body = resp.json()
+        assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "upstream_error"}
+        assert "secret" not in resp.text and "401" not in resp.text
+        assert _lib_bytes(uid) == before
+
+    @pytest.mark.parametrize("message", [
+        "validation error", "Failed to parse JSON", "Empty response", "must be a mapping",
+    ])
+    def test_upstream_text_hints_are_not_invalid_output(self, client, monkeypatch, message):
+        uid, pid = _gap_user(client)
+        settings.FLUXCV_API_KEY = "test-key"
+
+        async def boom(**kwargs):
+            raise RuntimeError(message)
+
+        monkeypatch.setattr(selection_llm, "create_instructor_response_async", boom)
+        resp = _post_q(client, uid, _qbody(pid))
+        assert resp.status_code == 502
+        assert resp.json()["details"] == {"reason": "upstream_error"}
+
+    def test_local_provider_without_key_question_route_succeeds(self, client, monkeypatch):
+        import types
+
+        from app.services import llm_service
+
+        uid, pid = _gap_user(client)
+        monkeypatch.setattr(settings, "FLUXCV_API_KEY", None)
+        monkeypatch.setattr(settings, "FLUXCV_PROVIDER", "ollama")
+        monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "http://localhost:11434/v1")
+
+        async def create(**kwargs):
+            content = json.dumps({"questions": ["你做了什么？", "结果如何？"]}, ensure_ascii=False)
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(
+                message=types.SimpleNamespace(content=content))])
+
+        fake = types.SimpleNamespace(chat=types.SimpleNamespace(
+            completions=types.SimpleNamespace(create=create)))
+        monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+        resp = _post_q(client, uid, _qbody(pid))
+        assert resp.status_code == 200
+        assert resp.json()["questions"] == ["你做了什么？", "结果如何？"]
+
+
 def test_route_touches_only_the_point_library_file(client, monkeypatch):
     uid, pid = _gap_user(client)
     client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
