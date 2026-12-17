@@ -49,7 +49,7 @@
 
 无。
 
-第 1 轮 W1 复查记录：已修复，记为符合。`frontend/src/components/resume-code-editor.tsx` 快捷插入按钮增加 `onMouseDown={(event) => event.preventDefault()}` 保留 textarea 焦点与选区；浏览器复验：光标 42 点击「专业技能」后 `::skills 专业技能` 插入到索引 42（非末尾）、焦点回到 textarea，无焦点点击仍追加到末尾（见 QA 修复复验）。
+第 1 轮 W1 复查记录：已修复（提交 `8223a7e`），记为符合。`frontend/src/components/resume-code-editor.tsx` 快捷插入按钮增加 `onMouseDown={(event) => event.preventDefault()}` 保留 textarea 焦点与选区；浏览器复验：光标 42 点击「专业技能」后 `::skills 专业技能` 插入到索引 42（非末尾）、焦点回到 textarea，无焦点点击仍追加到末尾（见 QA 修复复验）。
 
 ### SUGGESTION
 
@@ -86,6 +86,7 @@
 | [WARNING][引入] `backend/tests/test_resume_source.py:210-220` 场景「行首记号」只断言了 `@[x](y)` 输出为 `\@[x](y)`，没有断言段落以 `::模块` 开头时源码必须输出 `\::模块`（`escape_line` 的 `::`、`# `、`- `、`\` 分支均无生成侧断言），导致该场景无法证明；`backend/tests/test_resume_source.py:310-326` 中纯文本非要点行只验证了 `#`、`-` 行首转义，没有验证 `+`、`*`、`>`、`\` 这四个行首（旧测试的参数化覆盖已经删除）。依据：spec resume-export / 场景「行首记号」「用户内容的净化」 | 子 agent 第 1 轮 #3 | 成立，已补测试：`::模块` 源码生成转义与回解析为段落，以及纯文本 `+`、`*`、`>`、`\`、顶层 `-` 行首转义（`test_text_escapes_all_marker_prefixes`）；后端测试通过 |
 | [SUGGESTION][引入] `backend/app/modules/resume_export/source.py:327-329` `_profile_lines` 对 `self_evaluation` 直接把任意形状的 `content` 交给 `clean()`（内部用 `str()` 转换），当历史快照或异常记录中该字段的形状不符合预期（非字符串）时，输出的是 Python repr，而不是按规格跳过该模块。依据：spec resume-export / 档案模块的写法（“内容不是预期形状的模块跳过而不报错”）、design.md Risks 旧快照形状异常容错 | 子 agent 第 1 轮 #4 | 采纳，已修复：`self_evaluation` 非 `str` 时返回空（跳过模块），新增 `test_source_skips_profile_modules_with_unexpected_shapes` 回归测试 |
 | [SUGGESTION][引入] `backend/tests/test_resume_snapshot.py:119` 修改了 `test_model_snapshot_shape` 的字段集合断言，以接受新增的 `markup`；但该文件不在 `tasks.md` 任务 1.2 或 1.3 的 `Files` 清单内（这项改动属于 1.2 快照新增可选 `markup` 字段的测试维护），因此文件范围超出了任务约定。依据：tasks.md 1.2、1.3 Files | 子 agent 第 1 轮 #5 | 不处理：这是接受新增 `markup` 字段对快照形状断言的必要维护，已在任务验证 1.3 备注；不改写历史任务的 Files 清单 |
+| 第 2 轮复查：无新增 CRITICAL / WARNING / SUGGESTION；5 条处理的核实结果均成立（#5 合理不处理），W1 修复未引入新问题 | 子 agent 第 2 轮复查 | 复查通过，无需追加修复 |
 
 ## QA
 
