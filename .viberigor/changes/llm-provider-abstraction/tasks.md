@@ -4,7 +4,7 @@
 
 ## 1. 错误模型、能力档案与适配层（CP1）
 
-- [ ] 1.1 统一错误模型与固定文案
+- [x] 1.1 统一错误模型与固定文案
   - Files: `backend/app/services/llm_errors.py`（新建）、`backend/app/services/llm_gateway.py`、`backend/tests/test_llm_errors.py`（新建）、`backend/tests/test_llm_gateway.py`
   - Steps: 先写失败测试，覆盖：旧构造 `GatewayError(kind, detail)` 兼容且 `.kind`/`.detail` 保持；`cause` 省略时按同名或 `upstream_error` 推导；`kind` 四类映射（`not_configured`/`timeout`/`invalid_output`/其余 `upstream_error`）；`retryable` 按 cause 表（`rate_limited` 的 `insufficient_quota` 不可重试、`invalid_output` 可重试、auth/model/bad_request/context_length/content_filter/temperature_rejected 不可重试）；`failure_text` 固定中文且不含上游文本；`GatewayError` 增加 `cause`/`retryable`/`retry_after`/`http_status` 默认值。再实现 `llm_errors.py`，网关改为从该模块导入并重导出 `GatewayError`、`failure_text` 与 `KIND_*`，删除网关内重复定义
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_errors.py tests/test_llm_gateway.py` 通过

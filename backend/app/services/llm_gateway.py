@@ -25,6 +25,15 @@ from pydantic import BaseModel, ValidationError
 from app.config import settings
 from app.exceptions import LLMException
 from app.services import llm_service
+from app.services.llm_errors import (
+    FAILURE_TEXT,
+    GatewayError,
+    KIND_INVALID,
+    KIND_NOT_CONFIGURED,
+    KIND_TIMEOUT,
+    KIND_UPSTREAM,
+    failure_text,
+)
 from app.services.llm_purposes import Purpose, get_purpose, with_overrides
 from app.services.llm_redact import redact
 from app.services.llm_usage import record as record_usage
@@ -34,43 +43,10 @@ logger = get_logger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
-KIND_NOT_CONFIGURED = "not_configured"
-KIND_TIMEOUT = "timeout"
-KIND_UPSTREAM = "upstream_error"
-KIND_INVALID = "invalid_output"
-
 BACKOFF_SECONDS = (2, 4)
 
 # SDK-level timeouts; these are classified as ``timeout``, not ``upstream_error``.
 _TIMEOUT_ERRORS = (openai.APITimeoutError, httpx.TimeoutException)
-
-# Fixed, user-facing text for each failure kind (never upstream text).
-FAILURE_TEXT = {
-    KIND_NOT_CONFIGURED: "未配置 API 密钥",
-    KIND_TIMEOUT: "AI 调用超时",
-    KIND_UPSTREAM: "AI 服务调用失败",
-    KIND_INVALID: "AI 返回内容格式不正确",
-}
-
-
-def failure_text(exc: BaseException) -> str:
-    """Text safe to show a user for a failed call (no upstream wording)."""
-    if isinstance(exc, GatewayError):
-        return FAILURE_TEXT.get(exc.kind, "AI 调用失败")
-    return str(exc)
-
-
-class GatewayError(Exception):
-    """A classified LLM failure. ``kind`` is one of the four KIND_* values.
-
-    ``detail`` is the upstream message after redaction. It is for routes that
-    map it to friendly text; it is never put in ``details`` and never logged raw.
-    """
-
-    def __init__(self, kind: str, detail: str = ""):
-        super().__init__(kind)
-        self.kind = kind
-        self.detail = detail
 
 
 async def _pause_async(seconds: float) -> None:
@@ -175,6 +151,33 @@ def _request_kwargs(purpose: Purpose, model: str, messages: List[dict],
     return kwargs
 
 
+def _without_temperature(kwargs: dict) -> dict:
+    return {k: v for k, v in kwargs.items() if k != "temperature"}
+
+
+async def _create_async_with_fallback(client, kwargs: dict):
+    """Call the model, retrying once without temperature if the model rejects it.
+
+    Some models only accept temperature=1 (e.g. kimi-k2.6); omitting the
+    parameter lets the provider apply its own default.
+    """
+    try:
+        return await client.chat.completions.create(**kwargs)
+    except Exception as exc:
+        if "temperature" not in str(exc).lower():
+            raise
+        return await client.chat.completions.create(**_without_temperature(kwargs))
+
+
+def _create_sync_with_fallback(client, kwargs: dict):
+    try:
+        return client.chat.completions.create(**kwargs)
+    except Exception as exc:
+        if "temperature" not in str(exc).lower():
+            raise
+        return client.chat.completions.create(**_without_temperature(kwargs))
+
+
 async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any],
                      temperature, max_tokens, json_mode: bool,
                      max_attempts: Optional[int] = None, timeout: Optional[float] = None,
@@ -193,7 +196,7 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
                 client = async_client if async_client is not None else _async_client()
                 kwargs = _request_kwargs(purpose, call.model, messages, temperature,
                                          max_tokens, json_mode)
-                response = await client.chat.completions.create(**kwargs)
+                response = await _create_async_with_fallback(client, kwargs)
                 call.take_usage(response)
                 content = response.choices[0].message.content or ""
                 call.completion_text = content
@@ -279,7 +282,7 @@ def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] =
             try:
                 client = _sync_client().with_options(timeout=remaining)
                 kwargs = _request_kwargs(purpose, call.model, messages, temperature, None, json_mode)
-                response = client.chat.completions.create(**kwargs)
+                response = _create_sync_with_fallback(client, kwargs)
                 call.take_usage(response)
                 content = response.choices[0].message.content or ""
                 call.completion_text = content
