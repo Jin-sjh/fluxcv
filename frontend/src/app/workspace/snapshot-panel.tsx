@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, FileText, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Eye, FileText, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -324,6 +325,12 @@ export function SnapshotPanel({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Link href={`/workspace/resume?resume_id=${encodeURIComponent(snapshot.id)}`}>
+                        <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                          <Pencil className="w-3.5 h-3.5" />
+                          预览/编辑
+                        </Button>
+                      </Link>
                       <Button
                         type="button"
                         variant="outline"

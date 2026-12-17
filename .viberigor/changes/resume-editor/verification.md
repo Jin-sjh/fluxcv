@@ -17,6 +17,7 @@
 | 3.2 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-style-controls.tsx`：字体（系统默认/宋体/黑体）、字号、行距、主题色预设与自定义取色（默认 `#2563EB`）；只回调父组件 `onChange` 本地 state，不写源码、不调保存、不写 localStorage |
 | 3.3 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-code-editor.tsx`：受控 textarea 即时回调；10 个模块快捷插入按钮（含自定义 `::custom 自定义模块`），光标处插入并保证独立成行，无焦点时追加到末尾，插入后恢复光标与焦点；只读时 textarea 只读且插入按钮禁用 |
 | 3.4 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-form-editor.tsx`：基本信息项增删改（新增项标签匹配默认标签时自动取 `age` 等 key）、`#` 标题与简介段落增删改、模块标题修改/上移下移/删除/快捷追加、条目增删与字段增删改（教育/经历默认字段）、要点与段落增删及一级/二级切换、异常行作为段落块保留编辑；只读时全部控件禁用 |
+| 3.5 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/app/workspace/resume/page.tsx`：读取 `resume_id` 与本地当前用户，并行加载快照与源码；编辑模式/源码模式切换共享同一文档，源码输入即时解析刷新预览，表单修改序列化回源码；样式工具栏仅作用预览本地 state；显式保存草稿（成功显示 `已保存 HH:mm:ss`，失败显示后端错误，无改动/只读禁用）；`submitted`/`archived` 只读提示与禁用保存；顶部返回工作区、标题、状态与导出 `.md`；`useSearchParams` 包在 `Suspense` 内；`snapshot-panel.tsx` 每行新增「预览/编辑」链接并保留查看/删除 |
 
 ## 规格一致性
 
