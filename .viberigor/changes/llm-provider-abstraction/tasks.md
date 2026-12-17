@@ -75,7 +75,7 @@
   - Steps: 工作区 AI 入口改为按 `config.llm_available === true` 显示（保留无令牌不探测、令牌变化重判、隐藏时不显示 AI 报错）；弹窗增加 provider 下拉（auto/openai/moonshot/deepseek/ollama/vllm/custom）与建议 Base URL 回填规则（空或仍等于上次建议值时替换，否则保留用户输入）；按所选 provider/回环地址显示本地免 Key 提示；测试连接发送草稿 `provider`/`base_url`/`api_key`/`model`/`instructor_model`，结果区逐模型显示成功/失败与固定提示、兼容旧顶层字段，测试中禁用按钮、失败保留草稿；保留清除密钥二次确认、不回显密钥、加载/保存/错误/长模型名/375px 窄屏不溢出；用假数据自测各状态并记录待阶段 5 浏览器走查路径
   - Verify: `cd frontend && npx tsc --noEmit`、`npm run lint`、`npm run build` 通过，之后还原清理 `frontend/dist`
   - Depends on: 3.1
-- [ ] 3.3 端到端集成检查与本变更验收取证
+- [x] 3.3 端到端集成检查与本变更验收取证
   - Files: `.viberigor/changes/llm-provider-abstraction/verification.md`（继续记录）
   - Steps: 用临时 `FLUXCV_ENV_FILE` 与临时 `DATA_DIR` 启动隔离后端（不读取真实 `.env`/`data`），以本机 mock OpenAI 兼容端点或打桩验证本变更端到端路径：保存本地 provider 无 Key、`GET /api/config` 三个新字段、双模型/草稿连接测试 `results`、部分失败提示、清除密钥后本地仍可用/远程 503、跨进程刷新；逐条对照 `proposal.md` 验收 1–10 与 `specs/` 场景记录证据，补齐阶段前各组未覆盖的验收项；运行前端检查与构建后还原 `frontend/dist`；检查 `git status` 无 `.env`、`backend/data/`、`frontend/dist` 误改
   - Verify: 隔离端到端检查步骤有命令与响应记录；`cd frontend && npx tsc --noEmit && npm run lint && npm run build` 通过并已还原 `frontend/dist`；`verification.md` 中验收 1–10 每条有测试名、命令输出或隔离联调记录（后端全量回归在 CP2/CP3 检查点执行并记录）
