@@ -21,7 +21,7 @@
 
 ## 2. 前端：类型、接口与源码文档模型
 
-- [ ] 2.1 类型与 api-client 增补源码读取/保存方法
+- [x] 2.1 类型与 api-client 增补源码读取/保存方法
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`
   - Steps: `ResumeSnapshot` 增加 `markup?: string | null`；新增 `ResumeSource`（`resume_id`、`content`）；新增 `getResumeSource(userId, resumeId)` 与 `saveResumeSource(userId, resumeId, content)`（PUT，body `{content}`），不改已有方法签名与路径；对照后端模型与路由核对
   - Verify: `cd frontend && npx tsc --noEmit` 0 错误；方法 URL 与 `backend/app/routes/resume_export.py` 一致
