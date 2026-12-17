@@ -18,6 +18,7 @@
 | 3.3 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-code-editor.tsx`：受控 textarea 即时回调；10 个模块快捷插入按钮（含自定义 `::custom 自定义模块`），光标处插入并保证独立成行，无焦点时追加到末尾，插入后恢复光标与焦点；只读时 textarea 只读且插入按钮禁用 |
 | 3.4 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/components/resume-form-editor.tsx`：基本信息项增删改（新增项标签匹配默认标签时自动取 `age` 等 key）、`#` 标题与简介段落增删改、模块标题修改/上移下移/删除/快捷追加、条目增删与字段增删改（教育/经历默认字段）、要点与段落增删及一级/二级切换、异常行作为段落块保留编辑；只读时全部控件禁用 |
 | 3.5 | `cd frontend && npx tsc --noEmit`、`npm run lint` | tsc 0 错误；ESLint 无警告无错误 | 新建 `src/app/workspace/resume/page.tsx`：读取 `resume_id` 与本地当前用户，并行加载快照与源码；编辑模式/源码模式切换共享同一文档，源码输入即时解析刷新预览，表单修改序列化回源码；样式工具栏仅作用预览本地 state；显式保存草稿（成功显示 `已保存 HH:mm:ss`，失败显示后端错误，无改动/只读禁用）；`submitted`/`archived` 只读提示与禁用保存；顶部返回工作区、标题、状态与导出 `.md`；`useSearchParams` 包在 `Suspense` 内；`snapshot-panel.tsx` 每行新增「预览/编辑」链接并保留查看/删除 |
+| 3.6 | `cd frontend && npx tsc --noEmit`、`npm run lint`、`npm run build`；构建后 `git restore --source=HEAD --staged --worktree -- frontend/dist`、`git clean -fd -- frontend/dist`；再次 `git status --short -- frontend/dist` | tsc 0 错误；ESLint 无警告无错误；构建成功，静态路由含 `/workspace/resume`（9.96 kB）；`git status --short -- frontend/dist` 无输出 | CP2 到达。`next lint` 会在 `frontend/dist/cache` 写缓存，已 `git clean -fd -- frontend/dist` 清理；未提交 dist |
 
 ## 规格一致性
 

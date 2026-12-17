@@ -58,7 +58,7 @@
   - Steps: 页面读取 `resume_id` 查询参数与本地当前用户，加载 `getResumeSnapshot` 与 `getResumeSource`；左侧编辑模式/源码模式切换与快捷插入，右侧样式工具栏与预览；显式保存按钮（草稿且有改动时可用，成功显示"已保存 HH:mm:ss"，失败显示后端错误）；`submitted`/`archived` 只读提示与保存禁用；顶部返回工作区、标题与导出 `.md`（复用导出方法）；`useSearchParams` 包在 Suspense 内以兼容静态导出；快照列表每行增加「预览/编辑」链接，保留原查看/删除
   - Verify: `npx tsc --noEmit`、`npm run lint` 0 错误；4.1 QA 覆盖加载、实时预览、保存重开、只读与导出
   - Depends on: 3.2、3.3、3.4
-- [ ] 3.6 CP2：前端静态检查、构建与还原
+- [x] 3.6 CP2：前端静态检查、构建与还原
   - Files: 无
   - Steps: 运行类型检查、Lint、构建；构建后用 `git restore --source=HEAD --staged --worktree -- frontend/dist` 与 `git clean -fd -- frontend/dist` 还原
   - Verify: `cd frontend && npx tsc --noEmit` 0 错误；`cd frontend && npm run lint` 0 错误且无警告；`cd frontend && npm run build` 通过；`git status --short -- frontend/dist` 无残留改动
