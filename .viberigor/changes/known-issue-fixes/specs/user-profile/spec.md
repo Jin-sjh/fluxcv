@@ -67,6 +67,26 @@
 ### Requirement: 保存档案只更新发来的字段
 `POST /api/profile/{user_id}` SHALL 只更新请求体里出现的顶层字段（basic_info、education、skills、honors、job_intention、certificates、self_evaluation、default_scenario）；没有出现的字段 MUST 保留原值。要清空一个字段，必须显式发送空值。教育条目没带 `courses` 或 `ranking` 时，按顺序取原列表中第一个还没用过、且 school、major、degree 都相同的条目的值，每个原条目只用一次；三项都为空的条目不参与匹配；找不到时为空。响应 SHALL 保持 `{"success": true, "user_id": <user_id>}`。已有数据文件的根或 `user_profile` 不是对象时 MUST 按空对象处理，保存 MUST NOT 失败。保存后，同一进程内的读取和服务重启后的读取 MUST 得到相同的结果；`created_at`、`updated_at` 除外，现有代码只把它们存在内存里，本次不改。（“已有数据文件结构异常时按空对象处理”是本次新增的行为；本要求只补充这一句与对应场景，其余内容沿用正式规格。）
 
+#### Scenario: 旧格式请求不清掉新字段
+- **WHEN** 先保存带求职意向和自我评价的档案，再 POST 一份只含 basic_info、education、skills、honors 的档案，其中姓名改为“新名字”
+- **THEN** GET 得到的姓名为“新名字”，求职意向和自我评价保持原值
+
+#### Scenario: 只写默认场景
+- **WHEN** 档案已有姓名、教育和技能，POST 只发送 `{"user_id": ..., "default_scenario": "internship"}`
+- **THEN** 默认场景为 `internship`，姓名、教育、技能都不变
+
+#### Scenario: 教育条目保留课程
+- **WHEN** 原档案有一个带主修课程的教育条目，新请求发来同一 school、major、degree 的条目但不带 `courses`
+- **THEN** 该条目的主修课程保持原值
+
+#### Scenario: 重复的教育条目各自匹配
+- **WHEN** 原档案有两个 school、major、degree 相同、课程不同的条目，新请求发来两个同样的条目且都不带 `courses`
+- **THEN** 第一个条目取原第一个的课程，第二个取原第二个的课程
+
+#### Scenario: 同一进程内和重启后一致
+- **WHEN** 保存后立即 GET，再重新加载数据文件后 GET
+- **THEN** 两次结果除 `created_at`、`updated_at` 外相同
+
 #### Scenario: 结构异常的旧文件之后保存档案
 - **WHEN** 用户数据文件的根是数组，或 `user_profile` 是字符串/数组/null，用户随后 POST 一份合法档案
 - **THEN** 返回 200 和 `{"success": true, "user_id": ...}`，立即读取和重新加载后读取都得到新保存的档案

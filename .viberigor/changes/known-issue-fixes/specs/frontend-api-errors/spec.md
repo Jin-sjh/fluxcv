@@ -1,5 +1,8 @@
 # Spec Delta
 
+## Purpose
+前端统一解析后端错误响应并生成可读的错误消息供各页面展示，让 FastAPI 422 的字段校验错误显示为可读文本而不是 `[object Object]`，同时保留既有错误优先级与 401/503 令牌事件。
+
 ## ADDED Requirements
 
 ### Requirement: 前端解析后端错误消息
