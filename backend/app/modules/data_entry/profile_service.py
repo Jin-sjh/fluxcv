@@ -14,6 +14,16 @@ from datetime import datetime
 logger = get_logger(__name__)
 
 
+def _text_or_empty(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _string_list(value: Any) -> List[str]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, str)]
+
+
 def _read_extra_fields(user_id: str, profile_data: dict) -> Dict[str, Any]:
     """Read the fields added by change resume-structure; a missing or invalid value falls back to empty."""
     values: Dict[str, Any] = {}
@@ -50,23 +60,27 @@ class ProfileService:
                     logger.error(f"Error parsing experience for user {user_id}: {e}")
                     continue
             
-            try:
-                education = [_parse_education(user_id, edu) for edu in profile_data.get("education", [])]
-            except Exception as e:
-                logger.error(f"Error parsing education for user {user_id}: {e}")
+            education_data = profile_data.get("education")
+            if isinstance(education_data, list):
+                try:
+                    education = [_parse_education(user_id, edu) for edu in education_data]
+                except Exception as e:
+                    logger.error(f"Error parsing education for user {user_id}: {e}")
+                    education = []
+            else:
                 education = []
             
             return UserProfile(
                 user_id=user_id,
                 basic_info=BasicInfo(
-                    name=profile_data.get("name", ""),
-                    phone=profile_data.get("phone", ""),
-                    email=profile_data.get("email", ""),
+                    name=_text_or_empty(profile_data.get("name")),
+                    phone=_text_or_empty(profile_data.get("phone")),
+                    email=_text_or_empty(profile_data.get("email")),
                 ),
                 education=education,
                 experiences=experiences,
-                skills=profile_data.get("skills", []),
-                honors=profile_data.get("honors", []),
+                skills=_string_list(profile_data.get("skills")),
+                honors=_string_list(profile_data.get("honors")),
                 created_at=profile_data.get("created_at"),
                 updated_at=profile_data.get("updated_at"),
                 **_read_extra_fields(user_id, profile_data),

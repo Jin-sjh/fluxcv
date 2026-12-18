@@ -132,8 +132,12 @@ def _load_all_data():
                 user_data = json.load(f)
                 user_id = user_data.get("user_id")
                 if user_id:
-                    user_profile = user_data.get("user_profile", {})
-                    basic_info = user_profile.get("basic_info", {})
+                    user_profile = user_data.get("user_profile")
+                    if not isinstance(user_profile, dict):
+                        user_profile = {}
+                    basic_info = user_profile.get("basic_info")
+                    if not isinstance(basic_info, dict):
+                        basic_info = {}
                     
                     profiles[user_id] = {
                         "user_id": user_id,
