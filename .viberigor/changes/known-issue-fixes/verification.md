@@ -13,6 +13,7 @@
 | 1.3 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_point_library.py tests/test_resume_snapshot.py tests/test_characterization.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 189 passed；1263 passed，1 skipped（152.98s） | 6 条隔离/路径测试在旧实现上失败（大小写共用文件、备份名未编码、缺 `_legacy_user_path`）；大写档案重载用例旧实现已通过（行为约束）；实现后通过 |
 | 1.4 | 人工核对 `backend/API.md` diff：新增“用户 id 与数据文件”节；读取档案容错、简历/点库/旧档案文件路径、备份与回滚路径、错误详情截断均与代码一致 | 通过（无测试） | 仅文档；代码未变，全量仍为 1.3 的 1263 passed、1 skipped |
 | 2.1 | 用 `npx tsc src/lib/api-error.ts --target ES2020 --module commonjs --skipLibCheck --outDir <临时目录>` 编译后用 Node 运行 13 条断言（含 `message` 优先、字符串 `detail`、422 数组/空 `loc`/无效项/数字 `loc`、空数组回退、非对象 body、回退 `statusText`/`HTTP <status>`、不含 `[object Object]`）；`cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` | 13 条断言通过；tsc 退出 0；ESLint `No ESLint warnings or errors`；build 成功（workspace/resume 静态导出）；`git restore -- frontend/dist` + `git clean -fd frontend/dist` 后 `git status --short frontend/dist` 为空 | 首次断言失败源于临时脚本把空白 `message` 期望成回退（与 D4 的 `length > 0` 不 trim 不符），修正脚本期望后通过，代码未改 |
+| 2.2 | `git diff --stat` 核对三份文档；Grep 核对 `issues.md` 各条目状态（I-005/I-008 已失效；I-011/I-013/I-014/I-016 已修复；新增 I-020 待修复）；核对 `overview.md` 与 `architecture.md` 已知限制与数据文件路径句 | 通过（无测试） | 仅文档记录；3 个文件 23 行新增、11 行删除 |
 
 ## 规格一致性
 

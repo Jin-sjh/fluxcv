@@ -911,7 +911,7 @@
 | S27-2 | 2 方案 | 写 design.md，独立工程评审并修订，用户确认 | vr-spec-propose、vr-critique | 已完成 | `.viberigor/changes/known-issue-fixes/design.md`（Context、Impact Analysis、D1–D5、Test Plan、Compatibility、Rollback、CP1–CP2、Risks）；独立评审 2 项必须解决与 4 项建议已修订；用户确认方案，提交 `5d86053` | 阶段 3 写规格变更与 tasks.md |
 | S27-3 | 3 规格与任务 | 写 4 份规格变更与 tasks.md（2 组 6 个任务，CP1/CP2），用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/user-profile/spec.md`（修改删除用户、读取档案）、`specs/experience-point-library/spec.md`（修改用户标识校验）、`specs/resume-snapshot/spec.md`（修改列表与读取）、`specs/frontend-api-errors/spec.md`（新增）、`tasks.md`（每个任务有 Files/Steps/Verify 与 Depends on）；用户确认规格与任务顺序，提交 `fb33f8b` | 阶段 4 任务 1.1 |
 | S27-4 | 4 开发（后端 CP1） | 任务 1.1–1.4：I-011、I-014、I-013 与 API.md，测试先失败后通过 | vr-implement | 已完成 | 1.1：`_load_all_data` 兼容非对象 `user_profile`/`basic_info`，`get_profile` 旧字段容错，全量 1253 passed/1 skipped；1.2：`USER_ID_MAX_CHARS=64` 与 `details.user_id` 截断，全量 1256 passed/1 skipped；1.3：`_encoded_user_id`/`_legacy_user_path` 覆盖点库/简历/旧档案与备份，全量 1263 passed/1 skipped；1.4：`backend/API.md` 同步；用户确认 CP1，进入 CP2 | 进 CP2 任务 2.1 |
-| S27-5 | 4 开发（前端与收尾 CP2） | 任务 2.1–2.2：I-016 前端错误解析、问题清单与项目文档更新 | vr-implement | 进行中 | 2.1 完成：新增 `frontend/src/lib/api-error.ts` 与 `api-client.ts` 接入；Node 13 条断言通过，tsc/lint/build 通过并还原 dist | 继续 2.2 |
+| S27-5 | 4 开发（前端与收尾 CP2） | 任务 2.1–2.2：I-016 前端错误解析、问题清单与项目文档更新 | vr-implement | 已完成（CP2 待用户确认） | 2.1：新增 `frontend/src/lib/api-error.ts` 与 `api-client.ts` 接入；Node 13 条断言通过，tsc/lint/build 通过并还原 dist；2.2：`issues.md` 更新 I-005/I-008 失效、I-011/I-013/I-014/I-016 已修复、新增 I-020，`overview.md`/`architecture.md` 已知限制与编码路径同步；CP2 待用户确认 | 用户确认 CP2 后进阶段 5 |
 
 ### 事件历史
 
@@ -923,3 +923,4 @@
 - `2026-12-18` `S27-4` 任务 1.3：新增 7 条 I-013 测试（小写路径不变、点库/简历/备份/档案隔离与删除、大写档案重载），旧实现上 6 失败 1 通过；改 `database.py` 增加 `_encoded_user_id`、`_legacy_user_path` 并用于点库/简历/旧档案保存与删除、备份名用 `source.stem`；Verify 189 passed，全量 `pytest -q tests` 1263 passed、1 skipped；记录并提交。
 - `2026-12-18` `S27-4` 任务 1.4：更新 `backend/API.md`（“用户 id 与数据文件”节、`GET /api/profile` 旧字段容错、点库/简历/旧档案路径与备份/回滚文件名、错误详情截断）；人工核对 diff 通过；CP1 到达，后端全量 1263 passed、1 skipped，停下等用户确认。用户确认 CP1，进入 CP2。
 - `2026-12-18` `S27-5` 任务 2.1：新增无依赖 `frontend/src/lib/api-error.ts`（`formatAPIErrorMessage`，`message` → 字符串 `detail` → `detail` 数组 `loc: msg`/`；` 连接/空回退“请求参数不合法” → `statusText` → `HTTP <status>`），`api-client.ts` 的 `toAPIError` 先归一非对象 body 再调用并保留令牌事件；Node 13 条断言通过（首次因临时脚本期望空白 message 回退失败，修正脚本后通过），`tsc --noEmit` 0，`npm run lint` 无警告无错误，`npm run build` 通过并还原 dist；记录并提交。
+- `2026-12-18` `S27-5` 任务 2.2：更新 `.viberigor/issues.md`（I-005/I-008 已失效并写核实依据；I-011/I-013/I-014/I-016 已修复并写改动与验证；新增 I-020 `user_` 前缀别名共用文件待修复）、`overview.md` 与 `architecture.md`（已知限制与文件名编码说明按修复后事实更新）；Grep 与 diff 核对通过；CP2 到达，停下等用户确认。
