@@ -30,7 +30,7 @@
 
 ## 2. 前端与收尾（CP2）
 
-- [ ] 2.1 I-016：前端解析 422 校验错误消息
+- [x] 2.1 I-016：前端解析 422 校验错误消息
   - Files: `frontend/src/lib/api-error.ts`（新建）、`frontend/src/lib/api-client.ts`
   - Steps: 新增无依赖纯函数 `formatAPIErrorMessage(body, statusText, status)`，按 D4 实现 `message` → 字符串 `detail` → `detail` 数组（丢弃非对象/无效 `msg`，`msg` 去空白，`loc` 用 `.` 拼接且非空才作前缀，`；` 连接，空则“请求参数不合法”）→ `statusText` → `HTTP <status>`；`toAPIError` 把非对象响应体归一为 `{}` 并调用该函数，保留 `notifyAuthFailure` 与 `APIError` 字段。用临时目录验证：把 `api-error.ts` 编译为 JS 后用 Node 断言 design Test Plan 的全部 I-016 用例（含空 `loc`、非对象项、数字 `loc`、空数组、`message` 优先、非对象 body、回退），断言结果不含 `[object Object]`
   - Verify: 上述 Node 断言 0 失败；`cd frontend && npx tsc --noEmit` 退出码 0；`cd frontend && npm run lint` 0 错误 0 警告；`cd frontend && npm run build` 通过并按规则还原 `frontend/dist`
