@@ -894,3 +894,21 @@
 - `2026-12-17` 用户确认进入阶段 6 `S26-8`：按 vr-spec-sync 定性 5 个能力均为“合并”（正式规格均存在、无阻塞/新建/退役，正式 Purpose 沿用），在同一文件内按同名块整块替换修改需求、在 `## Requirements` 末尾追加 `llm-management` 的 3 条新增需求，正式规格改动：`llm-management`（修改 6 + 新增 3）、`workspace-ai`（修改 1）、`core-workspace`（修改 1）、`resume-selection`（修改 1，新增本地免密钥场景）、`gap-fill`（修改 1，新增本地免密钥场景）；临时脚本自检 `ALL_OK`（正式需求数 11/7/7/9/8、无重名、无变更标题、每条需求有 SHALL/MUST 与场景、规格变更需求块与正式规格逐字一致）。`verification.md` 新增“交付”节（规格同步报告、给使用者的变更说明、交付状态表：规格同步/变更说明/本地提交已完成，推送/开 PR/CI/合并/发布未做并等待用户当次明确同意；本任务未新增范围外问题）。本地提交规格同步与交付记录；下一步向用户展示 PR 描述并征求推送/开 PR 同意。
 - `2026-12-17` 用户授权按方案推送并创建 PR（`S26-8`）：本地 `main` 与 `origin/main` 分叉（本地领先 48/落后 22 为并行执行段交错提交），保留本地 `main` 记录，基于 `origin/main`（`de9b918`）新建分支 `feat/llm-provider-abstraction`，按提交文件重放本任务 22 个提交（规划 `8f2ec88` 提案、`a3a0965` 设计，及 `b17f603..e2cb446` 阶段 3–6，排除并行 `resume-editor` 提交与共享 `workflow-state.md`）；重放后本任务 49 个路径内容与本地完成态 `e2cb446` 逐字一致。重放分支验证：后端全量 `pytest -q tests` 1242 passed、1 skipped（1332.04s，与前端构建并行期间系统较慢）；`npx tsc --noEmit` 退出码 0；`npm run lint` 无警告无错误；`npm run build` 退出码 0；提交信息检查 `sh tools/check-commit-msg.sh --range origin/main..HEAD` 退出码 0；还原 `frontend/dist` 后 `git status --porcelain` 干净。`git push -u origin feat/llm-provider-abstraction` 成功；`gh pr create --base main --head feat/llm-provider-abstraction` 以 Jin-sjh 创建 PR #27（https://github.com/SinanHammer/fluxcv/pull/27，状态 OPEN，作者 Jin-sjh，base `main`）。分支提交 `f2861ed` 与本地 `main` 提交 `0cf8755` 回写 `verification.md` 交付状态（推送/开 PR 已完成，CI 未配置、合并/发布未做）；`workflow-state.md` 同步记录。合并与发布未做，等待用户当次明确同意。
 - `2026-12-17` 用户明确同意合并 PR #27 并进入阶段 7：`gh pr merge 27 --merge` 成功，PR 状态 `MERGED`，merge commit `62bd62e`（2026-12-17T08:40:48Z），`git fetch origin` 后确认 `f2861ed` 为 `origin/main` 祖先；本地分支切换为基于 `origin/main`（`62bd62e`）的 `main`（旧本地 main 重命名为 `main-before-llm-merge` 保留记录），并将执行记录 `workflow-state.md` 带回；确认 `git diff f2861ed 62bd62e` 为空（合并树与已验证分支树一致）。阶段 7 归档 `S26-9`：写归档目录 `knowledge.md`；更新 `verification.md` 交付表合并状态（MERGED `62bd62e`、发布未做）；`git mv .viberigor/changes/llm-provider-abstraction .viberigor/changes/archive/2026-12-17-llm-provider-abstraction`（原路径不存在，归档 11 个文件）；更新 `baseline.md`（基于 `62bd62e`，记录 1242 passed/1 skipped、tsc/lint/build、提交信息检查与已知失败/覆盖缺口）；执行段 26 关闭。归档后正式规格 5 个能力均“已同步”；目录齐全、14/14 任务完成，无警告。阶段 7 提交本地完成，等待用户同意推送到 `origin/main`。
+
+## 执行段 27
+
+- 类型：任务（bugfix：清理 issues.md 中未修复条目）
+- 目标与范围：核实并处理 `issues.md` 未关闭条目：I-005、I-008 标为已失效；修复 I-011（读取档案旧字段容错）、I-013（用户 id 大小写文件隔离，用户选择文件名编码方案）、I-014（`INVALID_USER_ID` 错误详情截断）、I-016（前端 422 校验消息可读）。不改接口路径、错误码与全小写用户 id 的现有文件路径。
+- 关联需求或任务编号、需求目录：`.viberigor/changes/known-issue-fixes/`；问题清单 I-005/I-008/I-011/I-013/I-014/I-016
+- 任务等级（L0–L4）：L3（C3 跨后端存储、档案服务、前端 api-client 与问题清单；R3 修改大写用户 id 的落盘文件名约定，涉及用户数据隔离）
+- 开始时间：2026-12-18
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S27-1 | 1 需求与分级 | 核实现状、确定范围与 I-013 方案，写 proposal.md 与 change.yaml | vr-spec-propose | 待用户确认 | `.viberigor/changes/known-issue-fixes/change.yaml`、`proposal.md`（7 条验收；I-005/I-008 已失效；I-013 文件名编码方案已获用户选择） | 用户确认提案后进阶段 2 |
+
+### 事件历史
+
+- `2026-12-18` `S27-1`：核对 `issues.md` 与代码：I-005、I-008 涉及的旧页面与调用已删除，标为待更新失效；I-011/I-013/I-014/I-016 现状仍然存在。用户选择 I-013 用“文件名编码区分大小写（仅转义大写字母）”。写出 proposal.md，定级 L3。
