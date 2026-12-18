@@ -907,8 +907,10 @@
 
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S27-1 | 1 需求与分级 | 核实现状、确定范围与 I-013 方案，写 proposal.md 与 change.yaml | vr-spec-propose | 待用户确认 | `.viberigor/changes/known-issue-fixes/change.yaml`、`proposal.md`（7 条验收；I-005/I-008 已失效；I-013 文件名编码方案已获用户选择） | 用户确认提案后进阶段 2 |
+| S27-1 | 1 需求与分级 | 核实现状、确定范围与 I-013 方案，写 proposal.md 与 change.yaml | vr-spec-propose | 已完成 | `.viberigor/changes/known-issue-fixes/change.yaml`、`proposal.md`（7 条验收；I-005/I-008 已失效；I-013 文件名编码方案已获用户选择）；用户确认提案，提交 `0db33bc` | 阶段 2 写 design.md |
+| S27-2 | 2 方案 | 写 design.md，独立工程评审并修订，用户确认 | vr-spec-propose、vr-critique | 已完成 | `.viberigor/changes/known-issue-fixes/design.md`（Context、Impact Analysis、D1–D5、Test Plan、Compatibility、Rollback、CP1–CP2、Risks）；独立评审 2 项必须解决与 4 项建议已修订；用户确认方案，提交本次设计提交 | 阶段 3 写规格变更与 tasks.md |
 
 ### 事件历史
 
-- `2026-12-18` `S27-1`：核对 `issues.md` 与代码：I-005、I-008 涉及的旧页面与调用已删除，标为待更新失效；I-011/I-013/I-014/I-016 现状仍然存在。用户选择 I-013 用“文件名编码区分大小写（仅转义大写字母）”。写出 proposal.md，定级 L3。
+- `2026-12-18` `S27-1`：核对 `issues.md` 与代码：I-005、I-008 涉及的旧页面与调用已删除，标为待更新失效；I-011/I-013/I-014/I-016 现状仍然存在。用户选择 I-013 用“文件名编码区分大小写（仅转义大写字母）”。写出 proposal.md，定级 L3。用户确认提案范围与验收条件，提交 `0db33bc`。
+- `2026-12-18` `S27-2`：写 design.md：D1 文件名编码（`_encoded_user_id` 覆盖点库/简历/旧档案保存与删除/备份路径，并记录既有 `user_` 前缀别名冲突为 I-020 不属本次）、D2 档案旧字段容错、D3 错误详情截断 64、D4 前端纯函数解析 422 `detail` 数组、D5 文档/规格/问题清单更新；列出测试计划、CP1/CP2 与回退。独立子 agent 评审提出 2 必须（编码保证需收窄为仅大小写变体、D4 数组项与 loc 规则需细化）与 4 建议（回退说明、测试清单、规格与项目文档更新、64 常量互锚），均已写入 design.md。用户确认方案，进入阶段 3。
