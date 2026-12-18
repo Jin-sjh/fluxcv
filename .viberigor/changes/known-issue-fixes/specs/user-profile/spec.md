@@ -34,7 +34,7 @@
 - **THEN** 返回 200；之后用 `alice` 读取档案、点库和简历快照仍得到原有数据
 
 ### Requirement: 读取档案
-`GET /api/profile/{user_id}` SHALL 返回用户档案，包括 basic_info（name、phone、email）、education、experiences、honors、skills，以及 job_intention、certificates、self_evaluation、default_scenario。用户不存在时 MUST 返回 200 和一份空档案，不返回 404。数据文件里缺少的新字段按空值返回；新字段的值不合法时（例如 default_scenario 不是三个场景键之一）也按空值返回并记录日志，MUST NOT 让读取档案的接口失败。旧字段（basic_info、education、honors、skills）缺失或类型不符合时同样 MUST 按空值容错，不让接口失败：basic_info 缺失或不是对象时 name、phone、email 为空字符串；name、phone、email 为 null 或不是字符串时按空字符串返回；education 不是列表时按空列表返回（列表内单条继续按既有规则容错）；skills、honors 不是列表时按空列表返回，是列表时忽略其中的非字符串项。依赖档案的其他接口（如 `GET /api/resume-structure/{user_id}`）也 MUST NOT 因这些旧字段返回 500。档案文件 SHALL 按用户 id 编码后的文件名存放，仅大小写不同的用户 id 互不读取对方的档案。（读取已有字段和“不存在返回空档案”是对现有代码的补记；新字段及其容错是变更“简历结构”新增的行为；旧字段容错、大小写不同的用户隔离是本次新增的行为。）
+`GET /api/profile/{user_id}` SHALL 返回用户档案，包括 basic_info（name、phone、email）、education、experiences、honors、skills，以及 job_intention、certificates、self_evaluation、default_scenario。用户不存在时 MUST 返回 200 和一份空档案，不返回 404。数据文件里缺少的新字段按空值返回；新字段的值不合法时（例如 default_scenario 不是三个场景键之一）也按空值返回并记录日志，MUST NOT 让读取档案的接口失败。旧字段（basic_info、education、honors、skills）缺失或类型不符合时同样 MUST 按空值容错，不让接口失败：basic_info 缺失或不是对象时 name、phone、email 为空字符串；name、phone、email 为 null 或不是字符串时按空字符串返回；education 不是列表时按空列表返回（列表内单条继续按既有规则容错）；skills、honors 不是列表时按空列表返回，是列表时忽略其中的非字符串项；created_at、updated_at 不是字符串时按 null 返回。依赖档案的其他接口（如 `GET /api/resume-structure/{user_id}`）也 MUST NOT 因这些旧字段返回 500。档案文件 SHALL 按用户 id 编码后的文件名存放，仅大小写不同的用户 id 互不读取对方的档案；启动加载数据文件时只加载文件名与用户 id 编码结果一致的文件，旧文件名 MUST NOT 覆盖新文件。（读取已有字段和“不存在返回空档案”是对现有代码的补记；新字段及其容错是变更“简历结构”新增的行为；旧字段容错、大小写不同的用户隔离、文件名一致性加载是本次新增的行为。）
 
 #### Scenario: 不存在的用户
 - **WHEN** 请求一个从未保存过档案的用户
@@ -55,3 +55,18 @@
 #### Scenario: 大小写不同的用户档案互不读取
 - **WHEN** 用户 `Alice` 保存了姓名为“甲”的档案，用户 `alice` 保存了姓名为“乙”的档案，分别读取两者的档案
 - **THEN** 各自读回自己的姓名；只有 `Alice` 有档案时，`GET /api/profile/alice` 得到空档案而不是“甲”
+
+#### Scenario: 非字符串的时间戳
+- **WHEN** 用户档案里的 `created_at` 或 `updated_at` 是数字或对象
+- **THEN** `GET /api/profile/{user_id}` 返回 200，对应字段为 null
+
+#### Scenario: 旧文件名与新编码文件并存
+- **WHEN** 数据目录里同时有旧文件名 `user_Alice.json` 和编码文件名 `user_%41lice.json`，内容里的 `user_id` 都是 `Alice`
+- **THEN** 重新加载后读取 `Alice` 得到编码文件里的数据，旧文件被跳过
+
+### Requirement: 保存档案只更新发来的字段
+`POST /api/profile/{user_id}` SHALL 只更新请求体里出现的顶层字段（basic_info、education、skills、honors、job_intention、certificates、self_evaluation、default_scenario）；没有出现的字段 MUST 保留原值。要清空一个字段，必须显式发送空值。教育条目没带 `courses` 或 `ranking` 时，按顺序取原列表中第一个还没用过、且 school、major、degree 都相同的条目的值，每个原条目只用一次；三项都为空的条目不参与匹配；找不到时为空。响应 SHALL 保持 `{"success": true, "user_id": <user_id>}`。已有数据文件的根或 `user_profile` 不是对象时 MUST 按空对象处理，保存 MUST NOT 失败。保存后，同一进程内的读取和服务重启后的读取 MUST 得到相同的结果；`created_at`、`updated_at` 除外，现有代码只把它们存在内存里，本次不改。（“已有数据文件结构异常时按空对象处理”是本次新增的行为；本要求只补充这一句与对应场景，其余内容沿用正式规格。）
+
+#### Scenario: 结构异常的旧文件之后保存档案
+- **WHEN** 用户数据文件的根是数组，或 `user_profile` 是字符串/数组/null，用户随后 POST 一份合法档案
+- **THEN** 返回 200 和 `{"success": true, "user_id": ...}`，立即读取和重新加载后读取都得到新保存的档案

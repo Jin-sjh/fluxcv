@@ -40,12 +40,13 @@
   - `_resumes_path` → `resumes/{encoded}.json`
   - 旧档案路径抽成 `_legacy_user_path(user_id)`：保留 `user_` 前缀规则（`user_id.startswith("user_")` 时 `{encoded}.json`，否则 `user_{encoded}.json`），`_save_user_data` 与 `Database.delete_user` 共用。
   - `backup_point_library` 目标名用 `source.stem`（已是编码后的 id）加时间戳。
-- 内存存储 `_memory_storage["profiles"/"experiences"]` 仍以文件内容里的原始 `user_id` 为键，保持读取精确匹配；`_load_all_data` 继续从文件内容取 `user_id`。
+- 内存存储 `_memory_storage["profiles"/"experiences"]` 仍以文件内容里的原始 `user_id` 为键，保持读取精确匹配；`_load_all_data` 继续从文件内容取 `user_id`，且只加载文件名与 `_legacy_user_path(user_id).name` 一致的文件：旧的 `user_Alice.json` 即使与新编码文件并存也会被跳过，不会覆盖新数据（阶段 5 审查采纳）。
 - 不选“文件内校验 user_id 并返回 409”：用户选择的方案让大小写不同的两个 id 都能独立使用，且不新增错误码。
 
 ### D2（I-011）：读取档案对旧字段容错
 
 - `Database._load_all_data`：`user_profile` 不是对象时按 `{}` 处理；`basic_info` 不是对象（缺失、null、字符串等）时按 `{}` 处理，避免整个用户文件被跳过。
+- 阶段 5 审查补充：`_save_user_data` 读取已有文件时，根不是对象则按 `{}` 处理，`user_profile` 不是对象则重置为 `{}`，使读取畸形文件后仍能正常保存档案（原本会 `TypeError` 500）；`get_profile` 的 `created_at`/`updated_at` 非字符串时按 `None` 返回。
 - `ProfileService.get_profile`：
   - 新增 `_text_or_empty(value)`：`isinstance(value, str)` 时返回值，否则返回 `""`；用于 `name`、`phone`、`email`。
   - 新增 `_string_list(value)`：`isinstance(value, list)` 时返回其中 `isinstance(item, str)` 的项（保持顺序），否则返回 `[]`；用于 `skills`、`honors`。
@@ -84,8 +85,8 @@
 
 ## Test Plan
 
-- I-011（后端接口测试，`backend/tests/`）：在临时 `DATA_DIR` 写旧档案文件后重载内存，覆盖 `basic_info` 缺失、`basic_info` 为 null/字符串、`name`/`phone`/`email` 为 null 或数字、`skills`/`honors` 为字符串/对象/混合列表、`education` 非列表、`user_profile` 非对象；断言 `GET /api/profile/{uid}` 返回 200 且值为空字符串/空列表或过滤后的字符串列表，带场景的 `GET /api/resume-structure/{uid}?scenario=internship` 返回 200。
-- I-013（后端存储与接口测试）：断言小写路径不变（`user_{id}.json`、`point_library/{id}.json`、`resumes/{id}.json`）；`Alice` 与 `alice` 分别保存/读取/删除点库、简历、旧档案互不影响；点库备份名使用编码后 id；大写 id 写入的旧档案可被 `_load_all_data` 重新加载且键为原始 id。
+- I-011（后端接口测试，`backend/tests/`）：在临时 `DATA_DIR` 写旧档案文件后重载内存，覆盖 `basic_info` 缺失、`basic_info` 为 null/字符串、`name`/`phone`/`email` 为 null 或数字、`skills`/`honors` 为字符串/对象/混合列表、`education` 非列表、`user_profile` 非对象；断言 `GET /api/profile/{uid}` 返回 200 且值为空字符串/空列表或过滤后的字符串列表，带场景的 `GET /api/resume-structure/{uid}?scenario=internship` 返回 200。阶段 5 审查补充：读取畸形 `user_profile` 或根为数组的文件后 POST 档案成功并可重载；`created_at`/`updated_at` 为数字/对象时读取为 null。
+- I-013（后端存储与接口测试）：断言小写路径不变（`user_{id}.json`、`point_library/{id}.json`、`resumes/{id}.json`）；`Alice` 与 `alice` 分别保存/读取/删除点库、简历、旧档案互不影响；点库备份名使用编码后 id；大写 id 写入的旧档案可被 `_load_all_data` 重新加载且键为原始 id；只有 `Alice` 有档案时 `alice` 读取为空；旧文件名 `user_Alice.json` 与编码文件并存时重载取编码文件。
 - I-014（后端接口/单元测试）：`USER_ID_MAX_CHARS == ID_MAX_CHARS == 64`；对 5000 字符的 id 请求 `GET /api/points/{id}/projects` 返回 400 `INVALID_USER_ID` 且 `len(details.user_id) == 64`；`validate_user_id` 直接调用同样截断。
 - I-016（前端纯函数验证）：用 `npx tsc` 将 `frontend/src/lib/api-error.ts` 单独编译到临时目录，用 Node 断言：`message` 优先；字符串 `detail`；FastAPI 422 数组含 `loc`/无 `loc`/空 `loc`/非对象项/非字符串 `msg`/空数组；`body` 为 null/数组；回退 `statusText` 与 `HTTP <status>`；结果均不含 `[object Object]`。
 

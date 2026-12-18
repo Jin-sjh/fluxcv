@@ -8,49 +8,85 @@
 
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
-| 1.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_resume_profile.py tests/test_resume_structure.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 87 passed；1253 passed，1 skipped（146.23s） | 新测试在旧实现上 10 失败 1 通过（`education` 非列表为行为约束测试，旧实现已返回空列表）；实现后通过 |
+| 1.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_resume_profile.py tests/test_resume_structure.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 87 passed；1253 passed，1 skipped（146.23s） | 新测试在旧实现上 10 失败 1 通过（`education` 非列表为行为约束测试，旧实现已返回空列表）；实现后通过。阶段 5 审查后追加保存容错与时间戳测试，全量见“回归验证” |
 | 1.2 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_fixes_batch.py tests/test_point_api.py tests/test_admin_auth.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 71 passed；1256 passed，1 skipped（156.23s） | 3 条 I-014 测试在旧实现上失败（缺常量 1、长度 5000/74 未截断 2）；实现后通过 |
 | 1.3 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_point_library.py tests/test_resume_snapshot.py tests/test_characterization.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 189 passed；1263 passed，1 skipped（152.98s） | 6 条隔离/路径测试在旧实现上失败（大小写共用文件、备份名未编码、缺 `_legacy_user_path`）；大写档案重载用例旧实现已通过（行为约束）；实现后通过 |
 | 1.4 | 人工核对 `backend/API.md` diff：新增“用户 id 与数据文件”节；读取档案容错、简历/点库/旧档案文件路径、备份与回滚路径、错误详情截断均与代码一致 | 通过（无测试） | 仅文档；代码未变，全量仍为 1.3 的 1263 passed、1 skipped |
 | 2.1 | 用 `npx tsc src/lib/api-error.ts --target ES2020 --module commonjs --skipLibCheck --outDir <临时目录>` 编译后用 Node 运行 13 条断言（含 `message` 优先、字符串 `detail`、422 数组/空 `loc`/无效项/数字 `loc`、空数组回退、非对象 body、回退 `statusText`/`HTTP <status>`、不含 `[object Object]`）；`cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` | 13 条断言通过；tsc 退出 0；ESLint `No ESLint warnings or errors`；build 成功（workspace/resume 静态导出）；`git restore -- frontend/dist` + `git clean -fd frontend/dist` 后 `git status --short frontend/dist` 为空 | 首次断言失败源于临时脚本把空白 `message` 期望成回退（与 D4 的 `length > 0` 不 trim 不符），修正脚本期望后通过，代码未改 |
-| 2.2 | `git diff --stat` 核对三份文档；Grep 核对 `issues.md` 各条目状态（I-005/I-008 已失效；I-011/I-013/I-014/I-016 已修复；新增 I-020 待修复）；核对 `overview.md` 与 `architecture.md` 已知限制与数据文件路径句 | 通过（无测试） | 仅文档记录；3 个文件 23 行新增、11 行删除 |
+| 2.2 | `git diff --stat` 核对三份文档；Grep 核对 `issues.md` 各条目状态（I-005/I-008 已失效；I-011/I-013/I-014/I-016 已修复；新增 I-020 待修复）；核对 `overview.md` 与 `architecture.md` 已知限制与数据文件路径句 | 通过（无测试） | 仅文档记录；阶段 5 规格一致性又更新 `overview.md` 4 处残留路径 |
+| 2.3 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 25 passed；1267 passed，1 skipped（137.55s） | 阶段 5 审查后追加：保存畸形旧文件、时间戳容错、旧文件名不覆盖测试；测试与实现同轮完成，随后跑全量回归与隔离 HTTP QA |
 
 ## 规格一致性
+
+只读子 agent 对照 `proposal.md`、`design.md`、`tasks.md`、4 份规格变更与 `fb33f8b..HEAD` 实现：
+
+| 级别 | 位置 | 意见 | 处理 |
+|---|---|---|---|
+| WARNING | `overview.md:75,76,83,92` | 业务链路与本地文件句仍写旧路径，未标注大写 id 文件名编码 | 已采纳：4 处均改为“文件名编码后的 user_id（全小写 id 不变）” |
+| SUGGESTION | `database.py:88-92` | 读取容忍 `user_profile` 非对象，但随后保存会在 `existing_data["user_profile"]["user_id"]` 抛 TypeError | 已采纳：`_save_user_data` 归一文件根与 `user_profile`，补测试与规格场景 |
+| SUGGESTION | `test_known_issue_fixes.py:155-165,176-191` | 简历隔离只做文件层测试；仅 `Alice` 有档案时 `alice` 读空未单测 | 部分采纳：补了“仅 Alice 有档案时 alice 得空档案”断言；简历 API 隔离由 `Database.load_resumes/delete_resumes` 的路径编码与路由直接委托覆盖，保留文件层测试 |
+| — | tasks 1.1–2.2、实现、规格、API.md、issues.md、architecture.md | 无 CRITICAL；任务全部完成，无漏做、做偏或残留旧逻辑 | 通过 |
 
 ## 回归验证
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint` | tsc 退出 0；ESLint 无警告无错误（阶段 5 复查，前端代码自任务 2.1 后未变） | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests`（阶段 5 审查修订后） | 1267 passed，1 skipped（137.55s） | 无 | 1 skipped 为既有平台跳过（Windows POSIX 权限用例，见 baseline.md） |
+| 集成 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py` | 25 passed | 无 | 无 |
+| 兼容性回归 | 全量回归包含 `test_point_library.py`、`test_point_api.py`、`test_resume_snapshot.py`、`test_resume_profile.py`、`test_resume_structure.py`、`test_characterization.py`、`test_fixes_batch.py`、`test_admin_auth.py` 等；小写 id 文件名与 JSON 结构不变 | 全部通过 | 无 | 无 |
+| 端到端 | 隔离后端真实 HTTP QA（见 QA）；前端纯函数 Node 13 条断言；`cd frontend && npm run build`（任务 2.1，通过；构建后 `git restore -- frontend/dist` + `git clean -fd frontend/dist` 还原） | 通过；dist 已还原，`git status --short frontend/dist` 为空 | 无 | 无前端自动化测试框架（既有） |
+| 性能与安全 | 审查代码：`validate_user_id` 先校验再编码，编码结果只含原字符集字符、`%` 与两位大写十六进制，不引入路径分隔符或 `..`；`details.user_id` 截断到 64 字符限制响应体；无新增依赖、无密钥写入日志/响应；大小写用户文件隔离消除跨用户读写删 | 通过 | 无 | 无 |
+| 提交信息 | `D:\Git\bin\bash.exe tools/check-commit-msg.sh --range fb33f8b..HEAD`（阶段 5 修订提交前）；各任务提交经本地 commit-msg hook | 退出码 0；hook 接受全部任务提交 | 无 | 无 |
 
 ## 审查
 
+独立只读子 agent 审查 `git diff fb33f8b..HEAD`，意见逐条核实处理：
+
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| CRITICAL：既有大写用户 id 文件（`Alice.json`、`user_Alice.json`）升级后读不到/删不掉，且会与新编码文件并存导致加载顺序不定 | 代码审查 #1 | **不迁移旧文件**：提案与设计已明确“仓库与演示数据均为全小写，无迁移；大写旧文件不再被找到”，经用户确认。**采纳派生风险**：`_load_all_data` 只加载文件名与 `_legacy_user_path(user_id).name` 一致的文件，跳过旧 `user_Alice.json` 不覆盖新文件；补 `test_old_uppercase_file_does_not_shadow_encoded_file`，规格与设计同步。写入/读取旧大写文件仍按确认范围不兼容，回退说明保留 |
+| WARNING：`_save_user_data` 读取畸形旧文件后保存会在 `existing_data["user_profile"]["user_id"]` 抛 TypeError 500 | 代码审查 #2、规格一致性建议 | 已修：文件根非对象按 `{}`，`user_profile` 非对象重置为 `{}`；补 `test_profile_can_be_saved_after_malformed_existing_file`、`test_save_after_non_object_root_file`；规格“保存档案只更新发来的字段”补充句子与场景，设计记录 |
+| WARNING：`created_at`/`updated_at` 非字符串时 Pydantic 校验 500 | 代码审查 #3 | 已修：新增 `_optional_text`，非字符串按 `None`；补 `test_profile_non_string_timestamps_read_as_null`；规格与设计同步 |
+| SUGGESTION：`education` 列表单项损坏导致整列表清空 | 代码审查 #4 | 不改：沿用既有行为，规格已写明“列表内单条继续按既有规则容错” |
+| SUGGESTION：`message`/字符串 `detail` 未去空白与 422 `msg` 不一致；前端断言未固化为仓库测试 | 代码审查 #5 | 不改：D4 与规格明确 `message` 长度 > 0 不 trim 以保持既有优先级，仅 `msg` 去空白；项目无前端测试框架且任务约定不新增，断言按 task 2.1 用临时编译 + Node 执行并记入本文件 |
 
 ## QA
+
+- **后端隔离 HTTP 验证（通过）**：用临时 `DATA_DIR` 与临时 `FLUXCV_ENV_FILE`（`FLUXCV_ADMIN_TOKEN=qa-token`）在端口 8123 启动 `uvicorn app.main:app` 独立进程，脚本通过 `urllib` 发真实 HTTP 请求（`X-Admin-Token`）：
+  - 写入畸形 `user_qa_bad.json`（`basic_info: null`、`skills` 字符串、`honors` 对象、`education` 对象）后 `GET /api/profile/qa_bad` 返回 200，`basic_info` 三项为空串、`skills`/`honors`/`education` 为空列表；`GET /api/resume-structure/qa_bad?scenario=internship` 返回 200；随后 `POST /api/profile/qa_bad` 返回 200，`GET` 姓名变为“修复”。
+  - `GET /api/points/{5000 个 a}/projects` 返回 400 `INVALID_USER_ID`，`len(details.user_id) == 64`。
+  - `AliceQA` 与 `aliceqa` 各自 `POST /api/points/.../projects` 后只看到自己的项目（`项目甲`/`项目乙`）；双方保存档案互不读取（仅 `AliceQA` 有档案时 `aliceqa` 得空名称）；`DELETE /api/profile/AliceQA` 后只删除 `user_%41lice%51%41.json` 与 `point_library/%41lice%51%41.json`，`aliceqa` 的档案/点库文件仍在。
+  - 脚本首次运行失败是脚本自身错误（临时目录自删、把 `AliceQA` 编码期望写成 `%41liceQA` 漏了 `Q`/`A`），修正脚本后输出 `S5 HTTP QA PASS: I-011 read/save malformed, I-014 truncate 64, I-013 Alice/alice isolation`。
+- **前端（未做真实浏览器 422 触发，原因记录）**：现有工作区 UI 在提交前做非空校验，正常操作无法发出会触发 422 的请求；本任务只改纯函数与 `toAPIError`，无页面/布局变更。按 design 约定用独立编译 `api-error.ts` + Node 13 条断言覆盖规格全部分支（全部通过），并跑 `npx tsc --noEmit`、`npm run lint`、`npm run build`（均通过，dist 已还原）。项目没有前端 E2E 框架。
 
 ## 验收条件
 
 | 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
 |---|---|---|
+| 1. I-011 旧字段容错后 `/api/profile` 与 `/api/resume-structure` 返回 200，值按空值/过滤处理 | `test_profile_missing_basic_info_reads_empty_and_structure_ok`、`test_profile_invalid_basic_info_reads_empty`（4 组参数）、`test_profile_non_list_skills_and_honors_are_empty`（3 组）、`test_profile_mixed_skills_and_honors_keep_strings`、`test_profile_education_non_list_reads_empty`、`test_user_profile_non_object_still_loaded`、`test_profile_can_be_saved_after_malformed_existing_file`、`test_save_after_non_object_root_file`、`test_profile_non_string_timestamps_read_as_null`；HTTP QA `qa_bad` 通过 | 通过 |
+| 2. I-013 仅大小写不同用户点库/简历/档案分别存储、互不读取、删除互不影响；小写路径不变；备份不冲突 | `test_lowercase_paths_unchanged`、`test_case_variant_point_library_files_are_separate`、`test_case_variant_point_library_api_isolated`、`test_case_variant_resume_files_are_separate`、`test_case_variant_backup_name_is_encoded`、`test_case_variant_profiles_api_isolated_and_delete`、`test_uppercase_profile_saved_file_reloads`、`test_old_uppercase_file_does_not_shadow_encoded_file`；HTTP QA `AliceQA`/`aliceqa` 通过 | 通过 |
+| 3. I-014 5000 字符 id 返回 400 `INVALID_USER_ID`，`details.user_id` 长度 ≤64 | `test_user_id_max_chars_constant_matches_resume_snapshot`、`test_invalid_user_id_details_truncate_to_64`、`test_validate_user_id_truncates_details`；HTTP QA 返回 400 且长度 64 | 通过 |
+| 4. I-016 422 `detail` 数组生成可读 `APIError.message`，无 `[object Object]`，优先级与回退保持 | Node 13 条断言通过（含 `body.content: Field required`、多错误 `；` 连接、空 `loc`、数字 `loc`、空数组回退“请求参数不合法”、`message` 优先、字符串 `detail`、非对象 body、`statusText`/`HTTP <status>`）；`api-client.ts` 代码审查与 `tsc`/`lint`/`build` 通过 | 通过 |
+| 5. `issues.md` 中 I-005/I-008 已失效并写依据；I-011/I-013/I-014/I-016 已修复并写改动与验证 | Grep `^## I-0...|状态：` 输出与 `git diff` 核对；新增 I-020 | 通过 |
+| 6. 后端新增测试覆盖 1–3 且全量通过；前端 tsc/lint/build 通过并还原 dist | 全量 1267 passed、1 skipped；`test_known_issue_fixes.py` 25 passed；tsc 0、lint 0、build 成功、`git status --short frontend/dist` 为空 | 通过 |
+| 7. `backend/API.md` 与实现一致；已有相关测试全通过，无新增失败 | `API.md` 新增“用户 id 与数据文件”节及路径/容错/截断说明，人工 diff 核对；全量 1267 passed、1 skipped 无新增失败 | 通过 |
 
 ## 未覆盖的范围
+
+- 未做真实浏览器 UI 触发 422 的验证：工作区前端校验拦截非法请求，无可达 UI 路径；改用独立编译纯函数 + Node 断言覆盖全部格式化分支，并跑通类型检查、Lint 与生产构建。
+- 既有大写/混合大小写旧数据文件不迁移（用户确认的提案范围）；升级后这些旧文件不再被读取，回退代码可恢复；详见审查表第 1 条与 `issues.md` I-013/I-020。
+- `education` 列表内单条损坏仍按整列表清空（既有行为，规格已写明“沿用现有容错”）。
+- 未修复范围外既有问题：I-020（`user_` 前缀别名共用文件）等 `issues.md` 中其余条目。
 
 ## 交付
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 待阶段 6 | 待同步 `user-profile`、`experience-point-library`、`resume-snapshot` 并新增 `frontend-api-errors` |
+| PR | 待阶段 6 | |
+| 合并 | 待阶段 6 | |
+| 发布 | 待阶段 6/7 | |
+| 发布后验证 | 待阶段 6/7 | |
 
-本任务记下的范围外问题：
+本任务记下的范围外问题：新增 I-020（`.viberigor/issues.md`），旧档案 `user_` 前缀别名（`alice` 与 `user_alice`）共用文件，改动前已存在，待后续评估。

@@ -81,31 +81,33 @@ def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict =
     if filepath.exists():
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
-                existing_data = json.load(f)
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                existing_data = loaded
         except Exception as e:
             logger.error(f"Error loading existing user data: {e}")
     
+    if not isinstance(existing_data.get("user_profile"), dict):
+        existing_data["user_profile"] = {}
+    user_profile = existing_data["user_profile"]
+    
     if profile_data and isinstance(profile_data, dict):
-        if "user_profile" not in existing_data:
-            existing_data["user_profile"] = {}
         existing_data["user_id"] = user_id
-        existing_data["user_profile"]["user_id"] = user_id
-        existing_data["user_profile"]["basic_info"] = {
+        user_profile["user_id"] = user_id
+        user_profile["basic_info"] = {
             "name": profile_data.get("name", ""),
             "phone": profile_data.get("phone", ""),
             "email": profile_data.get("email", "")
         }
-        existing_data["user_profile"]["education"] = profile_data.get("education", [])
-        existing_data["user_profile"]["skills"] = profile_data.get("skills", [])
-        existing_data["user_profile"]["honors"] = profile_data.get("honors", [])
+        user_profile["education"] = profile_data.get("education", [])
+        user_profile["skills"] = profile_data.get("skills", [])
+        user_profile["honors"] = profile_data.get("honors", [])
         for key in PROFILE_EXTRA_KEYS:
             if key in profile_data:
-                existing_data["user_profile"][key] = profile_data[key]
+                user_profile[key] = profile_data[key]
     
     if experiences is not None and isinstance(experiences, dict):
-        if "user_profile" not in existing_data:
-            existing_data["user_profile"] = {}
-        existing_data["user_profile"]["experiences"] = list(experiences.values())
+        user_profile["experiences"] = list(experiences.values())
     
     try:
         with open(filepath, 'w', encoding='utf-8') as f:
@@ -127,6 +129,14 @@ def _load_all_data():
                 user_data = json.load(f)
                 user_id = user_data.get("user_id")
                 if user_id:
+                    try:
+                        expected_name = _legacy_user_path(user_id).name
+                    except PointLibraryException:
+                        logger.warning(f"Skipping {json_file.name}: invalid user id {user_id!r}")
+                        continue
+                    if json_file.name != expected_name:
+                        logger.warning(f"Skipping {json_file.name}: file name does not match user id {user_id!r}")
+                        continue
                     user_profile = user_data.get("user_profile")
                     if not isinstance(user_profile, dict):
                         user_profile = {}

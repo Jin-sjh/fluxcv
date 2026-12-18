@@ -18,6 +18,10 @@ def _text_or_empty(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _optional_text(value: Any) -> Optional[str]:
+    return value if isinstance(value, str) else None
+
+
 def _string_list(value: Any) -> List[str]:
     if not isinstance(value, list):
         return []
@@ -81,8 +85,8 @@ class ProfileService:
                 experiences=experiences,
                 skills=_string_list(profile_data.get("skills")),
                 honors=_string_list(profile_data.get("honors")),
-                created_at=profile_data.get("created_at"),
-                updated_at=profile_data.get("updated_at"),
+                created_at=_optional_text(profile_data.get("created_at")),
+                updated_at=_optional_text(profile_data.get("updated_at")),
                 **_read_extra_fields(user_id, profile_data),
             )
         
