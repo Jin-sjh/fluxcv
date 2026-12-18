@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_resume_profile.py tests/test_resume_structure.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 87 passed；1253 passed，1 skipped（146.23s） | 新测试在旧实现上 10 失败 1 通过（`education` 非列表为行为约束测试，旧实现已返回空列表）；实现后通过 |
+| 1.2 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_fixes_batch.py tests/test_point_api.py tests/test_admin_auth.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests` | 71 passed；1256 passed，1 skipped（156.23s） | 3 条 I-014 测试在旧实现上失败（缺常量 1、长度 5000/74 未截断 2）；实现后通过 |
 
 ## 规格一致性
 

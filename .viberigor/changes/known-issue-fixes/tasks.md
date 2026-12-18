@@ -9,7 +9,7 @@
   - Steps: 先写失败测试，覆盖：`user_profile` 非对象、`basic_info` 缺失/null/字符串、`name`/`phone`/`email` 为 null/数字、`skills`/`honors` 为字符串/对象/混合列表、`education` 非列表；断言 `GET /api/profile/{uid}` 返回 200 且值为空字符串/空列表/仅保留字符串项，带场景请求 `GET /api/resume-structure/{uid}?scenario=internship` 返回 200；在旧实现上运行确认失败。再改 `_load_all_data` 对 `user_profile`/`basic_info` 非对象按 `{}` 处理；`ProfileService.get_profile` 增加 `_text_or_empty`、`_string_list` 并用于 basic_info/skills/honors，`education` 非列表直接按空列表
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_resume_profile.py tests/test_resume_structure.py` 通过
   - Depends on: 无
-- [ ] 1.2 I-014：`INVALID_USER_ID` 错误详情截断到 64 字符
+- [x] 1.2 I-014：`INVALID_USER_ID` 错误详情截断到 64 字符
   - Files: `backend/app/database.py`、`backend/tests/test_known_issue_fixes.py`
   - Steps: 先写失败测试：`database.USER_ID_MAX_CHARS == 64 == resume_snapshot.models.ID_MAX_CHARS`；`GET /api/points/{5000 个字符}/projects` 返回 400 `INVALID_USER_ID` 且 `len(details.user_id) == 64`；直接调用 `validate_user_id` 超长字符串同样截断；确认旧实现失败。再在 `database.py` 定义常量、用它构造正则并截断 `details.user_id`
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_fixes_batch.py tests/test_point_api.py tests/test_admin_auth.py` 通过
