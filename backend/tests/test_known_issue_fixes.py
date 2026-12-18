@@ -90,3 +90,28 @@ def test_user_profile_non_object_still_loaded(client):
     assert client.get(f"/api/profile/{uid}").status_code == 200
     users = client.get("/api/profiles").json()["users"]
     assert {"user_id": uid} in users
+
+
+# ---------------------------------------------------------------- I-014
+
+
+def test_user_id_max_chars_constant_matches_resume_snapshot():
+    from app.models.resume_snapshot import ID_MAX_CHARS
+
+    assert database.USER_ID_MAX_CHARS == 64 == ID_MAX_CHARS
+
+
+def test_invalid_user_id_details_truncate_to_64(client):
+    resp = client.get(f"/api/points/{'a' * 5000}/projects")
+    assert resp.status_code == 400
+    body = resp.json()
+    assert body["code"] == "INVALID_USER_ID"
+    assert len(body["details"]["user_id"]) == 64
+
+
+def test_validate_user_id_truncates_details():
+    from app.exceptions import PointLibraryException
+
+    with pytest.raises(PointLibraryException) as info:
+        database.validate_user_id("b" * 70 + ".bad")
+    assert len(info.value.details["user_id"]) == 64

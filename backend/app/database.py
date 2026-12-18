@@ -176,7 +176,8 @@ def _load_all_data():
 _load_all_data()
 
 
-_USER_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+USER_ID_MAX_CHARS = 64
+_USER_ID_PATTERN = re.compile(rf"^[A-Za-z0-9_-]{{1,{USER_ID_MAX_CHARS}}}$")
 POINT_LIBRARY_DIR_NAME = "point_library"
 RESUMES_DIR_NAME = "resumes"
 
@@ -188,7 +189,7 @@ def validate_user_id(user_id: str) -> str:
             message="Invalid user id",
             code="INVALID_USER_ID",
             status_code=400,
-            details={"user_id": user_id},
+            details={"user_id": str(user_id)[:USER_ID_MAX_CHARS]},
         )
     return user_id
 
