@@ -19,7 +19,7 @@
   - Steps: 先写失败测试，覆盖：小写 id 现有文件名不变（`user_{id}.json`、`point_library/{id}.json`、`resumes/{id}.json`）；`Alice` 与 `alice` 的点库/简历分别保存、读取、删除互不影响且磁盘上为两个文件；通过 API 保存/读取/删除 `Alice` 与 `alice` 的档案互不影响；`backup_point_library("Alice")` 的备份名以 `%41lice-` 开头；大写 id 写入的旧档案在 `_load_all_data` 重载后仍以原 id 可读；确认旧实现中隔离用例失败。再实现 `_encoded_user_id`（转义 `A-Z` 为 `%XX`），用于 `_point_library_path`、`_resumes_path`、新的 `_legacy_user_path`（`_save_user_data` 与 `delete_user` 共用）和 `backup_point_library` 的备份名（用 `source.stem`）
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_point_library.py tests/test_resume_snapshot.py tests/test_characterization.py` 通过
   - Depends on: 1.2
-- [ ] 1.4 同步后端接口文档（I-011/I-013/I-014）
+- [x] 1.4 同步后端接口文档（I-011/I-013/I-014）
   - Files: `backend/API.md`
   - Steps: 在用户 id 规则处补充仅大小写不同视为不同用户、数据文件分开存放；补充 `INVALID_USER_ID` 的 `details.user_id` 截断到 64 个字符；在点库/简历数据文件路径说明处注明编码后的文件名（全小写 id 不变）；核对与实现一致
   - Verify: 人工核对 `backend/API.md` diff，关键词“大小写”“截断到 64”“%XX/编码”各就位且与代码一致
