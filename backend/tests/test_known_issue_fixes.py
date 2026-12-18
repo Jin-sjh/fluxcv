@@ -115,3 +115,87 @@ def test_validate_user_id_truncates_details():
     with pytest.raises(PointLibraryException) as info:
         database.validate_user_id("b" * 70 + ".bad")
     assert len(info.value.details["user_id"]) == 64
+
+
+# ---------------------------------------------------------------- I-013
+
+
+def _case_pair():
+    upper = f"Alice{uuid.uuid4().hex[:8]}"
+    return upper, upper.lower()
+
+
+def test_lowercase_paths_unchanged():
+    assert database._legacy_user_path("alice").name == "user_alice.json"
+    assert database._legacy_user_path("user_alice").name == "user_alice.json"
+    assert database._point_library_path("alice").name == "alice.json"
+    assert database._resumes_path("alice").name == "alice.json"
+
+
+def test_case_variant_point_library_files_are_separate():
+    upper, lower = _case_pair()
+    database.Database.save_point_library(upper, {"user_id": upper, "marker": "upper"})
+    assert database.Database.load_point_library(lower) is None
+    database.Database.save_point_library(lower, {"user_id": lower, "marker": "lower"})
+    assert database.Database.load_point_library(upper)["marker"] == "upper"
+    assert database.Database.load_point_library(lower)["marker"] == "lower"
+    assert database._point_library_path(upper).name.startswith("%41lice")
+    assert database._point_library_path(lower).name == f"{lower}.json"
+
+
+def test_case_variant_point_library_api_isolated(client):
+    upper, lower = _case_pair()
+    assert client.post(f"/api/points/{upper}/projects", json={"name": "项目甲"}).status_code == 200
+    assert client.get(f"/api/points/{lower}/projects").json() == []
+    assert client.post(f"/api/points/{lower}/projects", json={"name": "项目乙"}).status_code == 200
+    assert [p["name"] for p in client.get(f"/api/points/{upper}/projects").json()] == ["项目甲"]
+    assert [p["name"] for p in client.get(f"/api/points/{lower}/projects").json()] == ["项目乙"]
+
+
+def test_case_variant_resume_files_are_separate():
+    upper, lower = _case_pair()
+    database.Database.save_resumes(upper, {"schema_version": 1, "user_id": upper, "resumes": {}})
+    assert database.Database.load_resumes(lower) is None
+    database.Database.save_resumes(lower, {"schema_version": 1, "user_id": lower, "resumes": {}})
+    assert database.Database.load_resumes(upper)["user_id"] == upper
+    assert database.Database.load_resumes(lower)["user_id"] == lower
+    assert database._resumes_path(upper).name.startswith("%41lice")
+    assert database.Database.delete_resumes(upper) is True
+    assert database.Database.load_resumes(upper) is None
+    assert database.Database.load_resumes(lower)["user_id"] == lower
+
+
+def test_case_variant_backup_name_is_encoded():
+    upper, _ = _case_pair()
+    database.Database.save_point_library(upper, {"user_id": upper})
+    name = database.Database.backup_point_library(upper)
+    assert name is not None and name.startswith("%41lice")
+    database.Database.delete_point_library(upper)
+
+
+def test_case_variant_profiles_api_isolated_and_delete(client):
+    upper, lower = _case_pair()
+    base = {"education": [], "experiences": [], "honors": [], "skills": []}
+    resp = client.post(f"/api/profile/{upper}", json={
+        **base, "user_id": upper, "basic_info": {"name": "甲", "phone": "", "email": ""}})
+    assert resp.status_code == 200, resp.text
+    resp = client.post(f"/api/profile/{lower}", json={
+        **base, "user_id": lower, "basic_info": {"name": "乙", "phone": "", "email": ""}})
+    assert resp.status_code == 200, resp.text
+    assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == "甲"
+    assert client.get(f"/api/profile/{lower}").json()["basic_info"]["name"] == "乙"
+    assert database._legacy_user_path(upper).name.startswith("user_%41lice")
+    assert client.delete(f"/api/profile/{upper}").status_code == 200
+    database._load_all_data()
+    assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == ""
+    assert client.get(f"/api/profile/{lower}").json()["basic_info"]["name"] == "乙"
+
+
+def test_uppercase_profile_saved_file_reloads(client):
+    upper, _ = _case_pair()
+    resp = client.post(f"/api/profile/{upper}", json={
+        "user_id": upper, "basic_info": {"name": "甲", "phone": "", "email": ""},
+        "education": [], "experiences": [], "honors": [], "skills": []})
+    assert resp.status_code == 200, resp.text
+    database._load_all_data()
+    assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == "甲"

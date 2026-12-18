@@ -14,7 +14,7 @@
   - Steps: 先写失败测试：`database.USER_ID_MAX_CHARS == 64 == resume_snapshot.models.ID_MAX_CHARS`；`GET /api/points/{5000 个字符}/projects` 返回 400 `INVALID_USER_ID` 且 `len(details.user_id) == 64`；直接调用 `validate_user_id` 超长字符串同样截断；确认旧实现失败。再在 `database.py` 定义常量、用它构造正则并截断 `details.user_id`
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_fixes_batch.py tests/test_point_api.py tests/test_admin_auth.py` 通过
   - Depends on: 1.1
-- [ ] 1.3 I-013：文件名编码区分大小写用户
+- [x] 1.3 I-013：文件名编码区分大小写用户
   - Files: `backend/app/database.py`、`backend/tests/test_known_issue_fixes.py`
   - Steps: 先写失败测试，覆盖：小写 id 现有文件名不变（`user_{id}.json`、`point_library/{id}.json`、`resumes/{id}.json`）；`Alice` 与 `alice` 的点库/简历分别保存、读取、删除互不影响且磁盘上为两个文件；通过 API 保存/读取/删除 `Alice` 与 `alice` 的档案互不影响；`backup_point_library("Alice")` 的备份名以 `%41lice-` 开头；大写 id 写入的旧档案在 `_load_all_data` 重载后仍以原 id 可读；确认旧实现中隔离用例失败。再实现 `_encoded_user_id`（转义 `A-Z` 为 `%XX`），用于 `_point_library_path`、`_resumes_path`、新的 `_legacy_user_path`（`_save_user_data` 与 `delete_user` 共用）和 `backup_point_library` 的备份名（用 `source.stem`）
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_point_library.py tests/test_resume_snapshot.py tests/test_characterization.py` 通过
