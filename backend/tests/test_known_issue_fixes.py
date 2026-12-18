@@ -92,6 +92,42 @@ def test_user_profile_non_object_still_loaded(client):
     assert {"user_id": uid} in users
 
 
+def test_profile_can_be_saved_after_malformed_existing_file(client):
+    uid = _uid()
+    _write_payload(uid, {"user_id": uid, "user_profile": "bad"})
+    payload = {"user_id": uid, "basic_info": {"name": "修复", "phone": "", "email": ""},
+               "education": [], "skills": [], "honors": []}
+    resp = client.post(f"/api/profile/{uid}", json=payload)
+    assert resp.status_code == 200, resp.text
+    assert client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "修复"
+    database._load_all_data()
+    assert client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "修复"
+
+
+def test_save_after_non_object_root_file(client):
+    uid = _uid()
+    path = settings.DATA_DIR / f"user_{uid}.json"
+    path.write_text('["not", "an", "object"]', encoding="utf-8")
+    database._load_all_data()
+    payload = {"user_id": uid, "basic_info": {"name": "根", "phone": "", "email": ""},
+               "education": [], "skills": [], "honors": []}
+    resp = client.post(f"/api/profile/{uid}", json=payload)
+    assert resp.status_code == 200, resp.text
+    database._load_all_data()
+    assert client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "根"
+
+
+def test_profile_non_string_timestamps_read_as_null(client):
+    uid = _uid()
+    _write_profile(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}})
+    database._memory_storage["profiles"][uid]["created_at"] = 123
+    database._memory_storage["profiles"][uid]["updated_at"] = {"x": 1}
+    resp = client.get(f"/api/profile/{uid}")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["created_at"] is None and body["updated_at"] is None
+
+
 # ---------------------------------------------------------------- I-014
 
 
@@ -179,6 +215,7 @@ def test_case_variant_profiles_api_isolated_and_delete(client):
     resp = client.post(f"/api/profile/{upper}", json={
         **base, "user_id": upper, "basic_info": {"name": "甲", "phone": "", "email": ""}})
     assert resp.status_code == 200, resp.text
+    assert client.get(f"/api/profile/{lower}").json()["basic_info"]["name"] == ""
     resp = client.post(f"/api/profile/{lower}", json={
         **base, "user_id": lower, "basic_info": {"name": "乙", "phone": "", "email": ""}})
     assert resp.status_code == 200, resp.text
@@ -199,3 +236,17 @@ def test_uppercase_profile_saved_file_reloads(client):
     assert resp.status_code == 200, resp.text
     database._load_all_data()
     assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == "甲"
+
+
+def test_old_uppercase_file_does_not_shadow_encoded_file(client):
+    upper, _ = _case_pair()
+    _write_payload(upper, {"user_id": upper, "user_profile": {
+        "basic_info": {"name": "旧", "phone": "", "email": ""}}})
+    database._load_all_data()
+    assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == ""
+    resp = client.post(f"/api/profile/{upper}", json={
+        "user_id": upper, "basic_info": {"name": "新", "phone": "", "email": ""},
+        "education": [], "experiences": [], "honors": [], "skills": []})
+    assert resp.status_code == 200, resp.text
+    database._load_all_data()
+    assert client.get(f"/api/profile/{upper}").json()["basic_info"]["name"] == "新"

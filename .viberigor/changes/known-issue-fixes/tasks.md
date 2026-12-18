@@ -42,4 +42,11 @@
   - Depends on: 1.4、2.1
   - No test needed: 仅文档记录
 
+- [x] 2.3 审查后补强：畸形旧文件保存、时间戳容错与旧文件名加载一致性
+  - Files: `backend/app/database.py`、`backend/app/modules/data_entry/profile_service.py`、`backend/tests/test_known_issue_fixes.py`、`specs/user-profile/spec.md`、`design.md`、`overview.md`
+  - Steps: 针对阶段 5 规格一致性与代码审查意见：`_save_user_data` 对非对象文件根与 `user_profile` 归一为 `{}`；`get_profile` 的 `created_at`/`updated_at` 非字符串返回 `None`；`_load_all_data` 只加载文件名与编码路径一致的文件，跳过旧大写文件名；补 5 条测试并更新规格变更/设计/overview
+  - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_known_issue_fixes.py tests/test_resume_profile.py tests/test_resume_structure.py` 通过；`cd backend && ./venv/Scripts/python -m pytest -q tests` 通过
+  - Depends on: 2.2
+  - 备注：审查发现的行为补充，按阶段 5 审查处理规则追加并记录
+
 **CP2 检查点**：2.1–2.2 完成并跑后端全量、前端检查后停下，等用户确认再进入阶段 5。
