@@ -37,7 +37,7 @@
 | 兼容性回归 | 全量回归包含 `test_point_library.py`、`test_point_api.py`、`test_resume_snapshot.py`、`test_resume_profile.py`、`test_resume_structure.py`、`test_characterization.py`、`test_fixes_batch.py`、`test_admin_auth.py` 等；小写 id 文件名与 JSON 结构不变 | 全部通过 | 无 | 无 |
 | 端到端 | 隔离后端真实 HTTP QA（见 QA）；前端纯函数 Node 13 条断言；`cd frontend && npm run build`（任务 2.1，通过；构建后 `git restore -- frontend/dist` + `git clean -fd frontend/dist` 还原） | 通过；dist 已还原，`git status --short frontend/dist` 为空 | 无 | 无前端自动化测试框架（既有） |
 | 性能与安全 | 审查代码：`validate_user_id` 先校验再编码，编码结果只含原字符集字符、`%` 与两位大写十六进制，不引入路径分隔符或 `..`；`details.user_id` 截断到 64 字符限制响应体；无新增依赖、无密钥写入日志/响应；大小写用户文件隔离消除跨用户读写删 | 通过 | 无 | 无 |
-| 提交信息 | `D:\Git\bin\bash.exe tools/check-commit-msg.sh --range fb33f8b..HEAD`（阶段 5 修订提交前）；各任务提交经本地 commit-msg hook | 退出码 0；hook 接受全部任务提交 | 无 | 无 |
+| 提交信息 | `bash tools/check-commit-msg.sh --range fb33f8b..HEAD`（用 Git Bash；阶段 5 修订提交前）；各任务提交经本地 commit-msg hook | 退出码 0；hook 接受全部任务提交 | 无 | 无 |
 
 ## 审查
 
