@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: 进入工作区时打开简历
-打开 `/workspace` 且不带 `resume_id` 时，前端 SHALL 打开该用户最近保存的一份草稿快照；只有快照列表读取成功且没有草稿时，才 SHALL 立即创建一份空白草稿（`POST /api/resumes/{user_id}`，`selection` 为空数组）并打开它。创建成功后 MUST 把 `resume_id` 写进地址栏，刷新页面时 MUST 打开同一份而不是再建一份。列表或创建失败时 MUST 显示错误并提供重试入口，不创建草稿。带 `resume_id` 打开时 MUST 只打开该快照，快照不存在或属于别的用户时沿用加载失败的错误提示与重试入口。切换到另一份简历时，若当前简历有未保存的修改，界面 MUST 先向用户确认。在抽屉里删除当前打开的快照后，界面 MUST 去掉地址栏的 `resume_id` 并按同样的规则重新打开一份简历。
+打开 `/workspace` 且不带 `resume_id`（或 `resume_id` 为空串）时，前端 SHALL 打开该用户最近保存的一份草稿快照；只有快照列表读取成功且没有草稿时，才 SHALL 立即创建一份空白草稿（`POST /api/resumes/{user_id}`，`selection` 为空数组）并打开它。创建成功后 MUST 把 `resume_id` 写进地址栏，刷新页面时 MUST 打开同一份而不是再建一份。列表或创建失败时 MUST 显示错误并提供重试入口，不创建草稿。带 `resume_id` 打开时 MUST 只打开该快照，快照不存在或属于别的用户时沿用加载失败的错误提示与重试入口。切换到另一份简历时，若当前简历有未保存的修改，界面 MUST 先向用户确认。在抽屉里删除当前打开的快照后，界面 MUST 去掉地址栏的 `resume_id` 并按同样的规则重新打开一份简历。
 
 #### Scenario: 有草稿时打开最近一份
 - **WHEN** 用户有两份草稿快照，打开 `/workspace`

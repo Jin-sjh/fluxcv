@@ -1094,11 +1094,12 @@ def _blank_draft(client, uid=None, scenario="campus_recruit"):
 
 def test_update_scenario_on_a_blank_draft_changes_only_the_scenario(client):
     uid, blank = _blank_draft(client)
+    saved = snapshot_service.save_source(uid, blank.id, "@[name](姓名: 张三)\n")
     out = snapshot_service.update(uid, blank.id, UpdateRequest(scenario="social_recruit"))
     assert out.scenario == "social_recruit" and out.status == "draft"
-    assert out.modules == blank.modules and out.markup == blank.markup
-    assert out.jd == blank.jd and out.title == blank.title
-    assert out.updated_at > blank.updated_at
+    assert out.modules == saved.modules and out.markup == saved.markup == "@[name](姓名: 张三)\n"
+    assert out.jd == saved.jd and out.title == saved.title
+    assert out.updated_at > saved.updated_at
     assert snapshot_service.get(uid, blank.id) == out
 
 
@@ -1108,14 +1109,21 @@ def test_update_scenario_to_the_same_value_is_not_a_write(client):
     assert out.updated_at == blank.updated_at
 
 
+def test_update_scenario_to_the_same_value_on_a_draft_with_points_is_not_a_write(client):
+    uid, made, snap = _create_resume(client)
+    out = snapshot_service.update(uid, snap.id, UpdateRequest(scenario=snap.scenario))
+    assert out.scenario == snap.scenario and out.updated_at == snap.updated_at
+
+
 def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(client):
     uid, made, snap = _create_resume(client)
     before = _resume_file(uid).read_bytes()
     with pytest.raises(ResumeSnapshotException) as err:
-        snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit"))
+        snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit", title="不该写进去"))
     assert (err.value.status_code, err.value.code) == (409, "SCENARIO_NOT_CHANGEABLE")
     assert err.value.details == {"status": "draft", "action": "scenario", "reason": "has_selection"}
     assert _resume_file(uid).read_bytes() == before
+    assert snapshot_service.get(uid, snap.id).title == snap.title
 
 
 def test_update_scenario_on_a_non_draft_is_a_status_conflict(client):

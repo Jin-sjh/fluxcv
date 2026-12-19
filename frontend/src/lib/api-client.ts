@@ -28,7 +28,7 @@ import type {
   StatusChange,
   TestConnectionRequest,
   TestConnectionResponse,
-  UserProfile,
+  UserProfileScenario,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
 import { formatAPIErrorMessage } from "@/lib/api-error";
@@ -209,7 +209,7 @@ export const apiClient = {
   listScenarios: () => request<ScenarioTemplate[]>("/api/scenarios"),
 
   getProfile: (userId: string) =>
-    request<UserProfile>(`/api/profile/${encodeURIComponent(userId)}`),
+    request<UserProfileScenario>(`/api/profile/${encodeURIComponent(userId)}`),
 
   listResumeSnapshots: (userId: string) =>
     request<ResumeSummary[]>(`/api/resumes/${encodeURIComponent(userId)}`),

@@ -30,7 +30,7 @@
 - **THEN** 返回 201，状态为 `draft`，`modules` 只含当前场景模板里的档案模块，没有任何经历模块
 
 ### Requirement: 修改草稿
-`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title`、`jd`（`company`、`position`、`text` 各自可选，限制同保存）和 `scenario`，只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit`；只有空白草稿（`modules` 里没有任何经历模块）可以改 `scenario`，改后只更新 `scenario` 与 `updated_at`，MUST NOT 重算 `modules`、清空 `markup` 或改动 JD 与标题；带 `scenario` 但与当前值相同时不写文件；非空白草稿改 `scenario` 返回 409 `SCENARIO_NOT_CHANGEABLE`，`details` 带当前状态、`action` 为 `scenario`、`reason` 为 `has_selection`，且同一次请求里的其他字段也不写入。`PATCH` MUST NOT 改变快照已保存的源码 `markup`。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
+`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title`、`jd`（`company`、`position`、`text` 各自可选，限制同保存）和 `scenario`，只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit`；只有空白草稿（`modules` 里没有任何经历模块）可以改 `scenario`，改后只更新 `scenario` 与 `updated_at`，MUST NOT 重算 `modules`、清空 `markup` 或改动 JD 与标题；带 `scenario` 但与当前值相同时不写文件，也不校验是否空白草稿；非空白草稿把 `scenario` 改成别的值返回 409 `SCENARIO_NOT_CHANGEABLE`，`details` 带当前状态、`action` 为 `scenario`、`reason` 为 `has_selection`，且同一次请求里的其他字段也不写入。`PATCH` MUST NOT 改变快照已保存的源码 `markup`。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
 
 #### Scenario: 只改给出的字段
 - **WHEN** 草稿只提交 `{"jd": {"company": "美团"}}`

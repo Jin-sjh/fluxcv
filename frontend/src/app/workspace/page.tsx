@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, FilePlus, FileText, ListChecks, PanelRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,6 @@ import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
 import type {
   ExperiencePoint,
   Project,
-  ResumeCreateRequest,
-  ResumeSnapshot,
   ResumeSummary,
   ScenarioKey,
   SelectionItem,
@@ -61,16 +59,24 @@ function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
   return Array.from(grouped, ([project_id, point_ids]) => ({ project_id, point_ids }));
 }
 
-// 同一个用户同时只允许一个「创建空白草稿」的请求，避免 StrictMode 或快速刷新时建出两份。
-const blankDraftInFlight = new Map<string, Promise<ResumeSnapshot>>();
+// 同一个用户同时只允许一个「打开或创建草稿」的解析，避免 StrictMode 双挂载或连点重试时建出两份空白草稿。
+const resolveInFlight = new Map<string, Promise<string>>();
 
-function createBlankDraft(userId: string, body: ResumeCreateRequest): Promise<ResumeSnapshot> {
-  const existing = blankDraftInFlight.get(userId);
+function resolveResumeId(userId: string): Promise<string> {
+  const existing = resolveInFlight.get(userId);
   if (existing) return existing;
-  const pending = apiClient
-    .createResumeSnapshot(userId, body)
-    .finally(() => blankDraftInFlight.delete(userId));
-  blankDraftInFlight.set(userId, pending);
+  const pending = (async () => {
+    const list = await apiClient.listResumeSnapshots(userId);
+    const latestDraft = list.find((item) => item.status === "draft");
+    if (latestDraft) return latestDraft.id;
+    const created = await apiClient.createResumeSnapshot(userId, {
+      title: defaultSnapshotTitle(list),
+      scenario: await defaultScenario(userId),
+      selection: [],
+    });
+    return created.id;
+  })().finally(() => resolveInFlight.delete(userId));
+  resolveInFlight.set(userId, pending);
   return pending;
 }
 
@@ -96,6 +102,7 @@ function WorkspaceContent() {
   const [resolveToken, setResolveToken] = useState(0);
   const [editorDirty, setEditorDirty] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>("entry");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
@@ -106,6 +113,8 @@ function WorkspaceContent() {
   const [snapshotsLoading, setSnapshotsLoading] = useState(true);
   const [snapshotsError, setSnapshotsError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
+
+  const snapshotsSeq = useRef(0);
 
   const refreshLibrary = useCallback(async (uid: string) => {
     setLibraryLoading(true);
@@ -125,15 +134,16 @@ function WorkspaceContent() {
   }, []);
 
   const refreshSnapshots = useCallback(async (uid: string) => {
+    const seq = ++snapshotsSeq.current;
     setSnapshotsLoading(true);
     setSnapshotsError(null);
     try {
       const nextSnapshots = await apiClient.listResumeSnapshots(uid);
-      setSnapshots(nextSnapshots);
+      if (seq === snapshotsSeq.current) setSnapshots(nextSnapshots);
     } catch (error) {
-      setSnapshotsError(errorMessage(error));
+      if (seq === snapshotsSeq.current) setSnapshotsError(errorMessage(error));
     } finally {
-      setSnapshotsLoading(false);
+      if (seq === snapshotsSeq.current) setSnapshotsLoading(false);
     }
   }, []);
 
@@ -187,23 +197,13 @@ function WorkspaceContent() {
     const resolve = async () => {
       setResolveError(null);
       try {
-        const list = await apiClient.listResumeSnapshots(userId);
-        const latestDraft = list.find((item) => item.status === "draft");
-        let id = latestDraft?.id;
-        if (!id) {
-          const created = await createBlankDraft(userId, {
-            title: defaultSnapshotTitle(list),
-            scenario: await defaultScenario(userId),
-            selection: [],
-          });
-          id = created.id;
-          void refreshSnapshots(userId);
-        }
+        const id = await resolveResumeId(userId);
         if (!active) return;
         setResumeId(id);
         const url = new URL(window.location.href);
         url.searchParams.set("resume_id", id);
         window.history.replaceState(null, "", url.toString());
+        void refreshSnapshots(userId);
       } catch (error) {
         if (active) setResolveError(errorMessage(error));
       }
@@ -215,9 +215,13 @@ function WorkspaceContent() {
   }, [userId, resumeIdParam, resolveToken, refreshSnapshots]);
 
   useEffect(() => {
-    if (!isTabKey(tabParam)) return;
-    setActiveTab(tabParam);
-    setDrawerOpen(true);
+    if (isTabKey(tabParam)) {
+      setActiveTab(tabParam);
+      setDrawerMounted(true);
+      setDrawerOpen(true);
+    } else {
+      setDrawerOpen(false);
+    }
   }, [tabParam]);
 
   const writeUrl = useCallback((mutate: (params: URLSearchParams) => void) => {
@@ -230,6 +234,7 @@ function WorkspaceContent() {
     (value: string) => {
       if (!isTabKey(value)) return;
       setActiveTab(value);
+      setDrawerMounted(true);
       setDrawerOpen(true);
       writeUrl((params) => params.set("tab", value));
     },
@@ -316,6 +321,9 @@ function WorkspaceContent() {
           resumeId={resumeId}
           onOpenSnapshotList={openSnapshotList}
           onDirtyChange={handleDirtyChange}
+          onSnapshotChanged={() => {
+            if (userId) void refreshSnapshots(userId);
+          }}
           headerActions={
             <Button
               type="button"
@@ -332,8 +340,8 @@ function WorkspaceContent() {
         />
       )}
 
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 flex justify-end">
+      {drawerMounted && (
+        <div className={drawerOpen ? "fixed inset-0 z-40 flex justify-end" : "hidden"}>
           <div className="fixed inset-0 bg-slate-900/30" onClick={closeDrawer} aria-hidden />
           <aside
             role="dialog"
@@ -427,11 +435,18 @@ function WorkspaceContent() {
                       onRefreshSnapshots={() => refreshSnapshots(userId)}
                       onRetrySnapshots={() => void refreshSnapshots(userId)}
                       onGoSelect={() => selectTab("select")}
-                      onBeforeOpen={() =>
-                        !editorDirty ||
-                        window.confirm("当前简历有未保存的修改，切换后会丢失。确定切换吗？")
-                      }
+                      onBeforeOpen={() => {
+                        if (editorDirty && !window.confirm("当前简历有未保存的修改，切换后会丢失。确定切换吗？")) {
+                          return false;
+                        }
+                        setDrawerOpen(false);
+                        return true;
+                      }}
                       onSnapshotDeleted={handleSnapshotDeleted}
+                      onBeforeDelete={(id) =>
+                        !(id === resumeId && editorDirty) ||
+                        window.confirm("这份简历有未保存的修改，删除后会丢失。确定删除吗？")
+                      }
                     />
                   ) : (
                     <Card>

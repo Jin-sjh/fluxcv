@@ -83,6 +83,8 @@ interface SnapshotPanelProps {
   onGoSelect: () => void;
   /** 返回 false 时不跳转，用来在有未保存修改时先向用户确认 */
   onBeforeOpen?: () => boolean;
+  /** 返回 false 时不删除，用来在删除当前正在编辑的简历前再确认一次 */
+  onBeforeDelete?: (resumeId: string) => boolean;
   onSnapshotDeleted?: (resumeId: string) => void;
 }
 
@@ -97,6 +99,7 @@ export function SnapshotPanel({
   onRetrySnapshots,
   onGoSelect,
   onBeforeOpen,
+  onBeforeDelete,
   onSnapshotDeleted,
 }: SnapshotPanelProps) {
   const [title, setTitle] = useState("");
@@ -156,6 +159,7 @@ export function SnapshotPanel({
 
   const handleDelete = async (snapshot: ResumeSummary) => {
     if (!window.confirm(`确定删除快照“${snapshot.title}”吗？删除后不可恢复。`)) return;
+    if (onBeforeDelete && !onBeforeDelete(snapshot.id)) return;
     setDeletingId(snapshot.id);
     setDeleteError(null);
     try {
