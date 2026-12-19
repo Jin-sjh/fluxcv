@@ -44,7 +44,7 @@ fluxCV/
 │   └── .env.example
 ├── frontend/
 │   └── src/
-│       ├── app/             # 页面：/（首页）、/workspace（工作区）、/workspace/resume（简历编辑）
+│       ├── app/             # 页面：/（首页）、/workspace（简历编辑页 + 功能抽屉）
 │       ├── components/      # 管理令牌门禁、模型配置弹窗、shadcn/ui 组件
 │       ├── hooks/           # useModelConfig
 │       ├── lib/             # api-client、admin-token、storage 等
@@ -88,8 +88,9 @@ cp .env.example .env
 | 页面 | 路径 | 功能描述 |
 |------|------|----------|
 | 首页 | `/` | 产品介绍与模型配置入口 |
-| 工作区 | `/workspace` | 经历点录入、手动选点、简历快照与导出；配置服务端 LLM Key 后显示 AI 增强区域 |
-| 简历编辑 | `/workspace/resume?resume_id=...` | 从快照列表「预览/编辑」进入；表单/源码双视图、模块快捷插入、样式工具栏与 A4 实时预览，草稿保存源码 |
+| 工作区 | `/workspace` | 简历编辑页：表单/源码双视图、模块快捷插入、样式工具栏与 A4 实时预览，草稿保存源码；没有草稿时自动创建空白草稿 |
+| 工作区功能抽屉 | `/workspace?tab=entry\|select\|snapshot\|export` | 侧边抽屉里的经历点录入、手动选点、简历快照与导出；配置服务端 LLM Key 后还有 AI 增强区域 |
+| 打开指定简历 | `/workspace?resume_id=...` | 从抽屉的快照列表「预览/编辑」进入 |
 
 ## 环境变量配置
 

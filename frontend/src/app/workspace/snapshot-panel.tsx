@@ -81,6 +81,9 @@ interface SnapshotPanelProps {
   onRefreshSnapshots: () => Promise<void>;
   onRetrySnapshots: () => void;
   onGoSelect: () => void;
+  /** 返回 false 时不跳转，用来在有未保存修改时先向用户确认 */
+  onBeforeOpen?: () => boolean;
+  onSnapshotDeleted?: (resumeId: string) => void;
 }
 
 export function SnapshotPanel({
@@ -93,6 +96,8 @@ export function SnapshotPanel({
   onRefreshSnapshots,
   onRetrySnapshots,
   onGoSelect,
+  onBeforeOpen,
+  onSnapshotDeleted,
 }: SnapshotPanelProps) {
   const [title, setTitle] = useState("");
   const [scenario, setScenario] = useState<ScenarioKey>("campus_recruit");
@@ -160,6 +165,7 @@ export function SnapshotPanel({
         setDetail(null);
         setDetailError(null);
       }
+      onSnapshotDeleted?.(snapshot.id);
       await onRefreshSnapshots();
     } catch (error) {
       setDeleteError(errorMessage(error));
@@ -325,7 +331,12 @@ export function SnapshotPanel({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Link href={`/workspace/resume?resume_id=${encodeURIComponent(snapshot.id)}`}>
+                      <Link
+                        href={`/workspace?resume_id=${encodeURIComponent(snapshot.id)}`}
+                        onClick={(event) => {
+                          if (onBeforeOpen && !onBeforeOpen()) event.preventDefault();
+                        }}
+                      >
                         <Button type="button" variant="outline" size="sm" className="gap-1.5">
                           <Pencil className="w-3.5 h-3.5" />
                           预览/编辑

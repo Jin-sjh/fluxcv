@@ -1,27 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  Download,
-  FilePlus,
-  FileText,
-  ListChecks,
-} from "lucide-react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Download, FilePlus, FileText, ListChecks, PanelRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { apiClient } from "@/lib/api-client";
+import { APIError, apiClient } from "@/lib/api-client";
 import { ADMIN_TOKEN_CHANGED_EVENT, getAdminToken } from "@/lib/admin-token";
 import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
-import type { ExperiencePoint, Project, ResumeSummary, SelectionItem } from "@/types";
+import type {
+  ExperiencePoint,
+  Project,
+  ResumeCreateRequest,
+  ResumeSnapshot,
+  ResumeSummary,
+  ScenarioKey,
+  SelectionItem,
+} from "@/types";
 import { AiPanel } from "./ai-panel";
 import { errorMessage } from "./errors";
 import { ExportPanel } from "./export-panel";
 import { PointEntry } from "./point-entry";
 import { PointSelector, isSelectablePoint } from "./point-selector";
-import { SnapshotPanel } from "./snapshot-panel";
+import { ResumeEditor } from "./resume-editor";
+import { SnapshotPanel, defaultSnapshotTitle } from "./snapshot-panel";
 import type { BringInResult } from "./jd-match-panel";
 
 type TabKey = "entry" | "select" | "snapshot" | "export";
@@ -35,12 +38,6 @@ const TABS: ReadonlyArray<{ value: TabKey; label: string; icon: typeof FilePlus 
 
 function isTabKey(value: string | null): value is TabKey {
   return value !== null && TABS.some((tab) => tab.value === value);
-}
-
-function readTabFromUrl(): TabKey {
-  if (typeof window === "undefined") return "entry";
-  const value = new URLSearchParams(window.location.search).get("tab");
-  return isTabKey(value) ? value : "entry";
 }
 
 function ensureWorkspaceUserId(): string {
@@ -64,9 +61,42 @@ function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
   return Array.from(grouped, ([project_id, point_ids]) => ({ project_id, point_ids }));
 }
 
-export default function WorkspacePage() {
-  const [activeTab, setActiveTab] = useState<TabKey>("entry");
+// 同一个用户同时只允许一个「创建空白草稿」的请求，避免 StrictMode 或快速刷新时建出两份。
+const blankDraftInFlight = new Map<string, Promise<ResumeSnapshot>>();
+
+function createBlankDraft(userId: string, body: ResumeCreateRequest): Promise<ResumeSnapshot> {
+  const existing = blankDraftInFlight.get(userId);
+  if (existing) return existing;
+  const pending = apiClient
+    .createResumeSnapshot(userId, body)
+    .finally(() => blankDraftInFlight.delete(userId));
+  blankDraftInFlight.set(userId, pending);
+  return pending;
+}
+
+async function defaultScenario(userId: string): Promise<ScenarioKey> {
+  try {
+    const profile = await apiClient.getProfile(userId);
+    return profile.default_scenario ?? "campus_recruit";
+  } catch (error) {
+    if (error instanceof APIError && error.status === 404) return "campus_recruit";
+    throw error;
+  }
+}
+
+function WorkspaceContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeIdParam = searchParams.get("resume_id")?.trim() ?? "";
+  const tabParam = searchParams.get("tab");
+
   const [userId, setUserId] = useState<string | null>(null);
+  const [resumeId, setResumeId] = useState<string | null>(null);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolveToken, setResolveToken] = useState(0);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabKey>("entry");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(true);
@@ -108,7 +138,6 @@ export default function WorkspacePage() {
   }, []);
 
   useEffect(() => {
-    setActiveTab(readTabFromUrl());
     const uid = ensureWorkspaceUserId();
     setUserId(uid);
     void refreshLibrary(uid);
@@ -146,23 +175,95 @@ export default function WorkspacePage() {
     };
   }, []);
 
+  // 带 resume_id 就打开它；不带时打开最近一份草稿，一份草稿都没有才创建空白草稿。
+  useEffect(() => {
+    if (!userId) return;
+    if (resumeIdParam) {
+      setResumeId(resumeIdParam);
+      setResolveError(null);
+      return;
+    }
+    let active = true;
+    const resolve = async () => {
+      setResolveError(null);
+      try {
+        const list = await apiClient.listResumeSnapshots(userId);
+        const latestDraft = list.find((item) => item.status === "draft");
+        let id = latestDraft?.id;
+        if (!id) {
+          const created = await createBlankDraft(userId, {
+            title: defaultSnapshotTitle(list),
+            scenario: await defaultScenario(userId),
+            selection: [],
+          });
+          id = created.id;
+          void refreshSnapshots(userId);
+        }
+        if (!active) return;
+        setResumeId(id);
+        const url = new URL(window.location.href);
+        url.searchParams.set("resume_id", id);
+        window.history.replaceState(null, "", url.toString());
+      } catch (error) {
+        if (active) setResolveError(errorMessage(error));
+      }
+    };
+    void resolve();
+    return () => {
+      active = false;
+    };
+  }, [userId, resumeIdParam, resolveToken, refreshSnapshots]);
+
+  useEffect(() => {
+    if (!isTabKey(tabParam)) return;
+    setActiveTab(tabParam);
+    setDrawerOpen(true);
+  }, [tabParam]);
+
+  const writeUrl = useCallback((mutate: (params: URLSearchParams) => void) => {
+    const url = new URL(window.location.href);
+    mutate(url.searchParams);
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+
+  const selectTab = useCallback(
+    (value: string) => {
+      if (!isTabKey(value)) return;
+      setActiveTab(value);
+      setDrawerOpen(true);
+      writeUrl((params) => params.set("tab", value));
+    },
+    [writeUrl]
+  );
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    writeUrl((params) => params.delete("tab"));
+  }, [writeUrl]);
+
+  const openSnapshotList = useCallback(() => {
+    selectTab("snapshot");
+  }, [selectTab]);
+
+  const handleDirtyChange = useCallback((dirty: boolean) => {
+    setEditorDirty(dirty);
+  }, []);
+
+  const handleSnapshotDeleted = useCallback(
+    (deletedId: string) => {
+      if (deletedId !== resumeId) return;
+      setResumeId(null);
+      // 去掉地址栏里的 resume_id，让上面的解析重新挑一份简历
+      router.replace(drawerOpen ? `/workspace?tab=${activeTab}` : "/workspace");
+    },
+    [resumeId, router, drawerOpen, activeTab]
+  );
+
   const selectedPoints = points.filter(
     (point) => selectedPointIds.includes(point.id) && isSelectablePoint(point)
   );
   const validSelectedIds = selectedPoints.map((point) => point.id);
   const selection = buildSelection(selectedPoints);
-
-  const selectTab = (value: string) => {
-    if (!isTabKey(value)) return;
-    setActiveTab(value);
-    const url = new URL(window.location.href);
-    if (value === "entry") {
-      url.searchParams.delete("tab");
-    } else {
-      url.searchParams.set("tab", value);
-    }
-    window.history.replaceState(null, "", url.toString());
-  };
 
   const bringInRecommendedPoints = async (pointIds: string[]): Promise<BringInResult> => {
     if (!userId) return { availableCount: 0, excludedCount: pointIds.length };
@@ -189,139 +290,205 @@ export default function WorkspacePage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-slate-900">核心工作区</h1>
-            <p className="text-sm text-slate-600">
-              录入经历、手动选点、创建简历快照，并导出 Markdown 或纯文本。
-            </p>
-          </div>
-          <Link href="/">
-            <Button variant="outline" size="sm" className="gap-2">
-              <ArrowLeft className="w-4 h-4" />
-              返回首页
+    <>
+      {resolveError ? (
+        <main className="min-h-screen bg-[#f3f5f9]">
+          <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {resolveError}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setResolveToken((value) => value + 1)}
+            >
+              重试
             </Button>
-          </Link>
-        </header>
+          </div>
+        </main>
+      ) : (
+        <ResumeEditor
+          key={resumeId ?? "resolving"}
+          resumeId={resumeId}
+          onOpenSnapshotList={openSnapshotList}
+          onDirtyChange={handleDirtyChange}
+          headerActions={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => (drawerOpen ? closeDrawer() : selectTab(activeTab))}
+              aria-expanded={drawerOpen}
+              className="h-8 gap-1.5"
+            >
+              <PanelRight className="h-4 w-4" aria-hidden />
+              功能
+            </Button>
+          }
+        />
+      )}
 
-        {userId && aiAvailable && (
-          <AiPanel
-            userId={userId}
-            projects={projects}
-            points={points}
-            libraryLoading={libraryLoading}
-            libraryError={libraryError}
-            onRefreshLibrary={() => refreshLibrary(userId)}
-            onSelectTab={selectTab}
-            onBringInRecommendedPoints={bringInRecommendedPoints}
-          />
-        )}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <div className="fixed inset-0 bg-slate-900/30" onClick={closeDrawer} aria-hidden />
+          <aside
+            role="dialog"
+            aria-label="工作区功能"
+            className="relative z-10 flex h-full w-full max-w-[560px] flex-col overflow-y-auto bg-slate-50 p-4 shadow-xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">工作区功能</h2>
+              <Button type="button" variant="ghost" size="sm" onClick={closeDrawer} className="gap-1">
+                <X className="h-4 w-4" aria-hidden />
+                收起
+              </Button>
+            </div>
 
-        <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
-          <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
-                  <Icon className="w-4 h-4" />
-                  {tab.label}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
+            <div className="space-y-4">
+              {userId && aiAvailable && (
+                <AiPanel
+                  userId={userId}
+                  projects={projects}
+                  points={points}
+                  libraryLoading={libraryLoading}
+                  libraryError={libraryError}
+                  onRefreshLibrary={() => refreshLibrary(userId)}
+                  onSelectTab={selectTab}
+                  onBringInRecommendedPoints={bringInRecommendedPoints}
+                />
+              )}
 
-          <TabsContent value="entry">
-            {userId ? (
-              <PointEntry
-                userId={userId}
-                projects={projects}
-                pointCount={points.length}
-                libraryLoading={libraryLoading}
-                libraryError={libraryError}
-                onRetryLibrary={() => void refreshLibrary(userId)}
-                onLibraryChange={() => refreshLibrary(userId)}
-              />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>录入</CardTitle>
-                  <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-slate-600">正在准备工作区…</p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
+              <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
+                <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+                  {TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                      <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                        <Icon className="w-4 h-4" />
+                        {tab.label}
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
 
-          <TabsContent value="select">
-            <PointSelector
-              projects={projects}
-              points={points}
-              loading={libraryLoading}
-              error={libraryError}
-              selectedPointIds={validSelectedIds}
-              onSelectionChange={setSelectedPointIds}
-              onRetry={() => {
-                if (userId) void refreshLibrary(userId);
-              }}
-              onGoEntry={() => selectTab("entry")}
-              onGoSnapshot={() => selectTab("snapshot")}
-            />
-          </TabsContent>
+                <TabsContent value="entry">
+                  {userId ? (
+                    <PointEntry
+                      userId={userId}
+                      projects={projects}
+                      pointCount={points.length}
+                      libraryLoading={libraryLoading}
+                      libraryError={libraryError}
+                      onRetryLibrary={() => void refreshLibrary(userId)}
+                      onLibraryChange={() => refreshLibrary(userId)}
+                    />
+                  ) : (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>录入</CardTitle>
+                        <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-slate-600">正在准备工作区…</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
 
-          <TabsContent value="snapshot">
-            {userId ? (
-              <SnapshotPanel
-                userId={userId}
-                selection={selection}
-                selectedPoints={selectedPoints}
-                snapshots={snapshots}
-                snapshotsLoading={snapshotsLoading}
-                snapshotsError={snapshotsError}
-                onRefreshSnapshots={() => refreshSnapshots(userId)}
-                onRetrySnapshots={() => void refreshSnapshots(userId)}
-                onGoSelect={() => selectTab("select")}
-              />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>快照</CardTitle>
-                  <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-slate-600">正在准备工作区…</p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
+                <TabsContent value="select">
+                  <PointSelector
+                    projects={projects}
+                    points={points}
+                    loading={libraryLoading}
+                    error={libraryError}
+                    selectedPointIds={validSelectedIds}
+                    onSelectionChange={setSelectedPointIds}
+                    onRetry={() => {
+                      if (userId) void refreshLibrary(userId);
+                    }}
+                    onGoEntry={() => selectTab("entry")}
+                    onGoSnapshot={() => selectTab("snapshot")}
+                  />
+                </TabsContent>
 
-          <TabsContent value="export">
-            {userId ? (
-              <ExportPanel
-                userId={userId}
-                snapshots={snapshots}
-                snapshotsLoading={snapshotsLoading}
-                snapshotsError={snapshotsError}
-                onRetrySnapshots={() => void refreshSnapshots(userId)}
-                onGoSnapshot={() => selectTab("snapshot")}
-              />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>导出</CardTitle>
-                  <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-slate-600">正在准备工作区…</p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-        </Tabs>
-      </div>
+                <TabsContent value="snapshot">
+                  {userId ? (
+                    <SnapshotPanel
+                      userId={userId}
+                      selection={selection}
+                      selectedPoints={selectedPoints}
+                      snapshots={snapshots}
+                      snapshotsLoading={snapshotsLoading}
+                      snapshotsError={snapshotsError}
+                      onRefreshSnapshots={() => refreshSnapshots(userId)}
+                      onRetrySnapshots={() => void refreshSnapshots(userId)}
+                      onGoSelect={() => selectTab("select")}
+                      onBeforeOpen={() =>
+                        !editorDirty ||
+                        window.confirm("当前简历有未保存的修改，切换后会丢失。确定切换吗？")
+                      }
+                      onSnapshotDeleted={handleSnapshotDeleted}
+                    />
+                  ) : (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>快照</CardTitle>
+                        <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-slate-600">正在准备工作区…</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="export">
+                  {userId ? (
+                    <ExportPanel
+                      userId={userId}
+                      snapshots={snapshots}
+                      snapshotsLoading={snapshotsLoading}
+                      snapshotsError={snapshotsError}
+                      onRetrySnapshots={() => void refreshSnapshots(userId)}
+                      onGoSnapshot={() => selectTab("snapshot")}
+                    />
+                  ) : (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>导出</CardTitle>
+                        <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-slate-600">正在准备工作区…</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+function WorkspaceLoading() {
+  return (
+    <main className="min-h-screen bg-[#f3f5f9]">
+      <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">正在准备工作区…</div>
     </main>
+  );
+}
+
+export default function WorkspacePage() {
+  return (
+    <Suspense fallback={<WorkspaceLoading />}>
+      <WorkspaceContent />
+    </Suspense>
   );
 }
