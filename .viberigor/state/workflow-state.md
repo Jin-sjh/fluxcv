@@ -973,6 +973,7 @@
 | S29-3 | 3 规格与任务 | 规格变更 + `tasks.md` | vr-spec-propose | 已完成 | `specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`specs/resume-snapshot/spec.md`、`tasks.md` | — |
 | S29-4 | 4 开发 | 按 `tasks.md` 执行，CP1 后端、CP2 前端 | vr-implement | 已完成 | 任务 1.1、1.2、2.1、2.2、2.3、3.1、4.1 全部打勾；`verification.md` 已记任务验证与 QA | — |
 | S29-5 | 5 验证与审查 | 规格一致性、回归、代码审查、QA | vr-spec-verify、vr-code-review、vr-verify-done（均交给独立只读子 agent） | 已完成 | 规格一致性 1 CRITICAL（文档残留）+ 1 WARNING + 4 SUGGESTION、代码审查 6 WARNING + 6 SUGGESTION，逐条处理或写明不改的理由，见 `verification.md` | — |
+| S29-6 | 6 交付 | 规格同步 + 变更说明；推送与开 PR 待用户同意 | vr-spec-sync（独立子 agent） | 进行中 | 正式规格 `core-workspace`、`resume-editor`、`resume-snapshot` 已同步并自检通过；`verification.md` 的交付表已填 | 请用户确认是否推送、开 PR 与归档 |
 
 ### 事件历史（需求澄清结论）
 
@@ -990,3 +991,4 @@
 - `2026-12-19` `S29-4` 任务 3.1：`backend/API.md`（`selection` 可为空、`PATCH` 的 `scenario` 与 409 `SCENARIO_NOT_CHANGEABLE`）、`README.md`、`项目说明文档.md` 已同步。
 - `2026-12-19` `S29-4` 任务 4.1：隔离数据副本（`backend/.cache/qa-20261219/data`）+ 8010 端口后端 + `next dev`；`browser_use` 子 agent 三段实测全部 PASS：进入 `/workspace` 自动创建空白草稿并显示编辑页（URL 带 `resume_id`）、`?tab=snapshot` 展开抽屉并完成录入→选点→创建快照→「预览/编辑」、空白草稿改场景后快捷插入顺序按模板重排、`/workspace/resume` 404。结束后停止服务并还原 `frontend/dist`。
 - `2026-12-19` `S29-5`：规格一致性检查（独立只读子 agent）发现 `项目说明文档.md:47`、`README.md:5、12` 仍写独立编辑页 → 已改；代码审查（独立只读子 agent）6 条 WARNING、6 条 SUGGESTION：已改抽屉开合、in-flight 覆盖整段解析、快照刷新序号、抽屉保持挂载、删除当前简历再确认、场景下拉取模板、改场景后刷新列表、类型改名；不改选点残留、`action` 取值、空白草稿追加选点（写明理由）。补测试后快照测试 109 passed，前端 lint 0 错误 0 警告、`tsc` 退出码 0、构建通过。
+- `2026-12-19` `S29-6`：规格同步（独立子 agent）先停下报告规格变更缺四处审查修复带来的行为（抽屉面板状态保留、删除当前简历前确认、改场景后刷新列表、场景选项取模板）→ 由变更提案补进规格变更后完成合并，三份正式规格自检通过，判定为已同步。未提交推送、未开 PR。

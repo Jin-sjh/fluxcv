@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: 工作区入口相互独立
-核心工作区 SHALL 在简历编辑页的侧边抽屉里提供录入、手动选点、快照、导出四个入口。任一入口 MUST 能直接打开，不要求先完成其他入口的操作，页面不规定固定的操作顺序。打开 `/workspace?tab=entry|select|snapshot|export` 时抽屉 MUST 自动展开并显示该入口；不带 `tab` 时抽屉收起。在抽屉里切换入口或收起抽屉时，地址栏的 `tab` 参数 MUST 同步更新。
+核心工作区 SHALL 在简历编辑页的侧边抽屉里提供录入、手动选点、快照、导出四个入口。任一入口 MUST 能直接打开，不要求先完成其他入口的操作，页面不规定固定的操作顺序。打开 `/workspace?tab=entry|select|snapshot|export` 时抽屉 MUST 自动展开并显示该入口；不带 `tab` 时抽屉收起。在抽屉里切换入口或收起抽屉时，地址栏的 `tab` 参数 MUST 同步更新。抽屉收起后再展开时，面板里已有的录入内容、AI 匹配结果与快照详情 MUST 保留。
 
 #### Scenario: 直接进入某个功能
 - **WHEN** 用户没有录入任何经历，直接打开 `/workspace?tab=snapshot`
@@ -16,6 +16,10 @@
 #### Scenario: 切换与收起同步地址栏
 - **WHEN** 用户在抽屉里切到「导出」，然后收起抽屉
 - **THEN** 地址栏的 `tab` 先变为 `export`，收起后被删除
+
+#### Scenario: 收起后重新展开保留面板状态
+- **WHEN** 用户在抽屉里填了一半录入表单后收起抽屉，再重新展开
+- **THEN** 表单里已填的内容仍在，抽屉里的其他面板状态也仍在
 
 ### Requirement: 快照创建与管理
 工作区 SHALL 用所选点创建快照（`POST /api/resumes/{user_id}`），可以不带 JD，并支持列出、查看和删除快照。用户未填写标题时，前端 SHALL 生成形如 `2026-12-15 #3` 的标题：日期为创建当天（本地时间），序号为该用户当天已创建快照数加一，用户可以修改。快照列表每行 SHALL 提供「预览/编辑」入口，打开 `/workspace?resume_id=<id>`。
