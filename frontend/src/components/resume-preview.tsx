@@ -43,57 +43,79 @@ interface ResumeCssVars {
   "--resume-theme-color": string;
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
-  if (!match) return `color-mix(in srgb, ${hex} 12%, white 88%)`;
-  const value = parseInt(match[1], 16);
-  const red = (value >> 16) & 255;
-  const green = (value >> 8) & 255;
-  const blue = value & 255;
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-}
-
-function InlineText({ text }: { text: string }) {
+function InlineText({ text, themeColor }: { text: string; themeColor?: string }) {
   const segments = parseInlineSegments(text);
   return (
     <>
-      {segments.map((segment, index) =>
-        segment.bold ? (
-          <strong key={index} className="font-semibold">
-            {segment.text}
-          </strong>
-        ) : (
-          <React.Fragment key={index}>{segment.text}</React.Fragment>
-        )
-      )}
+      {segments.map((segment, index) => {
+        // 开头短标签（如 "背景与目标："）—— 显示主题色加粗
+        const isLeadingLabel =
+          index === 0 &&
+          segment.bold &&
+          segment.text.endsWith("：");
+        if (isLeadingLabel && themeColor) {
+          return (
+            <strong
+              key={index}
+              className="font-bold"
+              style={{ color: themeColor }}
+            >
+              {segment.text}
+            </strong>
+          );
+        }
+        if (segment.bold) {
+          return (
+            <strong key={index} className="font-semibold">
+              {segment.text}
+            </strong>
+          );
+        }
+        return <React.Fragment key={index}>{segment.text}</React.Fragment>;
+      })}
     </>
   );
 }
 
-function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
+function BlockList({
+  blocks,
+  themeColor,
+}: {
+  blocks: ResumeBlock[];
+  themeColor: string;
+}) {
   return (
     <>
       {blocks.map((block, index) => {
         if (!block.text.trim()) return null;
         if (block.kind === "bullet") {
+          // 检测是否有开头短标签（二级标题），用主题色圆点
+          const segments = parseInlineSegments(block.text);
+          const hasLeadingLabel =
+            segments.length > 0 &&
+            segments[0].bold &&
+            segments[0].text.endsWith("：");
+          const bulletColor =
+            hasLeadingLabel ? themeColor : "var(--resume-theme-color)";
           return (
             <div
               key={index}
-              className={`flex items-start gap-1.5 ${block.level >= 2 ? "ml-[18px]" : ""}`}
+              className={`flex items-start gap-2 ${block.level >= 2 ? "ml-5" : ""}`}
             >
               <span
                 aria-hidden
-                className="mt-[0.45em] h-1 w-1 shrink-0 rounded-full bg-current opacity-70"
+                className="mt-[0.5em] inline-block h-[4px] w-[4px] shrink-0 rounded-full"
+                style={{ backgroundColor: bulletColor }}
               />
               <span className="min-w-0 break-words">
-                <InlineText text={block.text} />
+                <InlineText text={block.text} themeColor={themeColor} />
               </span>
             </div>
           );
         }
         return (
           <p key={index} className="break-words">
-            <InlineText text={block.text} />
+            <InlineText text={block.text} themeColor={themeColor} />
           </p>
         );
       })}
@@ -102,7 +124,6 @@ function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
 }
 
 interface EntryHeading {
-  badge: string;
   title: string;
   time: string;
 }
@@ -114,7 +135,6 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   }
   let parts: string[] = [];
   let known: Set<string>;
-  let badgeSource = "";
   if (values.has("school")) {
     const school = values.get("school") ?? "";
     const major = values.get("major") ?? "";
@@ -122,9 +142,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
     const study = major && degree ? `${major}（${degree}）` : major || degree;
     parts = [school, study].filter(Boolean);
     known = new Set(["school", "major", "degree", "time"]);
-    badgeSource = school;
   } else if (values.has("organization") || values.has("project")) {
-    badgeSource = values.get("organization") ?? values.get("project") ?? "";
     for (const key of ["organization", "project", "role"]) {
       const value = values.get(key) ?? "";
       if (value && !parts.includes(value)) parts.push(value);
@@ -141,9 +159,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   }
   const title = parts.join(" · ");
   const time = values.get("time") ?? "";
-  const badgeSourceText = badgeSource || parts[0] || "";
-  const badge = title && badgeSourceText ? Array.from(badgeSourceText)[0] ?? "" : "";
-  return { badge, title, time };
+  return { title, time };
 }
 
 function EntryView({
@@ -161,32 +177,20 @@ function EntryView({
   return (
     <div className={className}>
       {(heading.title || heading.time) && (
-        <div className="flex items-start gap-2">
-          {heading.badge && (
-            <span
-              className="mt-[1px] inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] text-[11px] font-bold leading-none"
-              style={{
-                backgroundColor: withAlpha(themeColor, 0.12),
-                color: "var(--resume-theme-color)",
-              }}
-            >
-              {heading.badge}
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="min-w-0 flex-1 break-words font-bold text-[#111827]">
+            {heading.title}
+          </div>
+          {heading.time && (
+            <span className="shrink-0 text-[0.93em] font-medium text-[#6B7280] tabular-nums">
+              {heading.time}
             </span>
           )}
-          <div className="min-w-0 break-words">
-            {heading.title && <span className="font-bold">{heading.title}</span>}
-            {heading.time && (
-              <span className="font-normal">
-                {heading.title ? " — " : ""}
-                {heading.time}
-              </span>
-            )}
-          </div>
         </div>
       )}
       {blocks.length > 0 && (
-        <div className="mt-1 space-y-1">
-          <BlockList blocks={blocks} />
+        <div className="mt-1.5 space-y-1">
+          <BlockList blocks={blocks} themeColor={themeColor} />
         </div>
       )}
     </div>
@@ -204,20 +208,25 @@ function SectionView({
 }) {
   const title = section.title || defaultModuleTitle(section.key);
   return (
-    <section className={index === 0 ? "mt-3.5" : "mt-4"}>
+    <section className={index === 0 ? "mt-5" : "mt-6"}>
       <h2
-        className="mb-1.5 text-[1.07em] font-bold leading-snug"
+        className="mb-2 flex items-center gap-2 text-[1.2em] font-bold leading-tight"
         style={{ color: "var(--resume-theme-color)" }}
       >
+        <span
+          aria-hidden
+          className="inline-block h-[1em] w-[3px] rounded-[1px]"
+          style={{ backgroundColor: "var(--resume-theme-color)" }}
+        />
         {title}
       </h2>
       {section.blocks.length > 0 && (
-        <div className="mt-1 space-y-1">
-          <BlockList blocks={section.blocks} />
+        <div className="space-y-1">
+          <BlockList blocks={section.blocks} themeColor={themeColor} />
         </div>
       )}
       {section.entries.length > 0 && (
-        <div className="mt-1.5 space-y-2.5">
+        <div className="mt-2.5 space-y-3.5">
           {section.entries.map((entry, entryIndex) => (
             <EntryView
               key={entryIndex}
@@ -302,10 +311,10 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
             </p>
           )}
           {summary.length > 0 && (
-            <div className="mt-1.5 space-y-1">
+            <div className="mt-2 space-y-1">
               {summary.map((paragraph, index) => (
                 <p key={index} className="break-words">
-                  <InlineText text={paragraph} />
+                  <InlineText text={paragraph} themeColor={styleSettings.themeColor} />
                 </p>
               ))}
             </div>
