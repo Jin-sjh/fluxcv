@@ -161,6 +161,22 @@ export interface ResumeCreateRequest {
   selection: SelectionItem[];
 }
 
+export interface ResumeUpdateRequest {
+  title?: string;
+  scenario?: ScenarioKey;
+  jd?: { company?: string; position?: string; text?: string };
+}
+
+export interface ScenarioTemplate {
+  key: ScenarioKey;
+  name: string;
+  modules: Array<{ key: ModuleKey; title: string }>;
+}
+
+export interface UserProfile {
+  default_scenario?: ScenarioKey | null;
+}
+
 export interface SnapshotJD {
   company: string;
   position: string;

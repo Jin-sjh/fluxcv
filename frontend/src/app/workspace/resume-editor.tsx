@@ -1,8 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
 import {
   ResumeCodeEditor,
@@ -20,6 +19,13 @@ import {
 import { ResumeStyleControls } from "@/components/resume-style-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -30,8 +36,13 @@ import {
   type ResumeDocument,
 } from "@/lib/resume-source";
 import { getCurrentUserId } from "@/lib/storage";
-import type { ResumeSnapshot, ResumeStatus } from "@/types";
-import { errorMessage } from "../errors";
+import type {
+  ResumeSnapshot,
+  ResumeStatus,
+  ScenarioKey,
+  ScenarioTemplate,
+} from "@/types";
+import { errorMessage } from "./errors";
 
 type EditorMode = "form" | "source";
 
@@ -41,12 +52,49 @@ const STATUS_LABELS: Record<ResumeStatus, string> = {
   archived: "已淘汰",
 };
 
+const SCENARIO_OPTIONS: ReadonlyArray<{ value: ScenarioKey; label: string }> = [
+  { value: "campus_recruit", label: "校招" },
+  { value: "internship", label: "实习" },
+  { value: "social_recruit", label: "社招" },
+];
+
+// 与后端 backend/app/models/resume_structure.py 的 EXPERIENCE_MODULES 保持一致
+const EXPERIENCE_MODULE_KEYS = new Set([
+  "internship_experience",
+  "work_experience",
+  "project_experience",
+  "campus_experience",
+  "research_experience",
+  "other_experience",
+]);
+
 const EMPTY_DOCUMENT: ResumeDocument = {
   basicFields: [],
   headline: "",
   summary: [],
   sections: [],
 };
+
+function isBlankDraft(snapshot: ResumeSnapshot): boolean {
+  return (
+    snapshot.status === "draft" &&
+    !snapshot.modules.some((module) => EXPERIENCE_MODULE_KEYS.has(module.key))
+  );
+}
+
+function orderQuickModules(template: ScenarioTemplate | null): ReadonlyArray<QuickModule> {
+  if (!template) return QUICK_MODULES;
+  const rank = new Map<string, number>(
+    template.modules.map((module, index) => [module.key, index])
+  );
+  return QUICK_MODULES.map((module, index) => ({
+    module,
+    index,
+    rank: rank.get(module.key) ?? Number.MAX_SAFE_INTEGER,
+  }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((item) => item.module);
+}
 
 function safeFilename(title: string, resumeId: string): string {
   const cleaned = title.replace(/[\\/:*?"<>|]/g, "_").trim();
@@ -74,12 +122,21 @@ function downloadText(filename: string, content: string, mime: string): void {
   document.body.removeChild(anchor);
 }
 
-function ResumeEditorContent() {
-  const searchParams = useSearchParams();
-  const resumeIdParam = searchParams.get("resume_id");
+interface ResumeEditorProps {
+  /** null 表示页面还在决定打开哪一份简历 */
+  resumeId: string | null;
+  onOpenSnapshotList: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  headerActions?: ReactNode;
+}
 
+export function ResumeEditor({
+  resumeId,
+  onOpenSnapshotList,
+  onDirtyChange,
+  headerActions,
+}: ResumeEditorProps) {
   const [userId, setUserId] = useState<string | null>(null);
-  const [resumeId, setResumeId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<ResumeSnapshot | null>(null);
   const [doc, setDoc] = useState<ResumeDocument>(EMPTY_DOCUMENT);
   const [sourceText, setSourceText] = useState("");
@@ -95,22 +152,38 @@ function ResumeEditorContent() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<ScenarioTemplate[]>([]);
+  const [scenarioSaving, setScenarioSaving] = useState(false);
+  const [scenarioError, setScenarioError] = useState<string | null>(null);
   const formEditorRef = useRef<ResumeFormEditorHandle>(null);
   const codeEditorRef = useRef<ResumeCodeEditorHandle>(null);
 
   useEffect(() => {
-    const rid = resumeIdParam?.trim() ?? "";
+    let active = true;
+    apiClient
+      .listScenarios()
+      .then((list) => {
+        if (active) setTemplates(list);
+      })
+      .catch(() => {
+        // 取不到场景模板时保持快捷插入的默认顺序
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const uid = getCurrentUserId();
-    setResumeId(rid || null);
     setUserId(uid);
     setLoadError(null);
     setSaveError(null);
     setSaveMessage(null);
     setExportError(null);
     setExportMessage(null);
-    if (!rid) {
-      setLoading(false);
-      setLoadError("缺少简历编号（resume_id）。");
+    setScenarioError(null);
+    if (!resumeId) {
+      setLoading(true);
       return;
     }
     if (!uid) {
@@ -124,8 +197,8 @@ function ResumeEditorContent() {
       setLoadError(null);
       try {
         const [snap, source] = await Promise.all([
-          apiClient.getResumeSnapshot(uid, rid),
-          apiClient.getResumeSource(uid, rid),
+          apiClient.getResumeSnapshot(uid, resumeId),
+          apiClient.getResumeSource(uid, resumeId),
         ]);
         if (!active) return;
         setSnapshot(snap);
@@ -142,10 +215,19 @@ function ResumeEditorContent() {
     return () => {
       active = false;
     };
-  }, [resumeIdParam, reloadToken]);
+  }, [resumeId, reloadToken]);
 
   const readOnly = snapshot !== null && snapshot.status !== "draft";
   const dirty = sourceText !== savedContent;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const quickModules = useMemo(() => {
+    const template = templates.find((item) => item.key === snapshot?.scenario) ?? null;
+    return orderQuickModules(template);
+  }, [templates, snapshot?.scenario]);
 
   const handleSourceChange = (next: string) => {
     if (readOnly) return;
@@ -172,6 +254,22 @@ function ResumeEditorContent() {
     }
   };
 
+  const handleScenarioChange = async (value: string) => {
+    if (!userId || !resumeId || !snapshot || scenarioSaving) return;
+    const next = value as ScenarioKey;
+    if (next === snapshot.scenario) return;
+    setScenarioSaving(true);
+    setScenarioError(null);
+    try {
+      const updated = await apiClient.updateResumeSnapshot(userId, resumeId, { scenario: next });
+      setSnapshot(updated);
+    } catch (error) {
+      setScenarioError(errorMessage(error));
+    } finally {
+      setScenarioSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!userId || !resumeId || readOnly || saving) return;
     setSaving(true);
@@ -182,11 +280,7 @@ function ResumeEditorContent() {
       setSavedContent(result.content);
       setSourceText(result.content);
       setDoc(parseResumeSource(result.content));
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, "0");
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      const seconds = String(now.getSeconds()).padStart(2, "0");
-      setSaveMessage(`已保存 ${hours}:${minutes}:${seconds}`);
+      setSaveMessage(`已保存 ${formatTimeOfDay(new Date().toISOString())}`);
     } catch (error) {
       setSaveError(errorMessage(error));
     } finally {
@@ -213,7 +307,7 @@ function ResumeEditorContent() {
 
   if (loading && snapshot === null) {
     return (
-      <main className="min-h-screen bg-slate-50">
+      <main className="min-h-screen bg-[#f3f5f9]">
         <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">
           正在加载简历…
         </div>
@@ -223,7 +317,7 @@ function ResumeEditorContent() {
 
   if (!snapshot) {
     return (
-      <main className="min-h-screen bg-slate-50">
+      <main className="min-h-screen bg-[#f3f5f9]">
         <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
           <div
             role="alert"
@@ -268,13 +362,14 @@ function ResumeEditorContent() {
     <main className="flex min-h-screen flex-col bg-[#f3f5f9] xl:h-screen xl:overflow-hidden">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href="/workspace?tab=snapshot"
+          <button
+            type="button"
+            onClick={onOpenSnapshotList}
             className="flex shrink-0 items-center gap-0.5 text-sm text-slate-500 transition hover:text-slate-900"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
             我的简历
-          </Link>
+          </button>
           <span className="h-4 w-px shrink-0 bg-slate-200" aria-hidden />
           <h1 className="truncate text-base font-semibold text-slate-900">{snapshot.title}</h1>
           <Badge variant="secondary" className="shrink-0">
@@ -293,6 +388,7 @@ function ResumeEditorContent() {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {headerActions}
           <Button
             type="button"
             variant="outline"
@@ -370,8 +466,39 @@ function ResumeEditorContent() {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {isBlankDraft(snapshot) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="resume-scenario" className="text-xs text-slate-500">
+                  简历场景
+                </label>
+                <Select
+                  value={snapshot.scenario}
+                  onValueChange={(value) => void handleScenarioChange(value)}
+                  disabled={scenarioSaving}
+                >
+                  <SelectTrigger id="resume-scenario" className="h-8 w-28 text-xs">
+                    <SelectValue placeholder="选择场景" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SCENARIO_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <span className="text-xs text-slate-400">决定快捷插入的顺序</span>
+              </div>
+            )}
+            {scenarioError && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                {scenarioError}
+              </p>
+            )}
+
             <div className="mt-3 flex flex-wrap gap-2">
-              {QUICK_MODULES.map((module) => (
+              {quickModules.map((module) => (
                 <Button
                   key={module.key}
                   type="button"
@@ -416,23 +543,5 @@ function ResumeEditorContent() {
         </section>
       </div>
     </main>
-  );
-}
-
-function ResumeEditorLoading() {
-  return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">
-        正在加载编辑页…
-      </div>
-    </main>
-  );
-}
-
-export default function ResumeEditorPage() {
-  return (
-    <Suspense fallback={<ResumeEditorLoading />}>
-      <ResumeEditorContent />
-    </Suspense>
   );
 }

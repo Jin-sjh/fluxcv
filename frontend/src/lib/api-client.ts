@@ -23,9 +23,12 @@ import type {
   ResumeSnapshot,
   ResumeSource,
   ResumeSummary,
+  ResumeUpdateRequest,
+  ScenarioTemplate,
   StatusChange,
   TestConnectionRequest,
   TestConnectionResponse,
+  UserProfile,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
 import { formatAPIErrorMessage } from "@/lib/api-error";
@@ -193,6 +196,20 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  updateResumeSnapshot: (userId: string, resumeId: string, data: ResumeUpdateRequest) =>
+    request<ResumeSnapshot>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  listScenarios: () => request<ScenarioTemplate[]>("/api/scenarios"),
+
+  getProfile: (userId: string) =>
+    request<UserProfile>(`/api/profile/${encodeURIComponent(userId)}`),
 
   listResumeSnapshots: (userId: string) =>
     request<ResumeSummary[]>(`/api/resumes/${encodeURIComponent(userId)}`),
