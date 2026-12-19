@@ -1,11 +1,17 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, Save } from "lucide-react";
-import { ResumeCodeEditor } from "@/components/resume-code-editor";
-import { ResumeFormEditor } from "@/components/resume-form-editor";
+import { CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
+import {
+  ResumeCodeEditor,
+  type ResumeCodeEditorHandle,
+} from "@/components/resume-code-editor";
+import {
+  ResumeFormEditor,
+  type ResumeFormEditorHandle,
+} from "@/components/resume-form-editor";
 import {
   DEFAULT_RESUME_STYLE,
   ResumePreview,
@@ -17,8 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import {
+  QUICK_MODULES,
   parseResumeSource,
   serializeResumeDocument,
+  type QuickModule,
   type ResumeDocument,
 } from "@/lib/resume-source";
 import { getCurrentUserId } from "@/lib/storage";
@@ -43,6 +51,15 @@ const EMPTY_DOCUMENT: ResumeDocument = {
 function safeFilename(title: string, resumeId: string): string {
   const cleaned = title.replace(/[\\/:*?"<>|]/g, "_").trim();
   return cleaned || `resume-${resumeId}`;
+}
+
+function formatTimeOfDay(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const seconds = String(date.getSeconds()).padStart(2, "0");
+  return `${hours}:${minutes}:${seconds}`;
 }
 
 function downloadText(filename: string, content: string, mime: string): void {
@@ -78,6 +95,8 @@ function ResumeEditorContent() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const formEditorRef = useRef<ResumeFormEditorHandle>(null);
+  const codeEditorRef = useRef<ResumeCodeEditorHandle>(null);
 
   useEffect(() => {
     const rid = resumeIdParam?.trim() ?? "";
@@ -142,6 +161,15 @@ function ResumeEditorContent() {
     setSourceText(serializeResumeDocument(nextDoc));
     setSaveMessage(null);
     setSaveError(null);
+  };
+
+  const handleQuickInsert = (module: QuickModule) => {
+    if (readOnly) return;
+    if (mode === "form") {
+      formEditorRef.current?.appendQuickModule(module);
+    } else {
+      codeEditorRef.current?.insertQuickModule(module);
+    }
   };
 
   const handleSave = async () => {
@@ -214,11 +242,12 @@ function ResumeEditorContent() {
                 重试
               </Button>
             )}
-            <Link href="/workspace?tab=snapshot">
-              <Button type="button" variant="outline" size="sm" className="gap-1.5">
-                <ArrowLeft className="w-4 h-4" />
-                返回工作区
-              </Button>
+            <Link
+              href="/workspace?tab=snapshot"
+              className="flex items-center gap-0.5 text-sm text-slate-500 hover:text-slate-900"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+              我的简历
             </Link>
           </div>
         </div>
@@ -226,118 +255,165 @@ function ResumeEditorContent() {
     );
   }
 
+  const savedTime = formatTimeOfDay(snapshot.updated_at);
+  const statusText = saving
+    ? "保存中…"
+    : dirty && !readOnly
+      ? "有未保存的修改"
+      : saveMessage ?? (savedTime ? `已保存 ${savedTime}` : "");
+  const statusTone =
+    saving || (dirty && !readOnly) ? "text-amber-600" : "text-emerald-600";
+
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-[1680px] space-y-3 px-4 py-4">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Link href="/workspace?tab=snapshot">
-              <Button type="button" variant="outline" size="sm" className="gap-1.5">
-                <ArrowLeft className="w-4 h-4" />
-                返回工作区
-              </Button>
-            </Link>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-bold text-slate-900">{snapshot.title}</h1>
-              <Badge variant="secondary">{STATUS_LABELS[snapshot.status]}</Badge>
+    <main className="flex min-h-screen flex-col bg-[#f3f5f9] xl:h-screen xl:overflow-hidden">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href="/workspace?tab=snapshot"
+            className="flex shrink-0 items-center gap-0.5 text-sm text-slate-500 transition hover:text-slate-900"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+            我的简历
+          </Link>
+          <span className="h-4 w-px shrink-0 bg-slate-200" aria-hidden />
+          <h1 className="truncate text-base font-semibold text-slate-900">{snapshot.title}</h1>
+          <Badge variant="secondary" className="shrink-0">
+            {STATUS_LABELS[snapshot.status]}
+          </Badge>
+          {statusText && (
+            <span
+              role="status"
+              className={`flex shrink-0 items-center gap-1 text-xs ${statusTone}`}
+            >
+              {statusTone === "text-emerald-600" && (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {statusText}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleSave()}
+            disabled={readOnly || saving || !dirty}
+            className="h-8 gap-1.5"
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {saving ? "保存中…" : "保存"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+            className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {exporting ? "导出中…" : "导出 .md"}
+          </Button>
+        </div>
+      </header>
+
+      {(readOnly || saveError || exportError || exportMessage) && (
+        <div className="shrink-0 space-y-2 px-4 pt-3">
+          {readOnly && (
+            <div
+              role="status"
+              className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            >
+              当前快照状态为“{STATUS_LABELS[snapshot.status]}”，内容只读，可查看预览与源码，不能修改或保存。
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void handleExport()}
-              disabled={exporting}
-              className="gap-1.5"
+          )}
+          {saveError && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
             >
-              <Download className="w-4 h-4" />
-              {exporting ? "导出中…" : "导出 .md"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void handleSave()}
-              disabled={readOnly || saving || !dirty}
-              className="gap-1.5"
+              {saveError}
+            </div>
+          )}
+          {exportError && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
             >
-              <Save className="w-4 h-4" />
-              {saving ? "保存中…" : "保存"}
-            </Button>
-          </div>
-        </header>
+              {exportError}
+            </div>
+          )}
+          {exportMessage && (
+            <p role="status" className="text-xs text-emerald-700">
+              {exportMessage}
+            </p>
+          )}
+        </div>
+      )}
 
-        {readOnly && (
-          <div
-            role="status"
-            className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-          >
-            当前快照状态为“{STATUS_LABELS[snapshot.status]}”，内容只读，可查看预览与源码，不能修改或保存。
-          </div>
-        )}
-        {saveError && (
-          <div
-            role="alert"
-            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {saveError}
-          </div>
-        )}
-        {exportError && (
-          <div
-            role="alert"
-            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {exportError}
-          </div>
-        )}
-        {!readOnly && (
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            {saveMessage && (
-              <p role="status" className="text-emerald-700">
-                {saveMessage}
-              </p>
-            )}
-            {!saveMessage && dirty && (
-              <p role="status" className="text-amber-600">
-                有未保存的修改
-              </p>
-            )}
-            {exportMessage && (
-              <p role="status" className="text-emerald-700">
-                {exportMessage}
-              </p>
-            )}
-          </div>
-        )}
-        {readOnly && exportMessage && (
-          <p role="status" className="text-xs text-emerald-700">
-            {exportMessage}
-          </p>
-        )}
-
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
-          <section className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)] xl:overflow-hidden">
+        <aside className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
+          <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <Tabs value={mode} onValueChange={(value) => setMode(value as EditorMode)}>
-              <TabsList className="grid h-9 w-full grid-cols-2">
-                <TabsTrigger value="form">编辑模式</TabsTrigger>
-                <TabsTrigger value="source">源码模式</TabsTrigger>
+              <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg bg-[#f5f6f8] p-1">
+                <TabsTrigger
+                  value="form"
+                  className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                >
+                  编辑模式
+                </TabsTrigger>
+                <TabsTrigger
+                  value="source"
+                  className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                >
+                  源码模式
+                </TabsTrigger>
               </TabsList>
             </Tabs>
-            {mode === "form" ? (
-              <ResumeFormEditor doc={doc} onChange={handleDocChange} readOnly={readOnly} />
-            ) : (
-              <ResumeCodeEditor value={sourceText} onChange={handleSourceChange} readOnly={readOnly} />
-            )}
-          </section>
-
-          <section className="min-w-0 space-y-3 xl:sticky xl:top-4 xl:self-start">
-            <ResumeStyleControls value={styleSettings} onChange={setStyleSettings} />
-            <div className="max-h-[calc(100vh-170px)] min-h-[320px] overflow-auto rounded-lg border border-slate-200 bg-slate-100 p-3">
-              <ResumePreview document={doc} styleSettings={styleSettings} />
+            <div className="mt-3 flex flex-wrap gap-2">
+              {QUICK_MODULES.map((module) => (
+                <Button
+                  key={module.key}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={readOnly}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => handleQuickInsert(module)}
+                  className="h-8 gap-1 rounded-md border-slate-200 bg-white px-3 text-xs font-normal text-slate-700 hover:border-[#2563EB]/40 hover:bg-[#eef4ff] hover:text-[#2563EB]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  {module.title}
+                </Button>
+              ))}
             </div>
           </section>
-        </div>
+
+          {mode === "form" ? (
+            <ResumeFormEditor
+              ref={formEditorRef}
+              doc={doc}
+              onChange={handleDocChange}
+              readOnly={readOnly}
+            />
+          ) : (
+            <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <ResumeCodeEditor
+                ref={codeEditorRef}
+                value={sourceText}
+                onChange={handleSourceChange}
+                readOnly={readOnly}
+              />
+            </section>
+          )}
+        </aside>
+
+        <section className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pl-1">
+          <ResumeStyleControls value={styleSettings} onChange={setStyleSettings} />
+          <div className="min-w-0 overflow-x-auto rounded-xl bg-[#e9ecf2] p-4">
+            <ResumePreview document={doc} styleSettings={styleSettings} />
+          </div>
+        </section>
       </div>
     </main>
   );

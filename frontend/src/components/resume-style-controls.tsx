@@ -38,16 +38,19 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
     : "#2563EB";
 
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-2 rounded-md border border-slate-200 bg-white px-3 py-2">
-      <div className="space-y-1">
-        <label htmlFor="resume-font-select" className="block text-xs text-slate-500">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/70 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex items-center gap-2">
+        <label htmlFor="resume-font-select" className="text-xs text-slate-500">
           字体
         </label>
         <Select
           value={value.font}
           onValueChange={(next) => onChange({ ...value, font: next as ResumeFontOption })}
         >
-          <SelectTrigger id="resume-font-select" className="h-8 w-[112px] text-xs">
+          <SelectTrigger
+            id="resume-font-select"
+            className="h-8 w-[108px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -60,15 +63,18 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         </Select>
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="resume-font-size-select" className="block text-xs text-slate-500">
+      <div className="flex items-center gap-2">
+        <label htmlFor="resume-font-size-select" className="text-xs text-slate-500">
           字号
         </label>
         <Select
           value={String(value.fontSize)}
           onValueChange={(next) => onChange({ ...value, fontSize: Number(next) })}
         >
-          <SelectTrigger id="resume-font-size-select" className="h-8 w-[92px] text-xs">
+          <SelectTrigger
+            id="resume-font-size-select"
+            className="h-8 w-[76px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -81,15 +87,18 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         </Select>
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="resume-line-height-select" className="block text-xs text-slate-500">
+      <div className="flex items-center gap-2">
+        <label htmlFor="resume-line-height-select" className="text-xs text-slate-500">
           行距
         </label>
         <Select
           value={String(value.lineHeight)}
           onValueChange={(next) => onChange({ ...value, lineHeight: Number(next) })}
         >
-          <SelectTrigger id="resume-line-height-select" className="h-8 w-[84px] text-xs">
+          <SelectTrigger
+            id="resume-line-height-select"
+            className="h-8 w-[76px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -102,8 +111,8 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         </Select>
       </div>
 
-      <div className="space-y-1">
-        <span className="block text-xs text-slate-500">主题色</span>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-500">主题色</span>
         <div className="flex items-center gap-1.5">
           {COLOR_PRESETS.map((preset) => {
             const selected = value.themeColor.toUpperCase() === preset.value.toUpperCase();
@@ -115,7 +124,7 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
                 aria-label={`主题色 ${preset.label}`}
                 aria-pressed={selected}
                 onClick={() => onChange({ ...value, themeColor: preset.value })}
-                className={`h-6 w-6 rounded-full border-2 transition ${
+                className={`h-5 w-5 rounded-full border-2 transition ${
                   selected ? "border-slate-700 ring-2 ring-slate-300" : "border-white"
                 }`}
                 style={{ backgroundColor: preset.value }}
