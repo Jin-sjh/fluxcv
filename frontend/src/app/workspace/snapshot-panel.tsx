@@ -81,6 +81,11 @@ interface SnapshotPanelProps {
   onRefreshSnapshots: () => Promise<void>;
   onRetrySnapshots: () => void;
   onGoSelect: () => void;
+  /** 返回 false 时不跳转，用来在有未保存修改时先向用户确认 */
+  onBeforeOpen?: () => boolean;
+  /** 返回 false 时不删除，用来在删除当前正在编辑的简历前再确认一次 */
+  onBeforeDelete?: (resumeId: string) => boolean;
+  onSnapshotDeleted?: (resumeId: string) => void;
 }
 
 export function SnapshotPanel({
@@ -93,6 +98,9 @@ export function SnapshotPanel({
   onRefreshSnapshots,
   onRetrySnapshots,
   onGoSelect,
+  onBeforeOpen,
+  onBeforeDelete,
+  onSnapshotDeleted,
 }: SnapshotPanelProps) {
   const [title, setTitle] = useState("");
   const [scenario, setScenario] = useState<ScenarioKey>("campus_recruit");
@@ -151,6 +159,7 @@ export function SnapshotPanel({
 
   const handleDelete = async (snapshot: ResumeSummary) => {
     if (!window.confirm(`确定删除快照“${snapshot.title}”吗？删除后不可恢复。`)) return;
+    if (onBeforeDelete && !onBeforeDelete(snapshot.id)) return;
     setDeletingId(snapshot.id);
     setDeleteError(null);
     try {
@@ -160,6 +169,7 @@ export function SnapshotPanel({
         setDetail(null);
         setDetailError(null);
       }
+      onSnapshotDeleted?.(snapshot.id);
       await onRefreshSnapshots();
     } catch (error) {
       setDeleteError(errorMessage(error));
@@ -325,7 +335,12 @@ export function SnapshotPanel({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Link href={`/workspace/resume?resume_id=${encodeURIComponent(snapshot.id)}`}>
+                      <Link
+                        href={`/workspace?resume_id=${encodeURIComponent(snapshot.id)}`}
+                        onClick={(event) => {
+                          if (onBeforeOpen && !onBeforeOpen()) event.preventDefault();
+                        }}
+                      >
                         <Button type="button" variant="outline" size="sm" className="gap-1.5">
                           <Pencil className="w-3.5 h-3.5" />
                           预览/编辑

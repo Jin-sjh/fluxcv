@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 27 遗留问题修复已完成并关闭；执行段 26、25 已关闭）
-- 分支：main（已同步到 `origin/main` 合并提交 `fa81b4b`；本地交付记录 `80e3c98` 与阶段 7 归档提交待用户确认后推送；`fix/known-issue-fixes` PR #28 已合并，本地分支已删除，远端分支待清理）
-- 当前阶段与步骤：执行段 27 全部阶段完成并关闭（PR #28 合并 `fa81b4b`、阶段 7 已写 `knowledge.md`、需求目录归档、刷新 `baseline.md`）；发布未做（项目无发布流程配置，用户未要求）
-- 当前需求及其目录：执行段 27 归档于 `.viberigor/changes/archive/2026-12-19-known-issue-fixes/`；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
-- 本任务起点提交与最近一次提交：执行段 27 任务起点 `fb33f8b`（阶段 1–3 提交 `0db33bc`、`5d86053`、`fb33f8b`），阶段 4–5 提交 `4aa594b`、`81b5bf9`、`fcaf342`、`c5f314e`、`71db9b6`、`5bf9005`、`06d786d`，阶段 6 提交 `736f5ba`、`db7a68e`、交付记录 `80e3c98`，PR #28 merge commit `fa81b4b` 已进 `origin/main`，阶段 7 归档与基线提交见本次提交
-- 阻塞与所需输入：无（本地 `main` 的 `80e3c98` 与阶段 7 归档提交待用户确认后推送，远端已合并分支 `fix/known-issue-fixes` 待清理；发布未做）
-- 下一动作：下一个任务回到阶段 1（如同意推送归档提交并删除远端分支，另行确认）
+- 活跃执行段：无（执行段 29 已关闭并归档；执行段 28 及更早均已关闭）
+- 分支：main（本地 `main` 领先 `origin/main`，`f6bfd3f`、`8e5ce6c`、`52da992`、`6ce6b9b`、`f6e57e5` 及归档提交均未推送；用户选择先留在本地）
+- 当前阶段与步骤：执行段 29（L3）七阶段全部完成，已归档到 `.viberigor/changes/archive/2026-12-19-workspace-editor-first/`
+- 当前需求及其目录：执行段 29 已归档（`.viberigor/changes/archive/2026-12-19-workspace-editor-first/`）；执行段 28 为 L1，无需求目录
+- 本任务起点提交与最近一次提交：执行段 29 任务起点 `f6bfd3f`（未推送）；最近一次提交为归档提交
+- 阻塞与所需输入：`backend/app/database.py` 有用户侧未提交改动（把 `_load_all_data()` 移到 `_legacy_user_path` 定义之后），本任务未提交它；提交状态下空白草稿可能拿不到档案模块并退回「校招」，需该改动作者确认后单独提交
+- 下一动作：等用户决定是否推送与开 PR；下一次任务从新的执行段开始
 - 最后更新时间：2026-12-19
 
 ## 安装结果
@@ -930,3 +930,75 @@
 - `2026-12-18` `S27-6`：阶段 5 执行。规格一致性（只读子 agent）1 WARNING（overview 残留旧路径）已修、2 SUGGESTION 部分采纳；代码审查（独立只读子 agent）1 CRITICAL、3 WARNING、1 SUGGESTION：CRITICAL 旧大写文件不迁移（用户已确认提案/设计范围），但修 `_load_all_data` 文件名一致性跳过旧文件；WARNING `_save_user_data` 畸形结构保存 500、`created_at/updated_at` 非字符串 500 已修；SUGGESTION 教育逐项容错、message 不 trim 按约定不改。追加任务 2.3 并补 4 测试；全量 `pytest -q tests` 1267 passed、1 skipped（137.55s）；前端 `tsc --noEmit` 0、`npm run lint` 0；隔离后端真实 HTTP QA 通过（I-011/I-013/I-014）；提交信息检查 `tools/check-commit-msg.sh --range fb33f8b..HEAD` 退出 0；`verification.md` 补齐规格一致性、回归、审查、QA、验收证据与未覆盖范围；提交阶段 5 修复并停在门禁等用户确认。用户确认阶段 6 方案，进入阶段 6。
 - `2026-12-18` `S27-7`：阶段 6 规格同步（vr-spec-sync）：按合并判定表定性 `user-profile` 合并、`experience-point-library` 合并、`resume-snapshot` 合并、`frontend-api-errors` 新建；合并前补齐 `user-profile` 保存档案需求变更块里正式规格已有的 5 个场景、为 `frontend-api-errors` 补 Purpose；四个正式规格落盘并通过自检（无变更标题、需求均有 SHALL/MUST 和场景、旧场景保留、未提及内容不变）；`verification.md` 写变更说明与升级注意；提交 `736f5ba`，清理本机路径提交 `db7a68e`；用户同意“建分支、推送并开 PR”后创建 `fix/known-issue-fixes`（基于 `origin/main`，含本任务 12 个提交）并推送，`gh pr create` 创建 PR #28（OPEN、MERGEABLE，无 CI 检查）；用户明确同意合并后执行 `gh pr merge 28 --merge`：PR #28 状态 MERGED，merge commit `fa81b4b`（2026-12-19T05:57:08Z），本地 `main` 快进至 `fa81b4b`；`verification.md` 补齐规格同步报告与交付状态并提交。
 - `2026-12-19` `S27-8`：阶段 7 归档（vr-spec-archive、vr-test-baseline）：核对需求目录齐全、`tasks.md` 无未勾选任务、正式规格已同步；写 `knowledge.md`（模块/标签/问题类型、现象、根因、失败尝试、有效方案、验证证据、预防、项目级建议）；`git mv .viberigor/changes/known-issue-fixes .viberigor/changes/archive/2026-12-19-known-issue-fixes`；复跑基线：后端 `pytest -q tests` 1267 passed、1 skipped（186.57s），前端 `npx tsc --noEmit` 0、`npm run lint` 0 错误 0 警告、`npm run build` 通过并还原 `frontend/dist`；刷新 `.viberigor/artifacts/project/context/baseline.md`；执行段 27 关闭。
+
+## 执行段 28
+
+- 类型：任务（前端编辑页布局与视觉对齐）
+- 目标与范围：按用户提供的参考截图重排 `/workspace/resume` 编辑页布局与视觉，仅使用现有功能；不做截图中的翻译、分享、智能纠错、模板风格、间距配置、同步滚动、上传头像等未纳入范围的新功能。
+- 任务等级（L0–L4）：L1（C1 局部界面布局，R1 仅前端组件排布与样式，不改接口、数据模型与行为语义）
+- 任务起点提交：`e2ee4da`
+- 开始与完成时间：2026-12-19
+- 工作区既有改动：`backend/app/database.py` 的未提交改动按用户选择保留且不纳入本次提交；`frontend/dist` 已按规则还原。
+
+### 唯一阶段小结
+
+- 改动：
+  - `frontend/src/app/workspace/resume/page.tsx`：改为截图布局——顶栏「< 我的简历」、标题与状态徽标、内联保存状态（已保存/有未保存的修改），右侧「保存」与蓝色主按钮「导出 .md」；主体为左侧编辑列 + 右侧预览双栏，桌面端各自独立滚动；模式切换与模块快捷插入上移到左侧顶部卡片；保留只读提示、错误提示与导出消息。
+  - `frontend/src/components/resume-form-editor.tsx`：改为白底圆角卡片（基本信息带蓝色图标与浅灰输入格、「标题与简介」卡片、每个模块独立卡片）；移除底部快捷插入区，通过 `forwardRef` 暴露 `appendQuickModule`，保持编辑模式追加到末尾并滚动到新模块。
+  - `frontend/src/components/resume-code-editor.tsx`：移除内部快捷插入区，通过 `forwardRef` 暴露 `insertQuickModule`，保持源码模式在光标处或末尾插入。
+  - `frontend/src/components/resume-style-controls.tsx`：样式工具栏改为白底圆角横排卡片（字体/字号/行距/主题色，保持原选择器与自定义颜色）。
+- 验证：
+  - `cd frontend && npm run lint`：通过，0 错误 0 警告。
+  - `cd frontend && npx tsc --noEmit`：退出码 0，0 错误。
+  - `cd frontend && npm run build`：通过，静态生成 `/`、`/_not-found`、`/workspace`、`/workspace/resume`；按规则还原 `frontend/dist`。
+  - 浏览器 QA（隔离临时 `DATA_DIR`/env 后端 + 指向该后端的静态导出，Playwright/Edge 1440×900）：页面布局与截图一致（顶栏、左栏模式切换+快捷插入、基本信息卡片、右栏样式卡片+ A4 预览）；源码模式点击「荣誉奖项」在源码中插入 `::honors 荣誉奖项`；编辑模式点击「自定义模块」模块数由 4 变 5 并出现未保存提示；点击保存后显示已保存状态。
+- 未解决：无新记范围外问题。
+
+## 执行段 29
+
+- 类型：任务（增量功能：核心工作区以简历编辑页为主体）
+- 目标与范围：进入 `/workspace` 就是简历编辑页（沿用 `f6bfd3f` 的顶栏 + 左编辑/右预览布局）；录入、手动选点、快照、导出和 AI 增强收进侧边可展开抽屉；没有草稿时自动创建空白草稿。不改点库、档案、AI 能力和快照状态机。
+- 任务等级（L0–L4）：L3（C3 跨前后端页面与路由、快照接口；R3 改动 `POST /api/resumes` 的选择下限、`PATCH` 字段与编辑页路由，属公共契约与核心链路）
+- 任务起点提交：`f6bfd3f`（未推送）
+- 需求目录：`.viberigor/changes/archive/2026-12-19-workspace-editor-first/`（已归档）
+- 开始时间：2026-12-19
+- 结束时间：2026-12-19
+- 工作区既有改动：`backend/app/database.py` 用户侧未提交改动保留、不纳入提交；`frontend/dist` 已按规则还原。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S29-1 | 1 需求与分级 | 需求澄清（4 问）+ 定级 + 写 `proposal.md`，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-editor-first/proposal.md`、`change.yaml`；用户在会话里确认「按这个方案修改」 | — |
+| S29-2 | 2 方案 | 写 `design.md` + 工程评审（L3） | vr-spec-propose、vr-critique（独立只读子 agent） | 已完成 | `design.md`；评审 6 条必须解决、8 条建议解决已逐条处理（地址栏参数来源、换简历重置与未保存确认、列表失败不建草稿、抽屉开合与 `tab` 分离、同步规则说明、测试与文档清单、`details.action`、原子性等） | — |
+| S29-3 | 3 规格与任务 | 规格变更 + `tasks.md` | vr-spec-propose | 已完成 | `specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`specs/resume-snapshot/spec.md`、`tasks.md` | — |
+| S29-4 | 4 开发 | 按 `tasks.md` 执行，CP1 后端、CP2 前端 | vr-implement | 已完成 | 任务 1.1、1.2、2.1、2.2、2.3、3.1、4.1 全部打勾；`verification.md` 已记任务验证与 QA | — |
+| S29-5 | 5 验证与审查 | 规格一致性、回归、代码审查、QA | vr-spec-verify、vr-code-review、vr-verify-done（均交给独立只读子 agent） | 已完成 | 规格一致性 1 CRITICAL（文档残留）+ 1 WARNING + 4 SUGGESTION、代码审查 6 WARNING + 6 SUGGESTION，逐条处理或写明不改的理由，见 `verification.md` | — |
+| S29-6 | 6 交付 | 规格同步 + 变更说明；推送与开 PR 待用户同意 | vr-spec-sync（独立子 agent） | 已完成 | 正式规格 `core-workspace`、`resume-editor`、`resume-snapshot` 已同步并自检通过；`verification.md` 的交付表已填；用户选择先留在本地，不推送、不开 PR | — |
+| S29-7 | 7 归档 | 写 `knowledge.md`、更新测试基线、移需求目录 | vr-spec-archive | 已完成 | `.viberigor/changes/archive/2026-12-19-workspace-editor-first/`（目录齐全、任务全部 `[x]`、正式规格已一致）；`baseline.md` 已更新到 `f6e57e5` | — |
+
+### 事件历史（需求澄清结论）
+
+- `2026-12-19` `S29-1` 澄清 1（进入 `/workspace` 打开哪份简历）：有草稿打开最近一份；没有草稿立即创建空白草稿并落盘（后端需放开 `POST /api/resumes` 至少一个项目一个点的限制）。落到提案的 What Changes / Acceptance Criteria。
+- `2026-12-19` `S29-1` 澄清 2（四个入口与 AI 增强的位置）：收进侧边可展开抽屉；`?tab=entry|select|snapshot|export` 保留，语义改为进入后自动展开抽屉并定位到该功能，不带参数时抽屉收起。落到 What Changes / Existing Behavior To Preserve。
+- `2026-12-19` `S29-1` 澄清 3（用户交接结论）：删除 `/workspace/resume?resume_id=…`，快照列表「预览/编辑」改指 `/workspace?resume_id=…`，旧链接 404；空白草稿场景取档案默认，没有则「校招」。
+- `2026-12-19` `S29-1` 澄清 4（空白草稿改场景改什么）：空白草稿可改场景；编辑页与预览当前不读场景（`frontend/src` 中 `scenario` 只出现在类型、快照面板、JD 匹配面板；后端只在创建与同步时用场景），所以场景切换的可观察效果定为：驱动左栏模块快捷插入按钮的顺序，集合不变。
+- 假设（待用户确认）：空白草稿不能追加选点（不新增接口），带点库内容的简历仍在抽屉「快照」里新建；只有空白草稿可改场景，已选点的草稿不提供切换；带 `?resume_id=` 打开已投递/已淘汰快照仍只读；`resume_id` 不存在或属于他人时沿用现有错误提示；无管理令牌时沿用现有 401 弹令牌输入；首页链接不变；抽屉里的导出与编辑页顶栏「导出 .md」并存。
+- 查证事实（不需用户回答）：创建快照要求 `selection` 至少 1 个项目、每项目至少 1 个点（`backend/app/models/resume_snapshot.py`）；`PATCH` 只允许改 `title` 和 `jd`（同文件）；编辑页无 `resume_id` 时报错（`frontend/src/app/workspace/resume/page.tsx`）；导出模块不读场景。
+- `2026-12-19` `S29-1`：用户确认「按这个方案修改」，按澄清结论写 `proposal.md`（L3：C3 跨前后端页面与路由、R3 改公共契约与编辑页路由）。
+- `2026-12-19` `S29-2`：写 `design.md`（14 条决定）；独立只读子 agent 做工程评审，6 条必须解决与 8 条建议解决逐条处理：地址栏参数改用 `useSearchParams()` + `<Suspense>` 并配合 `replaceState`、换简历重置编辑器并在有未保存修改时先确认、列表读取失败不创建草稿、抽屉开合与 `tab` 分离（`?tab=entry` 也要展开）、同步规则写进设计、409 `details` 补 `action`、改场景被拒时整次不写、空白草稿场景改读 `GET /api/profile/{user_id}` 的 `default_scenario`（替代「先不传场景等 400 再重试」）。
+- `2026-12-19` `S29-3`：写三份规格变更与 `tasks.md`（任务 1.1、1.2、2.1–2.3、3.1，集成检查 4.1）。
+- `2026-12-19` `S29-4` 任务 1.1/1.2：先写 9 条失败用例，再改 `ResumeCreateRequest.selection` 下限与 `ResumeUpdateRequest.scenario`、`service.update` 的空白草稿判断；快照测试 108 passed，全量 `pytest -q tests` 1275 passed、1 skipped。
+- `2026-12-19` `S29-4` 任务 2.1–2.3：新增 `resume-editor.tsx`（场景选择器、按场景模板排序的快捷插入）、重写 `page.tsx`（`useSearchParams` + 抽屉 + 自动创建空白草稿）、删除 `resume/page.tsx`、`snapshot-panel.tsx` 链接与确认/删除回调、api-client 与类型补齐；`npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0、`npm run build` 通过且静态路由只剩 `/`、`/_not-found`、`/workspace`；构建前停止 3000 端口 dev server。
+- `2026-12-19` `S29-4` 任务 3.1：`backend/API.md`（`selection` 可为空、`PATCH` 的 `scenario` 与 409 `SCENARIO_NOT_CHANGEABLE`）、`README.md`、`项目说明文档.md` 已同步。
+- `2026-12-19` `S29-4` 任务 4.1：隔离数据副本（`backend/.cache/qa-20261219/data`）+ 8010 端口后端 + `next dev`；`browser_use` 子 agent 三段实测全部 PASS：进入 `/workspace` 自动创建空白草稿并显示编辑页（URL 带 `resume_id`）、`?tab=snapshot` 展开抽屉并完成录入→选点→创建快照→「预览/编辑」、空白草稿改场景后快捷插入顺序按模板重排、`/workspace/resume` 404。结束后停止服务并还原 `frontend/dist`。
+- `2026-12-19` `S29-5`：规格一致性检查（独立只读子 agent）发现 `项目说明文档.md:47`、`README.md:5、12` 仍写独立编辑页 → 已改；代码审查（独立只读子 agent）6 条 WARNING、6 条 SUGGESTION：已改抽屉开合、in-flight 覆盖整段解析、快照刷新序号、抽屉保持挂载、删除当前简历再确认、场景下拉取模板、改场景后刷新列表、类型改名；不改选点残留、`action` 取值、空白草稿追加选点（写明理由）。补测试后快照测试 109 passed，前端 lint 0 错误 0 警告、`tsc` 退出码 0、构建通过。
+- `2026-12-19` `S29-6`：规格同步（独立子 agent）先停下报告规格变更缺四处审查修复带来的行为（抽屉面板状态保留、删除当前简历前确认、改场景后刷新列表、场景选项取模板）→ 由变更提案补进规格变更后完成合并，三份正式规格自检通过，判定为已同步。未提交推送、未开 PR。
+- `2026-12-19` `S29-7`：用户选择先留在本地、现在归档。写 `knowledge.md`，更新 `baseline.md`（基于 `f6e57e5`），`git mv` 把需求目录移到 `.viberigor/changes/archive/2026-12-19-workspace-editor-first/`，原位置已不存在。
+- `2026-12-19` 交付后续：用户确认核心功能可用，同意推送并开 PR。`database.py` 的未提交修复（`_load_all_data()` 移到 `_legacy_user_path` 定义之后）经用户确认纳入本 PR 并补回归测试 `backend/tests/test_database_startup.py`（旧代码 1 failed、修复后 1 passed），提交 `ba637f0`。停止 3000/8000 端口 dev 服务，还原 `frontend/dist`，删除 `.dev-backend.log`、`.dev-frontend.log`。最终提交上后端全量 1277 passed、1 skipped，前端 `npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0。创建分支 `feat/workspace-editor-first` 并推送，创建 PR #29（base `main`）。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S29-4～S29-7 与归档目录的 `verification.md`。`/workspace` 主体是简历编辑页，功能收进侧边抽屉；没有草稿时自动创建空白草稿；后端允许 `selection: []`、`PATCH` 支持空白草稿改场景；删除独立编辑页 `/workspace/resume`。
+- 剩余事项：验收 8（`resume_id` 无效）与验收 10（只读快照）、抽屉导出点击、AI 可用时的面板没有浏览器实测；阶段 5 审查修复后没有再跑浏览器；PR #29 待审阅与合并；本地 `main` 仍领先 `origin/main` 7 个提交，合并后需同步。
+- 下次从哪里开始：等待 PR #29 审阅与合并，合并后按 Git 工作流核对提交进入主干再同步本地 `main`；下一次任务从新的执行段开始。

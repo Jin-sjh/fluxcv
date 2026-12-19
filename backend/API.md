@@ -267,7 +267,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | `GET /api/resumes/{user_id}/{resume_id}` | 读取完整快照 | 200 |
 | `GET /api/resumes/{user_id}/{resume_id}/source` | 读取简历源码（保存过则原样返回，否则由模块生成），只读；见第 6 节 | 200 |
 | `PUT /api/resumes/{user_id}/{resume_id}/source` | 保存草稿源码到 `markup`，只限草稿；见第 6 节 | 200 |
-| `PATCH /api/resumes/{user_id}/{resume_id}` | 只改 `title` 和 `jd`，只限草稿；只改给出的字段，不重算标题；不改 `markup` | 200 |
+| `PATCH /api/resumes/{user_id}/{resume_id}` | 只改 `title`、`jd` 和 `scenario`，只限草稿；只改给出的字段，不重算标题；不改 `markup` | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/submit` | 标记已投递，只限草稿；请求体可省略 | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/archive` | 标记已淘汰，草稿或已投递可用；保留投递记录 | 200 |
 | `POST /api/resumes/{user_id}/{resume_id}/sync` | 把草稿里已选的点同步成点库最新，只限草稿 | 200 |
@@ -289,7 +289,9 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 `jd` 可省略；省略时快照的 `jd.company`、`jd.position`、`jd.text` 均为空字符串。
 
-`selection` 是前端传来的最终选择（1–50 个项目，每个 1–200 个点），后端不再自己选。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
+`selection` 是前端传来的最终选择（0–50 个项目，每个 1–200 个点），后端不再自己选；空数组表示空白草稿，快照里只有档案模块。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
+
+**修改请求**（`extra` 不允许）：`title`、`jd`（`company`、`position`、`text` 各自可选）与 `scenario` 各自可选。`scenario` 只有空白草稿（`modules` 里没有任何经历模块）可以改：改后只更新 `scenario` 与 `updated_at`，不重算 `modules`、不清空 `markup`；与当前值相同时不写文件。`modules` 在下次同步点库（`POST /api/resumes/{user_id}/{resume_id}/sync`）之前仍按创建时的场景模板冻结，导出内容不变。
 
 **快照**：`id`、`title`、`status`、`scenario`、`jd{company,position,text}`、`modules`、`markup`（用户保存的源码字符串，未保存过为 `null`）、`applied_to`（`{company, position, applied_at, channel}` 或 `null`）、`created_at`、`updated_at`。`modules` 的形状与简历结构接口一致：档案模块原样拷贝；经历模块里只有选中的项目和点，点只保留 `id`、`line`、`tags`、`metric`、`version`，项目只保留 `id`、`name`、`organization`、`role`、`time`、`type`。同一模块里项目和点按请求里的顺序，模块按场景模板的顺序，没有选中项目的经历模块不出现。列表摘要不含 `modules` 与 `markup`。
 
@@ -306,6 +308,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | 选择不合法 | 400 | `INVALID_SELECTION`，`details.reason` 为 `duplicate_project`、`unknown_project`、`duplicate_point`、`unknown_point`、`point_not_in_project` |
 | 简历不存在 | 404 | `RESUME_NOT_FOUND` |
 | 当前状态不允许这个操作 | 409 | `RESUME_STATUS_CONFLICT`，`details` 含当前 `status` 和被拒绝的 `action` |
+| 含经历模块的草稿改 `scenario` | 409 | `SCENARIO_NOT_CHANGEABLE`，`details` 含 `status`、`action` 为 `scenario`、`reason` 为 `has_selection`；同一次请求里的其他字段也不写入 |
 | 标记已投递时公司或岗位缺失 | 422 | `APPLICATION_INCOMPLETE` |
 | 请求体或 `status` 筛选取值非法、多余字段 | 422 | FastAPI 默认格式 |
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,7 +15,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_BASIC_LABELS,
   FIELD_LABELS,
-  QUICK_MODULES,
   basicKeyForLabel,
   defaultModuleTitle,
   type BasicField,
@@ -179,7 +178,12 @@ interface ResumeFormEditorProps {
   readOnly: boolean;
 }
 
-export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorProps) {
+export interface ResumeFormEditorHandle {
+  appendQuickModule: (module: QuickModule) => void;
+}
+
+export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEditorProps>(
+  function ResumeFormEditor({ doc, onChange, readOnly }, ref) {
   const modulesRef = useRef<HTMLElement>(null);
   const scrollToLastRef = useRef(false);
 
@@ -289,36 +293,31 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
     onChange({ ...doc, sections: [...doc.sections, section] });
   };
 
+  useImperativeHandle(ref, () => ({ appendQuickModule: appendModule }));
+
   return (
-    <div className="space-y-5">
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-800">基本信息</h3>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={readOnly}
-            onClick={addBasicField}
-            className="h-7 gap-1 px-2 text-xs"
-          >
-            <Plus className="h-3 w-3" aria-hidden />
-            添加信息项
-          </Button>
+    <div className="space-y-3">
+      <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex items-center gap-2">
+          <UserRound className="h-4 w-4 text-[#2563EB]" aria-hidden />
+          <h3 className="text-[15px] font-semibold text-slate-900">基本信息</h3>
         </div>
         {doc.basicFields.length === 0 ? (
-          <p className="text-xs text-slate-500">还没有基本信息项。</p>
+          <p className="mt-3 text-xs text-slate-500">还没有基本信息项。</p>
         ) : (
-          <div className="space-y-2">
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {doc.basicFields.map((field, index) => (
-              <div key={index} className="flex flex-wrap items-start gap-1.5">
+              <div
+                key={index}
+                className="flex items-center gap-1 rounded-md bg-[#f5f6f8] px-2.5 py-1.5"
+              >
                 <Input
                   value={field.label}
                   onChange={(event) => updateBasicLabel(index, event.target.value)}
                   disabled={readOnly}
                   aria-label="标签"
                   placeholder={DEFAULT_BASIC_LABELS[field.key] ?? field.key}
-                  className="h-8 w-24 text-xs"
+                  className="h-6 w-[4.5rem] shrink-0 border-0 bg-transparent px-0 text-xs text-slate-500 shadow-none focus-visible:ring-0"
                 />
                 <Input
                   value={field.value}
@@ -326,7 +325,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
                   disabled={readOnly}
                   aria-label="值"
                   placeholder="值"
-                  className="h-8 min-w-[160px] flex-1 text-xs"
+                  className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-sm text-slate-800 shadow-none focus-visible:ring-0"
                 />
                 <Button
                   type="button"
@@ -335,7 +334,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
                   disabled={readOnly}
                   aria-label="删除信息项"
                   onClick={() => removeBasicField(index)}
-                  className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+                  className="h-6 w-6 shrink-0 text-slate-400 hover:bg-transparent hover:text-red-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
@@ -343,10 +342,22 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
             ))}
           </div>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={readOnly}
+          aria-label="添加信息项"
+          onClick={addBasicField}
+          className="mt-3 h-7 gap-1 rounded-md border-0 bg-[#eef4ff] px-2.5 text-xs text-[#2563EB] hover:bg-[#e0ecff]"
+        >
+          <Plus className="h-3 w-3" aria-hidden />
+          信息项
+        </Button>
       </section>
 
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-800">标题与简介</h3>
+      <section className="space-y-2 rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <h3 className="text-[15px] font-semibold text-slate-900">标题与简介</h3>
         <div className="space-y-1">
           <label htmlFor="resume-headline" className="block text-xs text-slate-500">
             标题（#）
@@ -400,15 +411,16 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
       </section>
 
       <section ref={modulesRef} className="space-y-3">
-        <h3 className="text-sm font-semibold text-slate-800">简历模块</h3>
         {doc.sections.length === 0 ? (
-          <p className="text-xs text-slate-500">还没有模块，可在下方快捷插入。</p>
+          <p className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+            还没有模块，可在上方快捷插入。
+          </p>
         ) : (
           doc.sections.map((section, sectionIndex) => (
             <div
               key={sectionIndex}
               data-resume-section="true"
-              className="space-y-3 rounded-md border border-slate-200 bg-white p-3"
+              className="space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
             >
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-[160px] flex-1 space-y-1">
@@ -623,26 +635,7 @@ export function ResumeFormEditor({ doc, onChange, readOnly }: ResumeFormEditorPr
           ))
         )}
       </section>
-
-      <section className="space-y-2">
-        <p className="text-xs text-slate-500">快捷插入模块（追加到末尾）</p>
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_MODULES.map((module) => (
-            <Button
-              key={module.key}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={readOnly}
-              onClick={() => appendModule(module)}
-              className="h-7 gap-1 px-2 text-xs"
-            >
-              <Plus className="h-3 w-3" aria-hidden />
-              {module.title}
-            </Button>
-          ))}
-        </div>
-      </section>
     </div>
   );
-}
+  }
+);
