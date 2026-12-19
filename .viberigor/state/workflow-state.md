@@ -995,9 +995,10 @@
 - `2026-12-19` `S29-5`：规格一致性检查（独立只读子 agent）发现 `项目说明文档.md:47`、`README.md:5、12` 仍写独立编辑页 → 已改；代码审查（独立只读子 agent）6 条 WARNING、6 条 SUGGESTION：已改抽屉开合、in-flight 覆盖整段解析、快照刷新序号、抽屉保持挂载、删除当前简历再确认、场景下拉取模板、改场景后刷新列表、类型改名；不改选点残留、`action` 取值、空白草稿追加选点（写明理由）。补测试后快照测试 109 passed，前端 lint 0 错误 0 警告、`tsc` 退出码 0、构建通过。
 - `2026-12-19` `S29-6`：规格同步（独立子 agent）先停下报告规格变更缺四处审查修复带来的行为（抽屉面板状态保留、删除当前简历前确认、改场景后刷新列表、场景选项取模板）→ 由变更提案补进规格变更后完成合并，三份正式规格自检通过，判定为已同步。未提交推送、未开 PR。
 - `2026-12-19` `S29-7`：用户选择先留在本地、现在归档。写 `knowledge.md`，更新 `baseline.md`（基于 `f6e57e5`），`git mv` 把需求目录移到 `.viberigor/changes/archive/2026-12-19-workspace-editor-first/`，原位置已不存在。
+- `2026-12-19` 交付后续：用户确认核心功能可用，同意推送并开 PR。`database.py` 的未提交修复（`_load_all_data()` 移到 `_legacy_user_path` 定义之后）经用户确认纳入本 PR 并补回归测试 `backend/tests/test_database_startup.py`（旧代码 1 failed、修复后 1 passed），提交 `ba637f0`。停止 3000/8000 端口 dev 服务，还原 `frontend/dist`，删除 `.dev-backend.log`、`.dev-frontend.log`。最终提交上后端全量 1277 passed、1 skipped，前端 `npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0。创建分支 `feat/workspace-editor-first` 并推送，创建 PR #29（base `main`）。
 
 ### 本次交付
 
 - 已交付范围与证据：见步骤表 S29-4～S29-7 与归档目录的 `verification.md`。`/workspace` 主体是简历编辑页，功能收进侧边抽屉；没有草稿时自动创建空白草稿；后端允许 `selection: []`、`PATCH` 支持空白草稿改场景；删除独立编辑页 `/workspace/resume`。
-- 剩余事项：验收 8（`resume_id` 无效）与验收 10（只读快照）、抽屉导出点击、AI 可用时的面板没有浏览器实测；阶段 5 审查修复后没有再跑浏览器；`backend/app/database.py` 的未提交改动归属待用户确认。
-- 下次从哪里开始：用户决定是否推送与开 PR；下一次任务从新的执行段开始。
+- 剩余事项：验收 8（`resume_id` 无效）与验收 10（只读快照）、抽屉导出点击、AI 可用时的面板没有浏览器实测；阶段 5 审查修复后没有再跑浏览器；PR #29 待审阅与合并；本地 `main` 仍领先 `origin/main` 7 个提交，合并后需同步。
+- 下次从哪里开始：等待 PR #29 审阅与合并，合并后按 Git 工作流核对提交进入主干再同步本地 `main`；下一次任务从新的执行段开始。
