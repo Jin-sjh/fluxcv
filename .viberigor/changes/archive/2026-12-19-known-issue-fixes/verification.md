@@ -123,3 +123,5 @@
 - 前端若将 422 响应的错误文本直接展示，文案由 `[object Object]` 变为可读的字段定位与错误描述。
 
 本任务记下的范围外问题：新增 I-020（`.viberigor/issues.md`），旧档案 `user_` 前缀别名（`alice` 与 `user_alice`）共用文件，改动前已存在，待后续评估。
+
+阶段 7：已写入 `knowledge.md`，需求目录归档至 `.viberigor/changes/archive/2026-12-19-known-issue-fixes/`，测试基线刷新见 `.viberigor/artifacts/project/context/baseline.md`。
