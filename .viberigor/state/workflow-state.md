@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 27 遗留问题修复已完成并关闭；执行段 26、25 已关闭）
-- 分支：main（已同步到 `origin/main` 合并提交 `fa81b4b`；本地交付记录 `80e3c98` 与阶段 7 归档提交待用户确认后推送；`fix/known-issue-fixes` PR #28 已合并，本地分支已删除，远端分支待清理）
-- 当前阶段与步骤：执行段 27 全部阶段完成并关闭（PR #28 合并 `fa81b4b`、阶段 7 已写 `knowledge.md`、需求目录归档、刷新 `baseline.md`）；发布未做（项目无发布流程配置，用户未要求）
-- 当前需求及其目录：执行段 27 归档于 `.viberigor/changes/archive/2026-12-19-known-issue-fixes/`；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
-- 本任务起点提交与最近一次提交：执行段 27 任务起点 `fb33f8b`（阶段 1–3 提交 `0db33bc`、`5d86053`、`fb33f8b`），阶段 4–5 提交 `4aa594b`、`81b5bf9`、`fcaf342`、`c5f314e`、`71db9b6`、`5bf9005`、`06d786d`，阶段 6 提交 `736f5ba`、`db7a68e`、交付记录 `80e3c98`，PR #28 merge commit `fa81b4b` 已进 `origin/main`，阶段 7 归档与基线提交见本次提交
-- 阻塞与所需输入：无（本地 `main` 的 `80e3c98` 与阶段 7 归档提交待用户确认后推送，远端已合并分支 `fix/known-issue-fixes` 待清理；发布未做）
-- 下一动作：下一个任务回到阶段 1（如同意推送归档提交并删除远端分支，另行确认）
+- 活跃执行段：无（执行段 28 简历编辑页布局对齐（L1）已完成并关闭；执行段 27 遗留问题修复已完成并关闭）
+- 分支：main（本地 `main` 在 `e2ee4da` 基础上新增执行段 28 布局提交，未推送；`origin/main` 已包含 PR #28 合并提交 `fa81b4b` 与后续归档提交）
+- 当前阶段与步骤：执行段 28（L1）完成并关闭（改动、验证与浏览器 QA 见执行段 28 记录）；执行段 27 全部阶段完成并关闭
+- 当前需求及其目录：执行段 28 为 L1，无需求目录；执行段 27 归档于 `.viberigor/changes/archive/2026-12-19-known-issue-fixes/`；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
+- 本任务起点提交与最近一次提交：执行段 28 任务起点 `e2ee4da`，改动见本次提交；执行段 27 归档提交为 `e2ee4da`
+- 阻塞与所需输入：无（`backend/app/database.py` 仍有用户侧未提交改动，按用户选择保留且不纳入本次提交；`frontend/dist` 已还原）
+- 下一动作：等待用户确认是否推送本次提交（推送需当次明确同意）；下一个任务回到阶段 1
 - 最后更新时间：2026-12-19
 
 ## 安装结果
@@ -930,3 +930,26 @@
 - `2026-12-18` `S27-6`：阶段 5 执行。规格一致性（只读子 agent）1 WARNING（overview 残留旧路径）已修、2 SUGGESTION 部分采纳；代码审查（独立只读子 agent）1 CRITICAL、3 WARNING、1 SUGGESTION：CRITICAL 旧大写文件不迁移（用户已确认提案/设计范围），但修 `_load_all_data` 文件名一致性跳过旧文件；WARNING `_save_user_data` 畸形结构保存 500、`created_at/updated_at` 非字符串 500 已修；SUGGESTION 教育逐项容错、message 不 trim 按约定不改。追加任务 2.3 并补 4 测试；全量 `pytest -q tests` 1267 passed、1 skipped（137.55s）；前端 `tsc --noEmit` 0、`npm run lint` 0；隔离后端真实 HTTP QA 通过（I-011/I-013/I-014）；提交信息检查 `tools/check-commit-msg.sh --range fb33f8b..HEAD` 退出 0；`verification.md` 补齐规格一致性、回归、审查、QA、验收证据与未覆盖范围；提交阶段 5 修复并停在门禁等用户确认。用户确认阶段 6 方案，进入阶段 6。
 - `2026-12-18` `S27-7`：阶段 6 规格同步（vr-spec-sync）：按合并判定表定性 `user-profile` 合并、`experience-point-library` 合并、`resume-snapshot` 合并、`frontend-api-errors` 新建；合并前补齐 `user-profile` 保存档案需求变更块里正式规格已有的 5 个场景、为 `frontend-api-errors` 补 Purpose；四个正式规格落盘并通过自检（无变更标题、需求均有 SHALL/MUST 和场景、旧场景保留、未提及内容不变）；`verification.md` 写变更说明与升级注意；提交 `736f5ba`，清理本机路径提交 `db7a68e`；用户同意“建分支、推送并开 PR”后创建 `fix/known-issue-fixes`（基于 `origin/main`，含本任务 12 个提交）并推送，`gh pr create` 创建 PR #28（OPEN、MERGEABLE，无 CI 检查）；用户明确同意合并后执行 `gh pr merge 28 --merge`：PR #28 状态 MERGED，merge commit `fa81b4b`（2026-12-19T05:57:08Z），本地 `main` 快进至 `fa81b4b`；`verification.md` 补齐规格同步报告与交付状态并提交。
 - `2026-12-19` `S27-8`：阶段 7 归档（vr-spec-archive、vr-test-baseline）：核对需求目录齐全、`tasks.md` 无未勾选任务、正式规格已同步；写 `knowledge.md`（模块/标签/问题类型、现象、根因、失败尝试、有效方案、验证证据、预防、项目级建议）；`git mv .viberigor/changes/known-issue-fixes .viberigor/changes/archive/2026-12-19-known-issue-fixes`；复跑基线：后端 `pytest -q tests` 1267 passed、1 skipped（186.57s），前端 `npx tsc --noEmit` 0、`npm run lint` 0 错误 0 警告、`npm run build` 通过并还原 `frontend/dist`；刷新 `.viberigor/artifacts/project/context/baseline.md`；执行段 27 关闭。
+
+## 执行段 28
+
+- 类型：任务（前端编辑页布局与视觉对齐）
+- 目标与范围：按用户提供的参考截图重排 `/workspace/resume` 编辑页布局与视觉，仅使用现有功能；不做截图中的翻译、分享、智能纠错、模板风格、间距配置、同步滚动、上传头像等未纳入范围的新功能。
+- 任务等级（L0–L4）：L1（C1 局部界面布局，R1 仅前端组件排布与样式，不改接口、数据模型与行为语义）
+- 任务起点提交：`e2ee4da`
+- 开始与完成时间：2026-12-19
+- 工作区既有改动：`backend/app/database.py` 的未提交改动按用户选择保留且不纳入本次提交；`frontend/dist` 已按规则还原。
+
+### 唯一阶段小结
+
+- 改动：
+  - `frontend/src/app/workspace/resume/page.tsx`：改为截图布局——顶栏「< 我的简历」、标题与状态徽标、内联保存状态（已保存/有未保存的修改），右侧「保存」与蓝色主按钮「导出 .md」；主体为左侧编辑列 + 右侧预览双栏，桌面端各自独立滚动；模式切换与模块快捷插入上移到左侧顶部卡片；保留只读提示、错误提示与导出消息。
+  - `frontend/src/components/resume-form-editor.tsx`：改为白底圆角卡片（基本信息带蓝色图标与浅灰输入格、「标题与简介」卡片、每个模块独立卡片）；移除底部快捷插入区，通过 `forwardRef` 暴露 `appendQuickModule`，保持编辑模式追加到末尾并滚动到新模块。
+  - `frontend/src/components/resume-code-editor.tsx`：移除内部快捷插入区，通过 `forwardRef` 暴露 `insertQuickModule`，保持源码模式在光标处或末尾插入。
+  - `frontend/src/components/resume-style-controls.tsx`：样式工具栏改为白底圆角横排卡片（字体/字号/行距/主题色，保持原选择器与自定义颜色）。
+- 验证：
+  - `cd frontend && npm run lint`：通过，0 错误 0 警告。
+  - `cd frontend && npx tsc --noEmit`：退出码 0，0 错误。
+  - `cd frontend && npm run build`：通过，静态生成 `/`、`/_not-found`、`/workspace`、`/workspace/resume`；按规则还原 `frontend/dist`。
+  - 浏览器 QA（隔离临时 `DATA_DIR`/env 后端 + 指向该后端的静态导出，Playwright/Edge 1440×900）：页面布局与截图一致（顶栏、左栏模式切换+快捷插入、基本信息卡片、右栏样式卡片+ A4 预览）；源码模式点击「荣誉奖项」在源码中插入 `::honors 荣誉奖项`；编辑模式点击「自定义模块」模块数由 4 变 5 并出现未保存提示；点击保存后显示已保存状态。
+- 未解决：无新记范围外问题。
