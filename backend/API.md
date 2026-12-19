@@ -27,12 +27,18 @@
 
 **跨域（CORS）**：只允许 `CORS_ORIGINS` 中列出的来源，默认为本地开发来源（`localhost:3000` 至 `3005`、`127.0.0.1:3000`）。不返回 `Access-Control-Allow-Credentials`。**注意**：旧版本默认包含 `qoder.com` 和 `aicoding.aicoding-agent`，新默认值已移除；依赖它们的部署必须显式设置 `CORS_ORIGINS`。
 
+## 用户 id 与数据文件
+
+- 用户 id 只允许字母、数字、`_`、`-`，长度 1–64；不合法时返回 HTTP 400 `INVALID_USER_ID`，`details.user_id` 回显的 id 截断到最多 64 个字符，且不读写任何文件。
+- 仅大小写不同的用户 id（如 `Alice` 与 `alice`）视为不同用户，数据文件分开存放，互不读取、互不覆盖、删除互不影响。
+- 文件名中的大写字母会转义为 `%XX`（`Alice` → `%41lice`）；全小写 id 的文件名保持不变（`user_<id>.json`、`point_library/<id>.json`、`resumes/<id>.json`）。点库备份文件名同样使用转义后的 id。
+
 ## 核心 API 端点
 
 ### 1. 用户资料管理
 
 #### GET /api/profile/{user_id}
-获取用户资料。用户不存在时返回 200 和一份空档案。数据文件里缺少或不合法的新字段按空值返回，不会报错。
+获取用户资料。用户不存在时返回 200 和一份空档案。数据文件里缺少或不合法的新字段按空值返回，不会报错；旧字段（`basic_info`、`education`、`honors`、`skills`）缺失或类型不符合时同样按空值容错：`basic_info` 缺失或不是对象、`name`/`phone`/`email` 为 null 或非字符串时按空字符串返回，`skills`/`honors`/`education` 不是列表时按空列表返回，`skills`/`honors` 列表中的非字符串项被忽略。
 
 **响应**:
 ```json
@@ -303,7 +309,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | 标记已投递时公司或岗位缺失 | 422 | `APPLICATION_INCOMPLETE` |
 | 请求体或 `status` 筛选取值非法、多余字段 | 422 | FastAPI 默认格式 |
 
-错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{user_id}.json`；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
+错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{文件名编码后的 user_id}.json`（全小写 id 文件名不变，编码规则见“用户 id 与数据文件”）；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
 
 ### 6. 简历源码与导出
 
@@ -630,11 +636,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 - 指纹与当前数据不一致：409 `STALE_PLAN`，不写入，需重新预览。
 - 没有需要迁移的内容：返回 `{"migrated_points": 0, "pending_tags": 0, "backup": null}`，不写入。
-- 有内容需要迁移：先把点库文件复制到 `DATA_DIR/point_library/backups/{user_id}-{UTC 时间}.json`。备份失败返回 500 `BACKUP_FAILED`，不写入任何内容。备份成功后，被映射的点版本号加 1，历史操作为 `tag_migration`，历史保留迁移前的标签；待归位写入清单。
+- 有内容需要迁移：先把点库文件复制到 `DATA_DIR/point_library/backups/{文件名编码后的 user_id}-{UTC 时间}.json`（全小写 id 与 `{user_id}` 相同）。备份失败返回 500 `BACKUP_FAILED`，不写入任何内容。备份成功后，被映射的点版本号加 1，历史操作为 `tag_migration`，历史保留迁移前的标签；待归位写入清单。
 
 响应：`{"migrated_points": 1, "pending_tags": 1, "backup": "user_demo_001-20261215T024459701964Z.json"}`
 
-回滚某个用户的迁移：把备份文件覆盖回 `DATA_DIR/point_library/{user_id}.json`。
+回滚某个用户的迁移：把备份文件覆盖回 `DATA_DIR/point_library/{文件名编码后的 user_id}.json`（全小写 id 文件名不变）。
 
 ### 有意的行为变化（相对点库接口）
 
@@ -730,16 +736,16 @@ python -m app.main
 各接口请求与响应模型定义在 `backend/app/models/`；本地文件默认位于 `DATA_DIR`，字段以对应模型和 `.viberigor/specs/` 为准。
 
 ### 档案与旧经历
-- 文件：`DATA_DIR/user_<user_id>.json`，字段见第 1 节 `/api/profile/{user_id}` 响应。
+- 文件：`DATA_DIR/user_<文件名编码后的 user_id>.json`（全小写 id 文件名不变），字段见第 1 节 `/api/profile/{user_id}` 响应。
 - 旧经历 `Experience` 与 `StarExperience` 定义在 `backend/app/models/base.py`，按 `internship/project/campus/other` 分类，含 `raw_input`、`description`、可选 `star` 与 `tags`；新流程以点库为主，旧经历可供读取和迁移。
 
 ### 点库
-- 文件：`DATA_DIR/point_library/{user_id}.json`（含 `schema_version`、`projects`、`points`、`history` 等）。
+- 文件：`DATA_DIR/point_library/{文件名编码后的 user_id}.json`（全小写 id 文件名不变；含 `schema_version`、`projects`、`points`、`history` 等）。
 - `Project` 包含名称、组织、角色、时间与类型（`internship/work/project/campus/research/other`）。
 - `ExperiencePoint` 是原子经历点，包含 `line`、`tags`、可选 `metric`、状态（`draft/suggested/confirmed/locked/archived`）、来源、版本与更新时间；`PointVersion` 保存每次修改的历史快照。完整字段见 `backend/app/models/point.py`。
 
 ### 简历快照
-- 文件：`DATA_DIR/resumes/{user_id}.json`。
+- 文件：`DATA_DIR/resumes/{文件名编码后的 user_id}.json`（全小写 id 文件名不变）。
 - 保存时冻结所选项目与经历点副本、档案模块、标题、场景、职位描述、状态（`draft/submitted/archived`）和投递记录；之后点库和档案变化不影响已保存的快照。完整字段见 `backend/app/models/resume_snapshot.py`。
 
 ### 标签词表与运行记录

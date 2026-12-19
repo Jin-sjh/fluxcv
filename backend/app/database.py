@@ -75,42 +75,39 @@ def _save_to_file(filename: str, data: dict):
 
 def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict = None):
     """Save user data to user_*.json file"""
-    validate_user_id(user_id)
-    if user_id.startswith("user_"):
-        filename = f"{user_id}.json"
-    else:
-        filename = f"user_{user_id}.json"
-    filepath = DATA_DIR / filename
+    filepath = _legacy_user_path(user_id)
     
     existing_data = {}
     if filepath.exists():
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
-                existing_data = json.load(f)
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                existing_data = loaded
         except Exception as e:
             logger.error(f"Error loading existing user data: {e}")
     
+    if not isinstance(existing_data.get("user_profile"), dict):
+        existing_data["user_profile"] = {}
+    user_profile = existing_data["user_profile"]
+    
     if profile_data and isinstance(profile_data, dict):
-        if "user_profile" not in existing_data:
-            existing_data["user_profile"] = {}
         existing_data["user_id"] = user_id
-        existing_data["user_profile"]["user_id"] = user_id
-        existing_data["user_profile"]["basic_info"] = {
+        user_profile["user_id"] = user_id
+        user_profile["basic_info"] = {
             "name": profile_data.get("name", ""),
             "phone": profile_data.get("phone", ""),
             "email": profile_data.get("email", "")
         }
-        existing_data["user_profile"]["education"] = profile_data.get("education", [])
-        existing_data["user_profile"]["skills"] = profile_data.get("skills", [])
-        existing_data["user_profile"]["honors"] = profile_data.get("honors", [])
+        user_profile["education"] = profile_data.get("education", [])
+        user_profile["skills"] = profile_data.get("skills", [])
+        user_profile["honors"] = profile_data.get("honors", [])
         for key in PROFILE_EXTRA_KEYS:
             if key in profile_data:
-                existing_data["user_profile"][key] = profile_data[key]
+                user_profile[key] = profile_data[key]
     
     if experiences is not None and isinstance(experiences, dict):
-        if "user_profile" not in existing_data:
-            existing_data["user_profile"] = {}
-        existing_data["user_profile"]["experiences"] = list(experiences.values())
+        user_profile["experiences"] = list(experiences.values())
     
     try:
         with open(filepath, 'w', encoding='utf-8') as f:
@@ -132,8 +129,20 @@ def _load_all_data():
                 user_data = json.load(f)
                 user_id = user_data.get("user_id")
                 if user_id:
-                    user_profile = user_data.get("user_profile", {})
-                    basic_info = user_profile.get("basic_info", {})
+                    try:
+                        expected_name = _legacy_user_path(user_id).name
+                    except PointLibraryException:
+                        logger.warning(f"Skipping {json_file.name}: invalid user id {user_id!r}")
+                        continue
+                    if json_file.name != expected_name:
+                        logger.warning(f"Skipping {json_file.name}: file name does not match user id {user_id!r}")
+                        continue
+                    user_profile = user_data.get("user_profile")
+                    if not isinstance(user_profile, dict):
+                        user_profile = {}
+                    basic_info = user_profile.get("basic_info")
+                    if not isinstance(basic_info, dict):
+                        basic_info = {}
                     
                     profiles[user_id] = {
                         "user_id": user_id,
@@ -172,7 +181,9 @@ def _load_all_data():
 _load_all_data()
 
 
-_USER_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+USER_ID_MAX_CHARS = 64
+_USER_ID_PATTERN = re.compile(rf"^[A-Za-z0-9_-]{{1,{USER_ID_MAX_CHARS}}}$")
+_UPPER_LETTER_PATTERN = re.compile(r"[A-Z]")
 POINT_LIBRARY_DIR_NAME = "point_library"
 RESUMES_DIR_NAME = "resumes"
 
@@ -184,17 +195,29 @@ def validate_user_id(user_id: str) -> str:
             message="Invalid user id",
             code="INVALID_USER_ID",
             status_code=400,
-            details={"user_id": user_id},
+            details={"user_id": str(user_id)[:USER_ID_MAX_CHARS]},
         )
     return user_id
 
 
+def _encoded_user_id(user_id: str) -> str:
+    """Escape upper-case letters so ids differing only in case get different files on case-insensitive filesystems."""
+    validated = validate_user_id(user_id)
+    return _UPPER_LETTER_PATTERN.sub(lambda match: f"%{ord(match.group()):02X}", validated)
+
+
 def _point_library_path(user_id: str) -> Path:
-    return DATA_DIR / POINT_LIBRARY_DIR_NAME / f"{validate_user_id(user_id)}.json"
+    return DATA_DIR / POINT_LIBRARY_DIR_NAME / f"{_encoded_user_id(user_id)}.json"
 
 
 def _resumes_path(user_id: str) -> Path:
-    return DATA_DIR / RESUMES_DIR_NAME / f"{validate_user_id(user_id)}.json"
+    return DATA_DIR / RESUMES_DIR_NAME / f"{_encoded_user_id(user_id)}.json"
+
+
+def _legacy_user_path(user_id: str) -> Path:
+    encoded = _encoded_user_id(user_id)
+    filename = f"{encoded}.json" if user_id.startswith("user_") else f"user_{encoded}.json"
+    return DATA_DIR / filename
 
 
 def _atomic_write_json(filepath: Path, data: dict) -> None:
@@ -245,7 +268,7 @@ class Database:
         folder = source.parent / "backups"
         folder.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        target = folder / f"{user_id}-{stamp}.json"
+        target = folder / f"{source.stem}-{stamp}.json"
         shutil.copyfile(source, target)
         return target.name
 
@@ -406,8 +429,7 @@ class Database:
             logger.error(f"Traceback: {traceback.format_exc()}")
             raise
         
-        filename = f"user_{user_id}.json" if not user_id.startswith("user_") else f"{user_id}.json"
-        filepath = DATA_DIR / filename
+        filepath = _legacy_user_path(user_id)
         if filepath.exists():
             try:
                 filepath.unlink()
