@@ -178,9 +178,6 @@ def _load_all_data():
     logger.info(f"Loaded {len(profiles)} profiles from data files")
 
 
-_load_all_data()
-
-
 USER_ID_MAX_CHARS = 64
 _USER_ID_PATTERN = re.compile(rf"^[A-Za-z0-9_-]{{1,{USER_ID_MAX_CHARS}}}$")
 _UPPER_LETTER_PATTERN = re.compile(r"[A-Z]")
@@ -218,6 +215,9 @@ def _legacy_user_path(user_id: str) -> Path:
     encoded = _encoded_user_id(user_id)
     filename = f"{encoded}.json" if user_id.startswith("user_") else f"user_{encoded}.json"
     return DATA_DIR / filename
+
+
+_load_all_data()
 
 
 def _atomic_write_json(filepath: Path, data: dict) -> None:
