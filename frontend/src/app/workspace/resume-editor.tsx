@@ -127,6 +127,8 @@ interface ResumeEditorProps {
   resumeId: string | null;
   onOpenSnapshotList: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** 快照被修改后通知页面刷新抽屉里的列表 */
+  onSnapshotChanged?: () => void;
   headerActions?: ReactNode;
 }
 
@@ -134,6 +136,7 @@ export function ResumeEditor({
   resumeId,
   onOpenSnapshotList,
   onDirtyChange,
+  onSnapshotChanged,
   headerActions,
 }: ResumeEditorProps) {
   const [userId, setUserId] = useState<string | null>(null);
@@ -229,6 +232,15 @@ export function ResumeEditor({
     return orderQuickModules(template);
   }, [templates, snapshot?.scenario]);
 
+  // 场景选项跟随后端模板，后端加场景时这里不用改；取不到模板时退回内置三项。
+  const scenarioOptions = useMemo<ReadonlyArray<{ value: ScenarioKey; label: string }>>(
+    () =>
+      templates.length > 0
+        ? templates.map((template) => ({ value: template.key, label: template.name }))
+        : SCENARIO_OPTIONS,
+    [templates]
+  );
+
   const handleSourceChange = (next: string) => {
     if (readOnly) return;
     setSourceText(next);
@@ -263,6 +275,7 @@ export function ResumeEditor({
     try {
       const updated = await apiClient.updateResumeSnapshot(userId, resumeId, { scenario: next });
       setSnapshot(updated);
+      onSnapshotChanged?.();
     } catch (error) {
       setScenarioError(errorMessage(error));
     } finally {
@@ -481,7 +494,7 @@ export function ResumeEditor({
                     <SelectValue placeholder="选择场景" />
                   </SelectTrigger>
                   <SelectContent>
-                    {SCENARIO_OPTIONS.map((option) => (
+                    {scenarioOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
                       </SelectItem>

@@ -41,7 +41,7 @@
 
 ## 4. 集成检查
 
-- [ ] 4.1 隔离数据副本上用浏览器走通主路径
+- [x] 4.1 隔离数据副本上用浏览器走通主路径
   - Files: `verification.md`
   - Steps: 用隔离 `DATA_DIR` 起后端、静态导出前端指向它；浏览器依次验证：进入 `/workspace` 自动创建空白草稿并显示编辑页、刷新仍是同一份、`?tab=` 展开抽屉、抽屉里录入/选点/创建快照、列表「预览/编辑」打开 `/workspace?resume_id=<id>`、空白草稿改场景后快捷插入顺序变化、`submitted` 快照只读、`/workspace/resume` 不再是页面；结束后停止服务
   - Verify: 浏览器观察结果逐条记进 `verification.md`，且 `git status --short -- backend/data frontend/dist` 为空

@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 29（核心工作区以简历编辑页为主体，L3）阶段 4 进行中；执行段 28 已关闭
+- 活跃执行段：执行段 29（核心工作区以简历编辑页为主体，L3）阶段 6 进行中；执行段 28 已关闭
 - 分支：main（本地 `main` 领先 `origin/main`，`f6bfd3f` 布局提交未推送）
-- 当前阶段与步骤：执行段 29 阶段 4（任务 1.1、1.2、2.1、2.2、2.3、3.1 已完成并打勾，集成检查 4.1 待做）；执行段 28（L1）已完成并关闭
+- 当前阶段与步骤：执行段 29 阶段 5 已完成（规格一致性、回归、代码审查、QA），阶段 6 规格同步待做；执行段 28（L1）已完成并关闭
 - 当前需求及其目录：执行段 29 `.viberigor/changes/workspace-editor-first/`；执行段 28 为 L1，无需求目录
-- 本任务起点提交与最近一次提交：执行段 29 任务起点 `f6bfd3f`（未推送）
+- 本任务起点提交与最近一次提交：执行段 29 任务起点 `f6bfd3f`（未推送）；`8e5ce6c`、`52da992` 已提交
 - 阻塞与所需输入：无（`backend/app/database.py` 用户侧未提交改动保留、不纳入提交；`frontend/dist` 提交前需还原）
-- 下一动作：执行任务 4.1（隔离数据副本上的浏览器集成检查），再进入阶段 5
+- 下一动作：把规格变更同步进 `.viberigor/specs/`，再向用户确认推送与归档
 - 最后更新时间：2026-12-19
 
 ## 安装结果
@@ -971,7 +971,8 @@
 | S29-1 | 1 需求与分级 | 需求澄清（4 问）+ 定级 + 写 `proposal.md`，用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/workspace-editor-first/proposal.md`、`change.yaml`；用户在会话里确认「按这个方案修改」 | — |
 | S29-2 | 2 方案 | 写 `design.md` + 工程评审（L3） | vr-spec-propose、vr-critique（独立只读子 agent） | 已完成 | `design.md`；评审 6 条必须解决、8 条建议解决已逐条处理（地址栏参数来源、换简历重置与未保存确认、列表失败不建草稿、抽屉开合与 `tab` 分离、同步规则说明、测试与文档清单、`details.action`、原子性等） | — |
 | S29-3 | 3 规格与任务 | 规格变更 + `tasks.md` | vr-spec-propose | 已完成 | `specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`specs/resume-snapshot/spec.md`、`tasks.md` | — |
-| S29-4 | 4 开发 | 按 `tasks.md` 执行，CP1 后端、CP2 前端 | vr-implement | 进行中 | 任务 1.1、1.2、2.1、2.2、2.3、3.1 已打勾；`verification.md` 任务验证已记；集成检查 4.1 待做 | 任务 4.1 浏览器集成检查 |
+| S29-4 | 4 开发 | 按 `tasks.md` 执行，CP1 后端、CP2 前端 | vr-implement | 已完成 | 任务 1.1、1.2、2.1、2.2、2.3、3.1、4.1 全部打勾；`verification.md` 已记任务验证与 QA | — |
+| S29-5 | 5 验证与审查 | 规格一致性、回归、代码审查、QA | vr-spec-verify、vr-code-review、vr-verify-done（均交给独立只读子 agent） | 已完成 | 规格一致性 1 CRITICAL（文档残留）+ 1 WARNING + 4 SUGGESTION、代码审查 6 WARNING + 6 SUGGESTION，逐条处理或写明不改的理由，见 `verification.md` | — |
 
 ### 事件历史（需求澄清结论）
 
@@ -987,3 +988,5 @@
 - `2026-12-19` `S29-4` 任务 1.1/1.2：先写 9 条失败用例，再改 `ResumeCreateRequest.selection` 下限与 `ResumeUpdateRequest.scenario`、`service.update` 的空白草稿判断；快照测试 108 passed，全量 `pytest -q tests` 1275 passed、1 skipped。
 - `2026-12-19` `S29-4` 任务 2.1–2.3：新增 `resume-editor.tsx`（场景选择器、按场景模板排序的快捷插入）、重写 `page.tsx`（`useSearchParams` + 抽屉 + 自动创建空白草稿）、删除 `resume/page.tsx`、`snapshot-panel.tsx` 链接与确认/删除回调、api-client 与类型补齐；`npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0、`npm run build` 通过且静态路由只剩 `/`、`/_not-found`、`/workspace`；构建前停止 3000 端口 dev server。
 - `2026-12-19` `S29-4` 任务 3.1：`backend/API.md`（`selection` 可为空、`PATCH` 的 `scenario` 与 409 `SCENARIO_NOT_CHANGEABLE`）、`README.md`、`项目说明文档.md` 已同步。
+- `2026-12-19` `S29-4` 任务 4.1：隔离数据副本（`backend/.cache/qa-20261219/data`）+ 8010 端口后端 + `next dev`；`browser_use` 子 agent 三段实测全部 PASS：进入 `/workspace` 自动创建空白草稿并显示编辑页（URL 带 `resume_id`）、`?tab=snapshot` 展开抽屉并完成录入→选点→创建快照→「预览/编辑」、空白草稿改场景后快捷插入顺序按模板重排、`/workspace/resume` 404。结束后停止服务并还原 `frontend/dist`。
+- `2026-12-19` `S29-5`：规格一致性检查（独立只读子 agent）发现 `项目说明文档.md:47`、`README.md:5、12` 仍写独立编辑页 → 已改；代码审查（独立只读子 agent）6 条 WARNING、6 条 SUGGESTION：已改抽屉开合、in-flight 覆盖整段解析、快照刷新序号、抽屉保持挂载、删除当前简历再确认、场景下拉取模板、改场景后刷新列表、类型改名；不改选点残留、`action` 取值、空白草稿追加选点（写明理由）。补测试后快照测试 109 passed，前端 lint 0 错误 0 警告、`tsc` 退出码 0、构建通过。

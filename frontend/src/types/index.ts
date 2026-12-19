@@ -173,7 +173,8 @@ export interface ScenarioTemplate {
   modules: Array<{ key: ModuleKey; title: string }>;
 }
 
-export interface UserProfile {
+/** 只声明前端用到的字段：档案的默认场景 */
+export interface UserProfileScenario {
   default_scenario?: ScenarioKey | null;
 }
 
