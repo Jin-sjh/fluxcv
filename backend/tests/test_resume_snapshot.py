@@ -50,7 +50,6 @@ def test_model_create_strips_and_defaults_jd_fields():
     _create(jd={"company": "c" * 101, "text": "ok"}),
     _create(jd={"position": "p" * 101, "text": "ok"}),
     _create(title="t" * 101),
-    _create(selection=[]),
     _create(selection=[{"project_id": f"p-{i}", "point_ids": ["a"]} for i in range(51)]),
     _create(selection=[{"project_id": "p-1", "point_ids": []}]),
     _create(selection=[{"project_id": "p-1", "point_ids": [f"pt-{i}" for i in range(201)]}]),
@@ -1045,3 +1044,95 @@ def test_create_without_jd_or_title_uses_default_title(client):
     resp = client.post(f"/api/resumes/{uid}", json=body)
     assert resp.status_code == 201, resp.text
     assert resp.json()["title"] == "未命名简历"
+
+
+# ---------------------------------------------------------------- 空白草稿与改场景（change workspace-editor-first）
+
+
+def test_model_create_accepts_empty_selection_but_still_requires_the_field():
+    assert ResumeCreateRequest(selection=[]).selection == []
+    for bad in ({}, {"selection": [{"project_id": "p-1", "point_ids": []}]}):
+        with pytest.raises(ValidationError):
+            ResumeCreateRequest(**bad)
+
+
+def test_model_update_rejects_unknown_scenario():
+    assert UpdateRequest(scenario="internship").scenario == "internship"
+    with pytest.raises(ValidationError):
+        UpdateRequest(scenario="gov")
+
+
+def test_create_blank_draft_keeps_only_profile_modules(client):
+    uid = _uid()
+    _user(client, uid, _PROJECTS)
+    resp = client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
+    assert resp.status_code == 201, resp.text
+    snap = resp.json()
+    assert snap["status"] == "draft" and snap["title"] == "空白草稿" and snap["markup"] is None
+    assert [m["key"] for m in snap["modules"]] == ["basic_info", "education"]
+    assert snap["jd"] == {"company": "", "position": "", "text": ""}
+
+
+def test_create_blank_draft_still_follows_the_scenario_rules(client):
+    uid = _uid()
+    _user(client, uid, _PROJECTS, default_scenario="internship")
+    resp = client.post(f"/api/resumes/{uid}", json={"selection": []})
+    assert resp.status_code == 201 and resp.json()["scenario"] == "internship"
+    uid2 = _uid()
+    _user(client, uid2, _PROJECTS)
+    resp = client.post(f"/api/resumes/{uid2}", json={"selection": []})
+    assert resp.status_code == 400 and resp.json()["code"] == "SCENARIO_REQUIRED"
+    assert not _resume_file(uid2).exists()
+
+
+def _blank_draft(client, uid=None, scenario="campus_recruit"):
+    uid = uid or _uid()
+    _user(client, uid, _PROJECTS)
+    snap = _run(snapshot_service.create(uid, CreateRequest(title="空白草稿", scenario=scenario, selection=[])))
+    return uid, snap
+
+
+def test_update_scenario_on_a_blank_draft_changes_only_the_scenario(client):
+    uid, blank = _blank_draft(client)
+    out = snapshot_service.update(uid, blank.id, UpdateRequest(scenario="social_recruit"))
+    assert out.scenario == "social_recruit" and out.status == "draft"
+    assert out.modules == blank.modules and out.markup == blank.markup
+    assert out.jd == blank.jd and out.title == blank.title
+    assert out.updated_at > blank.updated_at
+    assert snapshot_service.get(uid, blank.id) == out
+
+
+def test_update_scenario_to_the_same_value_is_not_a_write(client):
+    uid, blank = _blank_draft(client)
+    out = snapshot_service.update(uid, blank.id, UpdateRequest(scenario="campus_recruit"))
+    assert out.updated_at == blank.updated_at
+
+
+def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(client):
+    uid, made, snap = _create_resume(client)
+    before = _resume_file(uid).read_bytes()
+    with pytest.raises(ResumeSnapshotException) as err:
+        snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit"))
+    assert (err.value.status_code, err.value.code) == (409, "SCENARIO_NOT_CHANGEABLE")
+    assert err.value.details == {"status": "draft", "action": "scenario", "reason": "has_selection"}
+    assert _resume_file(uid).read_bytes() == before
+
+
+def test_update_scenario_on_a_non_draft_is_a_status_conflict(client):
+    uid, made, snap = _create_resume(client)
+    snapshot_service.submit(uid, snap.id, SubmitReq())
+    _conflict(lambda: snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit")),
+              "submitted", "update")
+
+
+def test_http_blank_draft_scenario_patch(client):
+    uid = _uid()
+    _user(client, uid, _PROJECTS)
+    created = client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
+    assert created.status_code == 201, created.text
+    ok = client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "social_recruit"})
+    assert ok.status_code == 200 and ok.json()["scenario"] == "social_recruit"
+    assert client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "gov"}).status_code == 422
+    uid2, made2, snap2 = _http_create(client)
+    refused = client.patch(f"/api/resumes/{uid2}/{snap2['id']}", json={"scenario": "internship"})
+    assert refused.status_code == 409 and refused.json()["code"] == "SCENARIO_NOT_CHANGEABLE"

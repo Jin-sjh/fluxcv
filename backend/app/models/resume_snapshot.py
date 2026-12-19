@@ -84,7 +84,8 @@ class ResumeCreateRequest(BaseModel):
     title: Optional[str] = None
     scenario: Optional[ScenarioKey] = None
     jd: Optional[JDInput] = None
-    selection: List[SelectionItem] = Field(..., min_length=1, max_length=MAX_SELECTION_PROJECTS)
+    # 空数组表示空白草稿：只冻结档案模块，没有任何经历模块
+    selection: List[SelectionItem] = Field(..., max_length=MAX_SELECTION_PROJECTS)
 
     @field_validator("title")
     @classmethod
@@ -116,6 +117,7 @@ class ResumeUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: Optional[str] = None
+    scenario: Optional[ScenarioKey] = None
     jd: Optional[JDUpdate] = None
 
     @field_validator("title")

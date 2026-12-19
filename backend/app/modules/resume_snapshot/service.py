@@ -22,6 +22,7 @@ from app.models import (
     SubmitRequest,
 )
 from app.models.resume_snapshot import TITLE_MAX_CHARS, truncate_id
+from app.models.resume_structure import EXPERIENCE_MODULES
 from app.modules.resume_snapshot.freeze import default_title, freeze_selection, refresh
 from app.modules.resume_structure.service import build_structure
 
@@ -126,7 +127,10 @@ def _transition(user_id: str, resume_id: str, action: str, allowed: tuple, chang
 
 
 def update(user_id: str, resume_id: str, request: ResumeUpdateRequest) -> ResumeSnapshot:
-    """只改标题和 JD，只限草稿；只改请求里给出的字段，不重算标题。"""
+    """只改标题、JD 和场景，只限草稿；只改请求里给出的字段，不重算标题。
+
+    场景只限空白草稿（没有任何经历模块）：改场景不重算 modules、不清空 markup。
+    """
     def change(snapshot: ResumeSnapshot) -> bool:
         changed = False
         if request.title is not None:
@@ -137,6 +141,14 @@ def update(user_id: str, resume_id: str, request: ResumeUpdateRequest) -> Resume
                 if value is not None:
                     setattr(snapshot.jd, name, value)
                     changed = True
+        if request.scenario is not None and request.scenario != snapshot.scenario:
+            if any(module.key in EXPERIENCE_MODULES for module in snapshot.modules):
+                raise ResumeSnapshotException(
+                    message="Only a blank draft can change its scenario",
+                    code="SCENARIO_NOT_CHANGEABLE", status_code=409,
+                    details={"status": snapshot.status, "action": "scenario", "reason": "has_selection"},
+                )
+            snapshot.scenario, changed = request.scenario, True
         return changed
 
     return _transition(user_id, resume_id, "update", ("draft",), change)
