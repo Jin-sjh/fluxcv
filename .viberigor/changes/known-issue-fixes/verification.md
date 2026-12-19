@@ -81,14 +81,32 @@
 
 ## 交付
 
+### 规格同步报告
+
+同步变更：`known-issue-fixes`；范围：`specs/` 下 4 个能力；动笔前逐能力定性：`user-profile`、`experience-point-library`、`resume-snapshot` 为合并，`frontend-api-errors` 为新建；无退役/已同步/阻塞能力。新建能力 Purpose 已填写（“前端统一解析后端错误响应并生成可读的错误消息供各页面展示……”）；合并前补齐 `user-profile`“保存档案只更新发来的字段”变更块中正式规格原有的 5 个场景，未改需求语义。
+
+| 能力 | 正式规格 | 结果 | 新增需求 | 修改需求 | 删除 | 改名 |
+|---|---|---|---|---|---|---|
+| `user-profile` | `.viberigor/specs/user-profile/spec.md` | 合并 | 无 | 删除用户及其数据；读取档案；保存档案只更新发来的字段（3） | 无 | 无 |
+| `experience-point-library` | `.viberigor/specs/experience-point-library/spec.md` | 合并 | 无 | 用户标识校验（1） | 无 | 无 |
+| `resume-snapshot` | `.viberigor/specs/resume-snapshot/spec.md` | 合并 | 无 | 列表与读取（1） | 无 | 无 |
+| `frontend-api-errors` | `.viberigor/specs/frontend-api-errors/spec.md` | 新建 | 前端解析后端错误消息（1） | 无 | 无 | 无 |
+
+门禁前待处理：无（无阻塞能力、无新建 TBD Purpose、无退役能力）。同步自检通过：无 `## ADDED/MODIFIED/REMOVED/RENAMED` 变更标题、需求均有 SHALL/MUST 与 WHEN/THEN 场景、修改块保留原有场景、未提及内容未变、无重名/空 Requirements。
+
+### 交付状态
+
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | 已完成 | 合并 `user-profile`（删除用户及其数据、读取档案、保存档案只更新发来的字段）；合并 `experience-point-library`（用户标识校验）；合并 `resume-snapshot`（列表与读取）；新建 `frontend-api-errors`（前端解析后端错误消息） |
-| 变更说明 | 已完成 | 见下方“变更说明” |
-| PR | 待用户同意 | |
-| 合并 | 待用户同意 | |
-| 发布 | 待用户同意 | |
-| 发布后验证 | 待阶段 7 | |
+| 规格同步 | 已完成 | 4 个能力已落盘并自检通过（见上表） |
+| 变更说明 | 已完成 | 见下方“变更说明”；项目无 CHANGELOG，未新建文件 |
+| 本地提交 | 已完成 | 规格同步与记录提交 `736f5ba`、`db7a68e`（任务阶段 1–5 提交见提交信息检查） |
+| 推送 | 已完成 | 分支 `fix/known-issue-fixes` 已推送至 `origin/fix/known-issue-fixes` |
+| 开 PR | 已完成 | 以 Jin-sjh 执行 `gh pr create` 创建 [PR #28](https://github.com/SinanHammer/fluxcv/pull/28)（base `main`，head `fix/known-issue-fixes`），按项目注册的通用 PR 模板填写（项目无自有模板） |
+| CI 与审批 | 不适用 | 项目未配置 CI，`gh pr checks 28` 无检查项；PR 由 Jin-sjh 创建并在用户明确同意后合并 |
+| 合并 | 已完成 | 用户明确同意后执行 `gh pr merge 28 --merge`：PR 状态 `MERGED`，merge commit `fa81b4b`（2026-12-19T05:57:08Z），已进入 `origin/main`；本地 `main` 已快进到 `fa81b4b` |
+| 发布及发布后验证 | 未做 | 项目无发布流程配置，用户未要求发布 |
+| 范围外问题 | 本任务新记 I-020（待修复，未提交 GitHub） | `.viberigor/issues.md` I-020；GitHub Issues #13/#14/#15/#16/#19 未做关闭/评论（本任务未获外部写操作授权） |
 
 ### 变更说明
 

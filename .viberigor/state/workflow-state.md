@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 26 LLM 统一抽象与多厂商适配已完成并关闭；执行段 25 已关闭）
-- 分支：main（已同步到 `origin/main` 的合并提交 `62bd62e`；`feat/llm-provider-abstraction` 的 PR #27 已合并）
-- 当前阶段与步骤：执行段 26 全部阶段完成并关闭（PR #27 合并 `62bd62e`、阶段 7 已写 `knowledge.md`、需求目录归档、刷新 `baseline.md`）；发布未做（项目无发布流程配置，用户未要求）
-- 当前需求及其目录：执行段 25 归档于 `.viberigor/changes/archive/2026-12-17-resume-editor/`；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
-- 本任务起点提交与最近一次提交：执行段 26 任务起点 `b17f603`（阶段 1–3 已提交 `8f2ec88`、`a3a0965`、`b17f603`），阶段 4 提交 `780a08c`、`a484753`、`7b35197`、`f59de4d`、`215807d`、`a977fe1`、`3c1ee86`、`f23c44a`、`6b08b35`、`492443f`、`a778db3`、`141e644`、`e2cfd86`、`44a253f`，阶段 5 修复与验证提交 `8e97e08`、`4c1b9c0`、`af8badd`，阶段 6 交付提交 `7e4a4c2`、`e2cb446`、`f2861ed`，PR #27 已合并进 `origin/main`（merge commit `62bd62e`），阶段 7 归档与基线提交见本次提交；执行段 25 全部阶段完成并关闭（PR #26 合并 `89722a1`，归档于 `archive/2026-12-17-resume-editor/`）
-- 阻塞与所需输入：无（执行段 25、26 均已关闭）；发布未做（项目无发布流程配置，用户未要求）
-- 下一动作：下一个任务回到阶段 1
-- 最后更新时间：2026-12-17
+- 活跃执行段：执行段 27 遗留问题修复（进行中：阶段 6 交付完成、PR #28 已合并，待用户确认进入阶段 7；执行段 26、25 已关闭）
+- 分支：main（已同步到 `origin/main` 的合并提交 `fa81b4b`；`fix/known-issue-fixes` 的 PR #28 已合并）
+- 当前阶段与步骤：执行段 27 阶段 6 完成（规格同步提交 `736f5ba`、`db7a68e`，PR #28 已合并 `fa81b4b`）；发布未做（项目无发布流程配置，用户未要求）
+- 当前需求及其目录：执行段 27 为 `.viberigor/changes/known-issue-fixes/`（待阶段 7 归档）；执行段 26 归档于 `.viberigor/changes/archive/2026-12-17-llm-provider-abstraction/`
+- 本任务起点提交与最近一次提交：执行段 27 任务起点 `fb33f8b`（阶段 1–3 提交 `0db33bc`、`5d86053`、`fb33f8b`），阶段 4–5 提交 `4aa594b`、`81b5bf9`、`fcaf342`、`c5f314e`、`71db9b6`、`5bf9005`、`06d786d`，阶段 6 提交 `736f5ba`、`db7a68e`，PR #28 merge commit `fa81b4b` 已进 `origin/main`
+- 阻塞与所需输入：无；阶段 7 归档待用户确认；发布未做（项目无发布流程配置，用户未要求）
+- 下一动作：用户确认后进入阶段 7（写 `knowledge.md`、归档需求目录、刷新测试基线）
+- 最后更新时间：2026-12-19
 
 ## 安装结果
 
@@ -913,7 +913,7 @@
 | S27-4 | 4 开发（后端 CP1） | 任务 1.1–1.4：I-011、I-014、I-013 与 API.md，测试先失败后通过 | vr-implement | 已完成 | 1.1：`_load_all_data` 兼容非对象 `user_profile`/`basic_info`，`get_profile` 旧字段容错，全量 1253 passed/1 skipped；1.2：`USER_ID_MAX_CHARS=64` 与 `details.user_id` 截断，全量 1256 passed/1 skipped；1.3：`_encoded_user_id`/`_legacy_user_path` 覆盖点库/简历/旧档案与备份，全量 1263 passed/1 skipped；1.4：`backend/API.md` 同步；用户确认 CP1，进入 CP2 | 进 CP2 任务 2.1 |
 | S27-5 | 4 开发（前端与收尾 CP2） | 任务 2.1–2.2：I-016 前端错误解析、问题清单与项目文档更新 | vr-implement | 已完成 | 2.1：新增 `frontend/src/lib/api-error.ts` 与 `api-client.ts` 接入；Node 13 条断言通过，tsc/lint/build 通过并还原 dist；2.2：`issues.md` 更新 I-005/I-008 失效、I-011/I-013/I-014/I-016 已修复、新增 I-020，`overview.md`/`architecture.md` 已知限制与编码路径同步；用户确认 CP2 | 进阶段 5 |
 | S27-6 | 5 验证与审查 | 规格一致性、独立代码审查、全量回归、提交信息检查、QA 与验收证据 | vr-spec-verify、vr-code-review、vr-verify-done、vr-browser-qa | 已完成 | 规格一致性与独立代码审查共 1 CRITICAL、3 WARNING、5 SUGGESTION 逐条核实；采纳并修 2 WARNING + 2 建议（任务 2.3），CRITICAL 按已确认范围不迁移旧大写文件但修加载歧义；新增 4 测试后全量 1267 passed/1 skipped；隔离 HTTP QA 通过；前端 tsc/lint 0、Node 13 断言通过；`verification.md` 全节补齐；用户确认进入阶段 6 | 进阶段 6 |
-| S27-7 | 6 交付 | 同步正式规格、写变更说明并提交，待用户同意后推送/PR/合并 | vr-spec-sync、vr-git、vr-issue-capture | 进行中 | 同步 `user-profile`、`experience-point-library`、`resume-snapshot`，新建 `frontend-api-errors`；`verification.md` 写变更说明；自检通过 | 提交后请用户同意推送与 PR |
+| S27-7 | 6 交付 | 同步正式规格、写变更说明并提交，用户同意后推送/PR/合并 | vr-spec-sync、vr-git、vr-issue-capture | 已完成 | `user-profile`、`experience-point-library`、`resume-snapshot` 合并，新建 `frontend-api-errors`，自检通过；`verification.md` 写规格同步报告、变更说明与交付状态；分支 `fix/known-issue-fixes` 已推送并创建 PR #28，经用户明确同意 `gh pr merge 28 --merge` 合并为 `fa81b4b`（MERGED，2026-12-19T05:57:08Z），本地 main 已快进；范围外 I-020 未提交 GitHub，无待提交条目 | 用户确认后进阶段 7 |
 
 ### 事件历史
 
@@ -927,4 +927,4 @@
 - `2026-12-18` `S27-5` 任务 2.1：新增无依赖 `frontend/src/lib/api-error.ts`（`formatAPIErrorMessage`，`message` → 字符串 `detail` → `detail` 数组 `loc: msg`/`；` 连接/空回退“请求参数不合法” → `statusText` → `HTTP <status>`），`api-client.ts` 的 `toAPIError` 先归一非对象 body 再调用并保留令牌事件；Node 13 条断言通过（首次因临时脚本期望空白 message 回退失败，修正脚本后通过），`tsc --noEmit` 0，`npm run lint` 无警告无错误，`npm run build` 通过并还原 dist；记录并提交。
 - `2026-12-18` `S27-5` 任务 2.2：更新 `.viberigor/issues.md`（I-005/I-008 已失效并写核实依据；I-011/I-013/I-014/I-016 已修复并写改动与验证；新增 I-020 `user_` 前缀别名共用文件待修复）、`overview.md` 与 `architecture.md`（已知限制与文件名编码说明按修复后事实更新）；Grep 与 diff 核对通过；CP2 到达，停下等用户确认。用户确认 CP2，进入阶段 5。
 - `2026-12-18` `S27-6`：阶段 5 执行。规格一致性（只读子 agent）1 WARNING（overview 残留旧路径）已修、2 SUGGESTION 部分采纳；代码审查（独立只读子 agent）1 CRITICAL、3 WARNING、1 SUGGESTION：CRITICAL 旧大写文件不迁移（用户已确认提案/设计范围），但修 `_load_all_data` 文件名一致性跳过旧文件；WARNING `_save_user_data` 畸形结构保存 500、`created_at/updated_at` 非字符串 500 已修；SUGGESTION 教育逐项容错、message 不 trim 按约定不改。追加任务 2.3 并补 4 测试；全量 `pytest -q tests` 1267 passed、1 skipped（137.55s）；前端 `tsc --noEmit` 0、`npm run lint` 0；隔离后端真实 HTTP QA 通过（I-011/I-013/I-014）；提交信息检查 `tools/check-commit-msg.sh --range fb33f8b..HEAD` 退出 0；`verification.md` 补齐规格一致性、回归、审查、QA、验收证据与未覆盖范围；提交阶段 5 修复并停在门禁等用户确认。用户确认阶段 6 方案，进入阶段 6。
-- `2026-12-18` `S27-7`：阶段 6 规格同步（vr-spec-sync）：按合并判定表定性 `user-profile` 合并、`experience-point-library` 合并、`resume-snapshot` 合并、`frontend-api-errors` 新建；合并前补齐 `user-profile` 保存档案需求变更块里正式规格已有的 5 个场景、为 `frontend-api-errors` 补 Purpose；四个正式规格落盘并通过自检（无变更标题、需求均有 SHALL/MUST 和场景、旧场景保留、未提及内容不变）；`verification.md` 写变更说明与升级注意；提交，等待用户同意推送与开 PR。
+- `2026-12-18` `S27-7`：阶段 6 规格同步（vr-spec-sync）：按合并判定表定性 `user-profile` 合并、`experience-point-library` 合并、`resume-snapshot` 合并、`frontend-api-errors` 新建；合并前补齐 `user-profile` 保存档案需求变更块里正式规格已有的 5 个场景、为 `frontend-api-errors` 补 Purpose；四个正式规格落盘并通过自检（无变更标题、需求均有 SHALL/MUST 和场景、旧场景保留、未提及内容不变）；`verification.md` 写变更说明与升级注意；提交 `736f5ba`，清理本机路径提交 `db7a68e`；用户同意“建分支、推送并开 PR”后创建 `fix/known-issue-fixes`（基于 `origin/main`，含本任务 12 个提交）并推送，`gh pr create` 创建 PR #28（OPEN、MERGEABLE，无 CI 检查）；用户明确同意合并后执行 `gh pr merge 28 --merge`：PR #28 状态 MERGED，merge commit `fa81b4b`（2026-12-19T05:57:08Z），本地 `main` 快进至 `fa81b4b`；`verification.md` 补齐规格同步报告与交付状态并提交。
