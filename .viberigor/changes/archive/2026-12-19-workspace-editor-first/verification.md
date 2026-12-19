@@ -114,9 +114,9 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md`、`resume-editor/spec.md`、`resume-snapshot/spec.md`；同步前按审查修复补齐了规格变更里缺的四处行为（抽屉面板状态保留、删除当前简历前确认、改场景后刷新列表、场景选项取模板），同步自检通过 |
-| PR | 未创建 | 推送与开 PR 需要用户当次同意 |
+| PR | 已创建 | [PR #29](https://github.com/SinanHammer/fluxcv/pull/29)（base `main`，head `feat/workspace-editor-first`）；描述按项目注册的通用 PR 模板填写 |
 | 合并 | 未做 | |
 | 发布 | 未做 | 本地开发环境，没有发布 |
 | 发布后验证 | 未做 | |
 
-本任务记下的范围外问题：`backend/app/database.py` 的未提交改动（见「未覆盖的范围」最后一条），归属待用户确认，本任务不提交。
+本任务记下的范围外问题：`backend/app/database.py` 的未提交改动（见「未覆盖的范围」最后一条）。用户确认后已纳入本 PR（提交 `ba637f0`）并补回归测试 `backend/tests/test_database_startup.py`（旧代码 1 failed、修复后 1 passed）。
