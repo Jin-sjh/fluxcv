@@ -115,7 +115,7 @@
 |---|---|---|
 | 正式规格已同步 | 已完成 | `.viberigor/specs/core-workspace/spec.md`、`resume-editor/spec.md`、`resume-snapshot/spec.md`；同步前按审查修复补齐了规格变更里缺的四处行为（抽屉面板状态保留、删除当前简历前确认、改场景后刷新列表、场景选项取模板），同步自检通过 |
 | PR | 已创建 | [PR #29](https://github.com/SinanHammer/fluxcv/pull/29)（base `main`，head `feat/workspace-editor-first`）；描述按项目注册的通用 PR 模板填写 |
-| 合并 | 未做 | |
+| 合并 | 已完成 | 用户明确同意后执行 `gh pr merge 29 --merge`：PR 状态 `MERGED`（2026-12-19T16:14:43Z），merge commit `d281db5`，`29eed8c` 已进入 `origin/main`（`git merge-base --is-ancestor 29eed8c origin/main` 输出 `merged`） |
 | 发布 | 未做 | 本地开发环境，没有发布 |
 | 发布后验证 | 未做 | |
 
