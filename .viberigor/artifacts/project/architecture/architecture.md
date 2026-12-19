@@ -48,10 +48,10 @@
 ## 数据流
 
 1. **身份与令牌**：`/workspace` 首次打开时由 `lib/storage` 在 localStorage `fluxcv_current_user` 读取或生成 `user_id`，此后所有点库和快照请求都带它。管理令牌存在 localStorage `fluxcv_admin_token`，由 `api-client` 附加到请求头；收到 401 派发事件打开 `AdminTokenGate` 输入框，收到 503 且错误码为 `ADMIN_TOKEN_NOT_CONFIGURED` 时显示配置提示。模型配置由服务端 `.env` 管理，前端不保存 API 密钥，加载时删除旧键 `fluxcv_model_config`。
-2. **档案与旧经历**：`Database` 启动时把 `DATA_DIR/user_*.json` 载入内存，读取档案时与旧经历合并；写档案、写/删旧经历时更新内存并回写 `user_<id>.json`。删除用户会移除档案和旧经历、删除用户文件，并按同样的用户 id 校验分别删除点库和简历快照（两项互不影响）。
-3. **点库与标签**：点库存于 `DATA_DIR/point_library/<user_id>.json`（`schema_version`、`projects`、`points`、`history`、`migrated_experience_ids` 及标签待归位状态）。每次写入同步完成读、改、写，使用临时文件加 `os.replace` 原子替换；点标签在写入前经内置词表与自定义标签归一，未命中项记入待归位清单；标签迁移先写备份到 `point_library/backups/` 再按指纹确认写入。
+2. **档案与旧经历**：`Database` 启动时把 `DATA_DIR/user_*.json` 载入内存，读取档案时与旧经历合并；写档案、写/删旧经历时更新内存并回写 `user_<文件名编码后的 id>.json`（全小写 id 文件名不变；仅大小写不同的 id 用 `%XX` 转义大写字母，见执行段 27）。删除用户会移除档案和旧经历、删除用户文件，并按同样的用户 id 校验分别删除点库和简历快照（两项互不影响）。
+3. **点库与标签**：点库存于 `DATA_DIR/point_library/<文件名编码后的 user_id>.json`（全小写 id 文件名不变；`schema_version`、`projects`、`points`、`history`、`migrated_experience_ids` 及标签待归位状态）。每次写入同步完成读、改、写，使用临时文件加 `os.replace` 原子替换；点标签在写入前经内置词表与自定义标签归一，未命中项记入待归位清单；标签迁移先写备份到 `point_library/backups/` 再按指纹确认写入。
 4. **简历结构、选点与补点**：`resume_structure` 只读档案与点库生成有序模块；`resume_selection` 与 `gap_fill` 通过统一网关调用 LLM，选点只读返回，补点在 `proposed` 时向点库写入 `suggested`、来源 `ai` 的点；导入抽取只返回预览，用户保存时才按条创建 `draft` 点。
-5. **简历快照与导出**：创建快照时把选中的项目/点副本和档案模块内容写入 `DATA_DIR/resumes/<user_id>.json`，此后读取、同步、复制、投递、淘汰只操作快照文件；导出从快照内容纯函数渲染，不读点库和档案，不调用 LLM。
+5. **简历快照与导出**：创建快照时把选中的项目/点副本和档案模块内容写入 `DATA_DIR/resumes/<文件名编码后的 user_id>.json`（全小写 id 文件名不变），此后读取、同步、复制、投递、淘汰只操作快照文件；导出从快照内容纯函数渲染，不读点库和档案，不调用 LLM。
 6. **LLM 调用链**：业务模块 → `llm_gateway`（读取 `llm_purposes` 用途配置）→ `llm_service` 客户端 → OpenAI 兼容接口；失败经脱敏日志记录并按四类错误抛出，每次调用追加一条元数据行到 `DATA_DIR/llm_usage.jsonl`（不记录提示词、回答和密钥）。模型配置保存或清除后调用 `reset_clients` 使后续调用读取新值。
 
 ## 实体与关系
@@ -106,4 +106,4 @@
 - 必须保持：`PUBLIC_REQUESTS` 之外的 `/api` 默认拒绝；前端与测试依赖的接口路径、请求/响应字段和错误码；场景模板与用途表的配置格式及启动校验；`.env` 变量名（`FLUXCV_API_KEY`、`FLUXCV_BASE_URL`、`DEFAULT_MODEL`、`INSTRUCTOR_MODEL`、`FLUXCV_ADMIN_TOKEN`、`CORS_ORIGINS`、`DATA_DIR`、`FLUXCV_ENV_FILE`、`LLM_PURPOSE_*`）；`DATA_DIR` 下各 JSON 文件的结构与 `schema_version`；localStorage 键 `fluxcv_admin_token`、`fluxcv_current_user`；工作区四个核心入口在无 Key 时可用，AI 区域不得改变核心入口与 `?tab=` 行为；旧页面 `/chat`、`/onboarding`、`/resume`、`/warehouse` 和旧接口不得重新引入。
 - 已确认的主要决策写入各归档变更的 `design.md` 与正式规格：LLM 统一网关与用途表（`llm-management`）、管理令牌默认拒绝与 CORS 白名单（`api-access-control`）、核心工作区与快照冻结语义（`core-workspace`、`experience-point-library`、`resume-snapshot`）、工作区 AI 增强入口与导入/审阅规则（`workspace-ai`）、旧接口与旧页面清理（`legacy-cleanup`）。
 - 项目目前没有单独的 ADR 目录（`.viberigor/artifacts/project/architecture/decisions/` 不存在），历史决策以归档变更的设计与正式规格为准；是否补录 ADR 待负责人决定。
-- 仍存在的已知限制见 `.viberigor/issues.md`：大小写不敏感文件系统上不同大小写 `user_id` 共用文件（I-013）、`INVALID_USER_ID` 回显完整 id（I-014）、前端 422 校验消息显示为 `[object Object]`（I-016）；`backend/API.md`/`README.md`/`项目说明文档.md` 与首页文案已在执行段 20 更新（I-017–I-019）。
+- 已知限制与历史问题见 `.viberigor/issues.md`：I-013（大小写不敏感文件系统上不同大小写 `user_id` 共用文件）、I-014（`INVALID_USER_ID` 回显完整 id）、I-016（前端 422 校验消息显示 `[object Object]`）、I-011（读取档案旧字段导致 500）已在执行段 27 修复，I-005/I-008 核实已失效；当前已知限制为 I-020（旧档案 `user_` 前缀别名共用文件）。`backend/API.md`/`README.md`/`项目说明文档.md` 与首页文案已在执行段 20 更新（I-017–I-019）。

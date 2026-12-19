@@ -28,6 +28,7 @@ import type {
   TestConnectionResponse,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
+import { formatAPIErrorMessage } from "@/lib/api-error";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -60,13 +61,12 @@ async function send(path: string, options?: RequestInit): Promise<Response> {
 }
 
 async function toAPIError(res: Response): Promise<APIError> {
-  const body = (await res.json().catch(() => ({}))) as {
-    message?: string;
-    detail?: string;
-    code?: string;
-    details?: Record<string, unknown>;
-  };
-  const message = body.message || body.detail || res.statusText || `HTTP ${res.status}`;
+  const raw: unknown = await res.json().catch(() => ({}));
+  const body: { message?: unknown; detail?: unknown; code?: string; details?: Record<string, unknown> } =
+    raw !== null && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as { message?: unknown; detail?: unknown; code?: string; details?: Record<string, unknown> })
+      : {};
+  const message = formatAPIErrorMessage(body, res.statusText, res.status);
   notifyAuthFailure(res.status, body.code);
   return new APIError(res.status, message, body.details, body.code);
 }

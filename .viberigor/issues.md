@@ -53,7 +53,7 @@
 
 ## I-005 前后端接口：前端调用的 `/api/profiles`、`/api/resume/export`、`/api/resume/export-pdf` 在后端不存在
 
-- 状态：部分已修复（2026-12-15 核实）：`/api/profiles` 等接口已存在。仍缺少 `POST /api/resume/export-pdf` 和 `POST /api/resume/export`，简历页的导出按钮会返回 404。修复留待单独的变更
+- 状态：已失效（2026-12-18 执行段 27 核实）：`/api/profiles` 等接口已存在；旧 `/resume` 页面与 `/api/resume/export`、`/api/resume/export-pdf` 调用已随 legacy-cleanup 删除，`frontend/src` 中无残留引用，当前导出由 `GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text` 提供
 - 严重程度：中
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：前端调用见 `frontend/dist/static/chunks/app/page.js`（开发构建里的 api-client 源码，源文件缺失见 I-001）；页面 `frontend/src/app/resume/page.tsx:140`、`:574`、`:595`；后端路由 `backend/app/routes/`
@@ -89,7 +89,7 @@
 
 ## I-008 前端仓库页：链接到不存在的 `/jd-input` 页面
 
-- 状态：已提交（用户回报）：GitHub Issues #13（SinanHammer/fluxcv）
+- 状态：已失效（2026-12-18 执行段 27 核实）：`frontend/src/app/warehouse` 页面与 `/jd-input` 路由已随 legacy-cleanup 删除，`frontend/src` 中无 `/jd-input` 引用；当前页面仅有 `/`、`/workspace`、`/workspace/resume`
 - 严重程度：低
 - 发现于：2026-12-11，历史项目前置阶段，阶段 1 代码库扫描，提交 0416738
 - 位置：`frontend/src/app/warehouse/page.tsx:573`、`:597`
@@ -125,7 +125,7 @@
 
 ## I-011 后端档案：数据文件缺少 basic_info 或 skills 不是列表时，读取档案返回 500
 
-- 状态：已提交（用户回报）：GitHub Issues #14（SinanHammer/fluxcv）
+- 状态：已修复（2026-12-18 执行段 27，任务 1.1）：`Database._load_all_data` 兼容非对象 `user_profile`/`basic_info`；`ProfileService.get_profile` 对 `name`/`phone`/`email` 非字符串或 null 按空字符串、`skills`/`honors` 非列表按空列表并忽略非字符串项、`education` 非列表按空列表。回归测试 `backend/tests/test_known_issue_fixes.py`（related 87 passed，全量 1253 passed/1 skipped）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-structure 阶段 5 代码审查，提交 6bd7294
 - 位置：`backend/app/modules/data_entry/profile_service.py` 的 `get_profile`（basic_info、skills、honors 的解析）
@@ -151,7 +151,7 @@
 
 ## I-013 存储：用户 id 区分大小写，但文件名在 Windows/macOS 上不区分，"Alice" 和 "alice" 会共用同一个文件
 
-- 状态：已提交（用户回报）：GitHub Issues #15（SinanHammer/fluxcv）
+- 状态：已修复（2026-12-18 执行段 27，任务 1.3）：文件名中的大写字母转义为 `%XX`（`Alice` → `%41lice`），全小写 id 路径不变；点库、简历、旧档案保存/删除与点库备份均使用编码后的文件名，大小写不同的用户互不读取、互不影响删除。回归测试 `backend/tests/test_known_issue_fixes.py`（related 189 passed，全量 1263 passed/1 skipped）
 - 严重程度：中（仅限大小写不敏感的文件系统）
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查，提交 6bfcb7b
 - 位置：`backend/app/database.py` 的 `validate_user_id`、`_resumes_path`、`_point_library_path`，以及 `user_{id}.json`
@@ -162,7 +162,7 @@
 
 ## I-014 校验：INVALID_USER_ID 的错误详情原样回显整个用户 id
 
-- 状态：已提交（用户回报）：GitHub Issues #16（SinanHammer/fluxcv）
+- 状态：已修复（2026-12-18 执行段 27，任务 1.2）：`database.py` 定义 `USER_ID_MAX_CHARS = 64`，`validate_user_id` 的 `details.user_id` 截断到 64 个字符；回归测试 `backend/tests/test_known_issue_fixes.py` 断言常量、5000 字符请求与直接调用截断（related 71 passed，全量 1256 passed/1 skipped）
 - 严重程度：低
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查
 - 位置：`backend/app/database.py` 的 `validate_user_id`
@@ -184,7 +184,7 @@
 
 ## I-016 前端校验错误：FastAPI 422 的 `detail` 数组被显示成 `[object Object]`
 
-- 状态：已提交 #19（https://github.com/SinanHammer/fluxcv/issues/19）
+- 状态：已修复（2026-12-18 执行段 27，任务 2.1）：新增纯函数 `frontend/src/lib/api-error.ts` 解析 FastAPI 422 `detail` 数组（`msg` 去空白、`loc` 用 `.` 拼接成 `loc: msg`、多项 `；` 连接、空回退“请求参数不合法”），`toAPIError` 先归一非对象响应体再接入；Node 13 条断言、`tsc --noEmit`、`npm run lint`、`npm run build` 均通过（dist 已还原）
 - 严重程度：低
 - 发现于：2026-12-16，变更 core-workspace 阶段 5 独立代码审查
 - 位置：`frontend/src/lib/api-client.ts:52-61` 的 `toAPIError`
@@ -226,3 +226,15 @@
 - 预期：按当前能力改写首页文案。
 - 影响：文案误导，不影响功能。
 - 范围外的原因：`design.md` D4 明确本变更只把首页链接改到 `/workspace`、不改文案；文案更新留给单独变更。
+
+## I-020 后端存储：旧档案 `user_` 前缀别名共用文件（`alice` 与 `user_alice`）
+
+- 状态：待修复（2026-12-18 执行段 27 设计评审发现，用户确认不属本次 I-013 修复范围）
+- 严重程度：中
+- 发现于：2026-12-18，变更 known-issue-fixes 阶段 2 独立工程评审
+- 位置：`backend/app/database.py` 的 `_legacy_user_path`
+- 现象：旧档案文件名保留 `user_` 前缀归一逻辑：`user_id` 以 `user_` 开头时落为 `{id}.json`，否则为 `user_{id}.json`，因此 `alice` 与 `user_alice` 都落到 `user_alice.json`（`Alice` 与 `user_Alice` 都落到 `user_%41lice.json`），会互相覆盖、读取或删除对方档案。
+- 预期：不同用户 id 的档案文件互不共用（统一命名规则或校验前缀别名）。
+- 影响：只在有用户同时使用带与不带 `user_` 前缀的 id 时出现；点库与简历快照没有前缀归一，不受影响。
+- 复现：`Database.create_or_update_profile("alice", ...)` 与 `Database.create_or_update_profile("user_alice", ...)` 写同一文件。
+- 范围外的原因：改动前就存在，与 I-013 的“仅大小写变体冲突”不同；本次只修复大小写冲突，前缀别名如何处理需单独评估对既有数据的兼容。
