@@ -8,6 +8,7 @@ import type {
   GapAnswerResponse,
   GapQuestionsRequest,
   GapQuestionsResponse,
+  LogoUploadResponse,
   MigrationResult,
   ModelConfigData,
   ModelConfigRequest,
@@ -244,5 +245,19 @@ export const apiClient = {
       `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/export?format=${format}`
     );
     return data.content;
+  },
+
+  uploadLogo: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    // FormData 由浏览器自动设置 multipart boundary，不能手动加 JSON Content-Type。
+    const headers = new Headers(adminHeaders());
+    const res = await fetch(`${API_BASE}/api/uploads/logos`, {
+      method: "POST",
+      body: form,
+      headers,
+    });
+    if (!res.ok) throw await toAPIError(res);
+    return (await res.json()) as LogoUploadResponse;
   },
 };

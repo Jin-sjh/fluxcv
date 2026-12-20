@@ -254,6 +254,10 @@ export interface ResumeSource {
   content: string;
 }
 
+export interface LogoUploadResponse {
+  url: string;
+}
+
 // ============================================
 // 工作区 AI 增强（对照 backend/app/models/experience_structure.py、
 // resume_selection.py、gap_fill.py、point.py）

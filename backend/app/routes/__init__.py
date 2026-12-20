@@ -17,6 +17,8 @@ from app.routes.gap_fill import router as gap_fill_router
 from app.routes.tags import router as tags_router
 from app.routes.tags import public_router as tags_public_router
 from app.routes.resume_snapshot import router as resume_snapshot_router
+from app.routes.uploads import router as uploads_router
+from app.routes.uploads import public_router as uploads_public_router
 from app.routes.data_entry import data_entry_router
 
 api_router = APIRouter()
@@ -39,5 +41,6 @@ api_router.include_router(resume_snapshot_router, prefix="/api", tags=["resume-s
 api_router.include_router(resume_export_router, prefix="/api", tags=["resume-export"], dependencies=_admin)
 api_router.include_router(gap_fill_router, prefix="/api", tags=["gap-fill"], dependencies=_admin)
 api_router.include_router(tags_router, prefix="/api/tags", tags=["tags"], dependencies=_admin)
+api_router.include_router(uploads_router, prefix="/api", tags=["uploads"], dependencies=_admin)
 
-__all__ = ["api_router"]
+__all__ = ["api_router", "uploads_public_router"]

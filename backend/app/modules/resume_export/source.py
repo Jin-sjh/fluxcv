@@ -57,6 +57,7 @@ FIELD_LABELS: Dict[str, str] = {
     "role": "角色",
     "city": "城市",
     "logo": "Logo",
+    "tags": "标签",
 }
 
 
@@ -405,8 +406,11 @@ def _entry_heading(fields: List[EntryField]) -> str:
             study = f"{major}（{degree}）"
         else:
             study = major or degree
-        parts = [part for part in (school, study) if part]
-        known = {"school", "major", "degree", "time", "logo"}
+        raw_tags = values.get("tags", "")
+        tags = [tag.strip() for tag in re.split(r"[、,，/|;；]+", raw_tags) if tag.strip()]
+        school_part = f"{school}[{'/'.join(tags)}]" if school and tags else school
+        parts = [part for part in (school_part, study) if part]
+        known = {"school", "major", "degree", "time", "logo", "tags"}
     elif "organization" in values or "project" in values:
         parts: List[str] = []
         for key in ("organization", "project", "role"):

@@ -183,3 +183,16 @@ class ResumeSnapshotException(FluxCVException):
     ):
         super().__init__(message=message, code=code, details=details, status_code=status_code)
 
+
+class LogoUploadException(FluxCVException):
+    """Raised when a logo upload is refused; carries its own HTTP status code"""
+
+    def __init__(
+        self,
+        message: str,
+        code: str,
+        status_code: int = 400,
+        details: Optional[Dict[str, Any]] = None
+    ):
+        super().__init__(message=message, code=code, details=details, status_code=status_code)
+

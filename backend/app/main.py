@@ -16,7 +16,7 @@ from app.services.llm_profiles import (
     resolve_requires_api_key,
     validate_provider_value,
 )
-from app.routes import api_router
+from app.routes import api_router, uploads_public_router
 from app.security import AdminTokenGate
 
 setup_logging(level=settings.LOG_LEVEL)
@@ -119,6 +119,8 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 
 app.include_router(api_router)
+# 上传的 Logo 图片按随机文件名公开读取（变更 resume-school-tags-company-logos）。
+app.include_router(uploads_public_router)
 
 
 @app.get("/health")

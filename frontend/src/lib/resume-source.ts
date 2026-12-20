@@ -89,6 +89,7 @@ export const FIELD_LABELS: Record<string, string> = {
   role: "角色",
   city: "城市",
   logo: "Logo",
+  tags: "标签",
 };
 
 export const QUICK_MODULES: ReadonlyArray<QuickModule> = [

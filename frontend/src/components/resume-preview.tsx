@@ -24,6 +24,7 @@ import {
   type ResumeDocument,
   type ResumeSection,
 } from "@/lib/resume-source";
+import { parseSchoolTags, resolveSchoolTags } from "@/lib/school-tags";
 
 export type ResumeFontOption = "system" | "song" | "hei";
 
@@ -196,6 +197,7 @@ interface EntryHeading {
   logo: string;
   primary: string;
   secondary: string;
+  tags: string[];
   project: string;
   time: string;
   role: string;
@@ -228,16 +230,19 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
     const major = values.get("major") ?? "";
     const degree = values.get("degree") ?? "";
     const study = major && degree ? `${major}（${degree}）` : major || degree;
+    const manualTags = (values.get("tags") ?? "").trim();
+    const tags = manualTags ? parseSchoolTags(manualTags) : resolveSchoolTags(school);
     return {
       variant: "band",
       icon: "school",
       logo,
       primary: school,
       secondary: study,
+      tags,
       project: "",
       time,
       role: "",
-      extras: knownFields(new Set(["school", "major", "degree", "time", "logo"])),
+      extras: knownFields(new Set(["school", "major", "degree", "time", "logo", "tags"])),
     };
   }
 
@@ -250,6 +255,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
       logo,
       primary: organization,
       secondary: "",
+      tags: [],
       project: project && project !== organization ? project : "",
       time,
       role,
@@ -264,6 +270,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
       logo: "",
       primary: values.get("project") ?? "",
       secondary: "",
+      tags: [],
       project: "",
       time,
       role,
@@ -282,6 +289,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
     logo: "",
     primary: parts.join(" · "),
     secondary: "",
+    tags: [],
     project: "",
     time,
     role: "",
@@ -397,6 +405,23 @@ function EntryView({
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               {heading.primary && (
                 <span className="font-bold text-[#111827]">{heading.primary}</span>
+              )}
+              {heading.tags.length > 0 && (
+                <span className="inline-flex flex-wrap items-center gap-1 self-center">
+                  {heading.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center rounded-[3px] border px-1 text-[0.68em] font-semibold leading-[1.6]"
+                      style={{
+                        color: "var(--resume-theme-color)",
+                        borderColor: withAlpha(themeColor, 0.32),
+                        backgroundColor: withAlpha(themeColor, 0.07),
+                      }}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </span>
               )}
               {heading.secondary && (
                 <span className="font-semibold text-[#1F2937]">{heading.secondary}</span>

@@ -68,3 +68,6 @@ backend/data/point_library/
 
 # llm-management: usage log is runtime data
 backend/data/llm_usage.jsonl
+
+# resume-school-tags-company-logos: uploaded logos are runtime data
+backend/data/uploads/

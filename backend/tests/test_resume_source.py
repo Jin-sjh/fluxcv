@@ -331,6 +331,24 @@ def test_text_entry_heading_rules_for_education_experience_and_generic():
     assert "foo：bar · 城市：北京" in text.split("\n")
 
 
+def test_text_entry_heading_includes_school_tags_and_hides_tags_label():
+    src = (
+        "::education\n"
+        "@[school](北京大学) @[tags](985、211、双一流、QS Top 50) @[major](计算机科学与技术) "
+        "@[degree](硕士) @[time](2021.09-2024.06)\n")
+    lines = s.source_to_text(src).split("\n")
+    assert "北京大学[985/211/双一流/QS Top 50] · 计算机科学与技术（硕士）｜2021.09-2024.06" in lines
+    assert not any("标签：" in line for line in lines)
+
+
+def test_text_entry_school_tags_absent_or_without_school_keeps_old_heading():
+    without_tags = s.source_to_text(
+        "::education\n@[school](北京大学) @[major](计算机科学与技术) @[degree](硕士)\n")
+    assert "北京大学 · 计算机科学与技术（硕士）" in without_tags.split("\n")
+    tags_without_school = s.source_to_text("::education\n@[tags](985、211)\n")
+    assert "标签：985、211" in tags_without_school.split("\n")
+
+
 def test_text_entry_without_school_or_organization_does_not_duplicate_time():
     src = (
         "::other\n"

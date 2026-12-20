@@ -1,7 +1,17 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, UserRound } from "lucide-react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Building2,
+  GraduationCap,
+  ImagePlus,
+  Plus,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import { CompanyLogoPicker } from "@/components/company-logo-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -26,6 +36,12 @@ import {
   type ResumeEntry,
   type ResumeSection,
 } from "@/lib/resume-source";
+import {
+  SCHOOL_TAG_PRESETS,
+  parseSchoolTags,
+  resolveSchoolTags,
+  sortSchoolTags,
+} from "@/lib/school-tags";
 
 const EXPERIENCE_KEYS = [
   "internship_experience",
@@ -168,6 +184,179 @@ function BlocksEditor({ blocks, onChange, readOnly }: BlocksEditorProps) {
           添加段落
         </Button>
       </div>
+    </div>
+  );
+}
+
+function entryFieldValue(fields: EntryField[], key: string): string {
+  return fields.find((field) => field.key === key)?.value.trim() ?? "";
+}
+
+function SchoolTagsEditor({
+  fields,
+  onChange,
+  readOnly,
+}: {
+  fields: EntryField[];
+  onChange: (fields: EntryField[]) => void;
+  readOnly: boolean;
+}) {
+  const school = entryFieldValue(fields, "school");
+  const tagsField = fields.find((field) => field.key === "tags");
+  const manualRaw = tagsField?.value.trim() ?? "";
+  const isManual = manualRaw !== "";
+  const autoTags = resolveSchoolTags(school);
+  const effectiveTags = isManual ? parseSchoolTags(manualRaw) : autoTags;
+
+  const writeTags = (nextTags: string[]) => {
+    const cleaned = sortSchoolTags(nextTags);
+    const existingIndex = fields.findIndex((field) => field.key === "tags");
+    const shouldClear =
+      cleaned.length === 0 || cleaned.join("、") === autoTags.join("、");
+    if (shouldClear) {
+      if (existingIndex >= 0) {
+        onChange(fields.filter((_, index) => index !== existingIndex));
+      }
+      return;
+    }
+    const value = cleaned.join("、");
+    if (existingIndex >= 0) {
+      onChange(
+        fields.map((field, index) =>
+          index === existingIndex ? { ...field, value } : field
+        )
+      );
+    } else {
+      onChange([...fields, { key: "tags", value }]);
+    }
+  };
+
+  const toggleTag = (tag: string) => {
+    const next = effectiveTags.includes(tag)
+      ? effectiveTags.filter((item) => item !== tag)
+      : [...effectiveTags, tag];
+    writeTags(next);
+  };
+
+  const presetTags: string[] = [...SCHOOL_TAG_PRESETS];
+  const extraTags = effectiveTags.filter((tag) => !presetTags.includes(tag));
+  const allTags = [...presetTags, ...extraTags];
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-xs text-slate-500">学校标签</span>
+      {allTags.map((tag) => {
+        const active = effectiveTags.includes(tag);
+        return (
+          <button
+            key={tag}
+            type="button"
+            disabled={readOnly}
+            aria-pressed={active}
+            onClick={() => toggleTag(tag)}
+            className={`rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium leading-tight transition disabled:cursor-default ${
+              active
+                ? "border-[#2563EB]/40 bg-[#eef4ff] text-[#2563EB]"
+                : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600"
+            }`}
+          >
+            {tag}
+          </button>
+        );
+      })}
+      {isManual && !readOnly && (
+        <button
+          type="button"
+          onClick={() => writeTags(autoTags)}
+          className="text-[11px] text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+        >
+          恢复自动识别
+        </button>
+      )}
+      <span className="text-[11px] text-slate-400">
+        {isManual ? "手动设置" : school ? "根据学校自动识别" : "填写学校后自动识别"}
+      </span>
+    </div>
+  );
+}
+
+function EntryLogoControl({
+  fields,
+  onChange,
+  readOnly,
+  iconKind,
+}: {
+  fields: EntryField[];
+  onChange: (fields: EntryField[]) => void;
+  readOnly: boolean;
+  iconKind: "school" | "organization" | "project";
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const logo = entryFieldValue(fields, "logo");
+  const suggestedName =
+    iconKind === "school"
+      ? entryFieldValue(fields, "school")
+      : entryFieldValue(fields, "organization") || entryFieldValue(fields, "project");
+
+  const writeLogo = (value: string) => {
+    const index = fields.findIndex((field) => field.key === "logo");
+    if (!value) {
+      if (index >= 0) onChange(fields.filter((_, i) => i !== index));
+      return;
+    }
+    if (index >= 0) {
+      onChange(fields.map((field, i) => (i === index ? { ...field, value } : field)));
+    } else {
+      onChange([...fields, { key: "logo", value }]);
+    }
+  };
+
+  const FallbackIcon = iconKind === "school" ? GraduationCap : Building2;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-slate-500">图标</span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 选中的 Logo 可能是外链或上传地址
+          <img src={logo} alt="当前 Logo 预览" className="h-5 w-5 object-contain" />
+        ) : (
+          <FallbackIcon aria-hidden className="h-4 w-4 text-slate-400" />
+        )}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={readOnly}
+        onClick={() => setPickerOpen(true)}
+        aria-label="选择或上传 Logo"
+        className="h-7 gap-1 px-2 text-xs"
+      >
+        <ImagePlus className="h-3 w-3" aria-hidden />
+        {logo ? "更换 Logo" : "选择 Logo"}
+      </Button>
+      {logo && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={readOnly}
+          onClick={() => writeLogo("")}
+          className="h-7 px-2 text-xs text-slate-500 hover:text-red-600"
+        >
+          清除 Logo
+        </Button>
+      )}
+      <CompanyLogoPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(url) => {
+          writeLogo(url);
+          setPickerOpen(false);
+        }}
+        suggestedName={suggestedName}
+      />
     </div>
   );
 }
@@ -515,7 +704,20 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                     添加条目
                   </Button>
                 </div>
-                {section.entries.map((entry, entryIndex) => (
+                {section.entries.map((entry, entryIndex) => {
+                  const hasSchool = entry.fields.some((field) => field.key === "school");
+                  const hasOrganization = entry.fields.some(
+                    (field) => field.key === "organization"
+                  );
+                  const hasProject = entry.fields.some((field) => field.key === "project");
+                  const logoKind: "school" | "organization" | "project" | null = hasSchool
+                    ? "school"
+                    : hasOrganization
+                      ? "organization"
+                      : hasProject
+                        ? "project"
+                        : null;
+                  return (
                   <div
                     key={entryIndex}
                     className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5"
@@ -542,6 +744,36 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                         删除条目
                       </Button>
                     </div>
+
+                    {(hasSchool || logoKind) && (
+                      <div className="space-y-1.5 rounded-md border border-slate-200 bg-white px-2 py-1.5">
+                        {hasSchool && (
+                          <SchoolTagsEditor
+                            fields={entry.fields}
+                            onChange={(fields) =>
+                              updateEntry(sectionIndex, entryIndex, (current) => ({
+                                ...current,
+                                fields,
+                              }))
+                            }
+                            readOnly={readOnly}
+                          />
+                        )}
+                        {logoKind && (
+                          <EntryLogoControl
+                            fields={entry.fields}
+                            iconKind={logoKind}
+                            onChange={(fields) =>
+                              updateEntry(sectionIndex, entryIndex, (current) => ({
+                                ...current,
+                                fields,
+                              }))
+                            }
+                            readOnly={readOnly}
+                          />
+                        )}
+                      </div>
+                    )}
 
                     <div className="space-y-1.5">
                       {entry.fields.map((field, fieldIndex) => (
@@ -629,7 +861,8 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                       />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))

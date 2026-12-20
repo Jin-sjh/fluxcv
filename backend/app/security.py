@@ -8,6 +8,7 @@ unauthenticated probes do not log as errors.
 """
 
 import hmac
+import re
 from typing import Optional
 
 from fastapi import Request
@@ -85,6 +86,11 @@ PUBLIC_REQUESTS = {
     ("GET", "/openapi.json"),
 }
 
+# Public GET patterns: only uploaded logo image URLs (random 32-hex names) skip the token.
+PUBLIC_GET_PATTERNS = (
+    re.compile(r"^/uploads/logos/[0-9a-f]{32}\.(?:png|jpg|webp|gif)$"),
+)
+
 
 class AdminTokenGate:
     """
@@ -102,7 +108,10 @@ class AdminTokenGate:
         if scope["type"] != "http" or scope["method"] == "OPTIONS":
             await self.app(scope, receive, send)
             return
-        if (scope["method"], scope["path"]) in PUBLIC_REQUESTS:
+        if (scope["method"], scope["path"]) in PUBLIC_REQUESTS or (
+            scope["method"] == "GET"
+            and any(pattern.match(scope["path"]) for pattern in PUBLIC_GET_PATTERNS)
+        ):
             await self.app(scope, receive, send)
             return
         try:
