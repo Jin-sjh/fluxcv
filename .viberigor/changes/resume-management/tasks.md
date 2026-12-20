@@ -33,6 +33,12 @@
   - No test needed: 只改文档
   - Depends on: 1.4
 
+- [x] 1.6 修正抽屉快照标签加载态文案
+  - Files: `frontend/src/app/workspace/page.tsx`
+  - Steps: 把抽屉快照标签在 `userId` 未就绪时显示的旧说明「用已选的点创建快照，查看和删除已保存的快照。」改为「用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。」（2.1 走查发现与新的抽屉行为不一致）
+  - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`；`Grep` 确认不再有「查看和删除已保存的快照」
+  - Depends on: 1.4
+
 ## 2. 集成检查
 
 - [ ] 2.1 隔离数据副本上用浏览器走通验收条件 1–9

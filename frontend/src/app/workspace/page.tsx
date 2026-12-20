@@ -412,7 +412,7 @@ function WorkspaceContent() {
                     <Card>
                       <CardHeader>
                         <CardTitle>快照</CardTitle>
-                        <CardDescription>用已选的点创建快照，查看和删除已保存的快照。</CardDescription>
+                        <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <p className="text-sm text-slate-600">正在准备工作区…</p>
