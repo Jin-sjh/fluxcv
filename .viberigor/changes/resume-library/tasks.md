@@ -20,7 +20,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。界面交互由 2.1 浏览器 QA 覆盖
   - Depends on: 1.1
 
-- [ ] 1.4 重构抽屉导航并接入简历信息库与 AI 受控面板
+- [x] 1.4 重构抽屉导航并接入简历信息库与 AI 受控面板
   - Files: `frontend/src/app/workspace/page.tsx`、`frontend/src/app/workspace/ai-panel.tsx`
   - Steps: `ai-panel.tsx` 移除 `expanded` 折叠状态与卡片折叠外壳，导出 `AiSection` 类型，`section` 改为受控 props（`section`、`onSectionChange`），未覆盖要求「补点」改为设置预填并调用 `onSectionChange("gap")`，其余子面板与 props 不变；`page.tsx` 把 `TabKey` 扩展为 `overview | profile | entry | ai | select | snapshot | export` 且默认 `overview`，`isTabKey` 与 `tabParam` effect 支持新键；新增 `aiSection` 状态（默认 `jd`）；抽屉顶部加「简历信息库」「AI 增强」两个分段按钮（`variant` + `aria-pressed`，AI 不可用时不渲染 AI 按钮，保留入口激活时都不高亮，点击简历信息库回总览、点击 AI 增强切 `ai`）；简历信息库下用 Tabs 提供「总览 / 档案 / 录入」（总览接 `LibraryOverview`，档案接 `ProfilePanel`，录入接 `PointEntry`）；下方保留「手动选点 / 快照 / 导出」Tabs 与原面板（props 不变），用分隔线隔开；新增档案状态 `profile`/`profileLoading`/`profileError`/`profileRevision`/`profileSaving`/`profileSaveError`/`profileSaveMessage`，挂载时并行调用 `refreshProfile`（请求序号防过期），保存时调用 `updateProfile` 成功后 `getProfile` 刷新并更新 `profileRevision`、显示「档案已保存」，失败显示错误并保留输入；进入档案入口时清空上次保存提示与错误；`aiAvailable` 为 false 时 `activeTab==="ai"` 按 `overview` 显示（不改地址栏），总览「去确认」设置 `aiSection="draft"` 并 `selectTab("ai")`；`selectTab`/`closeDrawer`/`writeUrl` 行为沿用
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且静态路由仍为 `/`、`/_not-found`、`/resumes`、`/workspace`；之后还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 不再有 `expanded`/`收起`/`展开` 折叠状态
