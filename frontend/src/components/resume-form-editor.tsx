@@ -316,10 +316,10 @@ function EntryLogoControl({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-slate-500">图标</span>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+      <span className="flex h-8 min-w-[32px] max-w-[132px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white px-1">
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- 选中的 Logo 可能是外链或上传地址
-          <img src={logo} alt="当前 Logo 预览" className="h-5 w-5 object-contain" />
+          <img src={logo} alt="当前 Logo 预览" className="h-5 w-auto max-w-full object-contain" />
         ) : (
           <FallbackIcon aria-hidden className="h-4 w-4 text-slate-400" />
         )}

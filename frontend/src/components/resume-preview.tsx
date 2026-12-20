@@ -374,7 +374,7 @@ function EntryView({
               <img
                 src={heading.logo}
                 alt=""
-                className="mt-[0.2em] h-[18px] w-[18px] shrink-0 rounded-[3px] object-contain"
+                className="mt-[0.2em] h-[18px] w-auto shrink-0 rounded-[3px] object-contain"
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={(event) => {

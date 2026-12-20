@@ -108,7 +108,7 @@ export function CompanyLogoPicker({
                 <img
                   src={item.logo}
                   alt=""
-                  className="h-5 w-5 shrink-0 object-contain"
+                  className="h-5 w-auto max-w-[72px] shrink-0 object-contain"
                   loading="lazy"
                 />
                 <span className="truncate">{item.name}</span>
