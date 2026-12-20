@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 39（简历管理页，L2，阶段 6 交付完成：规格同步、变更说明、提交与推送已完成；PR/合并/发布未做）
-- 分支：main（与 `origin/main` 同步，阶段 6 提交 `028eec4` 已推送）
-- 当前阶段与步骤：执行段 39 阶段 6（交付）完成：正式规格已同步、变更说明已写、已提交并推送 `main`（`2986ae6..028eec4`）
-- 当前需求及其目录：`.viberigor/changes/resume-management/`（活跃）；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
-- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为 `028eec4`（阶段 6 规格同步与变更说明）
+- 活跃执行段：执行段 39（简历管理页，L2，阶段 7 完成，执行段关闭）
+- 分支：main（阶段 7 提交未推送，需用户同意后再推送）
+- 当前阶段与步骤：执行段 39 阶段 7（沉淀与归档）完成：`knowledge.md` 已写好，需求目录已归档到 `.viberigor/changes/archive/2026-12-20-resume-management/`，`baseline.md` 已按提交 `4763b35` 更新
+- 当前需求及其目录：无活跃需求；`resume-management` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-management/`
+- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为 `4763b35`（阶段 6 记录，阶段 7 提交另记）
 - 阻塞与所需输入：无
-- 下一动作：等待用户确认是否进入阶段 7 归档（写 `knowledge.md`、归档需求目录、更新 `baseline.md`）
+- 下一动作：下一个任务回到阶段 1；阶段 7 提交待用户同意后推送
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1309,6 +1309,7 @@
 | S39-12 | 5. 审查第 2 轮修复 | 同一审查者第 2 轮发现 WARNING 2 条（`creating` 未纳入全局禁用、抽屉未保存确认场景无验证证据），修复并重跑 QA 69/69，更新规格与验证记录 | vr-code-review、vr-implement、vr-verify-done | 已完成 | `page.tsx` 全局写操作互斥（`pending \|\| creating`）、新建按钮在 `pending` 时禁用；QA 新增抽屉未保存确认 3 项检查并 69/69 PASS；规格同步操作互斥；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮；提交 `b4c5255` | — |
 | S39-13 | 5. 阶段 5 收尾 | 同一审查者第 3 轮复查（`66c2f61..b4c5255`）确认 0 新意见；核对完整提交范围信息（`0f0f331..b4c5255` 退出码 0）；补验收条件 10 证据、未覆盖范围与阶段 5 结论 | vr-code-review、vr-verify-done | 已完成 | 审查 3 轮结论：CRITICAL 0、WARNING 已全部修复、SUGGESTION 已处理；验收条件 1–11 全部通过；工作区仅 `?? backend/data/resumes/` | 等待用户确认进入阶段 6 |
 | S39-14 | 6. 交付 | 规格同步（新建 `resume-management` 正式规格；合并 `core-workspace` 1 条修改需求、`resume-editor` 1 条新增 + 3 条修改需求）；写变更说明；提交并推送（用户已同意推送） | vr-spec-sync、vr-git | 已完成 | 正式规格自检通过（无变更标题、无重名需求、每条需求有 SHALL/MUST 与场景）；变更说明与交付状态写入 `verification.md`；提交 `028eec4` 并推送 `main`（`2986ae6..028eec4`） | 等待用户决定是否进入阶段 7 归档 |
+| S39-15 | 7. 沉淀与归档 | 写 `knowledge.md`；核对正式规格与规格变更一致；`git mv` 归档需求目录；更新 `baseline.md` 并提交 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 归档到 `.viberigor/changes/archive/2026-12-20-resume-management/`（9 个文件，原位置已不存在）；正式规格 3 个能力均“已一致”；任务 7/7 已勾选，目录齐全；`baseline.md` 基于 `4763b35` 更新（采用阶段 5 在 `b4c5255` 上的全量回归结果）；阶段 7 提交本地完成，未推送 | 下一个任务回到阶段 1；推送阶段 7 提交需用户同意 |
 
 ### 事件历史
 
@@ -1326,3 +1327,4 @@
 - `2026-12-20` `S39-12`：同一审查者第 2 轮复查：0 CRITICAL、2 WARNING（`busy` 未含 `creating`、抽屉未保存确认场景缺验证证据）。修复 `resumes/page.tsx` 写操作互斥（`pending || creating`、新建按钮在 `pending` 时禁用、处理器统一守卫），规格「操作状态与错误处理」同步；QA 脚本补抽屉「前往简历管理」未保存取消/确认 3 项检查，重跑 69/69 PASS；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮，停止服务并还原 dist；提交 `b4c5255`。
 - `2026-12-20` `S39-13`：同一审查者第 3 轮复查 `66c2f61..b4c5255`：上一轮 2 条 WARNING 已解决，未引入新问题，CRITICAL 0、WARNING 0、SUGGESTION 0。提交信息检查 `0f0f331..HEAD` 退出码 0；`verification.md` 补验收条件 10 证据、验收条件 11 计数、未覆盖范围与第 3 轮审查结论。阶段 5 完成，验收条件 1–11 全部有证据，工作区仅 `?? backend/data/resumes/`；提交 `be99a26`；等待用户确认进入阶段 6。
 - `2026-12-20` `S39-14`：用户确认进入阶段 6，要求合并规格、写变更说明并提交推送。规格同步：新建 `.viberigor/specs/resume-management/spec.md`（7 条需求、24 个场景，Purpose 取自规格变更）；`core-workspace/spec.md` 替换「快照创建与管理」（4 个场景，原抽屉快照列表相关的「删除快照」「从列表进入编辑页」按规格变更移除）；`resume-editor/spec.md` 新增「编辑页前往简历管理」（3 个场景）、替换「编辑页与实时预览」（首个场景改为「从管理页进入编辑页」）、「进入工作区时打开简历」（移除抽屉内切换/删除快照的 3 个场景）、「空白草稿改场景」。自检通过。`verification.md` 写变更说明与交付状态；提交 `028eec4` 并推送 `main`（`2986ae6..028eec4`）。阶段 6 完成，PR/合并/发布未做；等待用户决定是否进入阶段 7 归档。
+- `2026-12-20` `S39-15`：用户要求继续阶段 7。写 `.viberigor/changes/resume-management/knowledge.md`（modules/tags 已填，记录写操作全局互斥与规格场景需补验证证据两条经验）；核对正式规格与规格变更：`resume-management`、`core-workspace`、`resume-editor` 全部已一致；`git add knowledge.md` 后 `git mv` 归档到 `.viberigor/changes/archive/2026-12-20-resume-management/`，原位置已不存在，9 个文件齐全，任务 7/7 已勾选；按 `4763b35` 更新 `baseline.md`（路由含 `/resumes`，采用阶段 5 在 `b4c5255` 上的 lint/tsc/build、pytest 1296 passed 1 skipped、npm audit 5 个已知漏洞与提交信息检查结果，更新覆盖缺口）；提交阶段 7 记录。执行段 39 关闭；阶段 7 提交未推送（需用户同意）；下一个任务回到阶段 1。
