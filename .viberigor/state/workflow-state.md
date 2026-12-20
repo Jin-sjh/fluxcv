@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 3 完成）
+- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 4 开发中）
 - 分支：main
-- 当前阶段与步骤：执行段 40 阶段 3（规格与任务）完成：三份规格变更与 `tasks.md` 已写并经用户确认，提交阶段 3 规划产物
+- 当前阶段与步骤：执行段 40 阶段 4（开发）：`verification.md` 已建，任务 1.1 完成，下一任务 1.2
 - 当前需求及其目录：`.viberigor/changes/resume-library/`
-- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为阶段 3 规划产物提交
+- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为任务 1.1 提交（阶段 3 规划产物 `5e0e954`）
 - 阻塞与所需输入：无
-- 下一动作：进入阶段 4 开发，建 `verification.md` 后按 `tasks.md` 逐个执行任务
-- 最后更新时间：2026-12-20
+- 下一动作：按 `tasks.md` 执行任务 1.2（新增档案编辑表单组件）
+- 最后更新时间：2026-12-21
 
 ## 安装结果
 
@@ -1346,9 +1346,11 @@
 | S40-1 | 1. 需求与分级 | 需求澄清（信息库范围=档案+点库、总览为中心、允许调整规格、补齐档案编辑、治理能力暂不纳入），定级，写 change.yaml 与 proposal.md；等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/resume-library/change.yaml`、`proposal.md`（12 条验收，新增能力 `resume-library`，修改 `core-workspace`、`workspace-ai`）；用户确认范围与验收条件，提交阶段 1 规划产物 | 进入阶段 2 方案 |
 | S40-2 | 2. 方案 | 读前端约定、现有页面与归档经验，写 design.md（影响分析、决定、界面状态清单、兼容与回归范围）；等待用户确认方案 | vr-frontend、vr-spec-propose | 已完成 | `.viberigor/changes/resume-library/design.md`（11 项决定、界面状态清单、响应式与回归范围）；用户确认方案，提交阶段 2 设计产物 | 进入阶段 3 规格与任务 |
 | S40-3 | 3. 规格与任务 | 写规格变更（新增 resume-library；修改 core-workspace、workspace-ai）与 tasks.md，用任务拆解检查粒度、依赖与覆盖；等待用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/resume-library/spec.md`、`specs/core-workspace/spec.md`、`specs/workspace-ai/spec.md`、`tasks.md`（5 个实现任务 + 1 个集成检查）；覆盖对照通过，无循环依赖；用户确认任务顺序（接受 1.4 作为一次提交），提交阶段 3 规划产物 | 进入阶段 4 开发 |
+| S40-4 | 4. 开发 1.1 | 建 `verification.md`，补齐档案类型与接口调用 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `5e0e954`）；`types/index.ts` 新增档案类型并替换 `UserProfileScenario`；`api-client.ts` 的 `getProfile` 返回 `UserProfile` 并新增 `updateProfile`；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾；提交 `feat(frontend): 补齐档案类型与接口调用` | 任务 1.2 |
 
 ### 事件历史
 
 - `2026-12-20` `S40-1`：用户提出功能区优化并明确核心思路是围绕「个人简历信息库」组织，各类功能是中间处理手段。经确认：信息库范围=档案+点库；组织形态=信息库总览为中心；允许调整 `?tab=` 与入口规格并同步更新；本次补齐档案编辑；暂不纳入标签待归位、归档点恢复、点历史回滚。核对现状：档案后端 `GET/POST /api/profile/{user_id}` 已支持读写与部分更新，前端仅读取 `default_scenario`；点库/快照列表接口已有；新建快照冻结当时档案与点库。写出提案，定为 L2。随后用户修正顶层设计：功能区分为「AI 增强」与「简历信息库」两部分，本次先构建简历信息库部分；经确认：简历信息库本次只做总览 + 档案编辑 + 录入（手动选点、快照、导出后续再迁入），顶部一级标签切换默认简历信息库，AI 增强保留现有四个子功能。已按此重写 `proposal.md`（12 条验收，新增能力 `resume-library`，修改 `core-workspace`、`workspace-ai`）。用户确认范围与验收条件后提交阶段 1 规划产物 `25c4129`。工作区另有 `frontend/dist`（dev server 产物）与未跟踪 `backend/data/resumes/`（运行时数据），按约定不提交。
 - `2026-12-20` `S40-2`：按已确认提案写 `design.md`：单一 `activeTab` 统一三层导航（`overview/profile/entry/ai/select/snapshot/export`，默认 `overview`）；顶部一级切换用分段按钮，简历信息库子入口与保留入口用受控 Tabs；手动选点/快照/导出暂放抽屉下方过渡；AI 面板去折叠外壳、`section` 由页面控制；总览由页面级 `projects`/`points`/`profile` 计算；档案表单字段、逗号列表解析、保存载荷与刷新流程；界面状态清单、兼容、回归与回退。用户确认方案后提交阶段 2 设计产物 `20d47c1`。工作区仍有 `frontend/dist` 与 `backend/data/resumes/` 不提交。
-- `2026-12-21` `S40-3`：写阶段 3 产物：新增能力 `resume-library` 规格变更（5 条需求：两部分切换、入口与地址栏定位、信息库总览、档案编辑与保存、录入入口）；修改 `core-workspace`（工作区入口相互独立、无 Key 时工作区可用）与 `workspace-ai`（AI 增强入口按 Key 显示）；写 `tasks.md`（1.1 类型与接口、1.2 档案表单、1.3 总览组件、1.4 抽屉导航与 AI 受控面板、1.5 文档、2.1 隔离浏览器 QA）。任务拆解检查：验收 1–12 与全部场景均有承接任务；1.1 标 `No test needed`（只补类型与接口）；顺序 1.1→1.2/1.3→1.4→1.5→2.1，无循环依赖；规格需求说明均不超过 500 字符。
+- `2026-12-21` `S40-3`：写阶段 3 产物：新增能力 `resume-library` 规格变更（5 条需求：两部分切换、入口与地址栏定位、信息库总览、档案编辑与保存、录入入口）；修改 `core-workspace`（工作区入口相互独立、无 Key 时工作区可用）与 `workspace-ai`（AI 增强入口按 Key 显示）；写 `tasks.md`（1.1 类型与接口、1.2 档案表单、1.3 总览组件、1.4 抽屉导航与 AI 受控面板、1.5 文档、2.1 隔离浏览器 QA）。任务拆解检查：验收 1–12 与全部场景均有承接任务；1.1 标 `No test needed`（只补类型与接口）；顺序 1.1→1.2/1.3→1.4→1.5→2.1，无循环依赖；规格需求说明均不超过 500 字符。用户确认任务顺序（接受 1.4 作为一次提交）后提交阶段 3 规划产物 `5e0e954`。
+- `2026-12-21` `S40-4`：用户确认按方案开始阶段 4。建 `verification.md`（任务起点 `5e0e954`）；完成任务 1.1：`frontend/src/types/index.ts` 新增 `BasicInfo`/`Education`/`Certificate`/`JobIntention`/`StarExperience`/`Experience`/`UserProfile`/`UserProfileUpdate` 并替换 `UserProfileScenario`，`frontend/src/lib/api-client.ts` 的 `getProfile` 返回 `UserProfile`、新增 `updateProfile`（POST `/api/profile/{user_id}`），`resume-meta.defaultScenario` 仍可编译。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；提交任务 1.1。

@@ -2,7 +2,7 @@
 
 ## 1. 前端实现
 
-- [ ] 1.1 补齐档案类型与接口调用
+- [x] 1.1 补齐档案类型与接口调用
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`
   - Steps: `types/index.ts` 新增 `BasicInfo`、`Education`、`Certificate`、`JobIntention`、`UserProfile`（含 `user_id`、`basic_info`、`education`、`experiences`、`honors`、`skills`、`job_intention`、`certificates`、`self_evaluation`、`default_scenario`、`created_at`、`updated_at`）与 `UserProfileUpdate`（`user_id` + 可编辑顶层字段），替换仅含默认场景的 `UserProfileScenario`；`api-client.ts` 的 `getProfile` 改为返回 `UserProfile`，新增 `updateProfile(userId, data: UserProfileUpdate)` 调用 `POST /api/profile/{encodeURIComponent(userId)}`；确认 `resume-meta.ts` 的 `defaultScenario` 仍可编译
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后按前端目录规则还原 `frontend/dist`（`git restore --source=HEAD --worktree -- frontend/dist`、`git clean -fd -- frontend/dist`）

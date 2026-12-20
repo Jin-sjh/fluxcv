@@ -180,9 +180,82 @@ export interface ScenarioTemplate {
   modules: Array<{ key: ModuleKey; title: string }>;
 }
 
-/** 只声明前端用到的字段：档案的默认场景 */
-export interface UserProfileScenario {
+// ============================================
+// 用户档案（对照 backend/app/models/base.py）
+// ============================================
+
+export interface BasicInfo {
+  name: string;
+  phone: string;
+  email: string;
+}
+
+export interface Education {
+  school: string;
+  major: string;
+  degree: string;
+  time: string;
+  gpa?: string | null;
+  courses: string[];
+  ranking: string;
+}
+
+export interface Certificate {
+  name: string;
+  detail: string;
+}
+
+export interface JobIntention {
+  positions: string[];
+  cities: string[];
+}
+
+export interface StarExperience {
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+  tags: string[];
+}
+
+export interface Experience {
+  id: string;
+  type: string;
+  company: string;
+  role: string;
+  time: string;
+  raw_input: string;
+  description: string;
+  star?: StarExperience | null;
+  tags: string[];
+}
+
+export interface UserProfile {
+  user_id: string;
+  basic_info: BasicInfo;
+  education: Education[];
+  experiences: Experience[];
+  honors: string[];
+  skills: string[];
+  job_intention: JobIntention;
+  certificates: Certificate[];
+  self_evaluation: string;
   default_scenario?: ScenarioKey | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+/** 保存档案时提交的载荷：只含 user_id 与可编辑的顶层字段，不含 experiences/created_at/updated_at */
+export interface UserProfileUpdate {
+  user_id: string;
+  basic_info: BasicInfo;
+  education: Education[];
+  honors: string[];
+  skills: string[];
+  job_intention: JobIntention;
+  certificates: Certificate[];
+  self_evaluation: string;
+  default_scenario: ScenarioKey | null;
 }
 
 export interface SnapshotJD {
