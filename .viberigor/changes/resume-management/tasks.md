@@ -26,7 +26,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且路由包含 `/resumes`、不含 `/workspace/resume`；之后还原 `frontend/dist`；`Grep` 确认 `frontend/src` 中不再有 `onOpenSnapshotList`、`onBeforeDelete`、`onSnapshotDeleted` 引用
   - Depends on: 1.2
 
-- [ ] 1.5 同步项目说明文档
+- [x] 1.5 同步项目说明文档
   - Files: `README.md`、`项目说明文档.md`
   - Steps: 补充 `/resumes` 简历管理页的路由、入口与操作说明；把原先「抽屉快照列表」的描述改为抽屉只负责用选点创建快照、列表与管理在 `/resumes`
   - Verify: `Grep` 确认 `README.md`、`项目说明文档.md` 含 `/resumes` 说明且不再把快照列表/删除写在抽屉里

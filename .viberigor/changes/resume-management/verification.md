@@ -12,6 +12,7 @@
 | 1.2 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过且静态路由包含 `/resumes`（`/`、`/_not-found`、`/resumes`、`/workspace`） | 新增 `frontend/src/app/resumes/page.tsx`：列表字段与状态/场景徽标、投递信息、编辑/查看链接、新建空白草稿跳转、加载/空/错误/重试；交互由 2.1 浏览器 QA 覆盖 |
 | 1.3 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过（静态路由含 `/resumes`） | 新增 `frontend/src/app/resumes/resume-dialogs.tsx`（重命名、投递对话框）并在 `page.tsx` 接行操作：按状态显示编辑/查看/重命名/标记已投递/标记已淘汰/复制/删除，统一 `pending` 禁用与处理中文案、成功 `role="status"`、失败 `role="alert"`；交互由 2.1 浏览器 QA 覆盖 |
 | 1.4 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`）；`Grep` 检查移除的属性引用 | lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`，无 `/workspace/resume`）；`onOpenSnapshotList`、`onBeforeOpen`、`onBeforeDelete`、`onSnapshotDeleted` 无残留引用 | 首页导航加「我的简历」；编辑页「我的简历」改 `Link href="/resumes"` 并在未保存时确认，加载失败页链接改 `/resumes`；抽屉快照标签只留创建卡片与「前往简历管理」入口（未保存时确认）；`workspace/page.tsx` 移除列表/删除回调并保留 `snapshots` 供默认标题与导出标签 |
+| 1.5 | `Grep` 检查 `README.md`、`项目说明文档.md` 的 `/resumes` 与「快照列表」描述 | 两个文档均含 `/resumes` 路由、入口与操作说明；不再出现「抽屉的快照列表」等旧描述 | 标 `No test needed`（只改文档）；顺带修正目录树里已移除的 `workspace/resume/` 说明 |
 
 ## 规格一致性
 

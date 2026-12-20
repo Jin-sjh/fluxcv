@@ -1301,7 +1301,8 @@
 | S39-4 | 4. 开发 1.1 | 补 `ResumeSubmitRequest`、submit/archive/copy 调用、`ensureCurrentUserId`、`resume-meta.ts` 并让工作区与抽屉改用共享辅助 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `0f0f331`）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾；提交 `e2e446d` | — |
 | S39-5 | 4. 开发 1.2 | 新增 `/resumes` 管理页列表、新建与打开入口 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/page.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes` 并还原 dist；`tasks.md` 1.2 已打勾；提交 `942d60e` | — |
 | S39-6 | 4. 开发 1.3 | 管理页行操作与重命名/投递对话框 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/resume-dialogs.tsx`，`page.tsx` 接行操作与 `pending` 状态；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾；提交 `36188a2` | — |
-| S39-7 | 4. 开发 1.4 | 首页与编辑页入口调整、抽屉快照标签瘦身 | vr-implement | 已完成 | 改 `frontend/src/app/page.tsx`、`workspace/{resume-editor,page,snapshot-panel}.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes`、无 `/workspace/resume`；`onOpenSnapshotList`/`onBeforeDelete`/`onSnapshotDeleted`/`onBeforeOpen` 无残留；`tasks.md` 1.4 已打勾 | 任务 1.5 |
+| S39-7 | 4. 开发 1.4 | 首页与编辑页入口调整、抽屉快照标签瘦身 | vr-implement | 已完成 | 改 `frontend/src/app/page.tsx`、`workspace/{resume-editor,page,snapshot-panel}.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes`、无 `/workspace/resume`；`onOpenSnapshotList`/`onBeforeDelete`/`onSnapshotDeleted`/`onBeforeOpen` 无残留；`tasks.md` 1.4 已打勾；提交 `0d8e4f7` | — |
+| S39-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` | vr-implement | 已完成 | 两个文档补 `/resumes` 路由、入口与操作说明，移除「抽屉快照列表」旧描述；`tasks.md` 1.5 已打勾 | 任务 2.1 |
 
 ### 事件历史
 
@@ -1311,4 +1312,5 @@
 - `2026-12-20` `S39-4`：建 `verification.md`（任务起点 `0f0f331`）；完成任务 1.1：新增 `frontend/src/lib/resume-meta.ts`（状态/场景文案、日期格式、默认标题、默认场景），`storage.ts` 加 `ensureCurrentUserId`，`api-client.ts` 加 `submitResumeSnapshot`/`archiveResumeSnapshot`/`copyResumeSnapshot`，`types/index.ts` 加 `ResumeSubmitRequest`，`snapshot-panel.tsx` 与 `workspace/page.tsx` 改用共享辅助。lint、tsc、build 通过并还原 dist；提交 `e2e446d`。
 - `2026-12-20` `S39-5`：完成任务 1.2：新增 `frontend/src/app/resumes/page.tsx`（`ensureCurrentUserId` 取用户、列表请求序号、返回编辑、新建空白草稿跳转编辑页、列表字段与投递信息、加载/空/错误/重试）。lint、tsc、build 通过（路由含 `/resumes`）并还原 dist；提交 `942d60e`。
 - `2026-12-20` `S39-6`：完成任务 1.3：新增 `frontend/src/app/resumes/resume-dialogs.tsx`（重命名弹窗校验非空、投递弹窗默认 JD 公司与岗位/当前本地时间/空渠道并校验必填，`applied_at` 转 ISO），`page.tsx` 按状态接编辑/查看/重命名/标记已投递/标记已淘汰/复制/删除，统一 `pending` 禁用与成功/失败提示。lint、tsc、build 通过并还原 dist；提交 `36188a2`。
-- `2026-12-20` `S39-7`：完成任务 1.4：首页导航加「我的简历」链接；编辑页「我的简历」改 `Link href="/resumes"` 并在 `dirty && !readOnly` 时确认，加载失败页链接改 `/resumes`；抽屉 `SnapshotPanel` 只保留创建快照卡片与「前往简历管理」入口（`onBeforeManage` 未保存确认）；`workspace/page.tsx` 移除 `openSnapshotList`、`handleSnapshotDeleted` 及列表/删除回调，保留 `snapshots` 供默认标题与导出标签。lint、tsc、build 通过并还原 dist。
+- `2026-12-20` `S39-7`：完成任务 1.4：首页导航加「我的简历」链接；编辑页「我的简历」改 `Link href="/resumes"` 并在 `dirty && !readOnly` 时确认，加载失败页链接改 `/resumes`；抽屉 `SnapshotPanel` 只保留创建快照卡片与「前往简历管理」入口（`onBeforeManage` 未保存确认）；`workspace/page.tsx` 移除 `openSnapshotList`、`handleSnapshotDeleted` 及列表/删除回调，保留 `snapshots` 供默认标题与导出标签。lint、tsc、build 通过并还原 dist；提交 `0d8e4f7`。
+- `2026-12-20` `S39-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的 `/resumes` 路由、页面表、使用流程与目录树，去掉「抽屉快照列表」旧描述。
