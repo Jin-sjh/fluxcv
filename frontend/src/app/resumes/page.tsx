@@ -90,7 +90,7 @@ export default function ResumesPage() {
   }, [loadSnapshots]);
 
   const handleCreate = async () => {
-    if (!userId || creating) return;
+    if (!userId || creating || loading || loadError) return;
     setCreating(true);
     setCreateError(null);
     try {
@@ -108,6 +108,7 @@ export default function ResumesPage() {
   };
 
   const openRename = (snapshot: ResumeSummary) => {
+    if (pending) return;
     setActionMessage(null);
     setActionError(null);
     setDialogError(null);
@@ -132,6 +133,7 @@ export default function ResumesPage() {
   };
 
   const openSubmit = (snapshot: ResumeSummary) => {
+    if (pending) return;
     setActionMessage(null);
     setActionError(null);
     setDialogError(null);
@@ -229,7 +231,7 @@ export default function ResumesPage() {
           type="button"
           size="sm"
           onClick={() => void handleCreate()}
-          disabled={creating || !userId}
+          disabled={creating || !userId || loading || loadError !== null}
           className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
         >
           <Plus className="h-4 w-4" aria-hidden />
@@ -314,7 +316,7 @@ export default function ResumesPage() {
                   type="button"
                   size="sm"
                   onClick={() => void handleCreate()}
-                  disabled={creating || !userId}
+                  disabled={creating || !userId || loading || loadError !== null}
                   className="gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
@@ -326,7 +328,7 @@ export default function ResumesPage() {
                 {snapshots.map((snapshot) => {
                   const applied = appliedLabel(snapshot);
                   const action = rowActionFor(snapshot.id);
-                  const busy = action !== null;
+                  const busy = pending !== null;
                   const isDraft = snapshot.status === "draft";
                   const isSubmitted = snapshot.status === "submitted";
                   return (

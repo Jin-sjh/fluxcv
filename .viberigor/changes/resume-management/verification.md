@@ -15,8 +15,56 @@
 | 1.5 | `Grep` 检查 `README.md`、`项目说明文档.md` 的 `/resumes` 与「快照列表」描述 | 两个文档均含 `/resumes` 路由、入口与操作说明；不再出现「抽屉的快照列表」等旧描述 | 标 `No test needed`（只改文档）；顺带修正目录树里已移除的 `workspace/resume/` 说明 |
 | 1.6 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`）；`Grep` 旧文案 | lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）；`查看和删除已保存的快照` 无残留 | 2.1 走查发现抽屉快照标签在 `userId` 未就绪时仍显示旧的「查看和删除已保存的快照」说明，改为指向「我的简历」管理页；已还原 `frontend/dist` |
 | 2.1 | 隔离数据副本（临时 `DATA_DIR` + 临时 `FLUXCV_ENV_FILE`，后端 8100、前端 3100）+ Playwright 浏览器脚本 65 项检查；结束后停止服务并还原 `frontend/dist` | 65/65 PASS（退出码 0）；`git status --short -- backend/data frontend/dist` 只剩 `?? backend/data/resumes/`（约定不提交的运行时数据） | 覆盖验收条件 1–9：列表字段/顺序/徽标/投递信息/操作按钮、重命名（空校验、成功、只传 title）、投递（默认 JD 与当前时间、必填校验、ISO 时间请求体、成功与状态/信息更新）、复制、淘汰（取消/确认）、删除（取消/确认）、查看只读、编辑页「我的简历」未保存确认（取消停留且修改保留/确认跳转）、抽屉快照标签只留创建与前往管理入口、导出标签仍可用、首页入口、窄屏 375px、空列表/加载失败重试/创建失败与成功/无令牌弹窗重试；浏览器控制台无未预期报错 |
+| 阶段 5 修复 | 审查修复后：`cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`）；隔离环境重跑浏览器 QA（新增「加载失败时禁用新建简历」检查，共 66 项） | lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由含 `/resumes`）；QA 66/66 PASS；停止 8100/3100 服务并还原 `frontend/dist` | 修复审查 WARNING #1（跨行并发禁用与弹窗守卫）与 SUGGESTION #2（加载中/失败禁用新建简历）；同步规格变更、设计描述与执行记录哈希 |
 
 ## 规格一致性
+
+检查时间：2026-12-20　轮次：第 1 轮
+改动范围：`0f0f331..a050969`，共 15 个文件
+检查方式：按规格一致性检查逐条对照 `proposal.md`、`design.md`、三份规格变更、`tasks.md` 与代码
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 7 | 7 | 0 | 0 | 0 |
+| 需求（新增、修改） | 12 | 12 | 0 | 0 | 0 |
+| 需求（删除） | 0 | — | — | 本次无删除类需求 | — |
+| 需求（改名） | 0 | — | — | 本次无改名需求 | — |
+| 场景 | 45 | 45 | 0 | 0 | 0 |
+| 设计决定 | 11 | 11 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 2 | — | — |
+
+说明：项目无前端自动化测试框架（`baseline.md` 覆盖缺口），45 条场景的代码分支均已实现，验证证据为 2.1 隔离浏览器 QA 65 项检查，未计为问题。
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+- **W1** 需求「管理页列表与入口」（新增）未写管理页的「刷新」按钮
+  - 位置：`frontend/src/app/resumes/page.tsx:254-268` 列表卡片右上角有「刷新」按钮（读取中禁用，点击重新拉取列表）；规格变更与设计 D1 均未提到
+  - 归因：规格 → 阶段 3
+  - 修法：在 `specs/resume-management/spec.md`「管理页列表与入口」补充「刷新」按钮与读取中禁用的说明
+  - 处理：已在本轮修正规格变更（阶段 5 修复提交）
+- **W2** 需求「管理页列表与入口」（新增）只写已投递行显示投递信息，代码对有 `applied_to` 的已淘汰行也显示
+  - 位置：`frontend/src/app/resumes/page.tsx:217-227` 的 `appliedLabel` 按 `applied_to` 非空渲染，不区分状态
+  - 归因：规格 → 阶段 3
+  - 修法：在 `specs/resume-management/spec.md`「管理页列表与入口」把「已投递的行」改为「存在投递信息的行」，场景同步改写
+  - 处理：已在本轮修正规格变更（阶段 5 修复提交）
+
+### SUGGESTION
+
+- **S1** 前端场景没有仓库内自动化测试断言（沿用 `baseline.md` 覆盖缺口），本次以隔离浏览器 QA 的 65 项检查作为场景证据，不阻断交付。
+
+### 未核实
+
+无。
+
+### 结论
+
+没有 CRITICAL；WARNING 2 条（均为规格变更未跟上已实现行为，已在阶段 5 修正规格变更）；SUGGESTION 1 条。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 
@@ -24,26 +72,34 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过（静态路由 `/`、`/_not-found`、`/resumes`、`/workspace`） | 0 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1296 passed、1 skipped（241.37s），与基线 1296 passed、1 skipped 一致；前端无单元测试框架（基线覆盖缺口） | 0 | 1 skipped 为 Windows 不适用的 POSIX 文件权限位用例（基线已知） |
+| 集成 | 无前后端联调自动化测试（基线）；接口契约未改，复用 `tests/test_resume_snapshot.py` 等后端接口测试 | 随单元全量通过 | 0 | — |
+| 兼容性回归 | 2.1 隔离浏览器 QA 覆盖 `/workspace`、抽屉四个标签、导出标签、首页入口与旧链接；后端 `pytest` 全量通过 | 通过（65/65 检查） | 0 | — |
+| 端到端 | 2.1 隔离环境 Playwright 浏览器走查（临时后端 8100 + 前端 3100） | 65/65 PASS | 0 | 无 |
+| 性能与安全 | `cd frontend && npm audit --omit=dev --registry=https://registry.npmjs.org`；依赖未变（`package.json`/lock 未改）；管理令牌弹窗与 401 重试在 2.1 实测；投递/重命名输入前端必填校验并由后端再次校验 | 审计退出码 1，5 个漏洞（1 moderate、3 high、1 critical），与基线记录一致 | 0 | 依赖版本未升级导致的 5 个已知漏洞（基线「已知失败」，后续任务评估升级 Next.js） |
+| 提交信息 | `D:\Git\bin\bash.exe tools/check-commit-msg.sh --range 0f0f331..HEAD` | 退出码 0 | 0 | — |
 
-没有运行的类别写明原因。
+没有运行的类别：无。`npm audit` 的 5 个漏洞在基线中已有记录且本次未改动依赖，归为历史遗留。
 
 ## 审查
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| [WARNING][引入] `frontend/src/app/resumes/page.tsx:110-156,328-329,458,471` 行 A 的复制/淘汰/删除进行中时只有行 A 被禁用（`busy` 按 `pending.id` 逐行计算），行 B 的「重命名」「标记已投递」仍可打开弹窗；`openRename`/`openSubmit` 未检查 `pending`，弹窗确认按钮的 `saving`/`submitting` 只看 `pending?.action`（此时为 false 仍可点），但 `handleRename`/`handleSubmit` 因 `pending` 非空直接 return，点击确认无请求、无提示、弹窗保持打开，形成静默失效按钮（另：行 A 重命名成功后的列表刷新期间打开行 B 重命名弹窗会短暂显示「保存中…」）。依据：design.md D3「进行中时禁用该行操作按钮与对应对话框确认按钮」、specs/resume-management「操作状态与错误处理」；产物未覆盖跨行并发场景 | 子 agent 第 1 轮 #1 | 成立。已修复：`busy = pending !== null` 时禁用所有行操作，`openRename`/`openSubmit` 加 `pending` 守卫，弹窗确认按钮只在对应行操作进行中禁用；本轮修复提交 |
+| [SUGGESTION][引入] `frontend/src/app/resumes/page.tsx:92-101,228-237,313-322` 列表首次加载中或加载失败时「新建简历」仍可点击（只按 `creating \|\| !userId` 禁用），`defaultSnapshotTitle(snapshots)` 此时按空列表算出 `YYYY-MM-DD #1`，若当天已有简历会生成重复序号标题；规格只写「按当前列表当天已有简历数加一」，未定义加载中/加载失败时是否允许新建。依据：specs/resume-management「新建简历」、design.md D10；产物未覆盖 | 子 agent 第 1 轮 #2 | 成立。已修复：列表读取中或读取失败时禁用「新建简历」并在 `handleCreate` 守卫，规格补充禁用说明；本轮修复提交 |
+| [SUGGESTION][引入] `.viberigor/state/workflow-state.md:1304,1317` 任务 1.4（S39-7）记录的提交哈希 `0d8e4f7` 在仓库中不存在（`git cat-file -t 0d8e4f7` 报 Not a valid object name），实际提交为 `6646d1c`，表格与事件历史两处均写错。依据：tasks.md 1.4 与 `0f0f331..a050969` 提交历史 | 子 agent 第 1 轮 #3 | 成立。已修正 `workflow-state.md` 两处哈希为 `6646d1c`；本轮修复提交 |
+| [SUGGESTION][引入] `frontend/src/app/resumes/page.tsx:224-226` 顶栏在列表加载成功且无错误时显示「N 份」简历数量，属于代码有、规格需求与场景均未写的对外分支（design.md D1 顶栏写了「数量」）。依据：specs/resume-management「管理页列表与入口」、design.md D1 | 子 agent 第 1 轮 #4 | 成立。已在 `specs/resume-management/spec.md` 补充顶栏标题与读取成功后的简历数量；本轮修复提交 |
+| [SUGGESTION][引入] `frontend/src/app/workspace/snapshot-panel.tsx:184-194`、`frontend/src/app/workspace/page.tsx:401-409` 抽屉「前往简历管理」在编辑页有未保存修改时先弹确认、取消不跳转，该分支代码已实现（design.md D7 有写），但 `core-workspace` 规格的「从抽屉进入简历管理」场景只写「点击后打开 `/resumes`」，未写确认分支。依据：specs/core-workspace「快照创建与管理」场景「从抽屉进入简历管理」、design.md D7 | 子 agent 第 1 轮 #5 | 成立。已在 `specs/core-workspace/spec.md` 补充「有未保存修改时从抽屉前往简历管理」场景；本轮修复提交 |
+| [SUGGESTION][引入] `frontend/src/app/resumes/page.tsx:62-64` design.md D3 决定用统一 `pending`（`null` / `"create"` / `{ id, action }`）防重复，实现拆为 `creating` 布尔与 `pending` 两个状态，新建不在统一状态内；行为等价，仅与已确认的状态模型不一致。依据：design.md D3 | 子 agent 第 1 轮 #6 | 成立。已把 `design.md` D3 修正为 `creating`（新建）+ `pending`（行操作）两状态描述，与实现一致；本轮修复提交 |
+
+门禁提示（第 1 轮）：CRITICAL 0 条、WARNING 1 条、SUGGESTION 5 条。
 
 ## QA
 
 - 环境：隔离数据副本（临时 `DATA_DIR`，临时 `FLUXCV_ENV_FILE` 只含临时管理令牌、`CORS_ORIGINS`），后端 `127.0.0.1:8100`、前端开发服务 `127.0.0.1:3100`（`NEXT_PUBLIC_API_URL=http://127.0.0.1:8100`），Playwright Chromium headless。
 - 数据：用户 `qa_resume_mgmt` 种子 4 份简历（草稿带 JD、无 JD 草稿、已投递带投递信息、已淘汰）；空列表与创建流程用新用户 `qa_empty_user`。
-- 结果：65 项检查全部 PASS（脚本输出 `TOTAL=65 PASS=65 FAIL=0`）。覆盖：列表展示与顺序、行操作按钮按状态、重命名弹窗（默认值/空校验/请求体/提示）、投递弹窗（默认 JD 公司与岗位/当前本地时间/空渠道/公司岗位必填/请求体 ISO 时间/状态与投递信息更新）、复制、淘汰取消与确认、删除取消与确认、查看进入只读编辑页、编辑页「我的简历」未保存确认取消停留且修改保留、确认后跳转 `/resumes`、抽屉快照标签只留创建卡片与「前往简历管理」且无列表/删除、无选点空状态、导出标签仍可用、首页「我的简历」入口、375px 窄屏无横向溢出且新建按钮在视口内、加载失败与重试、创建失败留在管理页并报错、新建成功进入编辑页且请求体 `selection: []`、默认场景与当天序号标题、无令牌弹窗保存后重试加载、浏览器控制台无未预期报错。
+- 结果：65 项检查全部 PASS（脚本输出 `TOTAL=65 PASS=65 FAIL=0`）；阶段 5 审查修复后重跑为 66/66 PASS（新增「加载失败时禁用新建简历」检查）。覆盖：列表展示与顺序、行操作按钮按状态、重命名弹窗（默认值/空校验/请求体/提示）、投递弹窗（默认 JD 公司与岗位/当前本地时间/空渠道/公司岗位必填/请求体 ISO 时间/状态与投递信息更新）、复制、淘汰取消与确认、删除取消与确认、查看进入只读编辑页、编辑页「我的简历」未保存确认取消停留且修改保留、确认后跳转 `/resumes`、抽屉快照标签只留创建卡片与「前往简历管理」且无列表/删除、无选点空状态、导出标签仍可用、首页「我的简历」入口、375px 窄屏无横向溢出且新建按钮在视口内、加载失败与重试、加载失败时禁用新建简历、创建失败留在管理页并报错、新建成功进入编辑页且请求体 `selection: []`、默认场景与当天序号标题、无令牌弹窗保存后重试加载、浏览器控制台无未预期报错。
 - 走查中发现并修复：抽屉快照标签在 `userId` 未就绪时的旧文案「查看和删除已保存的快照」改为指向管理页（任务 1.6）。
 - 清理：停止 8100/3100 服务，还原 `frontend/dist`，工作区只剩约定不提交的 `backend/data/resumes/`。
 
