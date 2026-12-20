@@ -14,7 +14,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。前端无自动化测试框架，界面交互由 2.1 浏览器 QA 覆盖
   - Depends on: 1.1
 
-- [ ] 1.3 新增信息库总览组件
+- [x] 1.3 新增信息库总览组件
   - Files: `frontend/src/app/workspace/library-overview.tsx`（新建）
   - Steps: 实现 `LibraryOverview`（props：`profile`、`profileLoading`、`profileError`、`onRetryProfile`、`projects`、`points`、`libraryLoading`、`libraryError`、`onRetryLibrary`、`aiAvailable`、`onEditProfile`、`onGoEntry`、`onGoDraftReview`）：档案区加载/失败/空/摘要（姓名或「未填写」，基本信息已填项数、教育/技能/荣誉/证书数量、求职意向、自我评价、旧经历数量）与「编辑档案」；点库区加载/失败/空（「点库还没有经历点」+「去录入」）/摘要（项目数、经历点总数、待确认 `draft`+`suggested`、可选用 `confirmed`+`locked`、已归档 `archived`，按项目列出名称与经历点数量）；有待确认点时显示数量，`aiAvailable` 时显示「去确认」调用 `onGoDraftReview`；加载失败显示 `role="alert"` 与「重试」；长文本 `break-words`；样式沿用 Card/Badge/Button
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。界面交互由 2.1 浏览器 QA 覆盖
