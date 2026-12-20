@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
+import { ReferenceResumeDialog } from "@/components/reference-resume-dialog";
 import {
   ResumeCodeEditor,
   type ResumeCodeEditorHandle,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
+import { REFERENCE_RESUME_SOURCE } from "@/lib/reference-resume";
 import {
   QUICK_MODULES,
   parseResumeSource,
@@ -158,6 +160,7 @@ export function ResumeEditor({
   const [templates, setTemplates] = useState<ScenarioTemplate[]>([]);
   const [scenarioSaving, setScenarioSaving] = useState(false);
   const [scenarioError, setScenarioError] = useState<string | null>(null);
+  const [referenceOpen, setReferenceOpen] = useState(false);
   const formEditorRef = useRef<ResumeFormEditorHandle>(null);
   const codeEditorRef = useRef<ResumeCodeEditorHandle>(null);
 
@@ -185,6 +188,7 @@ export function ResumeEditor({
     setExportError(null);
     setExportMessage(null);
     setScenarioError(null);
+    setReferenceOpen(false);
     if (!resumeId) {
       setLoading(true);
       return;
@@ -255,6 +259,18 @@ export function ResumeEditor({
     setSourceText(serializeResumeDocument(nextDoc));
     setSaveMessage(null);
     setSaveError(null);
+  };
+
+  const handleLoadReference = () => {
+    if (readOnly) return;
+    if (
+      sourceText.trim() !== "" &&
+      !window.confirm("载入参考案例会覆盖当前草稿的源码，且不会自动保存。确定继续吗？")
+    ) {
+      return;
+    }
+    handleSourceChange(REFERENCE_RESUME_SOURCE);
+    setReferenceOpen(false);
   };
 
   const handleQuickInsert = (module: QuickModule) => {
@@ -463,22 +479,40 @@ export function ResumeEditor({
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)] xl:overflow-hidden">
         <aside className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
           <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <Tabs value={mode} onValueChange={(value) => setMode(value as EditorMode)}>
-              <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg bg-[#f5f6f8] p-1">
-                <TabsTrigger
-                  value="form"
-                  className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
-                >
-                  编辑模式
-                </TabsTrigger>
-                <TabsTrigger
-                  value="source"
-                  className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
-                >
-                  源码模式
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="flex items-center gap-2">
+              <Tabs
+                value={mode}
+                onValueChange={(value) => setMode(value as EditorMode)}
+                className="min-w-0 flex-1"
+              >
+                <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg bg-[#f5f6f8] p-1">
+                  <TabsTrigger
+                    value="form"
+                    className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                  >
+                    编辑模式
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="source"
+                    className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                  >
+                    源码模式
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-haspopup="dialog"
+                aria-expanded={referenceOpen}
+                onClick={() => setReferenceOpen(true)}
+                className="h-9 shrink-0 gap-1.5 border-slate-200 px-2.5 text-xs font-normal text-slate-600 hover:border-[#2563EB]/40 hover:bg-[#eef4ff] hover:text-[#2563EB]"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                参考案例
+              </Button>
+            </div>
 
             {isBlankDraft(snapshot) && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -555,6 +589,13 @@ export function ResumeEditor({
           </div>
         </section>
       </div>
+
+      <ReferenceResumeDialog
+        open={referenceOpen}
+        onOpenChange={setReferenceOpen}
+        readOnly={readOnly}
+        onApply={handleLoadReference}
+      />
     </main>
   );
 }
