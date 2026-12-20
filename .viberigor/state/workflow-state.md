@@ -1062,3 +1062,32 @@
 - 已交付范围与证据：`frontend/src/components/resume-preview.tsx`、`resume-style-controls.tsx` 样式对齐参考图，规格与说明同步，见步骤表 S31-2/S31-3；lint 0 错、tsc 退出码 0、浏览器实测六项通过。
 - 剩余事项：参考图中的公司 Logo、等宽字体技术词高亮、数据指标背景高亮未做（需数据模型或源码语法扩展）；如需可另立变更。
 - 下次从哪里开始：本执行段提交后关闭，下一次任务从新的执行段开始。
+
+## 执行段 32
+
+- 类型：任务（剩余样式实现：行内等宽、指标高亮、图标与 Logo）
+- 目标与范围：实现执行段 31 遗留样式项：反引号行内等宽代码、`==高亮==` 数据指标高亮、基本信息与条目标题矢量图标、条目可选 `logo` 图片字段；同步前端解析与预览、后端纯文本导出、规格与项目说明。不改既有数据与导出接口。
+- 关联需求或任务编号、需求目录：用户「继续实现剩余样式」；无需求目录（L1，样式与行内语法扩展）
+- 任务等级（L0–L4）：L1（前端样式 + 行内语法 + 对应导出/文档同步）
+- 开始时间：2026-12-20
+- 结束时间：2026-12-20
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S32-1 | 参考图核对 | 放大参考图确认剩余样式细节 | — | 已完成 | 确认参考图指标多为**加粗**无明显底色（新增 `==高亮==` 作为可选指标高亮能力）、技术词为等宽字体（如 `relay run`、`SKILL.md`）、头部 github/学校带小图标、公司带 Logo；遵循规格不自动抓取第三方 Logo，改为默认矢量图标 + 可选 `@[logo](url)` 用户自填 | 实现 |
+| S32-2 | 实现 | 改解析、预览、后端导出与文档/测试 | — | 已完成 | `resume-source.ts`：`InlineSegment` 增加 `code`/`highlight`，`splitInlineSegments` 支持 `**粗体**`、反引号、`==高亮==`（未配对按普通文本），`FIELD_LABELS` 增加 `logo`；`resume-preview.tsx`：`InlineText` 渲染 `<code>`（等宽+浅灰底）与 `<mark>`（浅主题色底），`BasicFieldIcon` 按字段/链接值显示图标、链接值主题色，条目标题显示学位帽/楼宇矢量图标或 `logo` 图片（仅 http/https/站内路径，失败隐藏）；`source.py`：`_strip_markup` 去除三种行内记号，条目输出排除 `logo`；新增后端单测；同步 `resume-editor`、`resume-export` 规格与 `项目说明文档.md` | 验证 |
+| S32-3 | 验证与还原 | lint、tsc、后端测试、浏览器实测、清理 | — | 已完成 | `npm run lint` 0 错误 0 警告、`tsc --noEmit` 退出码 0；后端 `pytest tests/test_resume_source.py tests/test_resume_export.py` 全过；隔离 `DATA_DIR` 副本（`backend/.cache/qa-20261220`）+ 8899 临时 Logo 服务，浏览器实测 5 项 PASS：字节跳动 band logo `img` 18×18 加载成功、南京大学 band 学位帽 SVG 图标 14.7px 主题蓝、头部 5 个字段图标齐全、`relay run` 为 `code` 等宽字体 + `rgb(243,244,246)` 底、`3.2%` 为 `mark` 背景 `rgba(43,77,177,0.12)`；停服务、还原 `frontend/dist`、删除 QA 副本与临时裁剪文件 | 提交 |
+
+### 事件历史
+
+- `2026-12-20` `S32-1`：重新裁剪参考图核实，指标数字主要是加粗而非彩色底框；为避免误改既有内容，保留 `**粗体**` 原样并新增显式 `==高亮==` 能力；技术词以反引号语法实现等宽；公司 Logo 采用矢量图标默认显示、`logo` 字段可覆盖，不自动抓取。
+- `2026-12-20` `S32-2`：完成前端解析/渲染、后端导出与测试、规格与说明同步；`@@` 意外被 PowerShell 转义时改写脚本修正，无遗留。
+- `2026-12-20` `S32-3`：首次浏览器验证因 QA 副本 JSON 带 UTF-8 BOM 导致后端 `JSONDecodeError`，改为无 BOM 写入后重测 5 项全过；早期 `next lint` 的 `no-img-element` 警告已用局部禁用注释消除，lint 0 警告。
+
+### 本次交付
+
+- 已交付范围与证据：`frontend/src/lib/resume-source.ts`、`frontend/src/components/resume-preview.tsx`、`backend/app/modules/resume_export/source.py`、`backend/tests/test_resume_source.py`、`resume-editor`/`resume-export` 规格、`项目说明文档.md`；见步骤表 S32-2/S32-3，全部验证通过。
+- 剩余事项：真实品牌 Logo 需用户在源码用 `@[logo](url)` 自行提供（不自动抓取）；如需自动映射常用公司 Logo 可另立变更。
+- 下次从哪里开始：本执行段提交后关闭，下一次任务从新的执行段开始。
