@@ -35,7 +35,7 @@
 | 设计决定 | 11 | 11 | 0 | 0 | 0 |
 | 规格外行为 | — | — | 0 | — | — |
 
-说明：项目无前端自动化测试框架（`baseline.md` 覆盖缺口），46 条场景（含阶段 5 补充的抽屉未保存确认场景）的代码分支均已实现，验证证据为 2.1 与阶段 5 隔离浏览器 QA 69 项检查，未计为问题。第 1 轮的 W1、W2 已通过更新规格变更消除，复查无新的规格外行为。
+说明：项目无前端自动化测试框架（`baseline.md` 覆盖缺口），46 条场景（含阶段 5 补充的抽屉未保存确认场景）的代码分支均已实现，验证证据为 2.1 与阶段 5 隔离浏览器 QA 69 项检查，未计为问题。第 1 轮的 W1、W2 已通过更新规格变更消除，第 3 轮审查复查（`66c2f61..b4c5255`）确认实现与更新后的规格一致，复查无新的规格外行为。
 
 ### CRITICAL
 
@@ -56,7 +56,7 @@
 
 ### SUGGESTION
 
-- **S1** 前端场景没有仓库内自动化测试断言（沿用 `baseline.md` 覆盖缺口），本次以隔离浏览器 QA 的 65 项检查作为场景证据，不阻断交付。
+- **S1** 前端场景没有仓库内自动化测试断言（沿用 `baseline.md` 覆盖缺口），本次以隔离浏览器 QA 的 69 项检查作为场景证据，不阻断交付。
 
 ### 未核实
 
@@ -75,10 +75,10 @@
 | 静态检查 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过（静态路由 `/`、`/_not-found`、`/resumes`、`/workspace`） | 0 | 无 |
 | 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 1296 passed、1 skipped（241.37s），与基线 1296 passed、1 skipped 一致；前端无单元测试框架（基线覆盖缺口） | 0 | 1 skipped 为 Windows 不适用的 POSIX 文件权限位用例（基线已知） |
 | 集成 | 无前后端联调自动化测试（基线）；接口契约未改，复用 `tests/test_resume_snapshot.py` 等后端接口测试 | 随单元全量通过 | 0 | — |
-| 兼容性回归 | 2.1 隔离浏览器 QA 覆盖 `/workspace`、抽屉四个标签、导出标签、首页入口与旧链接；后端 `pytest` 全量通过 | 通过（65/65 检查） | 0 | — |
-| 端到端 | 2.1 隔离环境 Playwright 浏览器走查（临时后端 8100 + 前端 3100） | 65/65 PASS | 0 | 无 |
+| 兼容性回归 | 2.1 与阶段 5 隔离浏览器 QA 覆盖 `/workspace`、抽屉四个标签、导出标签、首页入口与旧链接；后端 `pytest` 全量通过 | 通过（69/69 检查） | 0 | — |
+| 端到端 | 2.1 与阶段 5 隔离环境 Playwright 浏览器走查（临时后端 8100 + 前端 3100） | 69/69 PASS | 0 | 无 |
 | 性能与安全 | `cd frontend && npm audit --omit=dev --registry=https://registry.npmjs.org`；依赖未变（`package.json`/lock 未改）；管理令牌弹窗与 401 重试在 2.1 实测；投递/重命名输入前端必填校验并由后端再次校验 | 审计退出码 1，5 个漏洞（1 moderate、3 high、1 critical），与基线记录一致 | 0 | 依赖版本未升级导致的 5 个已知漏洞（基线「已知失败」，后续任务评估升级 Next.js） |
-| 提交信息 | `D:\Git\bin\bash.exe tools/check-commit-msg.sh --range 0f0f331..HEAD` | 退出码 0 | 0 | — |
+| 提交信息 | `D:\Git\bin\bash.exe tools/check-commit-msg.sh --range 0f0f331..HEAD`（HEAD=`b4c5255`，含 `66c2f61`、`b4c5255`） | 退出码 0 | 0 | — |
 
 没有运行的类别：无。`npm audit` 的 5 个漏洞在基线中已有记录且本次未改动依赖，归为历史遗留。
 
@@ -100,7 +100,9 @@
 | [WARNING][引入] `frontend/src/app/resumes/page.tsx:331,110-116,135-141,93,119,144` `busy = pending !== null` 未包含 `creating`：新建请求进行中时所有行按钮与对话框确认按钮仍可用，`openRename`/`openSubmit` 及各行操作处理器只守卫 `pending`，用户可在新建期间打开重命名/投递弹窗并触发第二个写操作，新建成功后 `router.push` 离开页面会丢掉弹窗输入，与 66c2f61 更新后的 design.md D3「任一写操作进行中时禁用所有行操作按钮与对应对话框确认按钮」不一致（上一轮 #1 修复只覆盖了行操作之间）。依据：design.md D3、verification.md 审查表第 1 轮 #1 处理说明 | 子 agent 第 2 轮 #1 | 成立。已修复：`busy = pending !== null || creating`，`openRename`/`openSubmit` 与各写操作处理器统一守卫 `pending || creating`，新建按钮也在 `pending` 时禁用；`specs/resume-management/spec.md`「操作状态与错误处理」同步写明任一写操作进行中禁用新建、全部行操作与对话框确认；本轮修复提交 |
 | [WARNING][引入] `.viberigor/changes/resume-management/specs/core-workspace/spec.md:20-22` 与 `verification.md:102` 66c2f61 新增场景「有未保存修改时从抽屉前往简历管理」没有对应的验证证据：QA 66/66 只新增了「加载失败时禁用新建简历」检查，QA 覆盖清单未包含抽屉「前往简历管理」的未保存确认（取消停留/确认跳转），规格一致性汇总仍记 45 条场景。依据：specs/core-workspace「快照创建与管理」新增场景、verification.md QA 与规格一致性一节 | 子 agent 第 2 轮 #2 | 成立。已在 QA 脚本补「抽屉未保存取消确认停留编辑页」「抽屉取消后修改未丢失」「抽屉确认后前往简历管理」检查并重跑 69/69 PASS；规格一致性汇总更新为 46 条场景；本轮修复提交 |
 
-门禁提示（第 2 轮）：CRITICAL 0 条、WARNING 2 条、SUGGESTION 0 条（均已在第 2 轮修复提交中处理，待第 3 轮复查确认）。
+门禁提示（第 2 轮）：CRITICAL 0 条、WARNING 2 条、SUGGESTION 0 条（均已在第 2 轮修复提交中处理）。
+
+第 3 轮复查（同一审查者，范围 `66c2f61..b4c5255`）：上一轮 2 条 WARNING 均已解决，修复后的写操作互斥逻辑与更新后的规格一致，未引入新问题；无新增意见，CRITICAL 0 条、WARNING 0 条、SUGGESTION 0 条。审查完成。
 
 ## QA
 
@@ -125,10 +127,14 @@
 | 7. 投递弹窗校验与错误 | 2.1 浏览器检查：公司/岗位为空时阻止提交且不发送 submit；后端错误（创建失败模拟 500）在页面 `role="alert"` 展示；对话框错误保留输入由 1.3 实现路径覆盖 | 通过 |
 | 8. 抽屉快照标签只留创建与入口 | 2.1 浏览器检查：抽屉快照标签显示创建卡片、前往简历管理、无列表/删除/「快照列表」、无选点空状态；旧加载态文案已在任务 1.6 修正 | 通过 |
 | 9. 导出标签仍可用 | 2.1 浏览器检查：导出标签仍可用（显示导出说明与导出 Markdown 按钮） | 通过 |
-| 10. 静态检查、构建与后端测试 | 各任务 lint/tsc/build 通过；后端 `pytest` 在阶段 5 回归验证 | 待阶段 5 |
-| 11. 隔离数据副本浏览器实测 1–9 | 2.1 脚本 65/65 PASS | 通过 |
+| 10. 静态检查、构建与后端测试 | 阶段 5 回归：`npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0、`npm run build` 通过（静态路由含 `/resumes`）；后端 `pytest -q tests` 1296 passed、1 skipped（与基线一致，跳过项为基线已知的 Windows POSIX 权限用例）；提交信息检查 `0f0f331..b4c5255` 退出码 0 | 通过 |
+| 11. 隔离数据副本浏览器实测 1–9 | 2.1 与阶段 5 QA 脚本 69/69 PASS | 通过 |
 
 ## 未覆盖的范围
+
+- 前端场景无仓库内自动化测试（`baseline.md` 覆盖缺口），本次以隔离浏览器 QA 的 69 项检查作为场景证据。
+- 未做无障碍专项：本次改动沿用现有 shadcn/ui 组件与原生表单控件，未执行 WCAG 自动扫描与读屏走查。
+- 未在真实生产后端或真实用户数据上验证，全部使用隔离数据副本。
 
 ## 交付
 

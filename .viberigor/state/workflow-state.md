@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 39（简历管理页，L2，阶段 4 执行任务）
-- 分支：main（本地领先 `origin/main` 4 个提交：执行段 38 `2986ae6`、阶段 1 `304b8ad`、阶段 2 `e4812c7`、阶段 3 `0f0f331`，未推送）
-- 当前阶段与步骤：执行段 39 阶段 4（开发）开始，任务起点 `0f0f331`，按 `tasks.md` 执行 1.1→2.1
+- 活跃执行段：执行段 39（简历管理页，L2，阶段 5 回归与审查完成，待用户确认进入阶段 6）
+- 分支：main（本地领先 `origin/main` 12 个提交：`304b8ad`、`e4812c7`、`0f0f331`、`e2e446d`、`942d60e`、`36188a2`、`6646d1c`、`3ee2c4a`、`fc1168d`、`a050969`、`66c2f61`、`b4c5255`，未推送）
+- 当前阶段与步骤：执行段 39 阶段 5 完成（规格一致性、六类回归、审查 3 轮、QA 69/69、验收条件 1–11 均有证据），任务起点 `0f0f331`
 - 当前需求及其目录：`.viberigor/changes/resume-management/`（活跃）；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
-- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为阶段 3 产物 `0f0f331`
+- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为第 2 轮审查修复 `b4c5255`（其后提交阶段 5 收尾记录）
 - 阻塞与所需输入：无
-- 下一动作：执行任务 1.1（接口调用、类型与共享辅助）
+- 下一动作：等待用户确认阶段 5 门禁后进入阶段 6（规格同步、变更说明、提交、推送/PR 需用户当次同意）
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1306,7 +1306,8 @@
 | S39-9 | 4. 开发 1.6 | 修正抽屉快照标签加载态旧文案（2.1 走查发现） | vr-implement | 已完成 | 改 `frontend/src/app/workspace/page.tsx:415` 说明文字；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.6 已打勾；提交 `fc1168d` | — |
 | S39-10 | 4. 集成检查 2.1 | 隔离数据副本浏览器走通验收条件 1–9，记录 QA 与验收条件证据，清理服务与 dist | vr-implement、vr-browser-qa | 已完成 | 65/65 检查 PASS（隔离后端 8100 + 前端 3100 + Playwright）；`verification.md` 已记 QA 与验收条件 1–9、11 通过，10 待阶段 5；`tasks.md` 2.1 已打勾；服务已停、`frontend/dist` 已还原；提交 `a050969` | — |
 | S39-11 | 5. 回归与审查 | 规格一致性检查（WARNING 2 条规格滞后、SUGGESTION 1 条）；六类回归（lint/tsc/build、pytest 1296 passed 1 skipped、npm audit 5 个基线已知漏洞、提交信息检查）；子 agent 代码审查（WARNING 1、SUGGESTION 5）并修复与重跑 QA（66/66） | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | `verification.md` 已记规格一致性、回归验证、审查表、QA；修复 `frontend/src/app/resumes/page.tsx` 跨行并发禁用与加载失败禁用新建，修正规格变更/design/执行记录哈希；lint/tsc/build 通过、QA 66/66；提交 `66c2f61` | — |
-| S39-12 | 5. 审查第 2 轮修复 | 同一审查者第 2 轮发现 WARNING 2 条（`creating` 未纳入全局禁用、抽屉未保存确认场景无验证证据），修复并重跑 QA 69/69，更新规格与验证记录 | vr-code-review、vr-implement、vr-verify-done | 已完成（待第 3 轮复查） | `page.tsx` 全局写操作互斥（`pending \|\| creating`）、新建按钮在 `pending` 时禁用；QA 新增抽屉未保存确认 3 项检查并 69/69 PASS；规格同步操作互斥；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮 | 同一审查者第 3 轮复查 |
+| S39-12 | 5. 审查第 2 轮修复 | 同一审查者第 2 轮发现 WARNING 2 条（`creating` 未纳入全局禁用、抽屉未保存确认场景无验证证据），修复并重跑 QA 69/69，更新规格与验证记录 | vr-code-review、vr-implement、vr-verify-done | 已完成 | `page.tsx` 全局写操作互斥（`pending \|\| creating`）、新建按钮在 `pending` 时禁用；QA 新增抽屉未保存确认 3 项检查并 69/69 PASS；规格同步操作互斥；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮；提交 `b4c5255` | — |
+| S39-13 | 5. 阶段 5 收尾 | 同一审查者第 3 轮复查（`66c2f61..b4c5255`）确认 0 新意见；核对完整提交范围信息（`0f0f331..b4c5255` 退出码 0）；补验收条件 10 证据、未覆盖范围与阶段 5 结论 | vr-code-review、vr-verify-done | 已完成 | 审查 3 轮结论：CRITICAL 0、WARNING 已全部修复、SUGGESTION 已处理；验收条件 1–11 全部通过；工作区仅 `?? backend/data/resumes/` | 等待用户确认进入阶段 6 |
 
 ### 事件历史
 
@@ -1321,4 +1322,5 @@
 - `2026-12-20` `S39-9`：2.1 首次浏览器走查发现抽屉快照标签在 `userId` 未就绪时仍显示「查看和删除已保存的快照」旧文案，追加任务 1.6 改为指向「我的简历」管理页并完成验证。同时定位 QA 脚本自身问题（种子文件插入顺序决定列表倒序、多路由拦截覆盖、测试作用域与重复运行残留数据），准备重置隔离数据后重跑。
 - `2026-12-20` `S39-10`：修复 QA 脚本（每次运行先重置种子数据、模拟 500 响应补 CORS 头、抽屉断言限定活动 tabpanel、创建请求体取最后一次），隔离环境重跑 65/65 全部通过。停止 8100/3100 服务，还原 `frontend/dist`，工作区只剩约定不提交的 `backend/data/resumes/`。`verification.md` 记录 QA 与验收条件 1–9、11 通过，10 待阶段 5；提交 `a050969`。
 - `2026-12-20` `S39-11`：阶段 5：规格一致性检查完成（任务 7、需求 12、场景 45、设计决定 11 全部符合；WARNING 2 条为「刷新」按钮与已淘汰行投递信息规格未写，SUGGESTION 1 条为前端场景无自动化测试）；六类回归完成（lint/tsc/build 通过、后端 pytest 1296 passed 1 skipped、npm audit 5 个基线已知漏洞、提交信息范围检查退出码 0）；子 agent 代码审查第 1 轮 0 CRITICAL、1 WARNING（跨行并发按钮未禁用与弹窗静默失效）、5 SUGGESTION；修复 `resumes/page.tsx` 全局 `busy` 禁用与 `openRename`/`openSubmit` 守卫、加载中/失败禁用新建，同步规格变更、design D3 与执行记录哈希；修复后 lint/tsc/build 通过、隔离 QA 66/66 PASS，停止服务并还原 dist；提交 `66c2f61`。
-- `2026-12-20` `S39-12`：同一审查者第 2 轮复查：0 CRITICAL、2 WARNING（`busy` 未含 `creating`、抽屉未保存确认场景缺验证证据）。修复 `resumes/page.tsx` 写操作互斥（`pending || creating`、新建按钮在 `pending` 时禁用、处理器统一守卫），规格「操作状态与错误处理」同步；QA 脚本补抽屉「前往简历管理」未保存取消/确认 3 项检查，重跑 69/69 PASS；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮，停止服务并还原 dist。
+- `2026-12-20` `S39-12`：同一审查者第 2 轮复查：0 CRITICAL、2 WARNING（`busy` 未含 `creating`、抽屉未保存确认场景缺验证证据）。修复 `resumes/page.tsx` 写操作互斥（`pending || creating`、新建按钮在 `pending` 时禁用、处理器统一守卫），规格「操作状态与错误处理」同步；QA 脚本补抽屉「前往简历管理」未保存取消/确认 3 项检查，重跑 69/69 PASS；`verification.md` 更新规格一致性（46 场景）与审查表第 2 轮，停止服务并还原 dist；提交 `b4c5255`。
+- `2026-12-20` `S39-13`：同一审查者第 3 轮复查 `66c2f61..b4c5255`：上一轮 2 条 WARNING 已解决，未引入新问题，CRITICAL 0、WARNING 0、SUGGESTION 0。提交信息检查 `0f0f331..HEAD` 退出码 0；`verification.md` 补验收条件 10 证据、验收条件 11 计数、未覆盖范围与第 3 轮审查结论。阶段 5 完成，验收条件 1–11 全部有证据，工作区仅 `?? backend/data/resumes/`；等待用户确认进入阶段 6。
