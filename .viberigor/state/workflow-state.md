@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 38 已提交；执行段 37 及更早均已关闭）
-- 分支：main（执行段 37 的提交 `0a5396f`、`cb15020` 已推送，本地 `main` 与 `origin/main` 同步；执行段 38 为本地提交，未推送）
-- 当前阶段与步骤：执行段 38（L0 收尾整理）完成、已提交
-- 当前需求及其目录：无活跃需求；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
-- 本任务起点提交与最近一次提交：执行段 38 任务起点 `2dd5c85`；最近一次提交为执行段 38 提交（`docs(state): 归档学校标签变更并刷新测试基线`）
-- 阻塞与所需输入：无
-- 下一动作：下一次任务从新的执行段开始；可选后续：升级 Next.js 修复依赖漏洞、修复 I-020、建立 CI、同步 `overview.md`/`architecture.md`
+- 活跃执行段：执行段 39（简历管理页，L2，阶段 1 等待用户确认提案）
+- 分支：main（本地领先 `origin/main` 1 个提交：执行段 38 的 `2986ae6`，未推送）
+- 当前阶段与步骤：执行段 39 阶段 1（需求与分级）已完成，等待用户确认 `proposal.md`
+- 当前需求及其目录：`.viberigor/changes/resume-management/`（活跃）；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
+- 本任务起点提交与最近一次提交：执行段 39 起点 `2986ae6`；最近一次提交为执行段 38 提交（`2986ae6`）
+- 阻塞与所需输入：等用户确认 `.viberigor/changes/resume-management/proposal.md` 的范围与验收条件
+- 下一动作：用户确认后提交阶段 1 规划产物，进入阶段 2 写 `design.md`
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1280,3 +1280,23 @@
 - 已交付范围与证据：`frontend/dist` 已还原；变更目录已归档；`baseline.md` 已按 `2dd5c85` 的实跑结果更新（后端 1296 passed、1 skipped；前端三项通过；依赖审计 5 个漏洞）。
 - 剩余事项：依赖审计 5 个漏洞（修复需升级 `next@16.5.3`，破坏性变更）；I-020 旧档案 `user_` 前缀别名共用文件待修；`.viberigor/artifacts/project/context/overview.md` 与 `architecture.md` 仍停在 2026-12-16 的核对，未包含 resume-editor、Logo 上传等新能力。
 - 下次从哪里开始：本执行段已提交（未推送），下一次任务从新的执行段开始。
+
+## 执行段 39
+
+- 类型：任务（新增独立简历管理页并调整入口与抽屉）
+- 目标与范围：新增 `/resumes` 简历管理页（列表全部简历、新建空白简历、打开编辑、重命名、标记已投递、标记已淘汰、复制、删除）；编辑页「我的简历」与首页导航跳转该页；抽屉「快照」标签只保留用选点创建与前往管理入口；前端补齐 submit/archive/copy 调用方法与类型；同步文档与规格。不改后端接口。
+- 关联需求或任务编号、需求目录：`.viberigor/changes/resume-management/`
+- 任务等级（L0–L4）：L2（C2 前端单一模块内的页面新增与交互调整；R2 不改接口契约与数据结构，全部走既有已测试接口，可回滚）
+- 任务起点提交：`2986ae6`
+- 开始时间：2026-12-20
+- 结束时间：—
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S39-1 | 1. 需求与分级 | 需求澄清（4 问：管理页范围、抽屉快照标签处理、入口与返回、新建行为、投递弹窗），定级，写 change.yaml 与 proposal.md；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成（待确认） | `.viberigor/changes/resume-management/change.yaml`、`proposal.md`（11 条验收，新增能力 `resume-management`，修改 `core-workspace`、`resume-editor`）；用户确认：独立页面+完整管理、抽屉只留创建列表迁走、首页+编辑页入口带返回编辑、新建空白草稿直接进编辑、投递时填完整投递信息 | 用户确认提案 |
+
+### 事件历史
+
+- `2026-12-20` `S39-1`：用户提出「项目简历缺乏管理，点击我的简历理论上应该跳到一个简历管理界面」。核对现状：编辑页左上角「我的简历」调用 `onOpenSnapshotList` 打开右侧抽屉并定位「快照」标签（`frontend/src/app/workspace/resume-editor.tsx:394-401`、`page.tsx:249-251`）；抽屉快照标签同时有创建与列表/查看/删除；后端 `submit`/`archive`/`copy` 接口已存在且有测试但前端 api-client 未接。用户逐项确认：独立页面+完整管理；抽屉快照标签只留创建、列表迁走；首页+编辑页入口并带返回编辑；新建创建空白草稿后直接进编辑；投递弹窗填写公司/岗位/投递时间/渠道。写出 proposal.md，定为 L2。
