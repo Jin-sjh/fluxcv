@@ -19,6 +19,8 @@ _SECTION_RE = re.compile(r"^::([A-Za-z0-9_]+)(?:\s+(.*))?$")
 _BULLET_RE = re.compile(r"^( *)- (.*)$")
 _DIRECTIVE_START_RE = re.compile(r"@\[([A-Za-z0-9_]+)\]\(")
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+_CODE_RE = re.compile(r"`([^`]+)`")
+_HIGHLIGHT_RE = re.compile(r"==([^=]+)==")
 
 DEFAULT_BASIC_LABELS: Dict[str, str] = {
     "name": "姓名",
@@ -54,6 +56,7 @@ FIELD_LABELS: Dict[str, str] = {
     "project": "项目",
     "role": "角色",
     "city": "城市",
+    "logo": "Logo",
 }
 
 
@@ -83,7 +86,9 @@ def _ensure_line(text: str, line_markers: str = _TEXT_LINE_MARKERS) -> str:
     return "\\" + text if text and text[0] in line_markers else text
 
 
-def _strip_bold(text: str) -> str:
+def _strip_markup(text: str) -> str:
+    text = _HIGHLIGHT_RE.sub(r"\1", text)
+    text = _CODE_RE.sub(r"\1", text)
     return _BOLD_RE.sub(r"\1", text)
 
 
@@ -401,19 +406,19 @@ def _entry_heading(fields: List[EntryField]) -> str:
         else:
             study = major or degree
         parts = [part for part in (school, study) if part]
-        known = {"school", "major", "degree", "time"}
+        known = {"school", "major", "degree", "time", "logo"}
     elif "organization" in values or "project" in values:
         parts: List[str] = []
         for key in ("organization", "project", "role"):
             value = values.get(key, "")
             if value and value not in parts:
                 parts.append(value)
-        known = {"organization", "project", "role", "time"}
+        known = {"organization", "project", "role", "time", "logo"}
     else:
         parts = []
         known = set()
     for item in fields:
-        if item.key not in known and item.key != "time" and item.value:
+        if item.key not in known and item.key not in ("time", "logo") and item.value:
             parts.append(f"{FIELD_LABELS.get(item.key, item.key)}：{item.value}")
     time = values.get("time", "")
     body = " · ".join(parts)
@@ -423,11 +428,11 @@ def _entry_heading(fields: List[EntryField]) -> str:
 
 
 def _text_line(text: str) -> str:
-    return _ensure_line(clean(_strip_bold(text)))
+    return _ensure_line(clean(_strip_markup(text)))
 
 
 def _text_block(block: Block) -> str:
-    text = clean(_strip_bold(block.text))
+    text = clean(_strip_markup(block.text))
     if block.kind == "bullet":
         return ("  - " if block.level >= 2 else "- ") + text
     return _ensure_line(text)

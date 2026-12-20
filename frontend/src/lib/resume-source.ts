@@ -50,6 +50,8 @@ export interface QuickModule {
 export interface InlineSegment {
   text: string;
   bold: boolean;
+  code?: boolean;
+  highlight?: boolean;
 }
 
 export const DEFAULT_BASIC_LABELS: Record<string, string> = {
@@ -86,6 +88,7 @@ export const FIELD_LABELS: Record<string, string> = {
   project: "项目",
   role: "角色",
   city: "城市",
+  logo: "Logo",
 };
 
 export const QUICK_MODULES: ReadonlyArray<QuickModule> = [
@@ -385,16 +388,22 @@ export function isResumeDocumentEmpty(doc: ResumeDocument): boolean {
   return true;
 }
 
-function splitBoldSegments(text: string): InlineSegment[] {
+function splitInlineSegments(text: string): InlineSegment[] {
   const segments: InlineSegment[] = [];
-  const boldRe = /\*\*(.+?)\*\*/g;
+  const tokenRe = /\*\*(.+?)\*\*|`([^`]+)`|==([^=]+)==/g;
   let last = 0;
   let match: RegExpExecArray | null;
-  while ((match = boldRe.exec(text)) !== null) {
+  while ((match = tokenRe.exec(text)) !== null) {
     if (match.index > last) {
       segments.push({ text: text.slice(last, match.index), bold: false });
     }
-    segments.push({ text: match[1], bold: true });
+    if (match[1] !== undefined) {
+      segments.push({ text: match[1], bold: true });
+    } else if (match[2] !== undefined) {
+      segments.push({ text: match[2], bold: false, code: true });
+    } else {
+      segments.push({ text: match[3], bold: false, highlight: true });
+    }
     last = match.index + match[0].length;
   }
   if (last < text.length) {
@@ -407,11 +416,11 @@ function splitLeadingLabel(text: string): { label: string; rest: string } | null
   const colonIndex = text.indexOf("：");
   if (colonIndex <= 0 || colonIndex > 8) return null;
   const labelPart = text.slice(0, colonIndex);
-  if (labelPart.includes("*")) return null;
+  if (labelPart.includes("*") || labelPart.includes("`") || labelPart.includes("=")) return null;
   return { label: text.slice(0, colonIndex + 1), rest: text.slice(colonIndex + 1) };
 }
 
-/** 把段落或要点文本拆成普通/粗体片段：开头的短 `标签：` 与配对的 `**粗体**` 生效，未配对的 `**` 按普通文本。 */
+/** 把段落或要点文本拆成普通/粗体/等宽/高亮片段：开头的短 `标签：` 与配对的 `**粗体**`、反引号等宽、`==高亮==` 生效，未配对的记号按普通文本。 */
 export function parseInlineSegments(text: string): InlineSegment[] {
   const segments: InlineSegment[] = [];
   const leading = splitLeadingLabel(text);
@@ -420,6 +429,6 @@ export function parseInlineSegments(text: string): InlineSegment[] {
     segments.push({ text: leading.label, bold: true });
     content = leading.rest;
   }
-  segments.push(...splitBoldSegments(content));
+  segments.push(...splitInlineSegments(content));
   return segments;
 }

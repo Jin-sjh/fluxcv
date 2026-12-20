@@ -2,11 +2,23 @@
 
 import React from "react";
 import {
+  Briefcase,
+  Building2,
+  Github,
+  Globe,
+  GraduationCap,
+  Mail,
+  MapPin,
+  Phone,
+  UserRound,
+} from "lucide-react";
+import {
   DEFAULT_BASIC_LABELS,
   FIELD_LABELS,
   defaultModuleTitle,
   isResumeDocumentEmpty,
   parseInlineSegments,
+  type BasicField,
   type EntryField,
   type ResumeBlock,
   type ResumeDocument,
@@ -53,7 +65,7 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
-function InlineText({ text }: { text: string }) {
+function InlineText({ text, themeColor }: { text: string; themeColor: string }) {
   const segments = parseInlineSegments(text);
   return (
     <>
@@ -66,6 +78,27 @@ function InlineText({ text }: { text: string }) {
             <strong key={index} className="font-bold text-[#111827]">
               {segment.text}
             </strong>
+          );
+        }
+        if (segment.code) {
+          return (
+            <code
+              key={index}
+              className="rounded-[2px] bg-[#F3F4F6] px-[3px] py-[0.5px] font-mono text-[0.92em] font-semibold text-[#1F2937]"
+            >
+              {segment.text}
+            </code>
+          );
+        }
+        if (segment.highlight) {
+          return (
+            <mark
+              key={index}
+              className="rounded-[2px] px-[2px] font-semibold text-[#111827]"
+              style={{ backgroundColor: withAlpha(themeColor, 0.12) }}
+            >
+              {segment.text}
+            </mark>
           );
         }
         if (segment.bold) {
@@ -81,7 +114,45 @@ function InlineText({ text }: { text: string }) {
   );
 }
 
-function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
+function isLinkValue(value: string): boolean {
+  return (
+    /^(https?:\/\/|www\.)/i.test(value.trim()) ||
+    /(^|\/\/)(github|linkedin|gitee)\.(com|io)\//i.test(value.trim())
+  );
+}
+
+function BasicFieldIcon({ field }: { field: BasicField }) {
+  const key = field.key.toLowerCase();
+  const value = field.value.trim();
+  const iconClass = "h-[1.05em] w-[1.05em] shrink-0 text-[#6B7280]";
+  if (key === "phone" || key === "tel" || key === "mobile") {
+    return <Phone aria-hidden className={iconClass} />;
+  }
+  if (key === "email" || key === "mail") {
+    return <Mail aria-hidden className={iconClass} />;
+  }
+  if (key === "github") {
+    return <Github aria-hidden className={iconClass} />;
+  }
+  if (key === "native_place" || key === "city" || key === "location" || key === "address") {
+    return <MapPin aria-hidden className={iconClass} />;
+  }
+  if (key === "target" || key === "job_intention") {
+    return <Briefcase aria-hidden className={iconClass} />;
+  }
+  if (key === "age" || key === "political_status") {
+    return <UserRound aria-hidden className={iconClass} />;
+  }
+  if (/github\.com\//i.test(value)) {
+    return <Github aria-hidden className={iconClass} />;
+  }
+  if (isLinkValue(value)) {
+    return <Globe aria-hidden className={iconClass} />;
+  }
+  return null;
+}
+
+function BlockList({ blocks, themeColor }: { blocks: ResumeBlock[]; themeColor: string }) {
   return (
     <>
       {blocks.map((block, index) => {
@@ -104,14 +175,14 @@ function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
                 />
               )}
               <span className="min-w-0 break-words">
-                <InlineText text={block.text} />
+                <InlineText text={block.text} themeColor={themeColor} />
               </span>
             </div>
           );
         }
         return (
           <p key={index} className="break-words">
-            <InlineText text={block.text} />
+            <InlineText text={block.text} themeColor={themeColor} />
           </p>
         );
       })}
@@ -121,12 +192,18 @@ function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
 
 interface EntryHeading {
   variant: "band" | "project" | "generic";
+  icon: "school" | "organization" | null;
+  logo: string;
   primary: string;
   secondary: string;
   project: string;
   time: string;
   role: string;
   extras: string[];
+}
+
+function isSafeLogoUrl(value: string): boolean {
+  return /^(https?:\/\/|\/)/i.test(value.trim());
 }
 
 function buildEntryHeading(fields: EntryField[]): EntryHeading {
@@ -136,6 +213,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   }
   const time = values.get("time") ?? "";
   const role = values.get("role") ?? "";
+  const logo = values.get("logo") ?? "";
   const knownFields = (known: Set<string>) => {
     const extras: string[] = [];
     for (const field of fields) {
@@ -152,12 +230,14 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
     const study = major && degree ? `${major}（${degree}）` : major || degree;
     return {
       variant: "band",
+      icon: "school",
+      logo,
       primary: school,
       secondary: study,
       project: "",
       time,
       role: "",
-      extras: knownFields(new Set(["school", "major", "degree", "time"])),
+      extras: knownFields(new Set(["school", "major", "degree", "time", "logo"])),
     };
   }
 
@@ -166,18 +246,22 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
     const project = values.get("project") ?? "";
     return {
       variant: "band",
+      icon: "organization",
+      logo,
       primary: organization,
       secondary: "",
       project: project && project !== organization ? project : "",
       time,
       role,
-      extras: knownFields(new Set(["organization", "project", "role", "time"])),
+      extras: knownFields(new Set(["organization", "project", "role", "time", "logo"])),
     };
   }
 
   if (values.has("project")) {
     return {
       variant: "project",
+      icon: null,
+      logo: "",
       primary: values.get("project") ?? "",
       secondary: "",
       project: "",
@@ -194,6 +278,8 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   }
   return {
     variant: "generic",
+    icon: null,
+    logo: "",
     primary: parts.join(" · "),
     secondary: "",
     project: "",
@@ -231,18 +317,45 @@ function EntryView({
           className="mb-1.5 rounded-[4px] px-2.5 py-1.5 leading-snug"
           style={{ backgroundColor: withAlpha(themeColor, 0.07) }}
         >
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[#4B5563]">
-            {heading.primary && (
-              <span className="font-bold text-[#111827]">{heading.primary}</span>
+          <div className="flex items-start gap-2 text-[#4B5563]">
+            {heading.logo && isSafeLogoUrl(heading.logo) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 用户填写的头像/Logo 链接是外部图片，不经过 next/image 优化
+              <img
+                src={heading.logo}
+                alt=""
+                className="mt-[0.2em] h-[18px] w-[18px] shrink-0 rounded-[3px] object-contain"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
+            ) : heading.icon === "school" ? (
+              <GraduationCap
+                aria-hidden
+                className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0"
+                style={{ color: "var(--resume-theme-color)" }}
+              />
+            ) : (
+              <Building2
+                aria-hidden
+                className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0"
+                style={{ color: "var(--resume-theme-color)" }}
+              />
             )}
-            {heading.secondary && (
-              <span className="font-semibold text-[#1F2937]">{heading.secondary}</span>
-            )}
-            {heading.time && <span>— {heading.time}</span>}
-            {heading.role && <span>| {heading.role}</span>}
-            {heading.extras.map((extra, index) => (
-              <span key={index}>| {extra}</span>
-            ))}
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              {heading.primary && (
+                <span className="font-bold text-[#111827]">{heading.primary}</span>
+              )}
+              {heading.secondary && (
+                <span className="font-semibold text-[#1F2937]">{heading.secondary}</span>
+              )}
+              {heading.time && <span>— {heading.time}</span>}
+              {heading.role && <span>| {heading.role}</span>}
+              {heading.extras.map((extra, index) => (
+                <span key={index}>| {extra}</span>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -285,7 +398,7 @@ function EntryView({
       )}
       {blocks.length > 0 && (
         <div className="space-y-1">
-          <BlockList blocks={blocks} />
+          <BlockList blocks={blocks} themeColor={themeColor} />
         </div>
       )}
     </div>
@@ -312,7 +425,7 @@ function SectionView({
       </h2>
       {section.blocks.length > 0 && (
         <div className="space-y-1">
-          <BlockList blocks={section.blocks} />
+          <BlockList blocks={section.blocks} themeColor={themeColor} />
         </div>
       )}
       {section.entries.length > 0 && (
@@ -383,14 +496,30 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
               )}
               {otherFields.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.9em] text-[#4B5563]">
-                  {otherFields.map((field, index) => (
-                    <span key={`${field.key}-${index}`}>
-                      <span className="text-[#6B7280]">
-                        {field.label || DEFAULT_BASIC_LABELS[field.key] || field.key}：
+                  {otherFields.map((field, index) => {
+                    const linkValue = isLinkValue(field.value);
+                    return (
+                      <span
+                        key={`${field.key}-${index}`}
+                        className="inline-flex items-baseline gap-1"
+                      >
+                        <BasicFieldIcon field={field} />
+                        <span className="text-[#6B7280]">
+                          {field.label || DEFAULT_BASIC_LABELS[field.key] || field.key}：
+                        </span>
+                        <span
+                          className={linkValue ? "break-all underline decoration-[0.5px] underline-offset-2" : "text-[#1F2937]"}
+                          style={
+                            linkValue
+                              ? { color: "var(--resume-theme-color)" }
+                              : undefined
+                          }
+                        >
+                          {field.value}
+                        </span>
                       </span>
-                      <span className="text-[#1F2937]">{field.value}</span>
-                    </span>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </header>
@@ -404,7 +533,7 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
             <div className="mt-2 space-y-1">
               {summary.map((paragraph, index) => (
                 <p key={index} className="break-words">
-                  <InlineText text={paragraph} />
+                  <InlineText text={paragraph} themeColor={styleSettings.themeColor} />
                 </p>
               ))}
             </div>

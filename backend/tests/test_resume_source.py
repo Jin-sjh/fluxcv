@@ -306,6 +306,17 @@ def test_text_strips_bold_and_keeps_bullet_levels():
     assert "- 提升 15% 效率" in lines and "  - 子项 粗体" in lines and "- 未配对 **文字" in lines
 
 
+def test_text_strips_inline_code_and_highlight_and_entry_logo():
+    text = s.source_to_text(
+        "::internship_experience\n"
+        "@[organization](字节跳动) @[logo](https://example.com/logo.png) @[role](算法实习生)\n"
+        "- 使用 `relay run` 执行，线上 CTR 提升 ==25%+==，未配对 `文字 与 ==符号\n")
+    lines = text.split("\n")
+    assert "字节跳动 · 算法实习生" in lines
+    assert "- 使用 relay run 执行，线上 CTR 提升 25%+，未配对 `文字 与 ==符号" in lines
+    assert not any("Logo" in line or "example.com" in line for line in lines)
+
+
 def test_text_entry_heading_rules_for_education_experience_and_generic():
     src = (
         "::education\n"
