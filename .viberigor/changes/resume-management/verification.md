@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过（静态路由 `/`、`/_not-found`、`/workspace`） | 标 `No test needed`（只抽共享辅助与补接口方法，界面行为不变）；`resume-meta.ts` 与 `ensureCurrentUserId` 已供工作区与抽屉使用 |
+| 1.2 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（之后还原 `frontend/dist`） | lint 0 错误 0 警告、tsc 退出码 0、build 通过且静态路由包含 `/resumes`（`/`、`/_not-found`、`/resumes`、`/workspace`） | 新增 `frontend/src/app/resumes/page.tsx`：列表字段与状态/场景徽标、投递信息、编辑/查看链接、新建空白草稿跳转、加载/空/错误/重试；交互由 2.1 浏览器 QA 覆盖 |
 
 ## 规格一致性
 

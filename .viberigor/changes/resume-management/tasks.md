@@ -8,7 +8,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后按前端目录规则还原 `frontend/dist`（`git restore --source=HEAD --worktree -- frontend/dist`、`git clean -fd -- frontend/dist`）
   - No test needed: 只补齐既有接口调用、类型声明与共享辅助抽取，不改变界面行为
 
-- [ ] 1.2 新建 `/resumes` 管理页的列表、新建与打开入口
+- [x] 1.2 新建 `/resumes` 管理页的列表、新建与打开入口
   - Files: `frontend/src/app/resumes/page.tsx`（新建）
   - Steps: 客户端组件；用 `ensureCurrentUserId` 取用户 id，`listResumeSnapshots` 读全部简历并用请求序号只应用最新响应；页面底色与顶栏沿用编辑页（`bg-[#f3f5f9]`、白色 `h-14` 顶栏），顶栏左「返回编辑」链接 `/workspace`、标题「我的简历」与数量，右「新建简历」按钮（调用 `createResumeSnapshot`，`selection: []`、标题 `defaultSnapshotTitle(snapshots)`、场景 `defaultScenario(userId)`，创建中禁用并显示「创建中…」，成功后 `router.push("/workspace?resume_id=<新 id>")`，失败显示错误）；列表每行显示标题、状态徽标、场景徽标、JD 公司与岗位（都为空显示「无 JD / 岗位」）、创建与更新时间，已投递行显示投递公司、岗位、渠道、投递时间；草稿行提供「编辑」、已投递与已淘汰行提供「查看」链接到 `/workspace?resume_id=<id>`；加载中显示「正在加载简历…」、空列表显示「还没有简历。」与「新建简历」、失败显示 `role="alert"` 错误与「重试」；行布局 `flex flex-wrap items-start justify-between gap-3`
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且输出路由包含 `/resumes`；之后还原 `frontend/dist`。前端无自动化测试框架，交互由 2.1 浏览器 QA 覆盖
