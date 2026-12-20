@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 4 开发中）
 - 分支：main
-- 当前阶段与步骤：执行段 40 阶段 4（开发）：任务 1.1–1.4 完成，下一任务 1.5
+- 当前阶段与步骤：执行段 40 阶段 4（开发）：任务 1.1–1.5 完成，下一任务 2.1（隔离浏览器 QA）
 - 当前需求及其目录：`.viberigor/changes/resume-library/`
-- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为 `52763a5`（任务 1.3），任务 1.4 已提交
+- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为 `a91251c`（任务 1.4），任务 1.5 已提交
 - 阻塞与所需输入：无
-- 下一动作：按 `tasks.md` 执行任务 1.5（同步项目说明文档）
+- 下一动作：按 `tasks.md` 执行任务 2.1（隔离数据副本浏览器走通验收条件 1–9）
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1349,7 +1349,8 @@
 | S40-4 | 4. 开发 1.1 | 建 `verification.md`，补齐档案类型与接口调用 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `5e0e954`）；`types/index.ts` 新增档案类型并替换 `UserProfileScenario`；`api-client.ts` 的 `getProfile` 返回 `UserProfile` 并新增 `updateProfile`；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾；提交 `0488dca` | 任务 1.2 |
 | S40-5 | 4. 开发 1.2 | 新增档案编辑表单组件 `profile-panel.tsx` | vr-implement | 已完成 | `frontend/src/app/workspace/profile-panel.tsx` 新建（加载/失败/重试/表单/保存状态、教育与证书可增删、逗号列表解析、GPA 与默认场景空值发 `null`、载荷不含 `experiences`）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.2 已打勾；提交 `96cbd3a` | 任务 1.3 |
 | S40-6 | 4. 开发 1.3 | 新增信息库总览组件 `library-overview.tsx` | vr-implement | 已完成 | `frontend/src/app/workspace/library-overview.tsx` 新建（档案摘要/点库摘要/待确认提醒/空与错状态、重试与快捷入口、`aiAvailable` 才显示「去确认」）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾；提交 `52763a5` | 任务 1.4 |
-| S40-7 | 4. 开发 1.4 | 重构抽屉导航并接入简历信息库与 AI 受控面板 | vr-implement | 已完成 | `ai-panel.tsx` 去折叠外壳与 `expanded`、导出 `AiSection`、`section` 受控；`page.tsx` 7 个 `?tab=` 键默认 `overview`、顶部「AI 增强 / 简历信息库」分段按钮、简历信息库子 Tabs（总览/档案/录入）、下方保留手动选点/快照/导出、档案加载/保存刷新/提示与错误、`aiSection` 与总览去确认跳转、AI 不可用降级；lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 dist；`Grep` 无 `expanded`/`收起`/`展开`；`tasks.md` 1.4 已打勾；提交 `feat(frontend): 重构抽屉导航并接入简历信息库` | 任务 1.5 |
+| S40-7 | 4. 开发 1.4 | 重构抽屉导航并接入简历信息库与 AI 受控面板 | vr-implement | 已完成 | `ai-panel.tsx` 去折叠外壳与 `expanded`、导出 `AiSection`、`section` 受控；`page.tsx` 7 个 `?tab=` 键默认 `overview`、顶部「AI 增强 / 简历信息库」分段按钮、简历信息库子 Tabs（总览/档案/录入）、下方保留手动选点/快照/导出、档案加载/保存刷新/提示与错误、`aiSection` 与总览去确认跳转、AI 不可用降级；lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 dist；`Grep` 无 `expanded`/`收起`/`展开`；`tasks.md` 1.4 已打勾；提交 `a91251c` | 任务 1.5 |
+| S40-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` 的抽屉入口与 `?tab=` 说明 | vr-implement | 已完成 | 两个文档更新工作区抽屉表行（顶部「AI 增强 / 简历信息库」、简历信息库总览/档案/录入、AI 四子功能、下方保留手动选点/快照/导出）、`?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` 与 `workspace/` 目录说明，移除旧「AI 增强区域」描述；`tasks.md` 1.5 已打勾；提交 `docs(frontend): 同步工作区简历信息库说明` | 任务 2.1 |
 
 ### 事件历史
 
@@ -1359,4 +1360,5 @@
 - `2026-12-21` `S40-4`：用户确认按方案开始阶段 4。建 `verification.md`（任务起点 `5e0e954`）；完成任务 1.1：`frontend/src/types/index.ts` 新增 `BasicInfo`/`Education`/`Certificate`/`JobIntention`/`StarExperience`/`Experience`/`UserProfile`/`UserProfileUpdate` 并替换 `UserProfileScenario`，`frontend/src/lib/api-client.ts` 的 `getProfile` 返回 `UserProfile`、新增 `updateProfile`（POST `/api/profile/{user_id}`），`resume-meta.defaultScenario` 仍可编译。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；提交任务 1.1 `0488dca`。
 - `2026-12-21` `S40-5`：完成任务 1.2：新增 `frontend/src/app/workspace/profile-panel.tsx`（props：`profile`/`loading`/`error`/`onRetry`/`saving`/`saveError`/`saveMessage`/`onSave`；表单内部 state 由 `profile` 初始化；保存构造只含 `user_id` 与可编辑顶层字段的 `UserProfileUpdate`，列表按中英文逗号解析去空白去重，忽略空名称证书与全空教育条目，GPA 空与默认场景「不指定」发 `null`；保存中禁用并显示「保存中…」）。lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 `frontend/dist`；提交任务 1.2 `96cbd3a`。
 - `2026-12-21` `S40-6`：完成任务 1.3：新增 `frontend/src/app/workspace/library-overview.tsx`（档案摘要：加载/失败重试/空状态「档案还没有内容」+「编辑档案」/姓名或「未填写」与基本信息、教育、技能、荣誉、证书、求职意向、自我评价、旧经历已填情况；点库摘要：加载/失败重试/空状态「点库还没有经历点」+「去录入」/项目数、经历点总数、待确认 `draft`+`suggested`、可选用 `confirmed`+`locked`、已归档 `archived` 与按项目经历点数量；待确认提醒仅在 `aiAvailable` 时显示「去确认」）。lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 `frontend/dist`；提交任务 1.3 `52763a5`。
-- `2026-12-21` `S40-7`：完成任务 1.4：`frontend/src/app/workspace/ai-panel.tsx` 去掉折叠卡片外壳与 `expanded`，导出 `AiSection`，`section` 改为受控 props；`frontend/src/app/workspace/page.tsx` 扩展 `TabKey` 为 `overview|profile|entry|ai|select|snapshot|export` 默认 `overview`，顶部「AI 增强 / 简历信息库」分段按钮，简历信息库下 Tabs 提供总览/档案/录入，下方分隔线保留手动选点/快照/导出；新增档案状态与 `refreshProfile`（请求序号）、`handleSaveProfile`（POST 后 `getProfile` 刷新并更新 `profileRevision`）、`aiSection` 状态与总览「去确认」跳转、AI 不可用时 `?tab=ai` 按总览显示且不改地址栏、进入档案清空上次保存提示与错误。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 无 `expanded`/`收起`/`展开`；提交任务 1.4。
+- `2026-12-21` `S40-7`：完成任务 1.4：`frontend/src/app/workspace/ai-panel.tsx` 去掉折叠卡片外壳与 `expanded`，导出 `AiSection`，`section` 改为受控 props；`frontend/src/app/workspace/page.tsx` 扩展 `TabKey` 为 `overview|profile|entry|ai|select|snapshot|export` 默认 `overview`，顶部「AI 增强 / 简历信息库」分段按钮，简历信息库下 Tabs 提供总览/档案/录入，下方分隔线保留手动选点/快照/导出；新增档案状态与 `refreshProfile`（请求序号）、`handleSaveProfile`（POST 后 `getProfile` 刷新并更新 `profileRevision`）、`aiSection` 状态与总览「去确认」跳转、AI 不可用时 `?tab=ai` 按总览显示且不改地址栏、进入档案清空上次保存提示与错误。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 无 `expanded`/`收起`/`展开`；提交任务 1.4 `a91251c`。
+- `2026-12-21` `S40-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的工作区功能抽屉说明与 `?tab=` 键（新增 `overview`/`profile`/`ai`），补充简历信息库（总览/档案/录入）与 AI 四子功能描述，更新 `workspace/` 目录注释，移除旧「AI 增强区域」描述；提交任务 1.5。

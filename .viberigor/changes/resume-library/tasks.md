@@ -26,7 +26,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且静态路由仍为 `/`、`/_not-found`、`/resumes`、`/workspace`；之后还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 不再有 `expanded`/`收起`/`展开` 折叠状态
   - Depends on: 1.2、1.3
 
-- [ ] 1.5 同步项目说明文档
+- [x] 1.5 同步项目说明文档
   - Files: `README.md`、`项目说明文档.md`
   - Steps: 更新工作区抽屉说明：顶部为「AI 增强 / 简历信息库」两部分，简历信息库含总览（档案+点库摘要）、档案编辑与录入，AI 增强保留四个子功能，手动选点/快照/导出暂留抽屉下方；更新 `?tab=overview|profile|entry|ai|select|snapshot|export` 与目录说明
   - Verify: `Grep` 确认 `README.md`、`项目说明文档.md` 包含新入口与 `?tab=` 键说明，且不再把抽屉描述为「AI 增强卡片 + 四个平铺标签」
