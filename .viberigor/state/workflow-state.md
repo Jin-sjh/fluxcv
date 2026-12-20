@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 4 开发中）
+- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 4 开发完成）
 - 分支：main
-- 当前阶段与步骤：执行段 40 阶段 4（开发）：任务 1.1–1.5 完成，下一任务 2.1（隔离浏览器 QA）
+- 当前阶段与步骤：执行段 40 阶段 4（开发）：任务 1.1–2.1 全部完成，阶段 4 完成，等待用户确认进入阶段 5
 - 当前需求及其目录：`.viberigor/changes/resume-library/`
-- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为 `a91251c`（任务 1.4），任务 1.5 已提交
+- 本任务起点提交与最近一次提交：任务起点 `82d6f04`；最近一次提交为 `13d54d3`（修复总览归档点统计），任务 2.1 验收记录见紧随其后的 `test(changes)` 提交
 - 阻塞与所需输入：无
-- 下一动作：按 `tasks.md` 执行任务 2.1（隔离数据副本浏览器走通验收条件 1–9）
+- 下一动作：等待用户确认后进入阶段 5（规格一致性检查、回归验证与审查）
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1351,6 +1351,7 @@
 | S40-6 | 4. 开发 1.3 | 新增信息库总览组件 `library-overview.tsx` | vr-implement | 已完成 | `frontend/src/app/workspace/library-overview.tsx` 新建（档案摘要/点库摘要/待确认提醒/空与错状态、重试与快捷入口、`aiAvailable` 才显示「去确认」）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾；提交 `52763a5` | 任务 1.4 |
 | S40-7 | 4. 开发 1.4 | 重构抽屉导航并接入简历信息库与 AI 受控面板 | vr-implement | 已完成 | `ai-panel.tsx` 去折叠外壳与 `expanded`、导出 `AiSection`、`section` 受控；`page.tsx` 7 个 `?tab=` 键默认 `overview`、顶部「AI 增强 / 简历信息库」分段按钮、简历信息库子 Tabs（总览/档案/录入）、下方保留手动选点/快照/导出、档案加载/保存刷新/提示与错误、`aiSection` 与总览去确认跳转、AI 不可用降级；lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 dist；`Grep` 无 `expanded`/`收起`/`展开`；`tasks.md` 1.4 已打勾；提交 `a91251c` | 任务 1.5 |
 | S40-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` 的抽屉入口与 `?tab=` 说明 | vr-implement | 已完成 | 两个文档更新工作区抽屉表行（顶部「AI 增强 / 简历信息库」、简历信息库总览/档案/录入、AI 四子功能、下方保留手动选点/快照/导出）、`?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` 与 `workspace/` 目录说明，移除旧「AI 增强区域」描述；`tasks.md` 1.5 已打勾；提交 `docs(frontend): 同步工作区简历信息库说明` | 任务 2.1 |
+| S40-9 | 4. 开发 2.1 | 隔离数据副本上用浏览器走通验收条件 1–9，记录 QA 与验收证据 | 主执行者直接做（Playwright 脚本；vr-browser-qa 做法） | 已完成 | 隔离副本 `%TEMP%\fluxcv-qa-run2`（隔离后端 `127.0.0.1:8100`、静态服务 `127.0.0.1:3100`、Playwright 86 项检查）`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`；发现并修复总览未计入已归档点（`13d54d3`）；`verification.md` 已填「任务验证」2.1、「QA」与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；`frontend/dist` 已还原，`backend/data` 仅剩任务开始前已存在的未跟踪运行时目录 `backend/data/resumes/`（3 个 `user_*.json`，非本任务产生）；`tasks.md` 2.1 已打勾；隔离服务已停止 | 等待用户确认进入阶段 5 |
 
 ### 事件历史
 
@@ -1362,3 +1363,4 @@
 - `2026-12-21` `S40-6`：完成任务 1.3：新增 `frontend/src/app/workspace/library-overview.tsx`（档案摘要：加载/失败重试/空状态「档案还没有内容」+「编辑档案」/姓名或「未填写」与基本信息、教育、技能、荣誉、证书、求职意向、自我评价、旧经历已填情况；点库摘要：加载/失败重试/空状态「点库还没有经历点」+「去录入」/项目数、经历点总数、待确认 `draft`+`suggested`、可选用 `confirmed`+`locked`、已归档 `archived` 与按项目经历点数量；待确认提醒仅在 `aiAvailable` 时显示「去确认」）。lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 `frontend/dist`；提交任务 1.3 `52763a5`。
 - `2026-12-21` `S40-7`：完成任务 1.4：`frontend/src/app/workspace/ai-panel.tsx` 去掉折叠卡片外壳与 `expanded`，导出 `AiSection`，`section` 改为受控 props；`frontend/src/app/workspace/page.tsx` 扩展 `TabKey` 为 `overview|profile|entry|ai|select|snapshot|export` 默认 `overview`，顶部「AI 增强 / 简历信息库」分段按钮，简历信息库下 Tabs 提供总览/档案/录入，下方分隔线保留手动选点/快照/导出；新增档案状态与 `refreshProfile`（请求序号）、`handleSaveProfile`（POST 后 `getProfile` 刷新并更新 `profileRevision`）、`aiSection` 状态与总览「去确认」跳转、AI 不可用时 `?tab=ai` 按总览显示且不改地址栏、进入档案清空上次保存提示与错误。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 无 `expanded`/`收起`/`展开`；提交任务 1.4 `a91251c`。
 - `2026-12-21` `S40-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的工作区功能抽屉说明与 `?tab=` 键（新增 `overview`/`profile`/`ai`），补充简历信息库（总览/档案/录入）与 AI 四子功能描述，更新 `workspace/` 目录注释，移除旧「AI 增强区域」描述；提交任务 1.5。
+- `2026-12-21` `S40-9`：完成任务 2.1：复制 `backend/data/` 到临时目录，以临时 `qa.env`（`qa-token`、`CORS_ORIGINS=http://127.0.0.1:3100`、dummy Key）启动隔离后端 8100，前端以 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100` 构建并由临时静态服务 3100 提供，Playwright 脚本 86 项检查全部通过（`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`）。QA 首轮发现总览「已归档」始终为 0、经历点总数与按项目数量未计入归档点（`listPoints` 默认排除归档点），修复为并行请求 `listPoints(uid, "archived")` 并计入总览（提交 `13d54d3`），重新构建并重跑全部检查通过。`verification.md` 补 2.1 任务验证、QA 观察与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；删除任务开始前遗留的未跟踪 QA 快照 `backend/data/resumes/qa_ref_readonly.json`，`backend/data/resumes/` 其余 3 个 `user_*.json` 为任务开始前已有的运行时数据未改动；`frontend/dist` 已还原；隔离后端与静态服务已停止；`tasks.md` 2.1 打勾。

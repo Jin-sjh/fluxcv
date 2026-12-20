@@ -35,7 +35,7 @@
 
 ## 2. 集成检查
 
-- [ ] 2.1 隔离数据副本上用浏览器走通验收条件 1–9
+- [x] 2.1 隔离数据副本上用浏览器走通验收条件 1–9
   - Files: `verification.md`
   - Steps: 复制 `backend/data/` 到被忽略的缓存目录，用临时 `FLUXCV_ENV_FILE`（临时管理令牌、副本 `DATA_DIR`、`CORS_ORIGINS`）启动隔离后端（端口避开 8000）；前端静态导出或开发服务指向隔离后端；浏览器依次验证：抽屉一级切换与默认总览、`?tab=overview|profile|entry|ai|select|snapshot|export` 定位与地址栏同步、总览摘要与空/错/重试状态、档案加载/编辑/增删条目/保存成功与失败/保存后新建快照含新档案且旧快照不变、录入写入点库与旧档案迁移后总览统计更新、手动选点/快照/导出行为不变、AI 可用时四子功能与总览待确认跳转、AI 不可用时无 AI 标签与 `?tab=ai` 降级、收起展开保留状态、编辑页主区与「我的简历」入口、约 375px 与桌面宽度；结束后停止服务并还原 `frontend/dist`
   - Verify: 浏览器观察结果逐条记进 `verification.md` 的验收条件证据，且 `git status --short -- backend/data frontend/dist` 为空；后端 `cd backend && ./venv/Scripts/python -m pytest -q tests` 全部通过
