@@ -23,6 +23,7 @@ import type {
   ResumeSelectionResponse,
   ResumeSnapshot,
   ResumeSource,
+  ResumeSubmitRequest,
   ResumeSummary,
   ResumeUpdateRequest,
   ScenarioTemplate,
@@ -205,6 +206,27 @@ export const apiClient = {
         method: "PATCH",
         body: JSON.stringify(data),
       }
+    ),
+
+  submitResumeSnapshot: (userId: string, resumeId: string, data: ResumeSubmitRequest = {}) =>
+    request<ResumeSnapshot>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/submit`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  archiveResumeSnapshot: (userId: string, resumeId: string) =>
+    request<ResumeSnapshot>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/archive`,
+      { method: "POST" }
+    ),
+
+  copyResumeSnapshot: (userId: string, resumeId: string) =>
+    request<ResumeSnapshot>(
+      `/api/resumes/${encodeURIComponent(userId)}/${encodeURIComponent(resumeId)}/copy`,
+      { method: "POST" }
     ),
 
   listScenarios: () => request<ScenarioTemplate[]>("/api/scenarios"),

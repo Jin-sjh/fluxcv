@@ -2,7 +2,7 @@
 
 ## 1. 前端实现
 
-- [ ] 1.1 补齐接口调用、类型与共享辅助
+- [x] 1.1 补齐接口调用、类型与共享辅助
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`、`frontend/src/lib/storage.ts`、`frontend/src/lib/resume-meta.ts`（新建）、`frontend/src/app/workspace/snapshot-panel.tsx`、`frontend/src/app/workspace/page.tsx`
   - Steps: `types/index.ts` 加 `ResumeSubmitRequest`（`company?`、`position?`、`applied_at?`、`channel?`）；`api-client.ts` 加 `submitResumeSnapshot`（`POST /api/resumes/{user_id}/{resume_id}/submit`，可带请求体）、`archiveResumeSnapshot`（`POST .../archive`）、`copyResumeSnapshot`（`POST .../copy`）；`storage.ts` 加 `ensureCurrentUserId()`（读不到时生成 `user_<时间戳>_<随机串>` 并写入）；新建 `resume-meta.ts` 放 `STATUS_LABELS`、`SCENARIO_LABELS`、`localDateKey`、`formatDateTime`、`defaultSnapshotTitle`、`defaultScenario`（从 `workspace/page.tsx` 与 `snapshot-panel.tsx` 移入），两个文件改为导入；`workspace/page.tsx` 改用 `ensureCurrentUserId`。保持现有界面行为不变
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后按前端目录规则还原 `frontend/dist`（`git restore --source=HEAD --worktree -- frontend/dist`、`git clean -fd -- frontend/dist`）

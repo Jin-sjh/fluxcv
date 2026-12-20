@@ -167,6 +167,13 @@ export interface ResumeUpdateRequest {
   jd?: { company?: string; position?: string; text?: string };
 }
 
+export interface ResumeSubmitRequest {
+  company?: string;
+  position?: string;
+  applied_at?: string;
+  channel?: string;
+}
+
 export interface ScenarioTemplate {
   key: ScenarioKey;
   name: string;

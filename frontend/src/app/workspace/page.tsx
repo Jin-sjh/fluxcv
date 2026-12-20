@@ -6,14 +6,14 @@ import { Download, FilePlus, FileText, ListChecks, PanelRight, X } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { APIError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import { ADMIN_TOKEN_CHANGED_EVENT, getAdminToken } from "@/lib/admin-token";
-import { getCurrentUserId, setCurrentUserId } from "@/lib/storage";
+import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
+import { ensureCurrentUserId } from "@/lib/storage";
 import type {
   ExperiencePoint,
   Project,
   ResumeSummary,
-  ScenarioKey,
   SelectionItem,
 } from "@/types";
 import { AiPanel } from "./ai-panel";
@@ -22,7 +22,7 @@ import { ExportPanel } from "./export-panel";
 import { PointEntry } from "./point-entry";
 import { PointSelector, isSelectablePoint } from "./point-selector";
 import { ResumeEditor } from "./resume-editor";
-import { SnapshotPanel, defaultSnapshotTitle } from "./snapshot-panel";
+import { SnapshotPanel } from "./snapshot-panel";
 import type { BringInResult } from "./jd-match-panel";
 
 type TabKey = "entry" | "select" | "snapshot" | "export";
@@ -36,14 +36,6 @@ const TABS: ReadonlyArray<{ value: TabKey; label: string; icon: typeof FilePlus 
 
 function isTabKey(value: string | null): value is TabKey {
   return value !== null && TABS.some((tab) => tab.value === value);
-}
-
-function ensureWorkspaceUserId(): string {
-  const existing = getCurrentUserId();
-  if (existing) return existing;
-  const generated = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  setCurrentUserId(generated);
-  return generated;
 }
 
 function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
@@ -78,16 +70,6 @@ function resolveResumeId(userId: string): Promise<string> {
   })().finally(() => resolveInFlight.delete(userId));
   resolveInFlight.set(userId, pending);
   return pending;
-}
-
-async function defaultScenario(userId: string): Promise<ScenarioKey> {
-  try {
-    const profile = await apiClient.getProfile(userId);
-    return profile.default_scenario ?? "campus_recruit";
-  } catch (error) {
-    if (error instanceof APIError && error.status === 404) return "campus_recruit";
-    throw error;
-  }
 }
 
 function WorkspaceContent() {
@@ -148,7 +130,7 @@ function WorkspaceContent() {
   }, []);
 
   useEffect(() => {
-    const uid = ensureWorkspaceUserId();
+    const uid = ensureCurrentUserId();
     setUserId(uid);
     void refreshLibrary(uid);
     void refreshSnapshots(uid);

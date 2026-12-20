@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 39（简历管理页，L2，阶段 3 等待用户确认任务清单）
-- 分支：main（本地领先 `origin/main` 3 个提交：执行段 38 `2986ae6`、阶段 1 提案 `304b8ad`、阶段 2 设计 `e4812c7`，未推送）
-- 当前阶段与步骤：执行段 39 阶段 3（规格与任务）已写规格变更与 `tasks.md`，等待用户确认
+- 活跃执行段：执行段 39（简历管理页，L2，阶段 4 执行任务）
+- 分支：main（本地领先 `origin/main` 4 个提交：执行段 38 `2986ae6`、阶段 1 `304b8ad`、阶段 2 `e4812c7`、阶段 3 `0f0f331`，未推送）
+- 当前阶段与步骤：执行段 39 阶段 4（开发）开始，任务起点 `0f0f331`，按 `tasks.md` 执行 1.1→2.1
 - 当前需求及其目录：`.viberigor/changes/resume-management/`（活跃）；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
-- 本任务起点提交与最近一次提交：执行段 39 起点 `2986ae6`；最近一次提交为阶段 2 设计 `e4812c7`
-- 阻塞与所需输入：等用户确认 `.viberigor/changes/resume-management/tasks.md` 的任务顺序与拆分
-- 下一动作：用户确认后提交阶段 3 产物，进入阶段 4 按 tasks.md 执行（先建 verification.md，记任务起点提交）
+- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为阶段 3 产物 `0f0f331`
+- 阻塞与所需输入：无
+- 下一动作：执行任务 1.1（接口调用、类型与共享辅助）
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1297,10 +1297,12 @@
 |---|---|---|---|---|---|---|
 | S39-1 | 1. 需求与分级 | 需求澄清（4 问：管理页范围、抽屉快照标签处理、入口与返回、新建行为、投递弹窗），定级，写 change.yaml 与 proposal.md；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/resume-management/change.yaml`、`proposal.md`（11 条验收，新增能力 `resume-management`，修改 `core-workspace`、`resume-editor`）；用户确认：独立页面+完整管理、抽屉只留创建列表迁走、首页+编辑页入口带返回编辑、新建空白草稿直接进编辑、投递时填完整投递信息；提交 `304b8ad` | — |
 | S39-2 | 2. 方案 | 读前端约定、现有页面与归档经验，写 design.md（影响分析、决定、状态清单、兼容与回归范围） | vr-frontend、vr-spec-propose | 已完成 | `.viberigor/changes/resume-management/design.md`（11 项决定、界面状态清单、响应式与回归范围）；用户确认「继续，进入阶段 3」；提交 `e4812c7` | — |
-| S39-3 | 3. 规格与任务 | 写规格变更（新增 resume-management、修改 core-workspace 与 resume-editor）与 tasks.md，用任务拆解检查粒度、依赖与覆盖 | vr-spec-propose、vr-task-breakdown | 已完成（待确认） | `.viberigor/changes/resume-management/specs/resume-management/spec.md`、`specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`tasks.md`（5 个实现任务 + 1 个集成检查；每条验收条件与场景都有承接任务，无循环依赖） | 用户确认任务清单 |
+| S39-3 | 3. 规格与任务 | 写规格变更（新增 resume-management、修改 core-workspace 与 resume-editor）与 tasks.md，用任务拆解检查粒度、依赖与覆盖 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/resume-management/specs/resume-management/spec.md`、`specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`tasks.md`（5 个实现任务 + 1 个集成检查；每条验收条件与场景都有承接任务，无循环依赖）；用户确认后提交 `0f0f331` | — |
+| S39-4 | 4. 开发 1.1 | 补 `ResumeSubmitRequest`、submit/archive/copy 调用、`ensureCurrentUserId`、`resume-meta.ts` 并让工作区与抽屉改用共享辅助 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `0f0f331`）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾 | 任务 1.2 |
 
 ### 事件历史
 
 - `2026-12-20` `S39-1`：用户提出「项目简历缺乏管理，点击我的简历理论上应该跳到一个简历管理界面」。核对现状：编辑页左上角「我的简历」调用 `onOpenSnapshotList` 打开右侧抽屉并定位「快照」标签（`frontend/src/app/workspace/resume-editor.tsx:394-401`、`page.tsx:249-251`）；抽屉快照标签同时有创建与列表/查看/删除；后端 `submit`/`archive`/`copy` 接口已存在且有测试但前端 api-client 未接。用户逐项确认：独立页面+完整管理；抽屉快照标签只留创建、列表迁走；首页+编辑页入口并带返回编辑；新建创建空白草稿后直接进编辑；投递弹窗填写公司/岗位/投递时间/渠道。写出 proposal.md，定为 L2。用户确认「按这个方案继续」后提交阶段 1 规划产物 `304b8ad`。
 - `2026-12-20` `S39-2`：读前端目录规则、vr-frontend、shadcn/ui 组件与归档经验（workspace-editor-first、core-workspace、resume-editor）。写出 design.md：新增 `/resumes` 管理页与重命名/投递对话框，共享 `resume-meta.ts` 与 `ensureCurrentUserId`，编辑页「我的简历」与抽屉入口带未保存确认，抽屉快照标签只留创建与前往管理入口，投递时间用 `datetime-local` 转 ISO；列出界面状态清单、响应式与回归范围。用户确认后提交 `e4812c7`。
-- `2026-12-20` `S39-3`：写三份规格变更（新能力 `resume-management` 7 条需求；`core-workspace` 修改「快照创建与管理」；`resume-editor` 新增「编辑页前往简历管理」并修改「编辑页与实时预览」「进入工作区时打开简历」「空白草稿改场景」）与 `tasks.md`。任务拆解检查：验收 1–9 与全部场景都有承接任务（1.2 列表/新建/打开、1.3 行操作与对话框、1.4 入口与抽屉、1.5 文档、2.1 浏览器 QA）；1.1 标 `No test needed`（只抽共享辅助与补接口方法）；依赖顺序 1.1→1.2→1.3/1.4→1.5→2.1，无循环依赖。等待用户确认任务清单。
+- `2026-12-20` `S39-3`：写三份规格变更（新能力 `resume-management` 7 条需求；`core-workspace` 修改「快照创建与管理」；`resume-editor` 新增「编辑页前往简历管理」并修改「编辑页与实时预览」「进入工作区时打开简历」「空白草稿改场景」）与 `tasks.md`。任务拆解检查：验收 1–9 与全部场景都有承接任务（1.2 列表/新建/打开、1.3 行操作与对话框、1.4 入口与抽屉、1.5 文档、2.1 浏览器 QA）；1.1 标 `No test needed`（只抽共享辅助与补接口方法）；依赖顺序 1.1→1.2→1.3/1.4→1.5→2.1，无循环依赖。用户确认「可以，开始执行阶段 4」后提交 `0f0f331`。
+- `2026-12-20` `S39-4`：建 `verification.md`（任务起点 `0f0f331`）；完成任务 1.1：新增 `frontend/src/lib/resume-meta.ts`（状态/场景文案、日期格式、默认标题、默认场景），`storage.ts` 加 `ensureCurrentUserId`，`api-client.ts` 加 `submitResumeSnapshot`/`archiveResumeSnapshot`/`copyResumeSnapshot`，`types/index.ts` 加 `ResumeSubmitRequest`，`snapshot-panel.tsx` 与 `workspace/page.tsx` 改用共享辅助。lint、tsc、build 通过并还原 dist。
