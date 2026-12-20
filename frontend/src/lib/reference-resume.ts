@@ -41,7 +41,7 @@ export const REFERENCE_RESUME_SOURCE = [
   "- 与产品、运营协作落地商家召回策略，试点商家月复购率提升 ==8%==",
   "",
   "::work_experience",
-  "@[organization](腾讯) @[logo](/company-logos/tencentqq.svg) @[role](数据挖掘工程师) @[time](2024.07-至今)",
+  "@[organization](腾讯) @[logo](/company-logos/tencent.svg) @[role](数据挖掘工程师) @[time](2024.07-至今)",
   "- 负责数据平台部用户画像与流失预警模型，服务 3 条业务线",
   "- 基于 `Spark` 重构特征计算链路，任务耗时从 2h 降至 **25min**",
   "- 建立模型监控与迭代机制，模型月度 AUC 稳定在 ==0.85+==",
