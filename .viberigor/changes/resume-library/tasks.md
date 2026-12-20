@@ -8,7 +8,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后按前端目录规则还原 `frontend/dist`（`git restore --source=HEAD --worktree -- frontend/dist`、`git clean -fd -- frontend/dist`）
   - No test needed: 只补类型声明与接口调用方法，不改变界面行为
 
-- [ ] 1.2 新增档案编辑表单组件
+- [x] 1.2 新增档案编辑表单组件
   - Files: `frontend/src/app/workspace/profile-panel.tsx`（新建）
   - Steps: 实现 `ProfilePanel`（props：`profile: UserProfile | null`、`loading`、`error`、`onRetry`、`saving`、`saveError`、`saveMessage`、`onSave(data: UserProfileUpdate)`）：加载中显示「正在加载档案…」、加载失败显示红框 `role="alert"` 与「重试」；表单字段覆盖基本信息（name/phone/email）、教育经历列表（school/major/degree/time/gpa/ranking/courses，可增删）、技能与荣誉（逗号分隔文本）、证书与语言列表（name/detail，可增删）、求职意向（positions/cities 逗号分隔）、自我评价（Textarea）、默认场景 Select（哨兵值 `none` 映射 `null`，选项不指定/校招/实习/社招）；组件内部 state 由 `profile` 初始化；保存时解析列表（中英文逗号分隔、去空白、去空项、保序去重），忽略空名称证书与全空教育条目，GPA 空发 `null`，构造含 `user_id` 与可编辑顶层字段（不含 `experiences`/`created_at`/`updated_at`）的载荷调用 `onSave`；保存中禁用全部输入与增删按钮、按钮显示「保存中…」；展示 `saveError`（`role="alert"`）与 `saveMessage`（`role="status"`）；输入用 `label htmlFor` + `id`，增删按钮 `type="button"`；样式沿用 Card/Input/Textarea/Select/Button 与 `grid gap-3 sm:grid-cols-2`
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。前端无自动化测试框架，界面交互由 2.1 浏览器 QA 覆盖
