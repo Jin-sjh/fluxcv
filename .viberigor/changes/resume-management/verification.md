@@ -149,6 +149,7 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | 新建 `.viberigor/specs/resume-management/spec.md`；更新 `.viberigor/specs/core-workspace/spec.md`、`.viberigor/specs/resume-editor/spec.md`（同步报告见本阶段小结） |
+| 提交与推送 | 已完成 | `028eec4 docs(specs): 同步简历管理页正式规格并补充变更说明`，已推送 `origin/main`（`2986ae6..028eec4`） |
 | PR | 未做 | 用户本次只要求合并规格、写变更说明并提交推送，未要求开 PR |
 | 合并 | 未做 | 未开 PR，直接推送 `main`（用户同意） |
 | 发布 | 未做 | 本地项目无发布步骤 |
