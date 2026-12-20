@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 39（简历管理页，L2，阶段 1 等待用户确认提案）
-- 分支：main（本地领先 `origin/main` 1 个提交：执行段 38 的 `2986ae6`，未推送）
-- 当前阶段与步骤：执行段 39 阶段 1（需求与分级）已完成，等待用户确认 `proposal.md`
+- 活跃执行段：执行段 39（简历管理页，L2，阶段 2 等待用户确认方案）
+- 分支：main（本地领先 `origin/main` 2 个提交：执行段 38 `2986ae6` 与阶段 1 提案 `304b8ad`，未推送）
+- 当前阶段与步骤：执行段 39 阶段 2（方案）已写 `design.md`，等待用户确认
 - 当前需求及其目录：`.viberigor/changes/resume-management/`（活跃）；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
-- 本任务起点提交与最近一次提交：执行段 39 起点 `2986ae6`；最近一次提交为执行段 38 提交（`2986ae6`）
-- 阻塞与所需输入：等用户确认 `.viberigor/changes/resume-management/proposal.md` 的范围与验收条件
-- 下一动作：用户确认后提交阶段 1 规划产物，进入阶段 2 写 `design.md`
+- 本任务起点提交与最近一次提交：执行段 39 起点 `2986ae6`；最近一次提交为阶段 1 提案 `304b8ad`
+- 阻塞与所需输入：等用户确认 `.viberigor/changes/resume-management/design.md` 的方案
+- 下一动作：用户确认后提交阶段 2 设计产物，进入阶段 3 写规格变更与任务清单
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1295,8 +1295,10 @@
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S39-1 | 1. 需求与分级 | 需求澄清（4 问：管理页范围、抽屉快照标签处理、入口与返回、新建行为、投递弹窗），定级，写 change.yaml 与 proposal.md；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成（待确认） | `.viberigor/changes/resume-management/change.yaml`、`proposal.md`（11 条验收，新增能力 `resume-management`，修改 `core-workspace`、`resume-editor`）；用户确认：独立页面+完整管理、抽屉只留创建列表迁走、首页+编辑页入口带返回编辑、新建空白草稿直接进编辑、投递时填完整投递信息 | 用户确认提案 |
+| S39-1 | 1. 需求与分级 | 需求澄清（4 问：管理页范围、抽屉快照标签处理、入口与返回、新建行为、投递弹窗），定级，写 change.yaml 与 proposal.md；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/resume-management/change.yaml`、`proposal.md`（11 条验收，新增能力 `resume-management`，修改 `core-workspace`、`resume-editor`）；用户确认：独立页面+完整管理、抽屉只留创建列表迁走、首页+编辑页入口带返回编辑、新建空白草稿直接进编辑、投递时填完整投递信息；提交 `304b8ad` | — |
+| S39-2 | 2. 方案 | 读前端约定、现有页面与归档经验，写 design.md（影响分析、决定、状态清单、兼容与回归范围） | vr-frontend、vr-spec-propose | 已完成（待确认） | `.viberigor/changes/resume-management/design.md`（11 项决定、界面状态清单、响应式与回归范围） | 用户确认方案 |
 
 ### 事件历史
 
-- `2026-12-20` `S39-1`：用户提出「项目简历缺乏管理，点击我的简历理论上应该跳到一个简历管理界面」。核对现状：编辑页左上角「我的简历」调用 `onOpenSnapshotList` 打开右侧抽屉并定位「快照」标签（`frontend/src/app/workspace/resume-editor.tsx:394-401`、`page.tsx:249-251`）；抽屉快照标签同时有创建与列表/查看/删除；后端 `submit`/`archive`/`copy` 接口已存在且有测试但前端 api-client 未接。用户逐项确认：独立页面+完整管理；抽屉快照标签只留创建、列表迁走；首页+编辑页入口并带返回编辑；新建创建空白草稿后直接进编辑；投递弹窗填写公司/岗位/投递时间/渠道。写出 proposal.md，定为 L2。
+- `2026-12-20` `S39-1`：用户提出「项目简历缺乏管理，点击我的简历理论上应该跳到一个简历管理界面」。核对现状：编辑页左上角「我的简历」调用 `onOpenSnapshotList` 打开右侧抽屉并定位「快照」标签（`frontend/src/app/workspace/resume-editor.tsx:394-401`、`page.tsx:249-251`）；抽屉快照标签同时有创建与列表/查看/删除；后端 `submit`/`archive`/`copy` 接口已存在且有测试但前端 api-client 未接。用户逐项确认：独立页面+完整管理；抽屉快照标签只留创建、列表迁走；首页+编辑页入口并带返回编辑；新建创建空白草稿后直接进编辑；投递弹窗填写公司/岗位/投递时间/渠道。写出 proposal.md，定为 L2。用户确认「按这个方案继续」后提交阶段 1 规划产物 `304b8ad`。
+- `2026-12-20` `S39-2`：读前端目录规则、vr-frontend、shadcn/ui 组件与归档经验（workspace-editor-first、core-workspace、resume-editor）。写出 design.md：新增 `/resumes` 管理页与重命名/投递对话框，共享 `resume-meta.ts` 与 `ensureCurrentUserId`，编辑页「我的简历」与抽屉入口带未保存确认，抽屉快照标签只留创建与前往管理入口，投递时间用 `datetime-local` 转 ISO；列出界面状态清单、响应式与回归范围。等待用户确认方案。
