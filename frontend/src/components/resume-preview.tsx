@@ -23,16 +23,16 @@ export interface ResumeStyleSettings {
 }
 
 export const DEFAULT_RESUME_STYLE: ResumeStyleSettings = {
-  font: "system",
+  font: "song",
   fontSize: 14,
   lineHeight: 1.5,
-  themeColor: "#2563EB",
+  themeColor: "#2B4DB1",
 };
 
 export const RESUME_FONT_STACKS: Record<ResumeFontOption, string> = {
   system:
     '-apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif',
-  song: '"SimSun", "Songti SC", "Noto Serif CJK SC", serif',
+  song: '"Times New Roman", "SimSun", "Songti SC", "Noto Serif CJK SC", serif',
   hei: '"SimHei", "Heiti SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
 };
 
@@ -43,23 +43,27 @@ interface ResumeCssVars {
   "--resume-theme-color": string;
 }
 
-function InlineText({ text, themeColor }: { text: string; themeColor?: string }) {
+function withAlpha(hex: string, alpha: number): string {
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
+  if (!match) return `color-mix(in srgb, ${hex} ${Math.round(alpha * 100)}%, white)`;
+  const value = parseInt(match[1], 16);
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+function InlineText({ text }: { text: string }) {
   const segments = parseInlineSegments(text);
   return (
     <>
       {segments.map((segment, index) => {
-        // 开头短标签（如 "背景与目标："）—— 显示主题色加粗
+        // 段首短标签（如 "背景："）：深色粗体，与参考简历一致
         const isLeadingLabel =
-          index === 0 &&
-          segment.bold &&
-          segment.text.endsWith("：");
-        if (isLeadingLabel && themeColor) {
+          index === 0 && segment.bold && segment.text.endsWith("：");
+        if (isLeadingLabel) {
           return (
-            <strong
-              key={index}
-              className="font-bold"
-              style={{ color: themeColor }}
-            >
+            <strong key={index} className="font-bold text-[#111827]">
               {segment.text}
             </strong>
           );
@@ -77,45 +81,37 @@ function InlineText({ text, themeColor }: { text: string; themeColor?: string })
   );
 }
 
-function BlockList({
-  blocks,
-  themeColor,
-}: {
-  blocks: ResumeBlock[];
-  themeColor: string;
-}) {
+function BlockList({ blocks }: { blocks: ResumeBlock[] }) {
   return (
     <>
       {blocks.map((block, index) => {
         if (!block.text.trim()) return null;
         if (block.kind === "bullet") {
-          // 检测是否有开头短标签（二级标题），用主题色圆点
-          const segments = parseInlineSegments(block.text);
-          const hasLeadingLabel =
-            segments.length > 0 &&
-            segments[0].bold &&
-            segments[0].text.endsWith("：");
-          const bulletColor =
-            hasLeadingLabel ? themeColor : "var(--resume-theme-color)";
           return (
             <div
               key={index}
               className={`flex items-start gap-2 ${block.level >= 2 ? "ml-5" : ""}`}
             >
-              <span
-                aria-hidden
-                className="mt-[0.5em] inline-block h-[4px] w-[4px] shrink-0 rounded-full"
-                style={{ backgroundColor: bulletColor }}
-              />
+              {block.level >= 2 ? (
+                <span
+                  aria-hidden
+                  className="mt-[0.52em] inline-block h-[5px] w-[5px] shrink-0 rounded-full border border-[#374151]"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="mt-[0.5em] inline-block h-[4px] w-[4px] shrink-0 rounded-full bg-[#374151]"
+                />
+              )}
               <span className="min-w-0 break-words">
-                <InlineText text={block.text} themeColor={themeColor} />
+                <InlineText text={block.text} />
               </span>
             </div>
           );
         }
         return (
           <p key={index} className="break-words">
-            <InlineText text={block.text} themeColor={themeColor} />
+            <InlineText text={block.text} />
           </p>
         );
       })}
@@ -124,8 +120,13 @@ function BlockList({
 }
 
 interface EntryHeading {
-  title: string;
+  variant: "band" | "project" | "generic";
+  primary: string;
+  secondary: string;
+  project: string;
   time: string;
+  role: string;
+  extras: string[];
 }
 
 function buildEntryHeading(fields: EntryField[]): EntryHeading {
@@ -133,33 +134,73 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   for (const field of fields) {
     if (field.value) values.set(field.key, field.value);
   }
-  let parts: string[] = [];
-  let known: Set<string>;
+  const time = values.get("time") ?? "";
+  const role = values.get("role") ?? "";
+  const knownFields = (known: Set<string>) => {
+    const extras: string[] = [];
+    for (const field of fields) {
+      if (!field.value || known.has(field.key)) continue;
+      extras.push(`${FIELD_LABELS[field.key] ?? field.key}：${field.value}`);
+    }
+    return extras;
+  };
+
   if (values.has("school")) {
     const school = values.get("school") ?? "";
     const major = values.get("major") ?? "";
     const degree = values.get("degree") ?? "";
     const study = major && degree ? `${major}（${degree}）` : major || degree;
-    parts = [school, study].filter(Boolean);
-    known = new Set(["school", "major", "degree", "time"]);
-  } else if (values.has("organization") || values.has("project")) {
-    for (const key of ["organization", "project", "role"]) {
-      const value = values.get(key) ?? "";
-      if (value && !parts.includes(value)) parts.push(value);
-    }
-    known = new Set(["organization", "project", "role", "time"]);
-  } else {
-    known = new Set();
+    return {
+      variant: "band",
+      primary: school,
+      secondary: study,
+      project: "",
+      time,
+      role: "",
+      extras: knownFields(new Set(["school", "major", "degree", "time"])),
+    };
   }
+
+  if (values.has("organization")) {
+    const organization = values.get("organization") ?? "";
+    const project = values.get("project") ?? "";
+    return {
+      variant: "band",
+      primary: organization,
+      secondary: "",
+      project: project && project !== organization ? project : "",
+      time,
+      role,
+      extras: knownFields(new Set(["organization", "project", "role", "time"])),
+    };
+  }
+
+  if (values.has("project")) {
+    return {
+      variant: "project",
+      primary: values.get("project") ?? "",
+      secondary: "",
+      project: "",
+      time,
+      role,
+      extras: knownFields(new Set(["project", "role", "time"])),
+    };
+  }
+
+  const parts: string[] = [];
   for (const field of fields) {
     if (!field.value || field.key === "time") continue;
-    if (!known.has(field.key)) {
-      parts.push(`${FIELD_LABELS[field.key] ?? field.key}：${field.value}`);
-    }
+    parts.push(`${FIELD_LABELS[field.key] ?? field.key}：${field.value}`);
   }
-  const title = parts.join(" · ");
-  const time = values.get("time") ?? "";
-  return { title, time };
+  return {
+    variant: "generic",
+    primary: parts.join(" · "),
+    secondary: "",
+    project: "",
+    time,
+    role: "",
+    extras: [],
+  };
 }
 
 function EntryView({
@@ -174,23 +215,77 @@ function EntryView({
   className?: string;
 }) {
   const heading = buildEntryHeading(fields);
+  const hasHeading = Boolean(
+    heading.primary ||
+      heading.secondary ||
+      heading.project ||
+      heading.time ||
+      heading.role ||
+      heading.extras.length > 0
+  );
+
   return (
     <div className={className}>
-      {(heading.title || heading.time) && (
-        <div className="flex items-baseline justify-between gap-3">
-          <div className="min-w-0 flex-1 break-words font-bold text-[#111827]">
-            {heading.title}
+      {heading.variant === "band" && hasHeading && (
+        <div
+          className="mb-1.5 rounded-[4px] px-2.5 py-1.5 leading-snug"
+          style={{ backgroundColor: withAlpha(themeColor, 0.07) }}
+        >
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[#4B5563]">
+            {heading.primary && (
+              <span className="font-bold text-[#111827]">{heading.primary}</span>
+            )}
+            {heading.secondary && (
+              <span className="font-semibold text-[#1F2937]">{heading.secondary}</span>
+            )}
+            {heading.time && <span>— {heading.time}</span>}
+            {heading.role && <span>| {heading.role}</span>}
+            {heading.extras.map((extra, index) => (
+              <span key={index}>| {extra}</span>
+            ))}
           </div>
-          {heading.time && (
-            <span className="shrink-0 text-[0.93em] font-medium text-[#6B7280] tabular-nums">
-              {heading.time}
+        </div>
+      )}
+      {heading.variant === "band" && heading.project && (
+        <p
+          className="mb-1 text-[1.06em] font-bold leading-snug"
+          style={{ color: "var(--resume-theme-color)" }}
+        >
+          {heading.project}
+        </p>
+      )}
+      {heading.variant === "project" && (
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug text-[#4B5563]">
+          {heading.primary && (
+            <span
+              className="text-[1.06em] font-bold"
+              style={{ color: "var(--resume-theme-color)" }}
+            >
+              {heading.primary}
             </span>
           )}
+          {heading.time && <span>— {heading.time}</span>}
+          {heading.role && <span>| {heading.role}</span>}
+          {heading.extras.map((extra, index) => (
+            <span key={index}>| {extra}</span>
+          ))}
+        </div>
+      )}
+      {heading.variant === "generic" && hasHeading && (
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug text-[#4B5563]">
+          {heading.primary && (
+            <span className="font-bold text-[#111827]">{heading.primary}</span>
+          )}
+          {heading.time && <span>— {heading.time}</span>}
+          {heading.role && <span>| {heading.role}</span>}
+          {heading.extras.map((extra, index) => (
+            <span key={index}>| {extra}</span>
+          ))}
         </div>
       )}
       {blocks.length > 0 && (
-        <div className="mt-1.5 space-y-1">
-          <BlockList blocks={blocks} themeColor={themeColor} />
+        <div className="space-y-1">
+          <BlockList blocks={blocks} />
         </div>
       )}
     </div>
@@ -210,23 +305,18 @@ function SectionView({
   return (
     <section className={index === 0 ? "mt-5" : "mt-6"}>
       <h2
-        className="mb-2 flex items-center gap-2 text-[1.2em] font-bold leading-tight"
+        className="mb-2.5 text-[1.45em] font-bold leading-snug"
         style={{ color: "var(--resume-theme-color)" }}
       >
-        <span
-          aria-hidden
-          className="inline-block h-[1em] w-[3px] rounded-[1px]"
-          style={{ backgroundColor: "var(--resume-theme-color)" }}
-        />
         {title}
       </h2>
       {section.blocks.length > 0 && (
         <div className="space-y-1">
-          <BlockList blocks={section.blocks} themeColor={themeColor} />
+          <BlockList blocks={section.blocks} />
         </div>
       )}
       {section.entries.length > 0 && (
-        <div className="mt-2.5 space-y-3.5">
+        <div className="mt-2 space-y-3.5">
           {section.entries.map((entry, entryIndex) => (
             <EntryView
               key={entryIndex}
@@ -287,12 +377,12 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
           {(nameField || otherFields.length > 0) && (
             <header>
               {nameField && (
-                <p className="text-[1.85em] font-bold leading-tight tracking-tight text-[#111827]">
+                <p className="text-[2em] font-bold leading-tight tracking-tight text-[#111827]">
                   {nameField.value}
                 </p>
               )}
               {otherFields.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.93em] text-[#4B5563]">
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.9em] text-[#4B5563]">
                   {otherFields.map((field, index) => (
                     <span key={`${field.key}-${index}`}>
                       <span className="text-[#6B7280]">
@@ -306,7 +396,7 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
             </header>
           )}
           {doc.headline.trim() !== "" && (
-            <p className="mt-2 text-[1.05em] font-semibold leading-snug text-[#1F2937]">
+            <p className="mt-2.5 text-[1.05em] font-semibold leading-snug text-[#111827]">
               {doc.headline}
             </p>
           )}
@@ -314,7 +404,7 @@ export function ResumePreview({ document: doc, styleSettings }: ResumePreviewPro
             <div className="mt-2 space-y-1">
               {summary.map((paragraph, index) => (
                 <p key={index} className="break-words">
-                  <InlineText text={paragraph} themeColor={styleSettings.themeColor} />
+                  <InlineText text={paragraph} />
                 </p>
               ))}
             </div>

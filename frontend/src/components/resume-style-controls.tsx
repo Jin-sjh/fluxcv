@@ -19,7 +19,7 @@ const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16, 18];
 const LINE_HEIGHT_OPTIONS = [1.4, 1.5, 1.6, 1.8];
 
 const COLOR_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "#2563EB", label: "默认蓝" },
+  { value: "#2B4DB1", label: "默认蓝" },
   { value: "#0F766E", label: "墨绿" },
   { value: "#7C3AED", label: "紫罗兰" },
   { value: "#BE123C", label: "玫红" },
@@ -35,7 +35,7 @@ interface ResumeStyleControlsProps {
 export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProps) {
   const colorValue = /^#[0-9a-fA-F]{6}$/.test(value.themeColor)
     ? value.themeColor
-    : "#2563EB";
+    : "#2B4DB1";
 
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/70 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
