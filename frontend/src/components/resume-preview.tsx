@@ -289,6 +289,47 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   };
 }
 
+interface CompanyBrand {
+  readonly names: readonly string[];
+  readonly abbr: string;
+  readonly color: string;
+  readonly fg?: string;
+}
+
+// 常见大厂品牌色单字徽标：不联网抓取第三方 Logo，未命中时回退为楼宇矢量图标
+const COMPANY_BRANDS: readonly CompanyBrand[] = [
+  { names: ["字节跳动", "字节", "bytedance", "抖音", "douyin", "今日头条", "toutiao", "飞书"], abbr: "字", color: "#161823" },
+  { names: ["腾讯", "tencent", "微信", "wechat", "qq"], abbr: "腾", color: "#0052D9" },
+  { names: ["阿里巴巴", "阿里", "alibaba", "淘宝", "天猫", "蚂蚁", "支付宝"], abbr: "阿", color: "#FF6A00" },
+  { names: ["百度", "baidu"], abbr: "百", color: "#2932E1" },
+  { names: ["美团", "meituan", "大众点评", "dianping"], abbr: "美", color: "#FFD100", fg: "#1F2329" },
+  { names: ["京东", "jd.com", "jingdong"], abbr: "京", color: "#E1251B" },
+  { names: ["拼多多", "pinduoduo"], abbr: "拼", color: "#E02E24" },
+  { names: ["华为", "huawei"], abbr: "华", color: "#C7000B" },
+  { names: ["小米", "xiaomi"], abbr: "小", color: "#FF6900" },
+  { names: ["网易", "netease"], abbr: "网", color: "#C8161D" },
+  { names: ["哔哩哔哩", "bilibili", "b站"], abbr: "B", color: "#00A1D6" },
+  { names: ["小红书", "xiaohongshu", "rednote"], abbr: "红", color: "#FF2442" },
+  { names: ["快手", "kuaishou"], abbr: "快", color: "#FF4906" },
+  { names: ["滴滴", "didi"], abbr: "滴", color: "#FF7D41" },
+  { names: ["携程", "ctrip", "trip.com"], abbr: "携", color: "#2577E3" },
+  { names: ["微软", "microsoft"], abbr: "微", color: "#0078D4" },
+  { names: ["谷歌", "google"], abbr: "G", color: "#4285F4" },
+  { names: ["亚马逊", "amazon"], abbr: "A", color: "#FF9900", fg: "#1F2329" },
+  { names: ["openai"], abbr: "O", color: "#10A37F" },
+  { names: ["anthropic", "claude"], abbr: "A", color: "#D97757" },
+];
+
+function resolveCompanyBrand(name: string): CompanyBrand | null {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return null;
+  return (
+    COMPANY_BRANDS.find((brand) =>
+      brand.names.some((keyword) => normalized.includes(keyword.toLowerCase()))
+    ) ?? null
+  );
+}
+
 function EntryView({
   fields,
   blocks,
@@ -301,6 +342,8 @@ function EntryView({
   className?: string;
 }) {
   const heading = buildEntryHeading(fields);
+  const brand =
+    heading.icon === "organization" ? resolveCompanyBrand(heading.primary) : null;
   const hasHeading = Boolean(
     heading.primary ||
       heading.secondary ||
@@ -330,6 +373,14 @@ function EntryView({
                   event.currentTarget.style.display = "none";
                 }}
               />
+            ) : brand ? (
+              <span
+                aria-hidden
+                className="mt-[0.2em] inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] text-[11px] font-bold leading-none"
+                style={{ backgroundColor: brand.color, color: brand.fg ?? "#FFFFFF" }}
+              >
+                {brand.abbr}
+              </span>
             ) : heading.icon === "school" ? (
               <GraduationCap
                 aria-hidden
