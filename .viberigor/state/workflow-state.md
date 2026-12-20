@@ -1303,7 +1303,8 @@
 | S39-6 | 4. 开发 1.3 | 管理页行操作与重命名/投递对话框 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/resume-dialogs.tsx`，`page.tsx` 接行操作与 `pending` 状态；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾；提交 `36188a2` | — |
 | S39-7 | 4. 开发 1.4 | 首页与编辑页入口调整、抽屉快照标签瘦身 | vr-implement | 已完成 | 改 `frontend/src/app/page.tsx`、`workspace/{resume-editor,page,snapshot-panel}.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes`、无 `/workspace/resume`；`onOpenSnapshotList`/`onBeforeDelete`/`onSnapshotDeleted`/`onBeforeOpen` 无残留；`tasks.md` 1.4 已打勾；提交 `0d8e4f7` | — |
 | S39-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` | vr-implement | 已完成 | 两个文档补 `/resumes` 路由、入口与操作说明，移除「抽屉快照列表」旧描述；`tasks.md` 1.5 已打勾；提交 `3ee2c4a` | — |
-| S39-9 | 4. 开发 1.6 | 修正抽屉快照标签加载态旧文案（2.1 走查发现） | vr-implement | 已完成 | 改 `frontend/src/app/workspace/page.tsx:415` 说明文字；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.6 已打勾 | 任务 2.1 浏览器 QA |
+| S39-9 | 4. 开发 1.6 | 修正抽屉快照标签加载态旧文案（2.1 走查发现） | vr-implement | 已完成 | 改 `frontend/src/app/workspace/page.tsx:415` 说明文字；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.6 已打勾；提交 `fc1168d` | — |
+| S39-10 | 4. 集成检查 2.1 | 隔离数据副本浏览器走通验收条件 1–9，记录 QA 与验收条件证据，清理服务与 dist | vr-implement、vr-browser-qa | 已完成 | 65/65 检查 PASS（隔离后端 8100 + 前端 3100 + Playwright）；`verification.md` 已记 QA 与验收条件 1–9、11 通过，10 待阶段 5；`tasks.md` 2.1 已打勾；服务已停、`frontend/dist` 已还原 | 阶段 4 门禁：完成前验证与阶段小结 |
 
 ### 事件历史
 
@@ -1316,3 +1317,4 @@
 - `2026-12-20` `S39-7`：完成任务 1.4：首页导航加「我的简历」链接；编辑页「我的简历」改 `Link href="/resumes"` 并在 `dirty && !readOnly` 时确认，加载失败页链接改 `/resumes`；抽屉 `SnapshotPanel` 只保留创建快照卡片与「前往简历管理」入口（`onBeforeManage` 未保存确认）；`workspace/page.tsx` 移除 `openSnapshotList`、`handleSnapshotDeleted` 及列表/删除回调，保留 `snapshots` 供默认标题与导出标签。lint、tsc、build 通过并还原 dist；提交 `0d8e4f7`。
 - `2026-12-20` `S39-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的 `/resumes` 路由、页面表、使用流程与目录树，去掉「抽屉快照列表」旧描述；提交 `3ee2c4a`。
 - `2026-12-20` `S39-9`：2.1 首次浏览器走查发现抽屉快照标签在 `userId` 未就绪时仍显示「查看和删除已保存的快照」旧文案，追加任务 1.6 改为指向「我的简历」管理页并完成验证。同时定位 QA 脚本自身问题（种子文件插入顺序决定列表倒序、多路由拦截覆盖、测试作用域与重复运行残留数据），准备重置隔离数据后重跑。
+- `2026-12-20` `S39-10`：修复 QA 脚本（每次运行先重置种子数据、模拟 500 响应补 CORS 头、抽屉断言限定活动 tabpanel、创建请求体取最后一次），隔离环境重跑 65/65 全部通过。停止 8100/3100 服务，还原 `frontend/dist`，工作区只剩约定不提交的 `backend/data/resumes/`。`verification.md` 记录 QA 与验收条件 1–9、11 通过，10 待阶段 5。
