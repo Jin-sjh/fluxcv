@@ -20,7 +20,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。交互由 2.1 浏览器 QA 覆盖
   - Depends on: 1.2
 
-- [ ] 1.4 首页与编辑页入口调整、抽屉快照标签瘦身
+- [x] 1.4 首页与编辑页入口调整、抽屉快照标签瘦身
   - Files: `frontend/src/app/page.tsx`、`frontend/src/app/workspace/resume-editor.tsx`、`frontend/src/app/workspace/page.tsx`、`frontend/src/app/workspace/snapshot-panel.tsx`
   - Steps: 首页 header 导航在「进入工作区」前加 `Link href="/resumes"` 的「我的简历」ghost 按钮；`resume-editor.tsx` 顶栏「我的简历」改为 `Link href="/resumes"`，`onClick` 在 `dirty && !readOnly` 且用户取消确认时 `preventDefault()`，移除 `onOpenSnapshotList` 属性，加载失败页「我的简历」链接改 `/resumes`；`workspace/page.tsx` 移除 `openSnapshotList`、`handleSnapshotDeleted` 与传给 `SnapshotPanel` 的列表/删除/切换确认属性，保留 `snapshots` 供默认标题与导出标签使用，给 `SnapshotPanel` 传 `onBeforeManage`（`editorDirty` 时确认）；`snapshot-panel.tsx` 只保留创建快照卡片与「前往简历管理」链接（`/resumes`，有 `onBeforeManage` 且返回 false 时 `preventDefault()`），移除列表、查看详情、删除及相关状态
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且路由包含 `/resumes`、不含 `/workspace/resume`；之后还原 `frontend/dist`；`Grep` 确认 `frontend/src` 中不再有 `onOpenSnapshotList`、`onBeforeDelete`、`onSnapshotDeleted` 引用

@@ -127,7 +127,6 @@ function downloadText(filename: string, content: string, mime: string): void {
 interface ResumeEditorProps {
   /** null 表示页面还在决定打开哪一份简历 */
   resumeId: string | null;
-  onOpenSnapshotList: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   /** 快照被修改后通知页面刷新抽屉里的列表 */
   onSnapshotChanged?: () => void;
@@ -136,7 +135,6 @@ interface ResumeEditorProps {
 
 export function ResumeEditor({
   resumeId,
-  onOpenSnapshotList,
   onDirtyChange,
   onSnapshotChanged,
   headerActions,
@@ -366,7 +364,7 @@ export function ResumeEditor({
               </Button>
             )}
             <Link
-              href="/workspace?tab=snapshot"
+              href="/resumes"
               className="flex items-center gap-0.5 text-sm text-slate-500 hover:text-slate-900"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -391,14 +389,22 @@ export function ResumeEditor({
     <main className="flex min-h-screen flex-col bg-[#f3f5f9] xl:h-screen xl:overflow-hidden">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4">
         <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={onOpenSnapshotList}
+          <Link
+            href="/resumes"
+            onClick={(event) => {
+              if (
+                dirty &&
+                !readOnly &&
+                !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
+              ) {
+                event.preventDefault();
+              }
+            }}
             className="flex shrink-0 items-center gap-0.5 text-sm text-slate-500 transition hover:text-slate-900"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
             我的简历
-          </button>
+          </Link>
           <span className="h-4 w-px shrink-0 bg-slate-200" aria-hidden />
           <h1 className="truncate text-base font-semibold text-slate-900">{snapshot.title}</h1>
           <Badge variant="secondary" className="shrink-0">

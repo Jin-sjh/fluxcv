@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Download, FilePlus, FileText, ListChecks, PanelRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,7 +73,6 @@ function resolveResumeId(userId: string): Promise<string> {
 }
 
 function WorkspaceContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const resumeIdParam = searchParams.get("resume_id")?.trim() ?? "";
   const tabParam = searchParams.get("tab");
@@ -228,23 +227,9 @@ function WorkspaceContent() {
     writeUrl((params) => params.delete("tab"));
   }, [writeUrl]);
 
-  const openSnapshotList = useCallback(() => {
-    selectTab("snapshot");
-  }, [selectTab]);
-
   const handleDirtyChange = useCallback((dirty: boolean) => {
     setEditorDirty(dirty);
   }, []);
-
-  const handleSnapshotDeleted = useCallback(
-    (deletedId: string) => {
-      if (deletedId !== resumeId) return;
-      setResumeId(null);
-      // 去掉地址栏里的 resume_id，让上面的解析重新挑一份简历
-      router.replace(drawerOpen ? `/workspace?tab=${activeTab}` : "/workspace");
-    },
-    [resumeId, router, drawerOpen, activeTab]
-  );
 
   const selectedPoints = points.filter(
     (point) => selectedPointIds.includes(point.id) && isSelectablePoint(point)
@@ -301,7 +286,6 @@ function WorkspaceContent() {
         <ResumeEditor
           key={resumeId ?? "resolving"}
           resumeId={resumeId}
-          onOpenSnapshotList={openSnapshotList}
           onDirtyChange={handleDirtyChange}
           onSnapshotChanged={() => {
             if (userId) void refreshSnapshots(userId);
@@ -412,23 +396,17 @@ function WorkspaceContent() {
                       selection={selection}
                       selectedPoints={selectedPoints}
                       snapshots={snapshots}
-                      snapshotsLoading={snapshotsLoading}
-                      snapshotsError={snapshotsError}
                       onRefreshSnapshots={() => refreshSnapshots(userId)}
-                      onRetrySnapshots={() => void refreshSnapshots(userId)}
                       onGoSelect={() => selectTab("select")}
-                      onBeforeOpen={() => {
-                        if (editorDirty && !window.confirm("当前简历有未保存的修改，切换后会丢失。确定切换吗？")) {
+                      onBeforeManage={() => {
+                        if (
+                          editorDirty &&
+                          !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
+                        ) {
                           return false;
                         }
-                        setDrawerOpen(false);
                         return true;
                       }}
-                      onSnapshotDeleted={handleSnapshotDeleted}
-                      onBeforeDelete={(id) =>
-                        !(id === resumeId && editorDirty) ||
-                        window.confirm("这份简历有未保存的修改，删除后会丢失。确定删除吗？")
-                      }
                     />
                   ) : (
                     <Card>

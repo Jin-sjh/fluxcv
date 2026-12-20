@@ -117,6 +117,9 @@ export default function Home() {
             >
               <Settings className="w-5 h-5" />
             </Button>
+            <Link href="/resumes">
+              <Button variant="ghost">我的简历</Button>
+            </Link>
             <Link href="/workspace">
               <Button variant="ghost">进入工作区</Button>
             </Link>
