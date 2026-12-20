@@ -1119,3 +1119,36 @@
 - 已交付范围与证据：`frontend/src/components/resume-preview.tsx` 品牌徽标样式，`resume-editor` 规格与 `项目说明文档.md` 同步；lint/tsc 通过、浏览器实测 4 项 PASS。
 - 剩余事项：参考图中的真实品牌 Logo 为品牌色单字徽标近似，不含官方图形商标；官方 Logo 可通过 `@[logo](url)` 自行提供；如需扩充品牌映射表可继续追加。
 - 下次从哪里开始：本执行段提交后关闭，下一次任务从新的执行段开始。
+
+## 执行段 34
+
+- 类型：任务（简历排版样式优化：学校等级标签 + 公司官方 Logo 选择/上传）
+- 目标与范围：教育经历按学校名自动识别 985/211/双一流/QS 档位标签并支持手动覆盖；公司条目图标支持内置本地官方 Logo 库搜索选择与本地图片上传（后端存储），写入既有 `logo` 字段。
+- 关联需求或任务编号、需求目录：用户确认方案（自动识别 + 可手动覆盖；QS 可选；Logo 存后端；本地内置常见公司 Logo）；需求目录 `.viberigor/changes/2026-12-20-resume-school-tags-company-logos/`
+- 任务等级（L0–L4）：L2（前后端跨模块、新增接口与前端交互，向后兼容）
+- 开始时间：2026-12-20
+- 结束时间：2026-12-20
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S34-1 | 方案确认 | 澄清学校标签产生/QS 展示/Logo 存储/内置库四项决策 | — | 已完成 | 用户确认：自动识别 + 可手动覆盖；QS 非必填、可提供档位；Logo 图片较多存后端；内置本地常见公司 Logo | 实现 |
+| S34-2 | 后端实现 | 新增 Logo 上传与公开读取、鉴权规则、纯文本导出标签 | — | 已完成 | `app/routes/uploads.py`（`POST /api/uploads/logos`、`GET /uploads/logos/{filename}`）、`app/modules/logo_upload/service.py`（魔数校验 PNG/JPEG/WebP/GIF、2MB 限制、随机文件名、拒绝 SVG）、`security.py` `PUBLIC_GET_PATTERNS`、`source.py` 教育标题带 `[标签]`；`.gitignore` 忽略 `backend/data/uploads/`；新增 `tests/test_logo_upload.py` 与 `test_resume_source.py` 标签用例 | 前端 |
+| S34-3 | 前端实现 | 学校标签识别/覆盖、内置 Logo 库/弹窗/上传、表单与预览接入 | — | 已完成 | `lib/school-tags.ts`（985/211/双一流/2026 QS 三档 + 别名/包含匹配）、`lib/company-logos.ts` 与 `public/company-logos/*.svg`（24 个常见品牌）、`components/company-logo-picker.tsx`（搜索/点选/上传）、`resume-form-editor.tsx` 标签 chip 与 Logo 控件、`resume-preview.tsx` 学校标签渲染、`api-client.uploadLogo` | 验证 |
+| S34-4 | 验证与还原 | 后端全量测试、前端 lint/tsc/build、隔离数据浏览器实测、还原 `frontend/dist` | — | 已完成 | 后端 `pytest` 全量 `1296 passed, 1 skipped`；前端 `npm run lint` 0 错误 0 警告、`tsc --noEmit` 退出码 0、`next build` 成功；隔离 `DATA_DIR` 副本 + 8100 后端 + 3100 静态前端，浏览器实测：南京大学 `985 211 双一流 QS Top 200`、东南大学 `985 211 双一流 QS Top 500`、取消/恢复 QS 标签回写源码、内置选择字节跳动 Logo、上传本地 PNG 生成 `/uploads/logos/...` 并即时显示，全部 PASS；停服务、`git restore` 还原 `frontend/dist` 并把本次导出文件移出至 QA 临时目录 | 交付 |
+| S34-5 | 文档与规格同步 | 更新正式规格、API 文档、项目说明与需求目录 | — | 已完成 | 更新 `.viberigor/specs/resume-editor/spec.md`（新增「学校等级标签」「条目 Logo 选择与上传」Requirement）、`resume-export/spec.md`（纯文本学校标签格式）、`backend/API.md`（6.1 Logo 上传与读取、纯文本说明、开放接口表）、`项目说明文档.md`、`README.md`；变更目录 proposal/design/tasks/verification 已写入 | 提交 |
+
+### 事件历史
+
+- `2026-12-20` `S34-1`：通过提问确认学校标签需自动识别且可手动覆盖、QS 可选档位、Logo 存储到后端、内置本地 Logo 库。
+- `2026-12-20` `S34-2`：后端上传接口按文件魔数校验并限制 2MB，公开读取只放行 32 位随机文件名；全量测试通过。
+- `2026-12-20` `S34-3`：实现学校标签与 Logo 选择/上传 UI；`school-tags.ts` 初版 Set 展开在 ES5 目标下报 tsc 错误，改为数组展开后通过。
+- `2026-12-20` `S34-4`：首次浏览器 QA 因静态服务路径前缀使用正斜杠比较导致所有资源返回 403，且 QA 后端未把 3100 加入 CORS；修正静态服务与 `CORS_ORIGINS` 后两项浏览器实测全部 PASS。
+- `2026-12-20` `S34-5`：同步规格、API 文档与说明文档；`frontend/dist` 已还原，仓库不包含构建产物或 QA 数据。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S34-2~S34-5；新增/修改前后端代码、测试、本地公司 Logo 资源与文档全部就位，自动化与浏览器实测通过。
+- 剩余事项：内置 Logo 库目前覆盖 24 个常见品牌，未收录公司仍回退品牌单字徽标，可通过上传或源码 `@[logo](url)` 提供；学校自动识别只在前端计算，纯文本导出仅保留显式 `tags` 字段。
+- 下次从哪里开始：本执行段提交后关闭，下一次任务从新的执行段开始。
