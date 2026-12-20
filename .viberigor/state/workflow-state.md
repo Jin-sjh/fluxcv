@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无（执行段 36 已提交；执行段 35 及更早均已关闭）
-- 分支：main（执行段 36 的提交 `419418a`、`d3c57c7` 已推送，本地 `main` 与 `origin/main` 同步）
-- 当前阶段与步骤：执行段 36（L1）完成、已提交
-- 当前需求及其目录：执行段 36 为 L1，无需求目录
-- 本任务起点提交与最近一次提交：执行段 36 任务起点 `5829bd1`；最近一次提交为执行段 36 提交（`fix(frontend): 参考案例补充腾讯与美团 Logo`）
+- 活跃执行段：无（执行段 38 已提交；执行段 37 及更早均已关闭）
+- 分支：main（执行段 37 的提交 `0a5396f`、`cb15020` 已推送，本地 `main` 与 `origin/main` 同步；执行段 38 为本地提交，未推送）
+- 当前阶段与步骤：执行段 38（L0 收尾整理）完成、已提交
+- 当前需求及其目录：无活跃需求；`2026-12-20-resume-school-tags-company-logos` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
+- 本任务起点提交与最近一次提交：执行段 38 任务起点 `2dd5c85`；最近一次提交为执行段 38 提交（`docs(state): 归档学校标签变更并刷新测试基线`）
 - 阻塞与所需输入：无
-- 下一动作：下一次任务从新的执行段开始
+- 下一动作：下一次任务从新的执行段开始；可选后续：升级 Next.js 修复依赖漏洞、修复 I-020、建立 CI、同步 `overview.md`/`architecture.md`
 - 最后更新时间：2026-12-20
 
 ## 安装结果
@@ -1248,3 +1248,35 @@
 - 已交付范围与证据：6 个官方 Logo 替换（腾讯、携程、微软、谷歌、亚马逊、OpenAI）与 2 处路径更新；lint 0 错误 0 警告、tsc 退出码 0、24 个引用完整、渲染核对通过。
 - 剩余事项：`frontend/dist` 中存在任务开始前遗留的 dev server 构建改动、`backend/data/resumes/` 为运行时数据，均未提交。
 - 下次从哪里开始：本执行段已提交并推送，下一次任务从新的执行段开始。
+
+## 执行段 38
+
+- 类型：任务（收尾整理：还原构建产物、归档已完成变更、刷新测试基线）
+- 目标与范围：还原 `frontend/dist` 的 dev server 残留改动；按 `vr-spec-archive` 归档 `2026-12-20-resume-school-tags-company-logos`；按 `vr-test-baseline` 在 `2dd5c85` 上重跑前端构建/类型检查/Lint、依赖审计与后端全量测试并更新 `baseline.md`。不改业务代码与正式规格。
+- 关联需求或任务编号、需求目录：用户从推荐中选择「收尾整理」；归档目录 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`
+- 任务等级（L0–L4）：L0（仅文档、归档与验证记录）
+- 任务起点提交：`2dd5c85`
+- 开始时间：2026-12-20
+- 结束时间：2026-12-20
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S38-1 | 还原构建产物 | 还原 `frontend/dist` 到 HEAD 并清理未跟踪文件 | — | 已完成 | `git restore --source=HEAD --worktree -- frontend/dist` 与 `git clean -fd -- frontend/dist` 后，`git status` 仅剩归档移动与未跟踪 `backend/data/resumes/` | 归档 |
+| S38-2 | 归档变更 | 核对目录、任务与规格同步状态后移动需求目录 | vr-spec-archive | 已完成 | 目录缺 `knowledge.md`（verification.md 已说明未另留 delta 规格、直接同步到正式规格），经用户确认直接归档；正式规格判断：`resume-editor`、`resume-export` 已一致；`git mv` 至 `.viberigor/changes/archive/2026-12-20-resume-school-tags-company-logos/`，原位置不存在，5 个文件齐全 | 刷新基线 |
+| S38-3 | 刷新测试基线 | 在 `2dd5c85` 重跑全部检查并更新 `baseline.md` | vr-test-baseline | 已完成 | 前端 `npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0、`npm run build` 退出码 0（静态路由 `/`、`/_not-found`、`/workspace`）后已还原 dist；后端 `pytest -q tests` 1296 passed、1 skipped（145.85s）；`npm audit --omit=dev --registry=https://registry.npmjs.org` 退出码 1，5 个漏洞（1 critical、3 high、1 moderate）；`baseline.md` 已更新日期/提交/环境、检查结果、特征测试（新增 Logo 上传、学校标签导出行）与覆盖缺口 | 提交 |
+| S38-4 | 提交与记录 | 提交归档、基线与执行记录 | vr-git | 已完成 | 提交 `docs(state): 归档学校标签变更并刷新测试基线`（未推送，推送需用户当次同意） | 关闭 |
+
+### 事件历史
+
+- `2026-12-20` `S38-1`：还原 `frontend/dist` 的 dev server 残留改动与未跟踪缓存。
+- `2026-12-20` `S38-2`：归档 `2026-12-20-resume-school-tags-company-logos`；缺 `knowledge.md` 经用户选择直接归档，规格已同步。
+- `2026-12-20` `S38-3`：全量检查重跑通过；`npm audit` 默认镜像 `registry.npmmirror.com` 不支持 audit 端点（`[NOT_IMPLEMENTED]`），改用官方 registry 取得 5 个漏洞结果；首次在 `frontend` 目录内用 `frontend/dist` 相对路径还原失败，回到仓库根目录重新还原成功。
+- `2026-12-20` `S38-4`：本地提交，未推送。
+
+### 本次交付
+
+- 已交付范围与证据：`frontend/dist` 已还原；变更目录已归档；`baseline.md` 已按 `2dd5c85` 的实跑结果更新（后端 1296 passed、1 skipped；前端三项通过；依赖审计 5 个漏洞）。
+- 剩余事项：依赖审计 5 个漏洞（修复需升级 `next@16.5.3`，破坏性变更）；I-020 旧档案 `user_` 前缀别名共用文件待修；`.viberigor/artifacts/project/context/overview.md` 与 `architecture.md` 仍停在 2026-12-16 的核对，未包含 resume-editor、Logo 上传等新能力。
+- 下次从哪里开始：本执行段已提交（未推送），下一次任务从新的执行段开始。
