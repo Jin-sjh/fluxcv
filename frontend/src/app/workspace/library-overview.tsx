@@ -13,6 +13,7 @@ interface LibraryOverviewProps {
   onRetryProfile: () => void;
   projects: Project[];
   points: ExperiencePoint[];
+  archivedPoints: ExperiencePoint[];
   libraryLoading: boolean;
   libraryError: string | null;
   onRetryLibrary: () => void;
@@ -64,6 +65,7 @@ export function LibraryOverview({
   onRetryProfile,
   projects,
   points,
+  archivedPoints,
   libraryLoading,
   libraryError,
   onRetryLibrary,
@@ -78,8 +80,9 @@ export function LibraryOverview({
   const selectableCount = points.filter(
     (point) => point.status === "confirmed" || point.status === "locked"
   ).length;
-  const archivedCount = points.filter((point) => point.status === "archived").length;
-  const libraryEmpty = projects.length === 0 && points.length === 0;
+  const archivedCount = archivedPoints.length;
+  const allPoints = [...points, ...archivedPoints];
+  const libraryEmpty = projects.length === 0 && allPoints.length === 0;
 
   const basicFilled = profile
     ? [profile.basic_info.name, profile.basic_info.phone, profile.basic_info.email].filter(
@@ -186,7 +189,7 @@ export function LibraryOverview({
                 重试
               </Button>
             </div>
-          ) : libraryLoading && projects.length === 0 && points.length === 0 ? (
+          ) : libraryLoading && projects.length === 0 && allPoints.length === 0 ? (
             <p className="text-sm text-slate-600">正在加载点库…</p>
           ) : libraryEmpty ? (
             <div className="space-y-3 rounded-md border border-dashed border-slate-300 p-6 text-center">
@@ -200,7 +203,7 @@ export function LibraryOverview({
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 <StatItem label="项目数" value={projects.length} />
-                <StatItem label="经历点总数" value={points.length} />
+                <StatItem label="经历点总数" value={allPoints.length} />
                 <StatItem label="待确认" value={pendingCount} />
                 <StatItem label="可选用" value={selectableCount} />
                 <StatItem label="已归档" value={archivedCount} />
@@ -222,7 +225,7 @@ export function LibraryOverview({
                   <h3 className="text-sm font-semibold text-slate-900">按项目统计</h3>
                   <ul className="space-y-2">
                     {projects.map((project) => {
-                      const count = points.filter(
+                      const count = allPoints.filter(
                         (point) => point.project_id === project.id
                       ).length;
                       return (
@@ -239,7 +242,7 @@ export function LibraryOverview({
                 </div>
               )}
 
-              {points.length === 0 && (
+              {allPoints.length === 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600">
                   <span>点库还没有经历点</span>
                   <Button type="button" variant="outline" size="sm" onClick={onGoEntry}>

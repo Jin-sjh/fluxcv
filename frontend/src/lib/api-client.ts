@@ -135,8 +135,10 @@ export const apiClient = {
       body: JSON.stringify(data),
     }),
 
-  listPoints: (userId: string) =>
-    request<ExperiencePoint[]>(`/api/points/${encodeURIComponent(userId)}`),
+  listPoints: (userId: string, status?: string) =>
+    request<ExperiencePoint[]>(
+      `/api/points/${encodeURIComponent(userId)}${status ? `?status=${encodeURIComponent(status)}` : ""}`
+    ),
 
   createPoint: (userId: string, data: PointCreate) =>
     request<ExperiencePoint>(`/api/points/${encodeURIComponent(userId)}`, {

@@ -123,6 +123,7 @@ function WorkspaceContent() {
   const [aiSection, setAiSection] = useState<AiSection>("jd");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
+  const [archivedPoints, setArchivedPoints] = useState<ExperiencePoint[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
@@ -145,12 +146,14 @@ function WorkspaceContent() {
     setLibraryLoading(true);
     setLibraryError(null);
     try {
-      const [nextProjects, nextPoints] = await Promise.all([
+      const [nextProjects, nextPoints, nextArchivedPoints] = await Promise.all([
         apiClient.listProjects(uid),
         apiClient.listPoints(uid),
+        apiClient.listPoints(uid, "archived"),
       ]);
       setProjects(nextProjects);
       setPoints(nextPoints);
+      setArchivedPoints(nextArchivedPoints);
     } catch (error) {
       setLibraryError(errorMessage(error));
     } finally {
@@ -463,6 +466,7 @@ function WorkspaceContent() {
                       }}
                       projects={projects}
                       points={points}
+                      archivedPoints={archivedPoints}
                       libraryLoading={libraryLoading}
                       libraryError={libraryError}
                       onRetryLibrary={() => {
