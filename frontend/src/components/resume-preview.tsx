@@ -369,39 +369,41 @@ function EntryView({
           style={{ backgroundColor: withAlpha(themeColor, 0.07) }}
         >
           <div className="flex items-start gap-2 text-[#4B5563]">
-            {heading.logo && isSafeLogoUrl(heading.logo) ? (
-              // eslint-disable-next-line @next/next/no-img-element -- 用户填写的头像/Logo 链接是外部图片，不经过 next/image 优化
-              <img
-                src={heading.logo}
-                alt=""
-                className="mt-[0.2em] h-[18px] w-auto shrink-0 rounded-[3px] object-contain"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(event) => {
-                  event.currentTarget.style.display = "none";
-                }}
-              />
-            ) : brand ? (
-              <span
-                aria-hidden
-                className="mt-[0.2em] inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] text-[11px] font-bold leading-none"
-                style={{ backgroundColor: brand.color, color: brand.fg ?? "#FFFFFF" }}
-              >
-                {brand.abbr}
-              </span>
-            ) : heading.icon === "school" ? (
-              <GraduationCap
-                aria-hidden
-                className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0"
-                style={{ color: "var(--resume-theme-color)" }}
-              />
-            ) : (
-              <Building2
-                aria-hidden
-                className="mt-[0.2em] h-[1.05em] w-[1.05em] shrink-0"
-                style={{ color: "var(--resume-theme-color)" }}
-              />
-            )}
+            <span className="inline-flex h-[1.375em] shrink-0 items-center">
+              {heading.logo && isSafeLogoUrl(heading.logo) ? (
+                // eslint-disable-next-line @next/next/no-img-element -- 用户填写的头像/Logo 链接是外部图片，不经过 next/image 优化
+                <img
+                  src={heading.logo}
+                  alt=""
+                  className="h-[18px] w-auto max-w-[96px] rounded-[3px] object-contain"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : brand ? (
+                <span
+                  aria-hidden
+                  className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-[3px] text-[11px] font-bold leading-none"
+                  style={{ backgroundColor: brand.color, color: brand.fg ?? "#FFFFFF" }}
+                >
+                  {brand.abbr}
+                </span>
+              ) : heading.icon === "school" ? (
+                <GraduationCap
+                  aria-hidden
+                  className="h-[1.05em] w-[1.05em]"
+                  style={{ color: "var(--resume-theme-color)" }}
+                />
+              ) : (
+                <Building2
+                  aria-hidden
+                  className="h-[1.05em] w-[1.05em]"
+                  style={{ color: "var(--resume-theme-color)" }}
+                />
+              )}
+            </span>
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               {heading.primary && (
                 <span className="font-bold text-[#111827]">{heading.primary}</span>
