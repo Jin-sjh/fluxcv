@@ -1216,3 +1216,35 @@
 - 已交付范围与证据：`frontend/src/lib/reference-resume.ts` 两处 logo 字段；lint 0 错误 0 警告、tsc 退出码 0。
 - 剩余事项：参考案例中北京大学人工智能实验室、南京大学学生会、中国计算机学会、GitHub 无内置 Logo，仍回退学位帽/楼宇图标；如需可另行补充或上传。
 - 下次从哪里开始：本执行段已提交并推送，下一次任务从新的执行段开始。
+
+## 执行段 37
+
+- 类型：任务（内置公司 Logo 替换为官方标志）
+- 目标与范围：逐个核对 24 个内置公司 Logo 后，按用户确认把 6 个待确认项替换为官方标志，携程改为海豚：腾讯（QQ 企鹅 → Tencent 官方字标）、携程（Trip.com 字标 → 携程海豚）、微软（单色蓝四格 → 官方四色）、谷歌（单色蓝 G → 官方四色 G）、亚马逊（全橙 a → 黑 a + 橙箭头）、OpenAI（旧品牌绿 → 官方黑）；其余 18 个保持不变。同步更新 `company-logos.ts` 与参考案例中的腾讯 Logo 路径。
+- 关联需求或任务编号、需求目录：用户回复「待确认的都换成官方的，携程换成海豚」；沿用 `.viberigor/changes/2026-12-20-resume-school-tags-company-logos/`（更新 `design.md` 第 20 行 Logo 来源说明）
+- 任务等级（L0–L4）：L1（仅静态 SVG 资源与数据引用）
+- 任务起点提交：`e002655`
+- 开始时间：2026-12-20
+- 结束时间：2026-12-20
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S37-1 | 核对与确认 | 逐个展示 24 个内置 Logo，标出 6 个待确认项，等待用户确认 | — | 已完成 | 临时核对表（大图 72px + 简历 18px 小图）列出 18 个一致项与 6 个待确认项（腾讯、携程、微软、谷歌、亚马逊、OpenAI）；用户确认全部换官方、携程换海豚 | 替换资源 |
+| S37-2 | 替换资源 | 获取官方 SVG 写入 `public/company-logos/`，更新引用并删除旧文件 | — | 已完成 | 新增 `tencent.svg`（Tencent 官方字标，品牌蓝 #0052D9）、`ctrip.svg`（携程海豚）；更新 `microsoft.svg`（四色方块）、`google.svg`（四色 G）、`amazon.svg`（黑 a + 橙箭头）、`openai.svg`（改黑）；删除 `tencentqq.svg`、`tripdotcom.svg`；`company-logos.ts` 腾讯→`tencent.svg`、携程→`ctrip.svg`，`reference-resume.ts` 腾讯→`tencent.svg`；24 个引用均存在、无未引用文件、无旧文件名残留 | 验证 |
+| S37-3 | 验证 | 运行 lint、tsc，渲染核对替换后的 24 个 Logo | — | 已完成 | `npm run lint` 0 错误 0 警告、`npx tsc --noEmit` 退出码 0；离线渲染核对图确认 6 个替换后的图形在 72px 与 18px 下显示正常 | 提交 |
+| S37-4 | 提交与记录 | 提交代码与执行记录（不提交 `frontend/dist` 与 `backend/data/resumes/`） | — | 已完成 | 代码提交 `0a5396f`（`fix(frontend): 内置公司 Logo 替换为官方标志`）；文档与执行记录随本次提交 | 关闭 |
+
+### 事件历史
+
+- `2026-12-20` `S37-1`：24 个内置 Logo 中 18 个与官方标志一致；6 个待确认（腾讯为 QQ 企鹅、携程为 Trip.com 字标、微软/谷歌为单色版、亚马逊全橙、OpenAI 旧绿）。用户确认 6 个全部换官方，携程换海豚。
+- `2026-12-20` `S37-2`：官方资源来源：腾讯字标 `Tencent_Logo.svg`（Wikimedia Commons，填充改 #0052D9）、携程海豚 `ctrip-modern-design-.svg`（worldvectorlogo）、微软四色方块（官方四色、透明背景）、谷歌四色 G `Google "G" logo.svg`（Wikimedia Commons）、亚马逊 `Amazon_icon.svg`（Wikimedia Commons）、OpenAI 沿用原绳结路径改黑。未修改预览与上传逻辑。
+- `2026-12-20` `S37-3`：lint 与 tsc 通过；用临时 HTML + Edge 无头截图核对 24 个 Logo 渲染。腾讯官方字标较宽，在 18px 下显示为细小蓝色字标（官方标志本身无独立图形符号）；携程海豚 18px 下清晰。
+- `2026-12-20` `S37-4`：本地提交 `0a5396f`；未推送（等待用户确认）。
+
+### 本次交付
+
+- 已交付范围与证据：6 个官方 Logo 替换（腾讯、携程、微软、谷歌、亚马逊、OpenAI）与 2 处路径更新；lint 0 错误 0 警告、tsc 退出码 0、24 个引用完整、渲染核对通过。
+- 剩余事项：`frontend/dist` 中存在任务开始前遗留的 dev server 构建改动、`backend/data/resumes/` 为运行时数据，均未提交；未推送远端。
+- 下次从哪里开始：如需推送，用户确认后 `git push origin main`。

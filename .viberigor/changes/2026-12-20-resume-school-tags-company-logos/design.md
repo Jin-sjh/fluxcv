@@ -17,7 +17,7 @@
 - 后端 `source.py`：`FIELD_LABELS` 增加 `tags`；纯文本导出教育标题为 `学校[985/211/...] · 专业（学位）｜时间`，学校为空或无 `tags` 时保持旧格式；`tags` 不再作为额外的 `标签：值` 输出。
 
 ## 2. 内置公司 Logo 库
-- 新增 `frontend/src/lib/company-logos.ts` 与 `frontend/public/company-logos/*.svg`（Simple Icons 路径，按品牌色着色，24 个常见品牌/产品）。
+- 新增 `frontend/src/lib/company-logos.ts` 与 `frontend/public/company-logos/*.svg`（24 个常见品牌/产品，使用各公司官方标志的静态 SVG；单色图形来自 Simple Icons，彩色官方标志来自 Wikimedia Commons 等公开资源）。
 - 选择弹窗 `company-logo-picker.tsx`：Radix Dialog + 搜索框 + 网格；按名称/别名大小写不敏感搜索；当前条目组织/学校/项目名命中内置库时把对应公司排在前面；点击后把相对路径 `/company-logos/<slug>.svg` 写入条目 `logo` 字段并关闭弹窗。
 - 预览保持既有逻辑：`logo` 字段（http/https 或站内 `/` 路径）优先于品牌色单字徽标与矢量回退图标；加载失败隐藏图片并保留回退显示。
 
