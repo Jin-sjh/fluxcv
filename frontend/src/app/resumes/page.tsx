@@ -3,7 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FileText, Pencil, Plus, RefreshCw } from "lucide-react";
+import {
+  Archive,
+  ChevronLeft,
+  Copy,
+  Eye,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +26,10 @@ import {
   formatDateTime,
 } from "@/lib/resume-meta";
 import { ensureCurrentUserId } from "@/lib/storage";
-import type { ResumeSummary } from "@/types";
+import type { ResumeSubmitRequest, ResumeSummary } from "@/types";
+import { RenameResumeDialog, SubmitResumeDialog } from "./resume-dialogs";
+
+type RowAction = "rename" | "submit" | "archive" | "copy" | "delete";
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message || "请求失败";
@@ -48,6 +61,12 @@ export default function ResumesPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ id: string; action: RowAction } | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<ResumeSummary | null>(null);
+  const [submitTarget, setSubmitTarget] = useState<ResumeSummary | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const seqRef = useRef(0);
 
   const loadSnapshots = useCallback(async (uid: string) => {
@@ -88,6 +107,107 @@ export default function ResumesPage() {
     }
   };
 
+  const openRename = (snapshot: ResumeSummary) => {
+    setActionMessage(null);
+    setActionError(null);
+    setDialogError(null);
+    setRenameTarget(snapshot);
+  };
+
+  const handleRename = async (title: string) => {
+    if (!userId || !renameTarget || pending) return;
+    const id = renameTarget.id;
+    setPending({ id, action: "rename" });
+    setDialogError(null);
+    try {
+      const updated = await apiClient.updateResumeSnapshot(userId, id, { title });
+      setRenameTarget(null);
+      setActionMessage(`已重命名为“${updated.title}”`);
+      await loadSnapshots(userId);
+    } catch (error) {
+      setDialogError(errorMessage(error));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const openSubmit = (snapshot: ResumeSummary) => {
+    setActionMessage(null);
+    setActionError(null);
+    setDialogError(null);
+    setSubmitTarget(snapshot);
+  };
+
+  const handleSubmit = async (payload: ResumeSubmitRequest) => {
+    if (!userId || !submitTarget || pending) return;
+    const id = submitTarget.id;
+    setPending({ id, action: "submit" });
+    setDialogError(null);
+    try {
+      const updated = await apiClient.submitResumeSnapshot(userId, id, payload);
+      setSubmitTarget(null);
+      setActionMessage(`已将“${updated.title}”标记为已投递`);
+      await loadSnapshots(userId);
+    } catch (error) {
+      setDialogError(errorMessage(error));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const handleArchive = async (snapshot: ResumeSummary) => {
+    if (!userId || pending) return;
+    if (!window.confirm(`确定把简历“${snapshot.title}”标记为已淘汰吗？`)) return;
+    setPending({ id: snapshot.id, action: "archive" });
+    setActionMessage(null);
+    setActionError(null);
+    try {
+      await apiClient.archiveResumeSnapshot(userId, snapshot.id);
+      setActionMessage(`已将“${snapshot.title}”标记为已淘汰`);
+      await loadSnapshots(userId);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const handleCopy = async (snapshot: ResumeSummary) => {
+    if (!userId || pending) return;
+    setPending({ id: snapshot.id, action: "copy" });
+    setActionMessage(null);
+    setActionError(null);
+    try {
+      const copied = await apiClient.copyResumeSnapshot(userId, snapshot.id);
+      setActionMessage(`已复制为“${copied.title}”`);
+      await loadSnapshots(userId);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const handleDelete = async (snapshot: ResumeSummary) => {
+    if (!userId || pending) return;
+    if (!window.confirm(`确定删除简历“${snapshot.title}”吗？删除后不可恢复。`)) return;
+    setPending({ id: snapshot.id, action: "delete" });
+    setActionMessage(null);
+    setActionError(null);
+    try {
+      await apiClient.deleteResumeSnapshot(userId, snapshot.id);
+      setActionMessage(`已删除“${snapshot.title}”`);
+      await loadSnapshots(userId);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const rowActionFor = (id: string): RowAction | null =>
+    pending?.id === id ? pending.action : null;
+
   return (
     <main className="min-h-screen bg-[#f3f5f9]">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
@@ -124,6 +244,22 @@ export default function ResumesPage() {
             className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
           >
             {createError}
+          </div>
+        )}
+        {actionMessage && (
+          <p
+            role="status"
+            className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"
+          >
+            {actionMessage}
+          </p>
+        )}
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {actionError}
           </div>
         )}
 
@@ -189,7 +325,10 @@ export default function ResumesPage() {
               <ul className="space-y-3">
                 {snapshots.map((snapshot) => {
                   const applied = appliedLabel(snapshot);
+                  const action = rowActionFor(snapshot.id);
+                  const busy = action !== null;
                   const isDraft = snapshot.status === "draft";
+                  const isSubmitted = snapshot.status === "submitted";
                   return (
                     <li
                       key={snapshot.id}
@@ -216,16 +355,86 @@ export default function ResumesPage() {
                         <div className="flex flex-wrap gap-2">
                           <Link
                             href={`/workspace?resume_id=${encodeURIComponent(snapshot.id)}`}
+                            onClick={(event) => {
+                              if (busy) event.preventDefault();
+                            }}
                           >
-                            <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              className="gap-1.5"
+                            >
                               {isDraft ? (
                                 <Pencil className="h-3.5 w-3.5" aria-hidden />
                               ) : (
-                                <FileText className="h-3.5 w-3.5" aria-hidden />
+                                <Eye className="h-3.5 w-3.5" aria-hidden />
                               )}
                               {isDraft ? "编辑" : "查看"}
                             </Button>
                           </Link>
+                          {isDraft && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openRename(snapshot)}
+                                disabled={busy}
+                                className="gap-1.5"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                {action === "rename" ? "保存中…" : "重命名"}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openSubmit(snapshot)}
+                                disabled={busy}
+                                className="gap-1.5"
+                              >
+                                <Send className="h-3.5 w-3.5" aria-hidden />
+                                {action === "submit" ? "投递中…" : "标记已投递"}
+                              </Button>
+                            </>
+                          )}
+                          {isSubmitted && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleArchive(snapshot)}
+                              disabled={busy}
+                              className="gap-1.5"
+                            >
+                              <Archive className="h-3.5 w-3.5" aria-hidden />
+                              {action === "archive" ? "淘汰中…" : "标记已淘汰"}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleCopy(snapshot)}
+                            disabled={busy}
+                            className="gap-1.5"
+                          >
+                            <Copy className="h-3.5 w-3.5" aria-hidden />
+                            {action === "copy" ? "复制中…" : "复制"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleDelete(snapshot)}
+                            disabled={busy}
+                            className="gap-1.5 text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                            {action === "delete" ? "删除中…" : "删除"}
+                          </Button>
                         </div>
                       </div>
                     </li>
@@ -236,6 +445,33 @@ export default function ResumesPage() {
           </CardContent>
         </Card>
       </div>
+
+      <RenameResumeDialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && pending?.action !== "rename") {
+            setRenameTarget(null);
+            setDialogError(null);
+          }
+        }}
+        initialTitle={renameTarget?.title ?? ""}
+        saving={pending?.action === "rename"}
+        error={dialogError}
+        onSubmit={(title) => void handleRename(title)}
+      />
+      <SubmitResumeDialog
+        open={submitTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && pending?.action !== "submit") {
+            setSubmitTarget(null);
+            setDialogError(null);
+          }
+        }}
+        snapshot={submitTarget}
+        submitting={pending?.action === "submit"}
+        error={dialogError}
+        onSubmit={(payload) => void handleSubmit(payload)}
+      />
     </main>
   );
 }

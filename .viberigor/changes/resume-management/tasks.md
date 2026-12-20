@@ -14,7 +14,7 @@
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过且输出路由包含 `/resumes`；之后还原 `frontend/dist`。前端无自动化测试框架，交互由 2.1 浏览器 QA 覆盖
   - Depends on: 1.1
 
-- [ ] 1.3 管理页行操作与对话框
+- [x] 1.3 管理页行操作与对话框
   - Files: `frontend/src/app/resumes/page.tsx`、`frontend/src/app/resumes/resume-dialogs.tsx`（新建）
   - Steps: `resume-dialogs.tsx` 实现 `RenameResumeDialog`（输入标题 `maxLength=100`，空标题前端提示不提交，确认调用 `PATCH` 只传 `title`，失败在弹窗内显示并保留输入）与 `SubmitResumeDialog`（公司、岗位默认取 JD，投递时间 `datetime-local` 默认当前本地时间，渠道默认空；公司/岗位/时间必填校验；确认调用 `submitResumeSnapshot`，`applied_at` 传 `new Date(appliedAt).toISOString()`；失败在弹窗内显示并保留输入）；两个弹窗 `w-[calc(100vw-2rem)] max-w-md`，提交中禁用确认按钮；`page.tsx` 按状态渲染行操作：草稿 [编辑、重命名、标记已投递、复制、删除]，已投递 [查看、标记已淘汰、复制、删除]，已淘汰 [查看、复制、删除]；删除与淘汰用 `window.confirm` 确认，复制直接调用；用统一 `pending` 状态禁用按钮并显示处理中文案；每次写操作成功后刷新列表并显示 `role="status"` 提示，失败显示 `role="alert"` 错误且列表不变；操作按钮组 `flex flex-wrap gap-2`
   - Verify: `cd frontend && npm run lint` 0 错误 0 警告、`cd frontend && npx tsc --noEmit` 0 错误、`cd frontend && npm run build` 通过；之后还原 `frontend/dist`。交互由 2.1 浏览器 QA 覆盖

@@ -1299,7 +1299,8 @@
 | S39-2 | 2. 方案 | 读前端约定、现有页面与归档经验，写 design.md（影响分析、决定、状态清单、兼容与回归范围） | vr-frontend、vr-spec-propose | 已完成 | `.viberigor/changes/resume-management/design.md`（11 项决定、界面状态清单、响应式与回归范围）；用户确认「继续，进入阶段 3」；提交 `e4812c7` | — |
 | S39-3 | 3. 规格与任务 | 写规格变更（新增 resume-management、修改 core-workspace 与 resume-editor）与 tasks.md，用任务拆解检查粒度、依赖与覆盖 | vr-spec-propose、vr-task-breakdown | 已完成 | `.viberigor/changes/resume-management/specs/resume-management/spec.md`、`specs/core-workspace/spec.md`、`specs/resume-editor/spec.md`、`tasks.md`（5 个实现任务 + 1 个集成检查；每条验收条件与场景都有承接任务，无循环依赖）；用户确认后提交 `0f0f331` | — |
 | S39-4 | 4. 开发 1.1 | 补 `ResumeSubmitRequest`、submit/archive/copy 调用、`ensureCurrentUserId`、`resume-meta.ts` 并让工作区与抽屉改用共享辅助 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `0f0f331`）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾；提交 `e2e446d` | — |
-| S39-5 | 4. 开发 1.2 | 新增 `/resumes` 管理页列表、新建与打开入口 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/page.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes` 并还原 dist；`tasks.md` 1.2 已打勾 | 任务 1.3 |
+| S39-5 | 4. 开发 1.2 | 新增 `/resumes` 管理页列表、新建与打开入口 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/page.tsx`；lint 0 错误 0 警告、tsc 退出码 0、build 通过且路由含 `/resumes` 并还原 dist；`tasks.md` 1.2 已打勾；提交 `942d60e` | — |
+| S39-6 | 4. 开发 1.3 | 管理页行操作与重命名/投递对话框 | vr-implement | 已完成 | 新增 `frontend/src/app/resumes/resume-dialogs.tsx`，`page.tsx` 接行操作与 `pending` 状态；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾 | 任务 1.4 |
 
 ### 事件历史
 
@@ -1307,4 +1308,5 @@
 - `2026-12-20` `S39-2`：读前端目录规则、vr-frontend、shadcn/ui 组件与归档经验（workspace-editor-first、core-workspace、resume-editor）。写出 design.md：新增 `/resumes` 管理页与重命名/投递对话框，共享 `resume-meta.ts` 与 `ensureCurrentUserId`，编辑页「我的简历」与抽屉入口带未保存确认，抽屉快照标签只留创建与前往管理入口，投递时间用 `datetime-local` 转 ISO；列出界面状态清单、响应式与回归范围。用户确认后提交 `e4812c7`。
 - `2026-12-20` `S39-3`：写三份规格变更（新能力 `resume-management` 7 条需求；`core-workspace` 修改「快照创建与管理」；`resume-editor` 新增「编辑页前往简历管理」并修改「编辑页与实时预览」「进入工作区时打开简历」「空白草稿改场景」）与 `tasks.md`。任务拆解检查：验收 1–9 与全部场景都有承接任务（1.2 列表/新建/打开、1.3 行操作与对话框、1.4 入口与抽屉、1.5 文档、2.1 浏览器 QA）；1.1 标 `No test needed`（只抽共享辅助与补接口方法）；依赖顺序 1.1→1.2→1.3/1.4→1.5→2.1，无循环依赖。用户确认「可以，开始执行阶段 4」后提交 `0f0f331`。
 - `2026-12-20` `S39-4`：建 `verification.md`（任务起点 `0f0f331`）；完成任务 1.1：新增 `frontend/src/lib/resume-meta.ts`（状态/场景文案、日期格式、默认标题、默认场景），`storage.ts` 加 `ensureCurrentUserId`，`api-client.ts` 加 `submitResumeSnapshot`/`archiveResumeSnapshot`/`copyResumeSnapshot`，`types/index.ts` 加 `ResumeSubmitRequest`，`snapshot-panel.tsx` 与 `workspace/page.tsx` 改用共享辅助。lint、tsc、build 通过并还原 dist；提交 `e2e446d`。
-- `2026-12-20` `S39-5`：完成任务 1.2：新增 `frontend/src/app/resumes/page.tsx`（`ensureCurrentUserId` 取用户、列表请求序号、返回编辑、新建空白草稿跳转编辑页、列表字段与投递信息、加载/空/错误/重试）。lint、tsc、build 通过（路由含 `/resumes`）并还原 dist。
+- `2026-12-20` `S39-5`：完成任务 1.2：新增 `frontend/src/app/resumes/page.tsx`（`ensureCurrentUserId` 取用户、列表请求序号、返回编辑、新建空白草稿跳转编辑页、列表字段与投递信息、加载/空/错误/重试）。lint、tsc、build 通过（路由含 `/resumes`）并还原 dist；提交 `942d60e`。
+- `2026-12-20` `S39-6`：完成任务 1.3：新增 `frontend/src/app/resumes/resume-dialogs.tsx`（重命名弹窗校验非空、投递弹窗默认 JD 公司与岗位/当前本地时间/空渠道并校验必填，`applied_at` 转 ISO），`page.tsx` 按状态接编辑/查看/重命名/标记已投递/标记已淘汰/复制/删除，统一 `pending` 禁用与成功/失败提示。lint、tsc、build 通过并还原 dist。
