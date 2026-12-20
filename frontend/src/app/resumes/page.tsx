@@ -90,7 +90,7 @@ export default function ResumesPage() {
   }, [loadSnapshots]);
 
   const handleCreate = async () => {
-    if (!userId || creating || loading || loadError) return;
+    if (!userId || creating || loading || loadError || pending) return;
     setCreating(true);
     setCreateError(null);
     try {
@@ -108,7 +108,7 @@ export default function ResumesPage() {
   };
 
   const openRename = (snapshot: ResumeSummary) => {
-    if (pending) return;
+    if (pending || creating) return;
     setActionMessage(null);
     setActionError(null);
     setDialogError(null);
@@ -116,7 +116,7 @@ export default function ResumesPage() {
   };
 
   const handleRename = async (title: string) => {
-    if (!userId || !renameTarget || pending) return;
+    if (!userId || !renameTarget || pending || creating) return;
     const id = renameTarget.id;
     setPending({ id, action: "rename" });
     setDialogError(null);
@@ -133,7 +133,7 @@ export default function ResumesPage() {
   };
 
   const openSubmit = (snapshot: ResumeSummary) => {
-    if (pending) return;
+    if (pending || creating) return;
     setActionMessage(null);
     setActionError(null);
     setDialogError(null);
@@ -141,7 +141,7 @@ export default function ResumesPage() {
   };
 
   const handleSubmit = async (payload: ResumeSubmitRequest) => {
-    if (!userId || !submitTarget || pending) return;
+    if (!userId || !submitTarget || pending || creating) return;
     const id = submitTarget.id;
     setPending({ id, action: "submit" });
     setDialogError(null);
@@ -158,7 +158,7 @@ export default function ResumesPage() {
   };
 
   const handleArchive = async (snapshot: ResumeSummary) => {
-    if (!userId || pending) return;
+    if (!userId || pending || creating) return;
     if (!window.confirm(`确定把简历“${snapshot.title}”标记为已淘汰吗？`)) return;
     setPending({ id: snapshot.id, action: "archive" });
     setActionMessage(null);
@@ -175,7 +175,7 @@ export default function ResumesPage() {
   };
 
   const handleCopy = async (snapshot: ResumeSummary) => {
-    if (!userId || pending) return;
+    if (!userId || pending || creating) return;
     setPending({ id: snapshot.id, action: "copy" });
     setActionMessage(null);
     setActionError(null);
@@ -191,7 +191,7 @@ export default function ResumesPage() {
   };
 
   const handleDelete = async (snapshot: ResumeSummary) => {
-    if (!userId || pending) return;
+    if (!userId || pending || creating) return;
     if (!window.confirm(`确定删除简历“${snapshot.title}”吗？删除后不可恢复。`)) return;
     setPending({ id: snapshot.id, action: "delete" });
     setActionMessage(null);
@@ -231,7 +231,7 @@ export default function ResumesPage() {
           type="button"
           size="sm"
           onClick={() => void handleCreate()}
-          disabled={creating || !userId || loading || loadError !== null}
+          disabled={creating || !userId || loading || loadError !== null || pending !== null}
           className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
         >
           <Plus className="h-4 w-4" aria-hidden />
@@ -316,7 +316,7 @@ export default function ResumesPage() {
                   type="button"
                   size="sm"
                   onClick={() => void handleCreate()}
-                  disabled={creating || !userId || loading || loadError !== null}
+                  disabled={creating || !userId || loading || loadError !== null || pending !== null}
                   className="gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
@@ -328,7 +328,7 @@ export default function ResumesPage() {
                 {snapshots.map((snapshot) => {
                   const applied = appliedLabel(snapshot);
                   const action = rowActionFor(snapshot.id);
-                  const busy = pending !== null;
+                  const busy = pending !== null || creating;
                   const isDraft = snapshot.status === "draft";
                   const isSubmitted = snapshot.status === "submitted";
                   return (
