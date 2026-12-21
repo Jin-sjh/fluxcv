@@ -6,12 +6,12 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 6 交付中）
-- 分支：main
-- 当前阶段与步骤：执行段 40 阶段 6（交付）：正式规格已同步、变更说明已写，待提交后征求用户对推送/开 PR 的同意
+- 分支：feat/resume-library（已推送到 origin，PR #30 目标 main；本地 main 仍停在 e111b59）
+- 当前阶段与步骤：执行段 40 阶段 6（交付）：规格同步、变更说明、提交、推送分支与创建 PR #30 完成；等待用户对合并的当次明确同意
 - 当前需求及其目录：`.viberigor/changes/resume-library/`
-- 本任务起点提交与最近一次提交：任务起点 `5e0e954`；最近一次提交为 `42305bd`（阶段 5 记录），阶段 6 提交见随后提交
-- 阻塞与所需输入：推送、开 PR、合并、发布需要用户当次明确同意（当前未同意）
-- 下一动作：提交正式规格与变更说明；向用户展示 PR 描述并征求推送/开 PR 同意
+- 本任务起点提交与最近一次提交：任务起点 `5e0e954`；最近一次提交为 `e111b59`（正式规格与变更说明），PR 状态记录见随后提交
+- 阻塞与所需输入：合并 PR #30 需要用户当次明确同意（当前未同意）
+- 下一动作：等待用户确认合并 PR #30；合并后按 git-workflow 核对最后一个提交进入 main，更新交付记录并结束阶段 6
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1353,7 +1353,7 @@
 | S40-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` 的抽屉入口与 `?tab=` 说明 | vr-implement | 已完成 | 两个文档更新工作区抽屉表行（顶部「AI 增强 / 简历信息库」、简历信息库总览/档案/录入、AI 四子功能、下方保留手动选点/快照/导出）、`?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` 与 `workspace/` 目录说明，移除旧「AI 增强区域」描述；`tasks.md` 1.5 已打勾；提交 `docs(frontend): 同步工作区简历信息库说明` | 任务 2.1 |
 | S40-9 | 4. 开发 2.1 | 隔离数据副本上用浏览器走通验收条件 1–9，记录 QA 与验收证据 | 主执行者直接做（Playwright 脚本；vr-browser-qa 做法） | 已完成 | 隔离副本 `%TEMP%\fluxcv-qa-run2`（隔离后端 `127.0.0.1:8100`、静态服务 `127.0.0.1:3100`、Playwright 86 项检查）`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`；发现并修复总览未计入已归档点（`13d54d3`）；`verification.md` 已填「任务验证」2.1、「QA」与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；`frontend/dist` 已还原，`backend/data` 仅剩任务开始前已存在的未跟踪运行时目录 `backend/data/resumes/`（3 个 `user_*.json`，非本任务产生）；`tasks.md` 2.1 已打勾；隔离服务已停止 | 等待用户确认进入阶段 5 |
 | S40-10 | 5. 回归与审查 | 规格一致性检查、六类验证、提交信息核对、独立代码审查、QA 记录与验收证据 | vr-spec-verify、vr-code-review（全新子 agent）、vr-verify-done | 已完成 | 规格一致性第 1 轮：任务 6/6、需求 8/8、场景 35/35、设计决定 11/11 符合，CRITICAL 0、WARNING 0、SUGGESTION 1（S1 规划产物 props 清单滞后）；六类验证：lint/tsc/build 通过并还原 dist，pytest `1296 passed, 1 skipped`（234.07s），QA 86/86，提交信息 7 条符合；独立审查第 1 轮 1 WARNING + 4 SUGGESTION，修复 `d427fab`（移除邮箱 `type="email"`、amber 改 slate、删除按钮加行号 `aria-label`），修复后 lint/tsc/build 与 QA 86/86 通过、定向邮箱检查 `abc` 保存成功；第 2 轮复查 0/0/0；`verification.md` 已填规格一致性、回归验证、审查表、QA 无障碍、未覆盖范围 | 阶段小结，等用户确认进入阶段 6 |
-| S40-11 | 6. 交付 | 合并正式规格、写变更说明、提交、推送/PR | vr-spec-sync、vr-git | 进行中 | 规格同步：新建 `.viberigor/specs/resume-library/spec.md`（5 条需求 23 场景），修改 `core-workspace/spec.md` 2 条需求、`workspace-ai/spec.md` 1 条需求，自检通过；`verification.md` 已写变更说明、规格同步报告与交付表（PR/合并/发布暂记未做）；待提交正式规格与文档，并征求推送/开 PR 同意 | 提交阶段 6 记录，征求推送/开 PR 同意 |
+| S40-11 | 6. 交付 | 合并正式规格、写变更说明、提交、推送/PR | vr-spec-sync、vr-git | 进行中 | 规格同步：新建 `.viberigor/specs/resume-library/spec.md`（5 条需求 23 场景），修改 `core-workspace/spec.md` 2 条需求、`workspace-ai/spec.md` 1 条需求，自检通过；变更说明与同步报告已提交 `e111b59`；经用户同意推送分支 `feat/resume-library` 并创建 PR #30（https://github.com/SinanHammer/fluxcv/pull/30，base main，OPEN、MERGEABLE，无 CI 检查）；`verification.md` 交付表已更新 PR 状态，合并/发布记未做；等待用户对合并的当次同意 | 等待用户确认合并 PR #30 |
 
 ### 事件历史
 
@@ -1367,4 +1367,4 @@
 - `2026-12-21` `S40-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的工作区功能抽屉说明与 `?tab=` 键（新增 `overview`/`profile`/`ai`），补充简历信息库（总览/档案/录入）与 AI 四子功能描述，更新 `workspace/` 目录注释，移除旧「AI 增强区域」描述；提交任务 1.5。
 - `2026-12-21` `S40-9`：完成任务 2.1：复制 `backend/data/` 到临时目录，以临时 `qa.env`（`qa-token`、`CORS_ORIGINS=http://127.0.0.1:3100`、dummy Key）启动隔离后端 8100，前端以 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100` 构建并由临时静态服务 3100 提供，Playwright 脚本 86 项检查全部通过（`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`）。QA 首轮发现总览「已归档」始终为 0、经历点总数与按项目数量未计入归档点（`listPoints` 默认排除归档点），修复为并行请求 `listPoints(uid, "archived")` 并计入总览（提交 `13d54d3`），重新构建并重跑全部检查通过。`verification.md` 补 2.1 任务验证、QA 观察与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；删除任务开始前遗留的未跟踪 QA 快照 `backend/data/resumes/qa_ref_readonly.json`，`backend/data/resumes/` 其余 3 个 `user_*.json` 为任务开始前已有的运行时数据未改动；`frontend/dist` 已还原；隔离后端与静态服务已停止；`tasks.md` 2.1 打勾。
 - `2026-12-21` `S40-10`：完成阶段 5：规格一致性第 1 轮无 CRITICAL/WARNING，1 条 SUGGESTION（规划产物 props 清单滞后）；六类验证 lint/tsc/build 通过并还原 dist、pytest `1296 passed, 1 skipped`（234.07s）、QA 86/86、7 条提交信息符合格式；独立子 agent 审查第 1 轮报 1 WARNING（邮箱 `type="email"` 与 design 决策 7 冲突）+ 4 SUGGESTION，修复提交 `d427fab`（移除 `type="email"`、amber 改 slate、删除按钮加行号 `aria-label`），修复后 lint/tsc/build 与 QA 86/86 通过、定向检查邮箱 `abc` 保存成功；第 2 轮复查 0/0/0；`verification.md` 补齐规格一致性、回归验证、审查表、QA 无障碍与未覆盖范围。
-- `2026-12-21` `S40-11`：进入阶段 6：用 vr-spec-sync 合并正式规格——新建 `.viberigor/specs/resume-library/spec.md`（5 条需求、23 场景，Purpose 取自规格变更原文），`core-workspace/spec.md` 修改 2 条需求（工作区入口相互独立、无 Key 时工作区可用），`workspace-ai/spec.md` 修改 1 条需求（AI 增强入口按 Key 显示）；自检无变更标题、场景齐全、无重复、未提及内容保持不变；`verification.md` 写变更说明、规格同步报告与交付表，PR/合并/发布暂记「未做」；等待提交后征求推送/开 PR 同意。
+- `2026-12-21` `S40-11`：进入阶段 6：用 vr-spec-sync 合并正式规格——新建 `.viberigor/specs/resume-library/spec.md`（5 条需求、23 场景，Purpose 取自规格变更原文），`core-workspace/spec.md` 修改 2 条需求（工作区入口相互独立、无 Key 时工作区可用），`workspace-ai/spec.md` 修改 1 条需求（AI 增强入口按 Key 显示）；自检无变更标题、场景齐全、无重复、未提及内容保持不变；`verification.md` 写变更说明、规格同步报告与交付表，提交 `e111b59`。用户当次确认推送并创建 PR：新建并推送分支 `feat/resume-library`（承载 13 个提交），创建 PR #30（base main，OPEN、MERGEABLE，项目无 CI 检查）；交付表更新 PR 状态，合并/发布记未做，等待用户对合并的当次同意。
