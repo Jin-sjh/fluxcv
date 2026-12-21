@@ -38,7 +38,8 @@ class InvalidSession(FluxCVException):
         )
 
 
-def _require_secret() -> str:
+def require_secret() -> str:
+    """Return the configured JWT secret or raise AuthNotConfigured (503)."""
     secret = settings.fluxcv_jwt_secret
     if not secret:
         raise AuthNotConfigured()
@@ -47,7 +48,7 @@ def _require_secret() -> str:
 
 def issue_token(account: Dict[str, Any]) -> str:
     """Sign a session token for the account and register its sid as active."""
-    secret = _require_secret()
+    secret = require_secret()
     sid = secrets.token_hex(16)
     payload = {
         "sub": account["user_id"],
@@ -62,7 +63,7 @@ def issue_token(account: Dict[str, Any]) -> str:
 
 def verify_token(token: Any) -> Dict[str, Any]:
     """Validate a session token and return its identity; raise InvalidSession."""
-    secret = _require_secret()
+    secret = require_secret()
     if not isinstance(token, str) or not token:
         raise InvalidSession()
     try:

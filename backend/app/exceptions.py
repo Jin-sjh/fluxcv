@@ -144,6 +144,35 @@ class AuthNotConfigured(FluxCVException):
         )
 
 
+class InvalidCredentials(FluxCVException):
+    """Login refused: unknown username, wrong password, or a disabled demo account.
+
+    Wrong-old-password in change-password reuses the same code with 400.
+    """
+
+    log_level = "warning"
+
+    def __init__(self, message: str = "用户名或密码不正确", status_code: int = 401):
+        super().__init__(
+            message=message,
+            code="INVALID_CREDENTIALS",
+            status_code=status_code,
+        )
+
+
+class AccessDenied(FluxCVException):
+    """A valid session tried to touch another user's data."""
+
+    log_level = "warning"
+
+    def __init__(self, message: str = "无权访问其他用户的数据"):
+        super().__init__(
+            message=message,
+            code="ACCESS_DENIED",
+            status_code=403,
+        )
+
+
 class PointLibraryException(FluxCVException):
     """Raised by the experience point library; carries its own HTTP status code"""
 

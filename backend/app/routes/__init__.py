@@ -8,6 +8,7 @@ from app.security import require_admin_token
 
 from app.routes.config import router as config_router
 from app.routes.config import public_router as config_public_router
+from app.routes.auth import router as auth_router
 from app.routes.point_library import router as point_library_router
 from app.routes.resume_structure import router as resume_structure_router
 from app.routes.resume_structure import public_router as resume_structure_public_router
@@ -29,6 +30,11 @@ api_router = APIRouter()
 api_router.include_router(config_public_router, prefix="/api", tags=["config"])
 api_router.include_router(tags_public_router, prefix="/api/tags", tags=["tags"])
 api_router.include_router(resume_structure_public_router, prefix="/api", tags=["resume-structure"])
+
+# Auth routes are public at mount time: register/login take no credential and
+# logout/change-password carry their own Bearer session dependency. The admin
+# token still guards them at the ASGI gate until the session gateway lands.
+api_router.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 
 # Every other /api route requires the admin token (app/security.py).
 _admin = [Depends(require_admin_token)]

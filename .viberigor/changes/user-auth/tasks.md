@@ -20,7 +20,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_token_service.py` 全部通过。
   - Depends on: 1.2
 
-- [ ] 1.4 auth 路由与错误码
+- [x] 1.4 auth 路由与错误码
   - Files: `backend/app/models/auth.py`（新增）, `backend/app/routes/auth.py`（新增）, `backend/app/exceptions.py`, `backend/tests/test_auth_api.py`（新增）
   - Steps: 先写测试再实现。测试覆盖：`POST /api/auth/register` 公开（201 返回 `token`/`user_id`/`username`；用户名已存在 409 `USERNAME_TAKEN`；用户名或密码不合法 422；响应体不含明文密码与哈希）、`POST /api/auth/login` 公开（成功 200；用户不存在与密码错误统一返回 401 `INVALID_CREDENTIALS` 同一提示；`FLUXCV_JWT_SECRET` 未配置 503 `AUTH_NOT_CONFIGURED`）、`POST /api/auth/logout` 需会话（登出后旧令牌再访问 401）、`POST /api/auth/change-password` 需会话（旧密码错 400 `INVALID_CREDENTIALS` 提示“原密码不正确”；成功后 `password_version+1` 且所有旧会话 401；新密码不合法 422）；鉴权失败与改密的日志不含明文密码；`exceptions.py` 增加 `InvalidCredentials`(401)/`AccessDenied`(403)/`UsernameTaken`(409)/`AuthNotConfigured`(503)；auth 路由器挂载，register/login 不挂会话依赖。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_auth_api.py` 全部通过。
