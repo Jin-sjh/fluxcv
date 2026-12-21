@@ -17,7 +17,46 @@
 
 ## 规格一致性
 
-<待阶段 5 填写>
+检查时间：2026-12-21　轮次：第 1 轮
+改动范围：`5e0e954..ffabd17`，共 11 个文件
+检查方式：按规格一致性检查逐条对照（只读阅读与搜索，未运行测试）
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 6 | 6 | 0 | 0 | 0 |
+| 需求（新增、修改） | 8 | 8 | 0 | 0 | 0 |
+| 需求（删除） | — | — | — | 本次无删除需求 | — |
+| 需求（改名） | — | — | — | 本次无改名需求 | — |
+| 场景 | 35 | 35 | 0 | 0 | 0 |
+| 设计决定 | 11 | 11 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+说明：前端没有自动化测试框架（`baseline.md` 覆盖缺口，`design.md` 决策 11 明确不新增），场景以代码静态核对与任务 2.1 的隔离浏览器 QA 证据判定；AI 令牌保存/清除与配置探测失败场景沿用未改动的配置探测逻辑，静态核对通过，浏览器实测缺口记在「未覆盖的范围」。
+
+### CRITICAL
+
+无
+
+### WARNING
+
+无
+
+### SUGGESTION
+
+- **S1** `design.md` 决策 6 与 `tasks.md` 1.3 的 props 清单未列 `archivedPoints`，实现为满足「已归档」统计新增该 prop（`frontend/src/app/workspace/library-overview.tsx:16`、`frontend/src/app/workspace/page.tsx:126,152,469`）
+  - 位置：`frontend/src/app/workspace/library-overview.tsx:83-84,206,228-230`；`frontend/src/app/workspace/page.tsx:145-156`
+  - 说明：点库默认列表接口不返回归档点，修复提交 `13d54d3` 并行请求 `listPoints(uid, "archived")` 并传入总览；行为符合规格「信息库总览」，不改变任何设计决定
+  - 处理：不处理（仅规划产物 props 清单滞后，阶段 7 经验记录补记）
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL，WARNING 0 条、SUGGESTION 1 条。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
 
@@ -25,20 +64,29 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`（审查修复 `d427fab` 后复跑，之后从仓库根还原 `frontend/dist`） | lint 0 错误 0 警告；tsc 退出码 0；build 退出码 0，静态路由 `/`、`/_not-found`、`/resumes`、`/workspace`（`/workspace` First Load JS 190 kB）；`frontend/dist` 已还原 | 无 | 无 |
+| 单元 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | `1296 passed, 1 skipped in 234.07s` | 无 | 1 skipped 为 Windows 不适用的 POSIX 文件权限位用例（`baseline.md` 已知失败） |
+| 集成 | 不适用：项目没有前后端联调自动化测试；接口级流程由后端 pytest 覆盖，端到端见下行 | — | — | — |
+| 兼容性回归 | 后端全量 pytest（同上）；`cd frontend && npx tsc --noEmit`；核对 `?tab=entry\|select\|snapshot\|export`、`resume-meta.defaultScenario`、旧档案/点库/快照数据结构 | 通过；`getProfile` 返回完整 `UserProfile` 后 `resume-meta` 仍可编译；后端与数据文件无改动 | 无 | 无 |
+| 端到端 | 隔离数据副本 Playwright QA（审查修复 `d427fab` 后重跑，隔离后端 `127.0.0.1:8100` + 静态服务 `127.0.0.1:3100`）；定向邮箱检查 | `TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`；定向检查邮箱填 `abc` 保存成功（`EMAIL_SAVE_OK posts=1`、`API_EMAIL=abc`） | 无 | 无 |
+| 性能与安全 | `git diff --name-only 5e0e954..HEAD -- package.json package-lock.json backend/requirements.txt backend/app backend/tests`（空）；`git grep` 新增组件无 `dangerouslySetInnerHTML`/`innerHTML`/`eval`；npm audit 未重跑（无依赖改动） | 无后端与依赖改动；无危险 HTML 注入；输入经现有管理令牌接口提交 | 无 | 依赖审计 5 个漏洞（1 critical、3 high、1 moderate，`baseline.md` 已知失败，本次无依赖改动） |
+| 提交信息 | 按 `tools/check-commit-msg.sh` 的规则逐条核对 `5e0e954..ffabd17` 的 7 条提交（本环境无 POSIX sh，用同一正则核对；各提交经本地 `commit-msg` hook 放行） | 7 条全部符合 `<type>[(scope)][!]: 描述` | 无 | 无 |
 
-没有运行的类别写明原因。
+本地 Hook 与 CI 等价说明：`core.hooksPath=tools/git-hooks` 已启用，提交时 commit-msg hook 均放行；项目没有 CI（`baseline.md`），本地等价命令（lint、tsc、build、pytest、提交信息检查）均已运行。
 
 ## 审查
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| [WARNING][引入] `frontend/src/app/workspace/profile-panel.tsx:261` 档案表单邮箱输入使用 `type="email"` 且 `<form>`（第 219 行）未设 `noValidate`，浏览器原生校验会拦截非法邮箱提交，与 design.md Decisions 7「放弃在前端校验邮箱/电话格式（后端未校验，保持宽松）」冲突；依据：design.md Decisions 7、`proposal.md` 验收条件 3/4 | 子 agent 第 1 轮 #1 | 成立，已修复（提交 `d427fab`）：移除邮箱输入的 `type="email"`；lint/tsc/build 通过，重建静态产物后重跑 QA 86/86 通过；定向浏览器检查邮箱填 `abc` 保存成功（POST 1 次，API 读回 `email=abc`） |
+| [SUGGESTION][引入] `frontend/src/app/workspace/library-overview.tsx:213` 待确认提醒使用 `border-amber-200 bg-amber-50 text-amber-800`，超出 design.md Decisions 10 指定的 slate/red/emerald 色板；依据：design.md Decisions 10 | 子 agent 第 1 轮 #2 | 成立，已修复（提交 `d427fab`）：改为 `border-slate-200 bg-slate-50 text-slate-700`；重跑 QA 86/86 通过 |
+| [SUGGESTION][引入] `.viberigor/changes/resume-library/tasks.md:19` 任务 1.3 的 Steps 中 `LibraryOverview` props 列表未包含修复提交 `13d54d3` 新增的 `archivedPoints`；依据：tasks.md 1.3 | 子 agent 第 1 轮 #3 | 成立；不处理：与「规格一致性」S1 为同一事项，仅规划产物 props 清单滞后，行为已符合规格「信息库总览」，按阶段 5 规则不补进 `tasks.md`，阶段 7 经验记录补记 |
+| [SUGGESTION][引入] `.viberigor/changes/resume-library/tasks.md:39` 任务 2.1 的 `Files` 仅列 `verification.md`，但 2.1 期间修复提交 `13d54d3` 修改了 `api-client.ts`、`page.tsx`、`library-overview.tsx`；依据：tasks.md 2.1 Files | 子 agent 第 1 轮 #4 | 成立；不处理：该修复只纠正实现、不改变规格层面行为，按阶段 5 规则不补进 `tasks.md`，已记在「任务验证」2.1 与本表 |
+| [SUGGESTION][引入] `frontend/src/app/workspace/profile-panel.tsx:295`、`:495` 多条教育与证书的删除按钮可访问名称均为「删除」，读屏用户无法区分条目；依据：design.md Decisions 11（增删按钮有可读文本） | 子 agent 第 1 轮 #5 | 成立，已修复（提交 `d427fab`）：删除按钮分别加 `aria-label`「删除教育经历 N」「删除证书 N」；重跑 QA 86/86 通过；未做读屏实测（见「未覆盖的范围」） |
+
+门禁提示：CRITICAL 0 条、WARNING 0 条（原 1 条已修复）、SUGGESTION 4 条（2 条已修复、2 条不处理）。
+
+第 2 轮复查（提交范围 `ffabd17..d427fab`，同一子 agent）：上一轮已修复项（#1、#2、#5）均确认解决，无新增 CRITICAL/WARNING/SUGGESTION（门禁提示 0/0/0）。
 
 ## QA
 
@@ -51,7 +99,12 @@
 - Phase 3（读取失败与重试）：拦截档案与点库列表请求返回 500 时，总览分别显示 `role="alert"` 错误与「重试」，不显示空状态；恢复后点「重试」分别显示档案摘要与点库摘要（项目 3、经历点 5）。
 - Phase 4（AI 不可用）：`llm_available=false` 时不渲染「AI 增强」标签与文字，无 `role="alert"` 报错；`?tab=ai` 按「简历信息库 → 总览」显示且地址栏保留 `tab=ai`；待确认只显示数量不显示「去确认」；切到档案可更新地址栏为 `profile` 且仍无 AI 标签。
 - 修复复测：首轮 QA 发现总览「已归档」始终为 0、经历点总数与按项目数量未计入归档点（`listPoints` 默认排除归档点）；修复为并行请求 `listPoints(uid, "archived")` 并计入总览（提交 `13d54d3`），重新构建静态产物后重跑全部 86 项检查通过。
+- 审查修复复测（提交 `d427fab`）：移除邮箱输入 `type="email"`、待确认提示改用 slate 色板、教育/证书删除按钮增加行号 `aria-label` 后，重新构建并重跑全部 86 项检查通过（`TOTAL=86 PASS=86 FAIL=0`）；定向检查在档案表单邮箱填 `abc` 保存成功（`EMAIL_SAVE_OK posts=1`，API 读回 `email=abc`、`name=邮箱宽松`）。
 - 清理：任务开始前遗留的未跟踪 QA 快照 `backend/data/resumes/qa_ref_readonly.json` 已删除；`backend/data/resumes/` 下其余 3 个 `user_*.json` 为任务开始前已有的运行时数据，未改动。隔离后端与静态服务均已停止，`frontend/dist` 已按前端目录规则还原。
+
+### 无障碍
+
+静态检查（未运行无障碍工具扫描或读屏实测）：`ProfilePanel` 的输入、文本域与默认场景下拉均有 `label htmlFor` 与对应 `id`，增删按钮 `type="button"` 且有可读文本，删除按钮带行号 `aria-label`（「删除教育经历 N」「删除证书 N」）；保存错误用 `role="alert"`、成功提示用 `role="status"`；顶部一级切换按钮用 `aria-pressed`，子入口使用 shadcn/Radix Tabs 自带键盘行为；抽屉为 `role="dialog"` 且 `aria-label="工作区功能"`。未做专门的无障碍工具扫描与键盘/读屏实测，列在「未覆盖的范围」。
 
 ## 验收条件
 
@@ -74,7 +127,13 @@
 
 ## 未覆盖的范围
 
-<待阶段 5 填写>
+- 前端没有自动化测试框架（`baseline.md` 覆盖缺口，`design.md` 决策 11 明确不新增）；本次未新增前端测试，行为由 lint、tsc、build 与隔离数据副本浏览器 QA 覆盖。
+- 真实上游 LLM 服务的 AI 四子功能网络交互未在本次浏览器 QA 中调用：Phase 1 验证了 AI 可用时的四个子功能入口、切换、状态保留与总览「去确认」跳转；各子面板内部请求、错误与保存流程沿用既有行为，baseline 已列该覆盖缺口。
+- 管理令牌保存/清除后无需刷新的实时切换、配置探测失败未在本次浏览器 QA 中单独实测（配置探测 effect 未改动，静态核对确认），沿用 baseline 覆盖缺口。
+- 未做专门的无障碍工具扫描、键盘完整走查与读屏实测（仅做 QA 末尾「无障碍」小节的静态检查）。
+- 依赖审计未重跑（本次无依赖改动，沿用 baseline 已知 5 个漏洞）。
+- 浏览器实测只覆盖 Chromium headless 1280×900 与 375×812，未覆盖其他浏览器与真实移动设备。
+- 任务 2.1 的 Verify 字面要求 `git status --short -- backend/data frontend/dist` 为空，实际仍有任务开始前已存在的未跟踪运行时目录 `backend/data/resumes/`（3 个 `user_*.json`，非本任务产生）；本任务对 `backend/data` 与 `frontend/dist` 的 `git diff` 为空，`frontend/dist` 已还原。
 
 ## 交付
 
