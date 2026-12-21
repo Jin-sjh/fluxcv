@@ -9,6 +9,7 @@ from app.security import require_admin_token, require_current_user
 from app.routes.config import router as config_router
 from app.routes.config import public_router as config_public_router
 from app.routes.auth import router as auth_router
+from app.routes.ai import router as ai_router
 from app.routes.point_library import router as point_library_router
 from app.routes.resume_structure import router as resume_structure_router
 from app.routes.resume_structure import public_router as resume_structure_public_router
@@ -39,6 +40,7 @@ _admin = [Depends(require_admin_token)]
 _session = [Depends(require_current_user)]
 
 api_router.include_router(data_entry_ops_router, prefix="/api", tags=["data-entry"], dependencies=_admin)
+api_router.include_router(ai_router, prefix="/api/ai", tags=["ai"], dependencies=_session)
 api_router.include_router(data_entry_router, prefix="/api", tags=["data-entry"], dependencies=_session)
 api_router.include_router(config_router, prefix="/api", tags=["config"], dependencies=_admin)
 api_router.include_router(point_library_router, prefix="/api/points", tags=["point-library"], dependencies=_session)

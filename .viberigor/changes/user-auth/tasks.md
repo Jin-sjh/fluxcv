@@ -32,7 +32,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_session_gate.py tests/test_admin_auth.py` 全部通过。
   - Depends on: 1.4
 
-- [ ] 1.6 AI 可用性探测端点
+- [x] 1.6 AI 可用性探测端点
   - Files: `backend/app/routes/ai.py`（新增）, `backend/tests/test_ai_status.py`（新增）
   - Steps: 先写测试再实现。测试覆盖：无会话 401；已登录返回 `{"has_api_key": bool, "llm_available": bool}`；当前 provider 为本地免 Key 服务时 `has_api_key=false, llm_available=true`；接口不调用模型。实现 `GET /api/ai/status`：读 LLM 网关同一套 provider 配置判定 `llm_available`（与保存/清除 Key、provider 切换一致），挂会话依赖。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_ai_status.py` 全部通过。
