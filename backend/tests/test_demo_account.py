@@ -1,0 +1,111 @@
+"""演示账号启动预置（user-auth 任务 1.7，Decision 8）。
+
+启动（lifespan）在开关开启且密码非空时确保 `demo` 账号存在：固定
+`user_demo_showcase`、`is_demo=true`，重复启动只同步密码哈希与 `is_demo`，
+不动 `active_sessions` 与 `password_version`；登录侧对 `is_demo` 账号再查
+运行时开关。
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.main import app
+from app.services.accounts import (
+    DEMO_USER_ID,
+    find_account_by_username,
+    record_session,
+)
+
+PASSWORD = "demo-pass-1"
+
+
+@pytest.fixture(autouse=True)
+def _clean_accounts():
+    path = settings.DATA_DIR / "accounts.json"
+    if path.exists():
+        path.unlink()
+    yield
+
+
+def _startup(**demo_settings):
+    """进入一次 lifespan 启动段（monkeypatch 由调用方管理）。"""
+    with TestClient(app):
+        pass
+
+
+def test_disabled_creates_no_account(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", False)
+    _startup()
+    assert find_account_by_username("demo") is None
+
+
+def test_enabled_creates_loginable_demo(client, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+
+    account = find_account_by_username("demo")
+    assert account is not None
+    assert account["is_demo"] is True
+    assert account["user_id"] == DEMO_USER_ID
+
+    response = client.post(
+        "/api/auth/login", json={"username": "demo", "password": PASSWORD}
+    )
+    assert response.status_code == 200
+    assert response.json()["user_id"] == DEMO_USER_ID
+
+
+def test_rerun_syncs_password_without_touching_sessions_or_version(
+    client, monkeypatch
+):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+    record_session("demo", "sid-keep")
+    before = find_account_by_username("demo")
+    assert before["active_sessions"] == ["sid-keep"]
+
+    monkeypatch.setattr(
+        settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-2"
+    )
+    _startup()
+
+    after = find_account_by_username("demo")
+    assert after["password_version"] == before["password_version"]
+    assert after["active_sessions"] == ["sid-keep"]
+    response = client.post(
+        "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
+    )
+    assert response.status_code == 200
+
+
+def test_blank_password_warns_and_creates_nothing(monkeypatch, caplog):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "   ")
+    with caplog.at_level("WARNING", logger="app.services.accounts"):
+        _startup()
+    assert find_account_by_username("demo") is None
+    assert any(
+        "demo" in rec.message.lower() for rec in caplog.records
+    )
+
+
+def test_demo_login_requires_runtime_switch(client, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", False)
+    disabled = client.post(
+        "/api/auth/login", json={"username": "demo", "password": PASSWORD}
+    )
+    assert disabled.status_code == 401
+    assert disabled.json()["code"] == "INVALID_CREDENTIALS"
+
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    enabled = client.post(
+        "/api/auth/login", json={"username": "demo", "password": PASSWORD}
+    )
+    assert enabled.status_code == 200

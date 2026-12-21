@@ -41,6 +41,9 @@ _INITIAL_PASSWORD_VERSION = 1
 
 _USER_ID_ALPHABET = string.ascii_lowercase + string.digits
 
+DEMO_USERNAME = "demo"
+DEMO_USER_ID = "user_demo_showcase"
+
 
 def _accounts_path():
     return settings.DATA_DIR / ACCOUNTS_FILENAME
@@ -204,3 +207,34 @@ def set_password(username_lower: str, new_password: str) -> Optional[Dict[str, A
     record["active_sessions"] = []
     _save_accounts(accounts_store)
     return dict(record)
+
+
+def ensure_demo_account() -> None:
+    """Ensure the preset demo account (Decision 8), idempotent across startups.
+
+    Runs at startup only when ``FLUXCV_DEMO_ACCOUNT_ENABLED`` is true and the
+    password is non-blank; a blank password means "not enabled" plus a warning.
+    Existing records keep their ``user_id``, ``password_version`` and
+    ``active_sessions`` — only the hash (when it no longer matches the
+    configured password) and ``is_demo`` are synced.
+    """
+    if not settings.FLUXCV_DEMO_ACCOUNT_ENABLED:
+        return
+    password = (settings.FLUXCV_DEMO_ACCOUNT_PASSWORD or "").strip()
+    if not password:
+        logger.warning(
+            "FLUXCV_DEMO_ACCOUNT_ENABLED is true but FLUXCV_DEMO_ACCOUNT_PASSWORD "
+            "is blank: demo account stays disabled"
+        )
+        return
+    if find_account_by_username(DEMO_USERNAME) is None:
+        create_account(DEMO_USERNAME, password, user_id=DEMO_USER_ID, is_demo=True)
+        return
+    accounts_store = _load_accounts()
+    record = accounts_store[DEMO_USERNAME]
+    record["is_demo"] = True
+    if not verify_password(record, password):
+        record["password_hash"] = bcrypt.hashpw(
+            password.encode("utf-8"), bcrypt.gensalt()
+        ).decode("utf-8")
+    _save_accounts(accounts_store)

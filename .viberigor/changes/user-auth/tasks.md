@@ -38,7 +38,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_ai_status.py` 全部通过。
   - Depends on: 1.5
 
-- [ ] 1.7 演示账号预置
+- [x] 1.7 演示账号预置
   - Files: `backend/app/main.py`, `backend/tests/test_demo_account.py`（新增）
   - Steps: 先写测试再实现。测试覆盖：开关关闭时不创建 `demo` 账号；开启且配置密码时启动后 `demo` 可登录且 `is_demo=true`；重复启动幂等（已存在则只同步密码哈希与 `is_demo`，不动 `active_sessions` 与 `password_version`）；密码为空白时输出警告且不创建账号；`is_demo` 账号仅在运行时开关为 true 时可登录（登录接口再查开关）；实现启动时 ensure 同步。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_demo_account.py` 全部通过。
