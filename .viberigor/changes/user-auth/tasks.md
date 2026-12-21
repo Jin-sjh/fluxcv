@@ -70,7 +70,7 @@
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。
   - Depends on: 2.2
 
-- [ ] 2.4 修改密码入口
+- [x] 2.4 修改密码入口
   - Files: `frontend/src/components/change-password.tsx`（新增）, `frontend/src/app/workspace/page.tsx`
   - Steps: 旧密码+新密码+确认新密码表单，提交调 `POST /api/auth/change-password`；成功后 `clearSession` 跳登录页（服务端已使全部会话失效）；400 `INVALID_CREDENTIALS`“原密码不正确”与 422 校验消息内联显示；auth 接口的 401/400 不触发会话失效跳转。
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。

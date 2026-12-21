@@ -141,6 +141,12 @@ export const apiClient = {
       method: "POST",
     }, "auth"),
 
+  authChangePassword: (oldPassword: string, newPassword: string) =>
+    request<{ success: boolean }>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    }, "auth"),
+
   // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
     request<{ success: boolean; config: ModelConfigData }>("/api/config", undefined, "admin"),

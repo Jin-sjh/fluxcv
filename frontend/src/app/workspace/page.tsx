@@ -21,6 +21,7 @@ import { ADMIN_TOKEN_CHANGED_EVENT, getAdminToken } from "@/lib/admin-token";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
 import { ensureCurrentUserId } from "@/lib/storage";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
+import { ChangePasswordButton } from "@/components/change-password";
 import type {
   ExperiencePoint,
   Project,
@@ -386,6 +387,7 @@ function WorkspaceContent() {
           headerActions={
             <>
               <LogoutButton />
+              <ChangePasswordButton />
               <Button
                 type="button"
                 variant="outline"
