@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 39（简历管理页，L2，阶段 7 完成，执行段关闭）
-- 分支：main（阶段 7 提交未推送，需用户同意后再推送）
-- 当前阶段与步骤：执行段 39 阶段 7（沉淀与归档）完成：`knowledge.md` 已写好，需求目录已归档到 `.viberigor/changes/archive/2026-12-20-resume-management/`，`baseline.md` 已按提交 `4763b35` 更新
-- 当前需求及其目录：无活跃需求；`resume-management` 已归档至 `.viberigor/changes/archive/2026-12-20-resume-management/`
-- 本任务起点提交与最近一次提交：阶段 4 任务起点 `0f0f331`；最近一次提交为 `4763b35`（阶段 6 记录，阶段 7 提交另记）
-- 阻塞与所需输入：无
-- 下一动作：下一个任务回到阶段 1；阶段 7 提交待用户同意后推送
-- 最后更新时间：2026-12-20
+- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 6 交付中）
+- 分支：feat/resume-library（已推送到 origin，PR #30 目标 main；本地 main 仍停在 e111b59）
+- 当前阶段与步骤：执行段 40 阶段 6（交付）：规格同步、变更说明、提交、推送分支与创建 PR #30 完成；等待用户对合并的当次明确同意
+- 当前需求及其目录：`.viberigor/changes/resume-library/`
+- 本任务起点提交与最近一次提交：任务起点 `5e0e954`；最近一次提交为 `e111b59`（正式规格与变更说明），PR 状态记录见随后提交
+- 阻塞与所需输入：合并 PR #30 需要用户当次明确同意（当前未同意）
+- 下一动作：等待用户确认合并 PR #30；合并后按 git-workflow 核对最后一个提交进入 main，更新交付记录并结束阶段 6
+- 最后更新时间：2026-12-21
 
 ## 安装结果
 
@@ -1328,3 +1328,43 @@
 - `2026-12-20` `S39-13`：同一审查者第 3 轮复查 `66c2f61..b4c5255`：上一轮 2 条 WARNING 已解决，未引入新问题，CRITICAL 0、WARNING 0、SUGGESTION 0。提交信息检查 `0f0f331..HEAD` 退出码 0；`verification.md` 补验收条件 10 证据、验收条件 11 计数、未覆盖范围与第 3 轮审查结论。阶段 5 完成，验收条件 1–11 全部有证据，工作区仅 `?? backend/data/resumes/`；提交 `be99a26`；等待用户确认进入阶段 6。
 - `2026-12-20` `S39-14`：用户确认进入阶段 6，要求合并规格、写变更说明并提交推送。规格同步：新建 `.viberigor/specs/resume-management/spec.md`（7 条需求、24 个场景，Purpose 取自规格变更）；`core-workspace/spec.md` 替换「快照创建与管理」（4 个场景，原抽屉快照列表相关的「删除快照」「从列表进入编辑页」按规格变更移除）；`resume-editor/spec.md` 新增「编辑页前往简历管理」（3 个场景）、替换「编辑页与实时预览」（首个场景改为「从管理页进入编辑页」）、「进入工作区时打开简历」（移除抽屉内切换/删除快照的 3 个场景）、「空白草稿改场景」。自检通过。`verification.md` 写变更说明与交付状态；提交 `028eec4` 并推送 `main`（`2986ae6..028eec4`）。阶段 6 完成，PR/合并/发布未做；等待用户决定是否进入阶段 7 归档。
 - `2026-12-20` `S39-15`：用户要求继续阶段 7。写 `.viberigor/changes/resume-management/knowledge.md`（modules/tags 已填，记录写操作全局互斥与规格场景需补验证证据两条经验）；核对正式规格与规格变更：`resume-management`、`core-workspace`、`resume-editor` 全部已一致；`git add knowledge.md` 后 `git mv` 归档到 `.viberigor/changes/archive/2026-12-20-resume-management/`，原位置已不存在，9 个文件齐全，任务 7/7 已勾选；按 `4763b35` 更新 `baseline.md`（路由含 `/resumes`，采用阶段 5 在 `b4c5255` 上的 lint/tsc/build、pytest 1296 passed 1 skipped、npm audit 5 个已知漏洞与提交信息检查结果，更新覆盖缺口）；提交阶段 7 记录。执行段 39 关闭；阶段 7 提交未推送（需用户同意）；下一个任务回到阶段 1。
+
+## 执行段 40
+
+- 类型：任务（工作区功能区按简历信息库重组并补齐档案编辑）
+- 目标与范围：功能区顶层设计为「AI 增强」与「简历信息库」两部分，本次先构建「简历信息库」部分：顶部一级标签切换（默认简历信息库），简历信息库含总览（档案+点库摘要）、档案编辑表单、录入；AI 增强保留现有四个子功能；手动选点、快照、导出本次不迁入；`?tab=` 键扩展并兼容原有键；同步文档与规格。不改后端接口，不接入标签待归位/归档恢复/历史回滚。
+- 关联需求或任务编号、需求目录：`.viberigor/changes/resume-library/`
+- 任务等级（L0–L4）：L2（C2 前端 workspace 单一模块内的信息架构重组与新增档案编辑表单；R2 不改接口契约与数据结构，复用既有已测试接口，可回滚）
+- 任务起点提交：`82d6f04`
+- 开始时间：2026-12-20
+- 结束时间：—
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S40-1 | 1. 需求与分级 | 需求澄清（信息库范围=档案+点库、总览为中心、允许调整规格、补齐档案编辑、治理能力暂不纳入），定级，写 change.yaml 与 proposal.md；等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/resume-library/change.yaml`、`proposal.md`（12 条验收，新增能力 `resume-library`，修改 `core-workspace`、`workspace-ai`）；用户确认范围与验收条件，提交阶段 1 规划产物 | 进入阶段 2 方案 |
+| S40-2 | 2. 方案 | 读前端约定、现有页面与归档经验，写 design.md（影响分析、决定、界面状态清单、兼容与回归范围）；等待用户确认方案 | vr-frontend、vr-spec-propose | 已完成 | `.viberigor/changes/resume-library/design.md`（11 项决定、界面状态清单、响应式与回归范围）；用户确认方案，提交阶段 2 设计产物 | 进入阶段 3 规格与任务 |
+| S40-3 | 3. 规格与任务 | 写规格变更（新增 resume-library；修改 core-workspace、workspace-ai）与 tasks.md，用任务拆解检查粒度、依赖与覆盖；等待用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/resume-library/spec.md`、`specs/core-workspace/spec.md`、`specs/workspace-ai/spec.md`、`tasks.md`（5 个实现任务 + 1 个集成检查）；覆盖对照通过，无循环依赖；用户确认任务顺序（接受 1.4 作为一次提交），提交阶段 3 规划产物 | 进入阶段 4 开发 |
+| S40-4 | 4. 开发 1.1 | 建 `verification.md`，补齐档案类型与接口调用 | vr-implement | 已完成 | `verification.md` 已建（任务起点 `5e0e954`）；`types/index.ts` 新增档案类型并替换 `UserProfileScenario`；`api-client.ts` 的 `getProfile` 返回 `UserProfile` 并新增 `updateProfile`；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.1 已打勾；提交 `0488dca` | 任务 1.2 |
+| S40-5 | 4. 开发 1.2 | 新增档案编辑表单组件 `profile-panel.tsx` | vr-implement | 已完成 | `frontend/src/app/workspace/profile-panel.tsx` 新建（加载/失败/重试/表单/保存状态、教育与证书可增删、逗号列表解析、GPA 与默认场景空值发 `null`、载荷不含 `experiences`）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.2 已打勾；提交 `96cbd3a` | 任务 1.3 |
+| S40-6 | 4. 开发 1.3 | 新增信息库总览组件 `library-overview.tsx` | vr-implement | 已完成 | `frontend/src/app/workspace/library-overview.tsx` 新建（档案摘要/点库摘要/待确认提醒/空与错状态、重试与快捷入口、`aiAvailable` 才显示「去确认」）；lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 dist；`tasks.md` 1.3 已打勾；提交 `52763a5` | 任务 1.4 |
+| S40-7 | 4. 开发 1.4 | 重构抽屉导航并接入简历信息库与 AI 受控面板 | vr-implement | 已完成 | `ai-panel.tsx` 去折叠外壳与 `expanded`、导出 `AiSection`、`section` 受控；`page.tsx` 7 个 `?tab=` 键默认 `overview`、顶部「AI 增强 / 简历信息库」分段按钮、简历信息库子 Tabs（总览/档案/录入）、下方保留手动选点/快照/导出、档案加载/保存刷新/提示与错误、`aiSection` 与总览去确认跳转、AI 不可用降级；lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 dist；`Grep` 无 `expanded`/`收起`/`展开`；`tasks.md` 1.4 已打勾；提交 `a91251c` | 任务 1.5 |
+| S40-8 | 4. 开发 1.5 | 同步 `README.md` 与 `项目说明文档.md` 的抽屉入口与 `?tab=` 说明 | vr-implement | 已完成 | 两个文档更新工作区抽屉表行（顶部「AI 增强 / 简历信息库」、简历信息库总览/档案/录入、AI 四子功能、下方保留手动选点/快照/导出）、`?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` 与 `workspace/` 目录说明，移除旧「AI 增强区域」描述；`tasks.md` 1.5 已打勾；提交 `docs(frontend): 同步工作区简历信息库说明` | 任务 2.1 |
+| S40-9 | 4. 开发 2.1 | 隔离数据副本上用浏览器走通验收条件 1–9，记录 QA 与验收证据 | 主执行者直接做（Playwright 脚本；vr-browser-qa 做法） | 已完成 | 隔离副本 `%TEMP%\fluxcv-qa-run2`（隔离后端 `127.0.0.1:8100`、静态服务 `127.0.0.1:3100`、Playwright 86 项检查）`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`；发现并修复总览未计入已归档点（`13d54d3`）；`verification.md` 已填「任务验证」2.1、「QA」与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；`frontend/dist` 已还原，`backend/data` 仅剩任务开始前已存在的未跟踪运行时目录 `backend/data/resumes/`（3 个 `user_*.json`，非本任务产生）；`tasks.md` 2.1 已打勾；隔离服务已停止 | 等待用户确认进入阶段 5 |
+| S40-10 | 5. 回归与审查 | 规格一致性检查、六类验证、提交信息核对、独立代码审查、QA 记录与验收证据 | vr-spec-verify、vr-code-review（全新子 agent）、vr-verify-done | 已完成 | 规格一致性第 1 轮：任务 6/6、需求 8/8、场景 35/35、设计决定 11/11 符合，CRITICAL 0、WARNING 0、SUGGESTION 1（S1 规划产物 props 清单滞后）；六类验证：lint/tsc/build 通过并还原 dist，pytest `1296 passed, 1 skipped`（234.07s），QA 86/86，提交信息 7 条符合；独立审查第 1 轮 1 WARNING + 4 SUGGESTION，修复 `d427fab`（移除邮箱 `type="email"`、amber 改 slate、删除按钮加行号 `aria-label`），修复后 lint/tsc/build 与 QA 86/86 通过、定向邮箱检查 `abc` 保存成功；第 2 轮复查 0/0/0；`verification.md` 已填规格一致性、回归验证、审查表、QA 无障碍、未覆盖范围 | 阶段小结，等用户确认进入阶段 6 |
+| S40-11 | 6. 交付 | 合并正式规格、写变更说明、提交、推送/PR | vr-spec-sync、vr-git | 进行中 | 规格同步：新建 `.viberigor/specs/resume-library/spec.md`（5 条需求 23 场景），修改 `core-workspace/spec.md` 2 条需求、`workspace-ai/spec.md` 1 条需求，自检通过；变更说明与同步报告已提交 `e111b59`；经用户同意推送分支 `feat/resume-library` 并创建 PR #30（https://github.com/SinanHammer/fluxcv/pull/30，base main，OPEN、MERGEABLE，无 CI 检查）；`verification.md` 交付表已更新 PR 状态，合并/发布记未做；等待用户对合并的当次同意 | 等待用户确认合并 PR #30 |
+
+### 事件历史
+
+- `2026-12-20` `S40-1`：用户提出功能区优化并明确核心思路是围绕「个人简历信息库」组织，各类功能是中间处理手段。经确认：信息库范围=档案+点库；组织形态=信息库总览为中心；允许调整 `?tab=` 与入口规格并同步更新；本次补齐档案编辑；暂不纳入标签待归位、归档点恢复、点历史回滚。核对现状：档案后端 `GET/POST /api/profile/{user_id}` 已支持读写与部分更新，前端仅读取 `default_scenario`；点库/快照列表接口已有；新建快照冻结当时档案与点库。写出提案，定为 L2。随后用户修正顶层设计：功能区分为「AI 增强」与「简历信息库」两部分，本次先构建简历信息库部分；经确认：简历信息库本次只做总览 + 档案编辑 + 录入（手动选点、快照、导出后续再迁入），顶部一级标签切换默认简历信息库，AI 增强保留现有四个子功能。已按此重写 `proposal.md`（12 条验收，新增能力 `resume-library`，修改 `core-workspace`、`workspace-ai`）。用户确认范围与验收条件后提交阶段 1 规划产物 `25c4129`。工作区另有 `frontend/dist`（dev server 产物）与未跟踪 `backend/data/resumes/`（运行时数据），按约定不提交。
+- `2026-12-20` `S40-2`：按已确认提案写 `design.md`：单一 `activeTab` 统一三层导航（`overview/profile/entry/ai/select/snapshot/export`，默认 `overview`）；顶部一级切换用分段按钮，简历信息库子入口与保留入口用受控 Tabs；手动选点/快照/导出暂放抽屉下方过渡；AI 面板去折叠外壳、`section` 由页面控制；总览由页面级 `projects`/`points`/`profile` 计算；档案表单字段、逗号列表解析、保存载荷与刷新流程；界面状态清单、兼容、回归与回退。用户确认方案后提交阶段 2 设计产物 `20d47c1`。工作区仍有 `frontend/dist` 与 `backend/data/resumes/` 不提交。
+- `2026-12-21` `S40-3`：写阶段 3 产物：新增能力 `resume-library` 规格变更（5 条需求：两部分切换、入口与地址栏定位、信息库总览、档案编辑与保存、录入入口）；修改 `core-workspace`（工作区入口相互独立、无 Key 时工作区可用）与 `workspace-ai`（AI 增强入口按 Key 显示）；写 `tasks.md`（1.1 类型与接口、1.2 档案表单、1.3 总览组件、1.4 抽屉导航与 AI 受控面板、1.5 文档、2.1 隔离浏览器 QA）。任务拆解检查：验收 1–12 与全部场景均有承接任务；1.1 标 `No test needed`（只补类型与接口）；顺序 1.1→1.2/1.3→1.4→1.5→2.1，无循环依赖；规格需求说明均不超过 500 字符。用户确认任务顺序（接受 1.4 作为一次提交）后提交阶段 3 规划产物 `5e0e954`。
+- `2026-12-21` `S40-4`：用户确认按方案开始阶段 4。建 `verification.md`（任务起点 `5e0e954`）；完成任务 1.1：`frontend/src/types/index.ts` 新增 `BasicInfo`/`Education`/`Certificate`/`JobIntention`/`StarExperience`/`Experience`/`UserProfile`/`UserProfileUpdate` 并替换 `UserProfileScenario`，`frontend/src/lib/api-client.ts` 的 `getProfile` 返回 `UserProfile`、新增 `updateProfile`（POST `/api/profile/{user_id}`），`resume-meta.defaultScenario` 仍可编译。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；提交任务 1.1 `0488dca`。
+- `2026-12-21` `S40-5`：完成任务 1.2：新增 `frontend/src/app/workspace/profile-panel.tsx`（props：`profile`/`loading`/`error`/`onRetry`/`saving`/`saveError`/`saveMessage`/`onSave`；表单内部 state 由 `profile` 初始化；保存构造只含 `user_id` 与可编辑顶层字段的 `UserProfileUpdate`，列表按中英文逗号解析去空白去重，忽略空名称证书与全空教育条目，GPA 空与默认场景「不指定」发 `null`；保存中禁用并显示「保存中…」）。lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 `frontend/dist`；提交任务 1.2 `96cbd3a`。
+- `2026-12-21` `S40-6`：完成任务 1.3：新增 `frontend/src/app/workspace/library-overview.tsx`（档案摘要：加载/失败重试/空状态「档案还没有内容」+「编辑档案」/姓名或「未填写」与基本信息、教育、技能、荣誉、证书、求职意向、自我评价、旧经历已填情况；点库摘要：加载/失败重试/空状态「点库还没有经历点」+「去录入」/项目数、经历点总数、待确认 `draft`+`suggested`、可选用 `confirmed`+`locked`、已归档 `archived` 与按项目经历点数量；待确认提醒仅在 `aiAvailable` 时显示「去确认」）。lint 0 错误 0 警告、tsc 退出码 0、build 通过并还原 `frontend/dist`；提交任务 1.3 `52763a5`。
+- `2026-12-21` `S40-7`：完成任务 1.4：`frontend/src/app/workspace/ai-panel.tsx` 去掉折叠卡片外壳与 `expanded`，导出 `AiSection`，`section` 改为受控 props；`frontend/src/app/workspace/page.tsx` 扩展 `TabKey` 为 `overview|profile|entry|ai|select|snapshot|export` 默认 `overview`，顶部「AI 增强 / 简历信息库」分段按钮，简历信息库下 Tabs 提供总览/档案/录入，下方分隔线保留手动选点/快照/导出；新增档案状态与 `refreshProfile`（请求序号）、`handleSaveProfile`（POST 后 `getProfile` 刷新并更新 `profileRevision`）、`aiSection` 状态与总览「去确认」跳转、AI 不可用时 `?tab=ai` 按总览显示且不改地址栏、进入档案清空上次保存提示与错误。lint 0 错误 0 警告、tsc 退出码 0、build 通过（路由 `/`、`/_not-found`、`/resumes`、`/workspace`）并还原 `frontend/dist`；`Grep` 确认 `ai-panel.tsx` 无 `expanded`/`收起`/`展开`；提交任务 1.4 `a91251c`。
+- `2026-12-21` `S40-8`：完成任务 1.5：更新 `README.md` 与 `项目说明文档.md` 的工作区功能抽屉说明与 `?tab=` 键（新增 `overview`/`profile`/`ai`），补充简历信息库（总览/档案/录入）与 AI 四子功能描述，更新 `workspace/` 目录注释，移除旧「AI 增强区域」描述；提交任务 1.5。
+- `2026-12-21` `S40-9`：完成任务 2.1：复制 `backend/data/` 到临时目录，以临时 `qa.env`（`qa-token`、`CORS_ORIGINS=http://127.0.0.1:3100`、dummy Key）启动隔离后端 8100，前端以 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100` 构建并由临时静态服务 3100 提供，Playwright 脚本 86 项检查全部通过（`TOTAL=86 PASS=86 FAIL=0`、`unexpected_console=[]`）。QA 首轮发现总览「已归档」始终为 0、经历点总数与按项目数量未计入归档点（`listPoints` 默认排除归档点），修复为并行请求 `listPoints(uid, "archived")` 并计入总览（提交 `13d54d3`），重新构建并重跑全部检查通过。`verification.md` 补 2.1 任务验证、QA 观察与 12 条验收条件证据；`pytest -q tests` `1296 passed, 1 skipped`；删除任务开始前遗留的未跟踪 QA 快照 `backend/data/resumes/qa_ref_readonly.json`，`backend/data/resumes/` 其余 3 个 `user_*.json` 为任务开始前已有的运行时数据未改动；`frontend/dist` 已还原；隔离后端与静态服务已停止；`tasks.md` 2.1 打勾。
+- `2026-12-21` `S40-10`：完成阶段 5：规格一致性第 1 轮无 CRITICAL/WARNING，1 条 SUGGESTION（规划产物 props 清单滞后）；六类验证 lint/tsc/build 通过并还原 dist、pytest `1296 passed, 1 skipped`（234.07s）、QA 86/86、7 条提交信息符合格式；独立子 agent 审查第 1 轮报 1 WARNING（邮箱 `type="email"` 与 design 决策 7 冲突）+ 4 SUGGESTION，修复提交 `d427fab`（移除 `type="email"`、amber 改 slate、删除按钮加行号 `aria-label`），修复后 lint/tsc/build 与 QA 86/86 通过、定向检查邮箱 `abc` 保存成功；第 2 轮复查 0/0/0；`verification.md` 补齐规格一致性、回归验证、审查表、QA 无障碍与未覆盖范围。
+- `2026-12-21` `S40-11`：进入阶段 6：用 vr-spec-sync 合并正式规格——新建 `.viberigor/specs/resume-library/spec.md`（5 条需求、23 场景，Purpose 取自规格变更原文），`core-workspace/spec.md` 修改 2 条需求（工作区入口相互独立、无 Key 时工作区可用），`workspace-ai/spec.md` 修改 1 条需求（AI 增强入口按 Key 显示）；自检无变更标题、场景齐全、无重复、未提及内容保持不变；`verification.md` 写变更说明、规格同步报告与交付表，提交 `e111b59`。用户当次确认推送并创建 PR：新建并推送分支 `feat/resume-library`（承载 13 个提交），创建 PR #30（base main，OPEN、MERGEABLE，项目无 CI 检查）；交付表更新 PR 状态，合并/发布记未做，等待用户对合并的当次同意。

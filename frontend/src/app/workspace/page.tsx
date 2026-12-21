@@ -2,7 +2,17 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, FilePlus, FileText, ListChecks, PanelRight, X } from "lucide-react";
+import {
+  Download,
+  FilePlus,
+  FileText,
+  LayoutDashboard,
+  ListChecks,
+  PanelRight,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,27 +25,52 @@ import type {
   Project,
   ResumeSummary,
   SelectionItem,
+  UserProfile,
+  UserProfileUpdate,
 } from "@/types";
-import { AiPanel } from "./ai-panel";
+import { AiPanel, type AiSection } from "./ai-panel";
 import { errorMessage } from "./errors";
 import { ExportPanel } from "./export-panel";
+import { LibraryOverview } from "./library-overview";
 import { PointEntry } from "./point-entry";
 import { PointSelector, isSelectablePoint } from "./point-selector";
+import { ProfilePanel } from "./profile-panel";
 import { ResumeEditor } from "./resume-editor";
 import { SnapshotPanel } from "./snapshot-panel";
 import type { BringInResult } from "./jd-match-panel";
 
-type TabKey = "entry" | "select" | "snapshot" | "export";
+type TabKey = "overview" | "profile" | "entry" | "ai" | "select" | "snapshot" | "export";
+type LibraryTabKey = "overview" | "profile" | "entry";
+type LegacyTabKey = "select" | "snapshot" | "export";
 
-const TABS: ReadonlyArray<{ value: TabKey; label: string; icon: typeof FilePlus }> = [
+const LIBRARY_TABS: ReadonlyArray<{ value: LibraryTabKey; label: string; icon: typeof FilePlus }> = [
+  { value: "overview", label: "总览", icon: LayoutDashboard },
+  { value: "profile", label: "档案", icon: User },
   { value: "entry", label: "录入", icon: FilePlus },
+];
+
+const LEGACY_TABS: ReadonlyArray<{ value: LegacyTabKey; label: string; icon: typeof FilePlus }> = [
   { value: "select", label: "手动选点", icon: ListChecks },
   { value: "snapshot", label: "快照", icon: FileText },
   { value: "export", label: "导出", icon: Download },
 ];
 
+const TAB_KEYS: ReadonlyArray<TabKey> = [
+  "overview",
+  "profile",
+  "entry",
+  "ai",
+  "select",
+  "snapshot",
+  "export",
+];
+
 function isTabKey(value: string | null): value is TabKey {
-  return value !== null && TABS.some((tab) => tab.value === value);
+  return value !== null && (TAB_KEYS as ReadonlyArray<string>).includes(value);
+}
+
+function isLibraryTab(value: TabKey): value is LibraryTabKey {
+  return value === "overview" || value === "profile" || value === "entry";
 }
 
 function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
@@ -84,9 +119,11 @@ function WorkspaceContent() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabKey>("entry");
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [aiSection, setAiSection] = useState<AiSection>("jd");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
+  const [archivedPoints, setArchivedPoints] = useState<ExperiencePoint[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
@@ -94,19 +131,29 @@ function WorkspaceContent() {
   const [snapshotsLoading, setSnapshotsLoading] = useState(true);
   const [snapshotsError, setSnapshotsError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileRevision, setProfileRevision] = useState(0);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
+  const [profileSaveMessage, setProfileSaveMessage] = useState<string | null>(null);
 
   const snapshotsSeq = useRef(0);
+  const profileSeq = useRef(0);
 
   const refreshLibrary = useCallback(async (uid: string) => {
     setLibraryLoading(true);
     setLibraryError(null);
     try {
-      const [nextProjects, nextPoints] = await Promise.all([
+      const [nextProjects, nextPoints, nextArchivedPoints] = await Promise.all([
         apiClient.listProjects(uid),
         apiClient.listPoints(uid),
+        apiClient.listPoints(uid, "archived"),
       ]);
       setProjects(nextProjects);
       setPoints(nextPoints);
+      setArchivedPoints(nextArchivedPoints);
     } catch (error) {
       setLibraryError(errorMessage(error));
     } finally {
@@ -128,12 +175,30 @@ function WorkspaceContent() {
     }
   }, []);
 
+  const refreshProfile = useCallback(async (uid: string) => {
+    const seq = ++profileSeq.current;
+    setProfileLoading(true);
+    setProfileError(null);
+    try {
+      const nextProfile = await apiClient.getProfile(uid);
+      if (seq === profileSeq.current) {
+        setProfile(nextProfile);
+        setProfileRevision((value) => value + 1);
+      }
+    } catch (error) {
+      if (seq === profileSeq.current) setProfileError(errorMessage(error));
+    } finally {
+      if (seq === profileSeq.current) setProfileLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const uid = ensureCurrentUserId();
     setUserId(uid);
     void refreshLibrary(uid);
     void refreshSnapshots(uid);
-  }, [refreshLibrary, refreshSnapshots]);
+    void refreshProfile(uid);
+  }, [refreshLibrary, refreshSnapshots, refreshProfile]);
 
   useEffect(() => {
     let active = true;
@@ -214,12 +279,37 @@ function WorkspaceContent() {
   const selectTab = useCallback(
     (value: string) => {
       if (!isTabKey(value)) return;
+      if (value === "profile") {
+        setProfileSaveError(null);
+        setProfileSaveMessage(null);
+      }
       setActiveTab(value);
       setDrawerMounted(true);
       setDrawerOpen(true);
       writeUrl((params) => params.set("tab", value));
     },
     [writeUrl]
+  );
+
+  const handleSaveProfile = useCallback(
+    async (data: UserProfileUpdate) => {
+      if (!userId) return;
+      setProfileSaving(true);
+      setProfileSaveError(null);
+      setProfileSaveMessage(null);
+      try {
+        await apiClient.updateProfile(userId, data);
+        const nextProfile = await apiClient.getProfile(userId);
+        setProfile(nextProfile);
+        setProfileRevision((value) => value + 1);
+        setProfileSaveMessage("档案已保存");
+      } catch (error) {
+        setProfileSaveError(errorMessage(error));
+      } finally {
+        setProfileSaving(false);
+      }
+    },
+    [userId]
   );
 
   const closeDrawer = useCallback(() => {
@@ -260,6 +350,8 @@ function WorkspaceContent() {
     selectTab("select");
     return { availableCount: availableIds.length, excludedCount };
   };
+
+  const effectiveTab: TabKey = activeTab === "ai" && !aiAvailable ? "overview" : activeTab;
 
   return (
     <>
@@ -323,127 +415,229 @@ function WorkspaceContent() {
             </div>
 
             <div className="space-y-4">
-              {userId && aiAvailable && (
-                <AiPanel
-                  userId={userId}
-                  projects={projects}
-                  points={points}
-                  libraryLoading={libraryLoading}
-                  libraryError={libraryError}
-                  onRefreshLibrary={() => refreshLibrary(userId)}
-                  onSelectTab={selectTab}
-                  onBringInRecommendedPoints={bringInRecommendedPoints}
-                />
-              )}
+              <div className="flex flex-wrap gap-2">
+                {aiAvailable && (
+                  <Button
+                    type="button"
+                    variant={effectiveTab === "ai" ? "default" : "outline"}
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => selectTab("ai")}
+                    aria-pressed={effectiveTab === "ai"}
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden />
+                    AI 增强
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant={isLibraryTab(effectiveTab) ? "default" : "outline"}
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => selectTab("overview")}
+                  aria-pressed={isLibraryTab(effectiveTab)}
+                >
+                  <LayoutDashboard className="h-4 w-4" aria-hidden />
+                  简历信息库
+                </Button>
+              </div>
 
-              <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
-                <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
-                  {TABS.map((tab) => {
-                    const Icon = tab.icon;
-                    return (
-                      <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
-                        <Icon className="w-4 h-4" />
-                        {tab.label}
-                      </TabsTrigger>
-                    );
-                  })}
-                </TabsList>
+              {isLibraryTab(effectiveTab) && (
+                <Tabs value={effectiveTab} onValueChange={selectTab} className="space-y-4">
+                  <TabsList className="grid grid-cols-3 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+                    {LIBRARY_TABS.map((tab) => {
+                      const Icon = tab.icon;
+                      return (
+                        <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                          <Icon className="w-4 h-4" />
+                          {tab.label}
+                        </TabsTrigger>
+                      );
+                    })}
+                  </TabsList>
 
-                <TabsContent value="entry">
-                  {userId ? (
-                    <PointEntry
-                      userId={userId}
+                  <TabsContent value="overview">
+                    <LibraryOverview
+                      profile={profile}
+                      profileLoading={profileLoading}
+                      profileError={profileError}
+                      onRetryProfile={() => {
+                        if (userId) void refreshProfile(userId);
+                      }}
                       projects={projects}
-                      pointCount={points.length}
+                      points={points}
+                      archivedPoints={archivedPoints}
                       libraryLoading={libraryLoading}
                       libraryError={libraryError}
-                      onRetryLibrary={() => void refreshLibrary(userId)}
-                      onLibraryChange={() => refreshLibrary(userId)}
-                    />
-                  ) : (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>录入</CardTitle>
-                        <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-sm text-slate-600">正在准备工作区…</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="select">
-                  <PointSelector
-                    projects={projects}
-                    points={points}
-                    loading={libraryLoading}
-                    error={libraryError}
-                    selectedPointIds={validSelectedIds}
-                    onSelectionChange={setSelectedPointIds}
-                    onRetry={() => {
-                      if (userId) void refreshLibrary(userId);
-                    }}
-                    onGoEntry={() => selectTab("entry")}
-                    onGoSnapshot={() => selectTab("snapshot")}
-                  />
-                </TabsContent>
-
-                <TabsContent value="snapshot">
-                  {userId ? (
-                    <SnapshotPanel
-                      userId={userId}
-                      selection={selection}
-                      selectedPoints={selectedPoints}
-                      snapshots={snapshots}
-                      onRefreshSnapshots={() => refreshSnapshots(userId)}
-                      onGoSelect={() => selectTab("select")}
-                      onBeforeManage={() => {
-                        if (
-                          editorDirty &&
-                          !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
-                        ) {
-                          return false;
-                        }
-                        return true;
+                      onRetryLibrary={() => {
+                        if (userId) void refreshLibrary(userId);
+                      }}
+                      aiAvailable={aiAvailable}
+                      onEditProfile={() => selectTab("profile")}
+                      onGoEntry={() => selectTab("entry")}
+                      onGoDraftReview={() => {
+                        setAiSection("draft");
+                        selectTab("ai");
                       }}
                     />
-                  ) : (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>快照</CardTitle>
-                        <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-sm text-slate-600">正在准备工作区…</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </TabsContent>
+                  </TabsContent>
 
-                <TabsContent value="export">
-                  {userId ? (
-                    <ExportPanel
-                      userId={userId}
-                      snapshots={snapshots}
-                      snapshotsLoading={snapshotsLoading}
-                      snapshotsError={snapshotsError}
-                      onRetrySnapshots={() => void refreshSnapshots(userId)}
+                  <TabsContent value="profile">
+                    <ProfilePanel
+                      key={profileRevision}
+                      profile={profile}
+                      loading={profileLoading}
+                      error={profileError}
+                      onRetry={() => {
+                        if (userId) void refreshProfile(userId);
+                      }}
+                      saving={profileSaving}
+                      saveError={profileSaveError}
+                      saveMessage={profileSaveMessage}
+                      onSave={handleSaveProfile}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="entry">
+                    {userId ? (
+                      <PointEntry
+                        userId={userId}
+                        projects={projects}
+                        pointCount={points.length}
+                        libraryLoading={libraryLoading}
+                        libraryError={libraryError}
+                        onRetryLibrary={() => void refreshLibrary(userId)}
+                        onLibraryChange={() => refreshLibrary(userId)}
+                      />
+                    ) : (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>录入</CardTitle>
+                          <CardDescription>把经历写入点库，作为后续选点的来源。</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-sm text-slate-600">正在准备工作区…</p>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              )}
+
+              {effectiveTab === "ai" &&
+                (userId ? (
+                  <AiPanel
+                    userId={userId}
+                    projects={projects}
+                    points={points}
+                    libraryLoading={libraryLoading}
+                    libraryError={libraryError}
+                    onRefreshLibrary={() => refreshLibrary(userId)}
+                    onSelectTab={selectTab}
+                    onBringInRecommendedPoints={bringInRecommendedPoints}
+                    section={aiSection}
+                    onSectionChange={setAiSection}
+                  />
+                ) : (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>AI 增强</CardTitle>
+                      <CardDescription>
+                        JD 匹配选点、缺口追问补点、导入抽取与 AI 草稿审阅。
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-slate-600">正在准备工作区…</p>
+                    </CardContent>
+                  </Card>
+                ))}
+
+              <div className="border-t border-slate-200 pt-4">
+                <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
+                  <TabsList className="grid grid-cols-3 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+                    {LEGACY_TABS.map((tab) => {
+                      const Icon = tab.icon;
+                      return (
+                        <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                          <Icon className="w-4 h-4" />
+                          {tab.label}
+                        </TabsTrigger>
+                      );
+                    })}
+                  </TabsList>
+
+                  <TabsContent value="select">
+                    <PointSelector
+                      projects={projects}
+                      points={points}
+                      loading={libraryLoading}
+                      error={libraryError}
+                      selectedPointIds={validSelectedIds}
+                      onSelectionChange={setSelectedPointIds}
+                      onRetry={() => {
+                        if (userId) void refreshLibrary(userId);
+                      }}
+                      onGoEntry={() => selectTab("entry")}
                       onGoSnapshot={() => selectTab("snapshot")}
                     />
-                  ) : (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>导出</CardTitle>
-                        <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-sm text-slate-600">正在准备工作区…</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </TabsContent>
-              </Tabs>
+                  </TabsContent>
+
+                  <TabsContent value="snapshot">
+                    {userId ? (
+                      <SnapshotPanel
+                        userId={userId}
+                        selection={selection}
+                        selectedPoints={selectedPoints}
+                        snapshots={snapshots}
+                        onRefreshSnapshots={() => refreshSnapshots(userId)}
+                        onGoSelect={() => selectTab("select")}
+                        onBeforeManage={() => {
+                          if (
+                            editorDirty &&
+                            !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
+                          ) {
+                            return false;
+                          }
+                          return true;
+                        }}
+                      />
+                    ) : (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>快照</CardTitle>
+                          <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-sm text-slate-600">正在准备工作区…</p>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="export">
+                    {userId ? (
+                      <ExportPanel
+                        userId={userId}
+                        snapshots={snapshots}
+                        snapshotsLoading={snapshotsLoading}
+                        snapshotsError={snapshotsError}
+                        onRetrySnapshots={() => void refreshSnapshots(userId)}
+                        onGoSnapshot={() => selectTab("snapshot")}
+                      />
+                    ) : (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>导出</CardTitle>
+                          <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-sm text-slate-600">正在准备工作区…</p>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </div>
             </div>
           </aside>
         </div>

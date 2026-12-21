@@ -30,7 +30,8 @@ import type {
   StatusChange,
   TestConnectionRequest,
   TestConnectionResponse,
-  UserProfileScenario,
+  UserProfile,
+  UserProfileUpdate,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
 import { formatAPIErrorMessage } from "@/lib/api-error";
@@ -134,8 +135,10 @@ export const apiClient = {
       body: JSON.stringify(data),
     }),
 
-  listPoints: (userId: string) =>
-    request<ExperiencePoint[]>(`/api/points/${encodeURIComponent(userId)}`),
+  listPoints: (userId: string, status?: string) =>
+    request<ExperiencePoint[]>(
+      `/api/points/${encodeURIComponent(userId)}${status ? `?status=${encodeURIComponent(status)}` : ""}`
+    ),
 
   createPoint: (userId: string, data: PointCreate) =>
     request<ExperiencePoint>(`/api/points/${encodeURIComponent(userId)}`, {
@@ -232,7 +235,16 @@ export const apiClient = {
   listScenarios: () => request<ScenarioTemplate[]>("/api/scenarios"),
 
   getProfile: (userId: string) =>
-    request<UserProfileScenario>(`/api/profile/${encodeURIComponent(userId)}`),
+    request<UserProfile>(`/api/profile/${encodeURIComponent(userId)}`),
+
+  updateProfile: (userId: string, data: UserProfileUpdate) =>
+    request<{ success: boolean; user_id: string }>(
+      `/api/profile/${encodeURIComponent(userId)}`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
 
   listResumeSnapshots: (userId: string) =>
     request<ResumeSummary[]>(`/api/resumes/${encodeURIComponent(userId)}`),

@@ -44,7 +44,7 @@ fluxCV/
 │   └── .env.example
 ├── frontend/
 │   └── src/
-│       ├── app/             # 页面：/（首页）、/resumes（我的简历管理页）、/workspace（简历编辑页 + 功能抽屉）
+│       ├── app/             # 页面：/（首页）、/resumes（我的简历管理页）、/workspace（简历编辑页 + 功能抽屉：简历信息库总览/档案/录入与 AI 增强）
 │       ├── components/      # 管理令牌门禁、模型配置弹窗、shadcn/ui 组件
 │       ├── hooks/           # useModelConfig
 │       ├── lib/             # api-client、admin-token、storage 等
@@ -90,7 +90,7 @@ cp .env.example .env
 | 首页 | `/` | 产品介绍与模型配置入口，导航链接进入「我的简历」与工作区 |
 | 我的简历 | `/resumes` | 列出全部简历（草稿/已投递/已淘汰），支持新建空白简历、打开编辑或只读查看、重命名、标记已投递、标记已淘汰、复制与删除；顶部可返回编辑 |
 | 工作区 | `/workspace` | 简历编辑页：表单/源码双视图、模块快捷插入、样式工具栏与 A4 实时预览，草稿保存源码；没有草稿时自动创建空白草稿 |
-| 工作区功能抽屉 | `/workspace?tab=entry\|select\|snapshot\|export` | 侧边抽屉里的经历点录入、手动选点、快照创建（用选点创建快照并提供前往简历管理入口）与导出；配置服务端 LLM Key 后还有 AI 增强区域 |
+| 工作区功能抽屉 | `/workspace?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` | 侧边抽屉顶部为「AI 增强 / 简历信息库」两部分，默认简历信息库：含总览（档案与点库摘要）、档案编辑与经历点录入；配置服务端 LLM Key 后显示「AI 增强」（JD 匹配选点、缺口追问补点、导入抽取、AI 草稿审阅）；手动选点、快照创建（用选点创建快照并提供前往简历管理入口）与导出暂留抽屉下方 |
 | 打开指定简历 | `/workspace?resume_id=...` | 从「我的简历」管理页的「编辑/查看」进入 |
 
 ## 环境变量配置
