@@ -84,7 +84,7 @@
 
 ## 3. 收尾：演示数据、文档与集成检查
 
-- [ ] 3.1 演示数据入库
+- [x] 3.1 演示数据入库
   - Files: `backend/data/user_demo_showcase.json`
   - Steps: 准备演示用户数据文件：点库项目与已确认点、档案（基本信息、教育、技能、自我评价等）、至少两份演示简历快照（`draft` 与 `submitted` 各一）；顶层键为用户名 `user_demo_showcase`，格式与现有单用户数据文件一致；不放入真实个人信息。
   - Verify: No test needed（由 1.7 的测试与 3.3 的手工走查覆盖）。

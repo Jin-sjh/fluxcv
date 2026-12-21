@@ -1,0 +1,86 @@
+{
+  "user_profile": {
+    "user_id": "user_demo_showcase",
+    "basic_info": {
+      "name": "张明",
+      "phone": "13800138001",
+      "email": "zhangming@nju.edu.cn"
+    },
+    "education": [
+      {
+        "school": "南京大学",
+        "major": "计算机科学与技术",
+        "degree": "硕士",
+        "time": "2023.09-2026.06",
+        "gpa": "3.86/4.0",
+        "courses": [
+          "机器学习",
+          "深度学习",
+          "自然语言处理",
+          "凸优化"
+        ],
+        "ranking": "前 5%"
+      },
+      {
+        "school": "东南大学",
+        "major": "软件工程",
+        "degree": "本科",
+        "time": "2019.09-2023.06",
+        "gpa": "3.72/4.0",
+        "courses": [],
+        "ranking": ""
+      }
+    ],
+    "skills": [
+      "Python",
+      "C++",
+      "SQL",
+      "PyTorch",
+      "TensorFlow",
+      "Spark",
+      "Airflow",
+      "推荐系统",
+      "图神经网络",
+      "自然语言处理",
+      "特征工程",
+      "A/B 实验",
+      "知识图谱"
+    ],
+    "honors": [
+      "2024 年国家奖学金",
+      "2023 年 ACM-ICPC 亚洲区域赛银奖",
+      "2022 年全国大学生数学建模竞赛一等奖",
+      "优秀毕业设计"
+    ],
+    "job_intention": {
+      "positions": [
+        "算法工程师",
+        "推荐算法工程师",
+        "机器学习工程师"
+      ],
+      "cities": [
+        "北京",
+        "上海",
+        "杭州",
+        "南京"
+      ]
+    },
+    "certificates": [
+      {
+        "name": "英语六级",
+        "detail": "612 分"
+      },
+      {
+        "name": "普通话",
+        "detail": "二级甲等"
+      },
+      {
+        "name": "CCF CSP 软件能力认证",
+        "detail": "340 分"
+      }
+    ],
+    "self_evaluation": "自驱力强，习惯用数据与实验验证结论；多段实习均完整参与需求评审、方案设计、上线放量与复盘。团队协作中主动补位，能承担跨部门沟通与文档沉淀工作。",
+    "default_scenario": "campus_recruit"
+  },
+  "user_id": "user_demo_showcase"
+}

@@ -6,13 +6,13 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 4 执行任务进行中，S41-5）
-- 分支：main（本地领先 `origin/main` 16 个提交：阶段 3 产物 3 个、阶段 4 任务 1.1–1.8 与 2.1–2.5 共 13 个（最新 2.5，hash 提交后回填），推送需用户当次同意）
-- 当前阶段与步骤：阶段 1、2、3 已过门禁并提交；S41-5 组 1（后端 1.1–1.8）完成且 CP① 已确认；组 2（前端 2.1–2.5）完成，Checkpoint② 已到达
+- 分支：main（本地领先 `origin/main` 16 个提交：阶段 3 产物 3 个、阶段 4 任务 1.1–1.8 与 2.1–2.5 共 13 个（最新 `ee02691`），推送需用户当次同意）
+- 当前阶段与步骤：阶段 1、2、3 已过门禁并提交；S41-5 组 1（后端 1.1–1.8）与组 2（前端 2.1–2.5）完成且 CP② 已确认；收尾组执行中（3.1 完成）
 - 当前需求及其目录：`.viberigor/changes/user-auth/`（提案、设计、14 份规格变更与 `tasks.md` 已确认；任务顺序 1.1–1.8 → 2.1–2.5 → 3.1–3.3 与 A1/A2 假设已经用户确认）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；CP① `81d20b5`；2.1 `0fb1f2f`、2.2 `28157fe`、2.3 `e5ea821`、2.4 `9232987`；2.5 提交待回填；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
-- 阻塞与所需输入：①推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）；②Checkpoint②（前端 2.1–2.5 完成，lint/tsc/build 绿）停等用户确认
-- 下一动作：向用户输出 Checkpoint② 小结并停等确认；确认后进入收尾任务 3.1
-- 最后更新时间：2026-12-21
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；CP① `81d20b5`；2.1 `0fb1f2f`、2.2 `28157fe`、2.3 `e5ea821`、2.4 `9232987`、2.5 `ee02691`；3.1 提交待回填；工作区干净（演示数据三件套中档案文件已入库，点库/快照保持本地运行时数据）
+- 阻塞与所需输入：推送执行段 40/41 的本地提交需要用户当次明确同意（遗留，待 CP③ 后一并询问）
+- 下一动作：执行 3.2 文档同步（API.md 认证章节 + 三个 .env.example/README），回填 3.1 提交 hash
+- 最后更新时间：2026-12-22
 
 ## 安装结果
 
@@ -1389,7 +1389,7 @@
 | S41-2 | 1. 需求与分级 | 写 `change.yaml` 与 `proposal.md`；阶段小结，等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/user-auth/change.yaml`、`proposal.md`（新增能力 `user-auth`；修改 `api-access-control`、`workspace-ai`、`core-workspace`、`resume-management`、`resume-editor`、`frontend-api-errors`，其余业务能力阶段 3 逐份核对）；12 条验收条件 | 等待用户确认范围与验收 |
 | S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 已完成 | `.viberigor/changes/user-auth/design.md`（Decisions 11 条）；工程评审（对象 design.md，评审者：全新上下文子 agent，2 轮）：首轮 1 必须解决+6 建议解决+2 可不管，全部修复/处理；复查通过，另 1 建议解决已采纳、2 可不管顺手改 | 用户确认方案，进入 S41-4 |
 | S41-4 | 3. 规格与任务 | 逐能力写 `specs/<能力>/spec.md`（含逐份核对其余业务能力正式规格），写 `tasks.md`；过 vr-task-breakdown 粒度检查后阶段小结等用户确认 | vr-spec-propose + vr-task-breakdown | 已完成 | 14 份规格变更全部落盘（user-auth、api-access-control、frontend-api-errors、resume-export、workspace-ai、core-workspace、resume-management、resume-editor、experience-point-library、resume-selection、gap-fill、resume-structure、resume-snapshot、legacy-cleanup）；`tasks.md` 已写并过 vr-task-breakdown 检查（3 组 16 任务，修订 6 组：粒度检查 5 处 + 账号字段对齐 design Decision 5） | 用户确认任务顺序与 A1/A2，进入 S41-5 执行任务 |
-| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中（CP① 已确认，组 2 完成待确认） | 1.1–1.8 全部完成（CP① 确认）；2.1（`0fb1f2f`）、2.2（`28157fe`）、2.3（`e5ea821`）、2.4（`9232987`）、2.5（提交待回填）全部完成，每次 Verify tsc 0 错误、lint 0 警告、build 成功 | Checkpoint② 小结停等用户确认；确认后执行 3.1 |
+| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中（CP② 已确认，收尾组执行中） | 1.1–1.8 全部完成（CP① 确认）；2.1–2.5 全部完成（CP② 确认，每次 Verify tsc 0 错误、lint 0 警告、build 成功）；3.1 完成（演示数据三件套齐备，档案文件按 design 决策入库） | 执行 3.2 文档同步，回填 3.1 提交 hash |
 
 ### 事件历史
 
@@ -1413,6 +1413,7 @@
 - `2026-12-22` `S41-5`：任务 2.2（登录与注册页）完成，提交 `28157fe`。新增 `app/login/page.tsx`、`app/register/page.tsx`（表单调 `apiClient.authLogin`/`authRegister`；成功 setSession+清 `fluxcv_current_user` 旧键+跳 `?next=` 或 /workspace；错误 `APIError.message` 内联；已登录重定向；互跳链接透传 next）；`api-client.ts` 增 `AuthSessionResponse`+`authLogin`/`authRegister`（face "auth"）；`?next=` 经 safeNext 只收站内路径、useEffect 读 window.location.search 避开 useSearchParams 的 Suspense 构建限制。Verify：tsc 0 错误、lint 0 警告、build 成功（/login、/register 静态导出，构建后已还原 frontend/dist）。
 - `2026-12-22` `S41-5`：任务 2.3（会话门、跳转回目标页与登出）完成，提交 `e5ea821`。新增 `components/session-gate.tsx`（SessionGate：无会话跳 `/login?next=pathname+search`、监听 SESSION_EXPIRED_EVENT 并发只跳一次；LogoutButton：authLogout 后无论结果 clearSession 跳 /login）；`api-client.ts` 增 `authLogout`（face "auth"）；workspace/resumes 页包 SessionGate、header 增登出按钮（resume-editor.tsx 零改动，走 headerActions 插槽）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-22` `S41-5`：任务 2.4（修改密码入口）完成，提交 `9232987`。新增 `components/change-password.tsx`（受控 Dialog 三字段表单：本地一致性校验 → `apiClient.authChangePassword`（face "auth"，`{old_password,new_password}`）→ 成功 clearSession 跳 /login；400 INVALID_CREDENTIALS 与 422 消息内联）；`api-client.ts` 增 `authChangePassword`；workspace headerActions 增「修改密码」入口。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
-- `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交待回填——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
+- `2026-12-22` `S41-5`：Checkpoint② 用户确认，进入收尾组。任务 3.1（演示数据入库）完成，提交待回填。三件套齐备并人工核对：档案 `backend/data/user_demo_showcase.json`（格式与现有单用户文件一致）、点库 `point_library/user_demo_showcase.json`（6 项目）、快照 `resumes/user_demo_showcase.json`（draft×2 + submitted×1）；内容为演示假数据无真实个人信息。按 design.md L45 仅档案文件入库（点库目录被 .gitignore 排除、快照为运行时数据）。Verify：No test needed（1.7 测试 + 3.3 走查覆盖），人工核对通过。
+- `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交 `ee02691`——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。
 - `2026-12-21` `S41-5`：任务 1.5（网关双层门与会话依赖）完成。实现前失败证据：test_session_gate 6 failed（公开注册被 ASGI 管理门拦截 401≠201 等）。`security.py` 重构双门 `AuthGate`：运维面（config×3、test-connection、GET /api/profiles）走管理令牌，其余 /api 走 Bearer 会话挂 `request.state.identity`；新增 `require_current_user`；公开清单增补 register/login。`GET /api/profiles` 归运维面（前端零调用）；conftest 增会话级 TEST_JWT_SECRET；test_admin_auth 仅 OPEN_ROUTES 增补两个公开端点；test_llm_config_routes 一个业务用例改 Bearer。Verify 41 passed + 运维面 73 passed；全量 306 failed 为 1.8 预期改造中间态。
