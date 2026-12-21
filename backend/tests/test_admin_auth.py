@@ -21,6 +21,10 @@ OPEN_ROUTES = {
     ("GET", "/api/health"),
     ("GET", "/api/tags/vocabulary"),
     ("GET", "/api/scenarios"),
+    # user-auth: register/login are public; logout/change-password stay gated
+    # (401 without a session, so the sweep still covers them).
+    ("POST", "/api/auth/register"),
+    ("POST", "/api/auth/login"),
     ("GET", "/docs"),
     ("GET", "/redoc"),
     ("GET", "/openapi.json"),

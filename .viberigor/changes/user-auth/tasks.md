@@ -26,7 +26,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_auth_api.py` 全部通过。
   - Depends on: 1.3
 
-- [ ] 1.5 网关双层门与会话依赖
+- [x] 1.5 网关双层门与会话依赖
   - Files: `backend/app/security.py`, `backend/app/routes/__init__.py`, `backend/tests/test_session_gate.py`（新增）
   - Steps: 先写测试再实现。测试覆盖（对照归档网关回归清单）：无会话访问业务接口 401、畸形 JSON `POST` 业务接口 401 非 422、无请求体 `POST` 业务接口 401 非 422、未知 `/api` 路径无会话 401 非 404、有效 Bearer 会话通过、仅带正确管理令牌访问业务接口 401、`OPTIONS` 预检放行、401 响应带 CORS 头、`FLUXCV_JWT_SECRET` 未配置时业务接口与 auth 接口 503；运维面四接口（`GET/POST /api/config`、`DELETE /api/config/api-key`、`POST /api/test-connection`）无令牌 401、带管理令牌通过；实现：`security.py` 中间件按路径分流——运维面走管理令牌校验，其余 `/api` 走会话校验并把会话身份挂 `request.state`；新增 `require_current_user` 依赖；业务路由器挂会话依赖（挂载清单以 `routes/__init__.py` 为准）；`tests/test_admin_auth.py` 既有用例全部保持通过。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_session_gate.py tests/test_admin_auth.py` 全部通过。

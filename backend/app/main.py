@@ -17,7 +17,7 @@ from app.services.llm_profiles import (
     validate_provider_value,
 )
 from app.routes import api_router, uploads_public_router
-from app.security import AdminTokenGate
+from app.security import AuthGate
 
 setup_logging(level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
@@ -66,7 +66,7 @@ validate_provider_value(settings.FLUXCV_PROVIDER)
 validate_vocabulary_at_startup()
 
 # Added before CORS so that CORS is the outer layer: its headers also reach the 401/503 responses.
-app.add_middleware(AdminTokenGate)
+app.add_middleware(AuthGate)
 
 app.add_middleware(
     CORSMiddleware,

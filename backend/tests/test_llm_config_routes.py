@@ -312,19 +312,28 @@ def test_cleared_key_restores_degraded_llm_route_behaviour(client, env_file):
     assert cleared.status_code == 200
     assert cleared.json()["config"]["has_api_key"] is False
 
-    uid = "u_cleared_key"
+    # The LLM routes below are on the session face: register and use a Bearer.
+    registered = client.post(
+        "/api/auth/register",
+        json={"username": "cleared_key_user", "password": "super-secret-1"},
+    ).json()
+    uid = registered["user_id"]
+    bearer = {"Authorization": f"Bearer {registered['token']}"}
     project = client.post(
         f"/api/points/{uid}/projects",
         json={"name": "数据平台", "type": "internship"},
+        headers=bearer,
     ).json()
     assert client.post(
         f"/api/points/{uid}",
         json={"project_id": project["id"], "line": "搭建日报看板"},
+        headers=bearer,
     ).status_code == 200
 
     selection = client.post(
         f"/api/resume-selection/{uid}",
         json={"jd_text": "招聘", "scenario": "campus_recruit"},
+        headers=bearer,
     )
     assert (selection.status_code, selection.json()["code"]) == (503, "LLM_NOT_CONFIGURED")
 

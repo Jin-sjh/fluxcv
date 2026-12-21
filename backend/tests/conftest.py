@@ -102,12 +102,14 @@ def _no_network(monkeypatch):
 
 
 TEST_ADMIN_TOKEN = "test-admin-token-fixture"
+TEST_JWT_SECRET = "test-jwt-secret-fixture-0123456789abcdef"
 
 
 @pytest.fixture(autouse=True)
-def _admin_token(monkeypatch):
-    """Every test runs with a known admin token; the client below sends it."""
+def _auth_secrets(monkeypatch):
+    """Every test runs with a known admin token and JWT secret; the client below sends the admin token."""
     monkeypatch.setattr(settings, "FLUXCV_ADMIN_TOKEN", TEST_ADMIN_TOKEN)
+    monkeypatch.setattr(settings, "FLUXCV_JWT_SECRET", TEST_JWT_SECRET)
 
 
 @pytest.fixture

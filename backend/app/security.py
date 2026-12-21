@@ -1,21 +1,29 @@
 """
-Admin-token access control for the /api routes (change api-access-control).
+Access control for the /api surface: the gateway double gate (change user-auth).
 
-Every /api route is protected by require_admin_token except the open routes
-mounted on the public routers. Failures are raised as FluxCVException subclasses
-and rendered by the app's exception handler; their log_level is "warning" so
-unauthenticated probes do not log as errors.
+Two faces split by path:
+- ops face (admin token): /api/config GET+POST, /api/config/api-key DELETE,
+  /api/test-connection POST, /api/profiles GET — operations and diagnostics,
+  guarded by require_admin_token.
+- session face (every other /api path): a Bearer login session issued by
+  /api/auth/*. The ASGI gate resolves it before routing and hangs the identity
+  on request.state; business routers also declare require_current_user.
+
+Public routes (health, vocabulary, scenarios, docs, logo files, auth
+register/login) skip both gates. Failures are FluxCVException subclasses with
+log_level "warning" so unauthenticated probes do not log as errors.
 """
 
 import hmac
 import re
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.exceptions import FluxCVException
+from app.services.tokens import InvalidSession, verify_token
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -74,12 +82,22 @@ async def require_admin_token(request: Request) -> None:
         raise AdminTokenInvalid()
 
 
-# Requests that need no token: (method, path). Everything else is refused without a valid token.
+async def require_current_user(request: Request) -> Dict[str, Any]:
+    """FastAPI dependency: the session identity the gate resolved into request.state."""
+    identity = getattr(request.state, "identity", None)
+    if identity is None:
+        raise InvalidSession()
+    return identity
+
+
+# Requests that need no token at all: (method, path).
 PUBLIC_REQUESTS = {
     ("GET", "/health"),
     ("GET", "/api/health"),
     ("GET", "/api/tags/vocabulary"),
     ("GET", "/api/scenarios"),
+    ("POST", "/api/auth/register"),
+    ("POST", "/api/auth/login"),
     ("GET", "/docs"),
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/redoc"),
@@ -91,14 +109,32 @@ PUBLIC_GET_PATTERNS = (
     re.compile(r"^/uploads/logos/[0-9a-f]{32}\.(?:png|jpg|webp|gif)$"),
 )
 
+# Ops face: operations and diagnostics behind the admin token.
+OPS_REQUESTS = {
+    ("GET", "/api/config"),
+    ("POST", "/api/config"),
+    ("DELETE", "/api/config/api-key"),
+    ("POST", "/api/test-connection"),
+    ("GET", "/api/profiles"),
+}
 
-class AdminTokenGate:
+
+def _bearer_token(request: Request) -> Optional[str]:
+    auth = request.headers.get("Authorization", "")
+    scheme, _, value = auth.partition(" ")
+    if scheme.lower() == "bearer" and value.strip():
+        return value.strip()
+    return None
+
+
+class AuthGate:
     """
-    Outer ASGI gate: checks the admin token before routing and before the body is parsed.
+    Outer ASGI gate: resolves credentials before routing and before the body is parsed.
 
-    Default deny: every HTTP request not in PUBLIC_REQUESTS needs a valid token, including
-    unknown paths. CORS preflight (OPTIONS) passes through to the CORS middleware. The route
-    dependency (require_admin_token) is still attached to each router as well.
+    Default deny: every HTTP request not public needs either the admin token
+    (ops face) or a valid login session (session face), including unknown
+    paths. A valid session hangs its identity on scope["state"]["identity"].
+    CORS preflight (OPTIONS) passes through to the CORS middleware.
     """
 
     def __init__(self, app):
@@ -114,8 +150,13 @@ class AdminTokenGate:
         ):
             await self.app(scope, receive, send)
             return
+        request = Request(scope)
         try:
-            await require_admin_token(Request(scope))
+            if (scope["method"], scope["path"]) in OPS_REQUESTS:
+                await require_admin_token(request)
+            else:
+                identity = verify_token(_bearer_token(request))
+                scope.setdefault("state", {})["identity"] = identity
         except FluxCVException as exc:
             logger.warning(f"FluxCVException: {exc.message} ({scope['method']} {scope['path']})")
             response = JSONResponse(status_code=exc.status_code, content=exc.to_dict())
