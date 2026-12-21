@@ -210,7 +210,7 @@ export function LibraryOverview({
               </div>
 
               {pendingCount > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
                   <span>还有 {pendingCount} 个经历点待确认</span>
                   {aiAvailable && (
                     <Button type="button" variant="outline" size="sm" onClick={onGoDraftReview}>

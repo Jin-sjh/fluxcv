@@ -258,7 +258,6 @@ export function ProfilePanel({
                 </label>
                 <Input
                   id="profile-email"
-                  type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   disabled={saving}
@@ -301,6 +300,7 @@ export function ProfilePanel({
                           setEducation((prev) => prev.filter((_, i) => i !== index))
                         }
                         disabled={saving}
+                        aria-label={`删除教育经历 ${index + 1}`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
                         删除
@@ -501,6 +501,7 @@ export function ProfilePanel({
                           setCertificates((prev) => prev.filter((_, i) => i !== index))
                         }
                         disabled={saving}
+                        aria-label={`删除证书 ${index + 1}`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
                         删除
