@@ -60,11 +60,11 @@ LEGACY_ROUTE_PATHS = {
 
 
 @pytest.mark.parametrize("method,path", LEGACY_REQUESTS)
-def test_legacy_endpoint_returns_404(client, method, path):
+def test_legacy_endpoint_returns_404(auth_client, method, path):
     if method == "GET":
-        resp = client.get(path)
+        resp = auth_client.get(path)
     else:
-        resp = client.post(path, json={})
+        resp = auth_client.post(path, json={})
     assert resp.status_code == 404
 
 

@@ -28,15 +28,15 @@ def raw_client():
     return TestClient(app)
 
 
-def _upload(client, data, filename="logo.png", content_type="image/png"):
-    return client.post(
+def _upload(auth_client, data, filename="logo.png", content_type="image/png"):
+    return auth_client.post(
         "/api/uploads/logos",
         files={"file": (filename, data, content_type)},
     )
 
 
-def test_upload_and_public_read(client, raw_client):
-    resp = _upload(client, PNG)
+def test_upload_and_public_read(auth_client, raw_client):
+    resp = _upload(auth_client, PNG)
     assert resp.status_code == 200
     url = resp.json()["url"]
     base = settings.BACKEND_URL.rstrip("/")
@@ -61,8 +61,8 @@ def test_upload_and_public_read(client, raw_client):
         (WEBP, "webp", "image/webp"),
     ],
 )
-def test_supported_raster_types(client, raw_client, data, expected_ext, expected_type):
-    resp = _upload(client, data, filename="any.bin", content_type="application/octet-stream")
+def test_supported_raster_types(auth_client, raw_client, data, expected_ext, expected_type):
+    resp = _upload(auth_client, data, filename="any.bin", content_type="application/octet-stream")
     assert resp.status_code == 200
     url = resp.json()["url"]
     assert url.endswith(f".{expected_ext}")
@@ -81,23 +81,23 @@ def test_supported_raster_types(client, raw_client, data, expected_ext, expected
         (b"<html><script>alert(1)</script></html>", "text/html"),
     ],
 )
-def test_rejects_non_raster_content(client, data, content_type):
+def test_rejects_non_raster_content(auth_client, data, content_type):
     before = set(service.logo_dir().rglob("*")) if service.logo_dir().exists() else set()
-    resp = _upload(client, data, content_type=content_type)
+    resp = _upload(auth_client, data, content_type=content_type)
     assert resp.status_code == 422
     assert resp.json()["code"] == "INVALID_IMAGE"
     after = set(service.logo_dir().rglob("*")) if service.logo_dir().exists() else set()
     assert after == before
 
 
-def test_rejects_empty_file(client):
-    resp = _upload(client, b"")
+def test_rejects_empty_file(auth_client):
+    resp = _upload(auth_client, b"")
     assert resp.status_code == 422
     assert resp.json()["code"] == "INVALID_IMAGE"
 
 
-def test_rejects_file_over_limit(client):
-    resp = _upload(client, PNG + b"\x00" * service.MAX_LOGO_BYTES)
+def test_rejects_file_over_limit(auth_client):
+    resp = _upload(auth_client, PNG + b"\x00" * service.MAX_LOGO_BYTES)
     assert resp.status_code == 413
     body = resp.json()
     assert body["code"] == "LOGO_TOO_LARGE"
@@ -123,32 +123,32 @@ def test_malformed_upload_without_token_is_401_not_422(raw_client):
     assert resp.json()["code"] == "UNAUTHORIZED"
 
 
-def test_missing_file_field_with_token_is_422(client):
-    resp = client.post("/api/uploads/logos", files={"other": ("x.png", PNG, "image/png")})
+def test_missing_file_field_with_token_is_422(auth_client):
+    resp = auth_client.post("/api/uploads/logos", files={"other": ("x.png", PNG, "image/png")})
     assert resp.status_code == 422
 
 
-def test_unknown_logo_path_is_404(client, raw_client):
+def test_unknown_logo_path_is_404(auth_client, raw_client):
     missing = "/uploads/logos/" + "a" * 32 + ".png"
     assert raw_client.get(missing).status_code == 404
-    assert client.get(missing).status_code == 404
+    assert auth_client.get(missing).status_code == 404
 
 
-def test_invalid_logo_filename_is_not_public(client, raw_client):
+def test_invalid_logo_filename_is_not_public(auth_client, raw_client):
     # 非随机 Logo 文件名的路径不在公开白名单里，没有令牌时仍被网关拒绝。
     assert raw_client.get("/uploads/logos/abc.png").status_code == 401
-    assert client.get("/uploads/logos/abc.png").status_code == 404
+    assert auth_client.get("/uploads/logos/abc.png").status_code == 404
     assert raw_client.get("/uploads/logos/../user_demo_001.json").status_code == 401
 
 
-def test_url_uses_backend_url_setting(client, monkeypatch):
+def test_url_uses_backend_url_setting(auth_client, monkeypatch):
     monkeypatch.setattr(settings, "BACKEND_URL", "http://api.example.com/")
-    resp = _upload(client, PNG)
+    resp = _upload(auth_client, PNG)
     assert resp.status_code == 200
     assert resp.json()["url"].startswith("http://api.example.com/uploads/logos/")
 
 
-def test_two_uploads_get_distinct_names(client):
-    first = _upload(client, PNG).json()["url"]
-    second = _upload(client, PNG).json()["url"]
+def test_two_uploads_get_distinct_names(auth_client):
+    first = _upload(auth_client, PNG).json()["url"]
+    second = _upload(auth_client, PNG).json()["url"]
     assert first != second

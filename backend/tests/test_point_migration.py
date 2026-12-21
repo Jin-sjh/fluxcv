@@ -97,7 +97,6 @@ def test_split_project_fields_and_tags():
 
 import hashlib  # noqa: E402
 import json  # noqa: E402
-import uuid  # noqa: E402
 
 from app import database  # noqa: E402
 
@@ -145,8 +144,8 @@ EXPECTED_LINES = {
 }
 
 
-def _seed_user():
-    uid = f"user_mig_{uuid.uuid4().hex[:10]}"
+def _seed_user(user):
+    uid = user["user_id"]
     path = database.DATA_DIR / f"{uid}.json"
     payload = {
         "user_id": uid,
@@ -177,69 +176,71 @@ def _lines_by_experience(client, uid):
     return result
 
 
-def test_migrate_creates_projects_and_points(client):
-    uid, _ = _seed_user()
-    response = client.post(f"/api/points/{uid}/migrate")
+def test_migrate_creates_projects_and_points(auth_client, auth_user):
+    uid, _ = _seed_user(auth_user)
+    response = auth_client.post(f"/api/points/{uid}/migrate")
     assert response.status_code == 200, response.text
     assert response.json() == {"projects_created": 2, "points_created": 5, "skipped_experiences": 0}
-    assert _lines_by_experience(client, uid) == EXPECTED_LINES
-    projects = {p["source_experience_id"]: p for p in client.get(f"/api/points/{uid}/projects").json()}
+    assert _lines_by_experience(auth_client, uid) == EXPECTED_LINES
+    projects = {p["source_experience_id"]: p for p in auth_client.get(f"/api/points/{uid}/projects").json()}
     assert (projects["exp_0"]["name"], projects["exp_0"]["role"], projects["exp_0"]["type"]) == (
         "某某巴巴", "算法实习生", "internship")
     assert projects["exp_1"]["name"] == "课程项目负责人"
-    points = client.get(f"/api/points/{uid}").json()
+    points = auth_client.get(f"/api/points/{uid}").json()
     assert {(p["status"], p["source"], p["version"], p["updated_by"]) for p in points} == {
         ("confirmed", "human", 1, "human")}
     first = next(p for p in points if p["line"] == "撰写技术文档与实验报告")
     assert first["tags"] == ["机器学习", "推荐系统", "Python"]
-    history = client.get(f"/api/points/{uid}/{first['id']}/history").json()
+    history = auth_client.get(f"/api/points/{uid}/{first['id']}/history").json()
     assert [(h["version"], h["action"]) for h in history] == [(1, "migrate")]
 
 
-def test_migrate_is_idempotent(client):
-    uid, _ = _seed_user()
-    client.post(f"/api/points/{uid}/migrate")
+def test_migrate_is_idempotent(auth_client, auth_user):
+    uid, _ = _seed_user(auth_user)
+    auth_client.post(f"/api/points/{uid}/migrate")
     before = database.Database.load_point_library(uid)
-    again = client.post(f"/api/points/{uid}/migrate").json()
+    again = auth_client.post(f"/api/points/{uid}/migrate").json()
     assert again == {"projects_created": 0, "points_created": 0, "skipped_experiences": 2}
     assert database.Database.load_point_library(uid) == before
 
 
-def test_migrate_leaves_old_data_untouched(client):
-    uid, path = _seed_user()
+def test_migrate_leaves_old_data_untouched(auth_client, auth_user):
+    uid, path = _seed_user(auth_user)
     file_hash = _sha(path)
-    profile_before = client.get(f"/api/profile/{uid}").json()
-    experiences_before = client.get(f"/api/experience/{uid}").json()
-    client.post(f"/api/points/{uid}/migrate")
+    profile_before = auth_client.get(f"/api/profile/{uid}").json()
+    experiences_before = auth_client.get(f"/api/experience/{uid}").json()
+    auth_client.post(f"/api/points/{uid}/migrate")
     assert _sha(path) == file_hash
-    assert client.get(f"/api/profile/{uid}").json() == profile_before
-    assert client.get(f"/api/experience/{uid}").json() == experiences_before
+    assert auth_client.get(f"/api/profile/{uid}").json() == profile_before
+    assert auth_client.get(f"/api/experience/{uid}").json() == experiences_before
 
 
-def test_migrate_after_profile_read_matches_direct_migration(client):
-    direct, _ = _seed_user()
-    client.post(f"/api/points/{direct}/migrate")
-    read_first, _ = _seed_user()
-    client.get(f"/api/profile/{read_first}")
-    response = client.post(f"/api/points/{read_first}/migrate")
+def test_migrate_after_profile_read_matches_direct_migration(auth_client, auth_user, make_user):
+    direct = auth_user["user_id"]
+    _seed_user(auth_user)
+    auth_client.post(f"/api/points/{direct}/migrate")
+    other, other_client = make_user()
+    _seed_user(other)
+    other_client.get(f"/api/profile/{other['user_id']}")
+    response = other_client.post(f"/api/points/{other['user_id']}/migrate")
     assert response.status_code == 200
-    assert _lines_by_experience(client, read_first) == _lines_by_experience(client, direct)
+    assert _lines_by_experience(other_client, other["user_id"]) == _lines_by_experience(auth_client, direct)
 
 
-def test_migrate_picks_up_new_experiences(client):
-    uid, _ = _seed_user()
-    client.post(f"/api/points/{uid}/migrate")
-    client.post(f"/api/experience/{uid}", json={"company": "新公司", "raw_input": "新公司\n负责增长实验"})
-    result = client.post(f"/api/points/{uid}/migrate").json()
+def test_migrate_picks_up_new_experiences(auth_client, auth_user):
+    uid, _ = _seed_user(auth_user)
+    auth_client.post(f"/api/points/{uid}/migrate")
+    auth_client.post(f"/api/experience/{uid}", json={"company": "新公司", "raw_input": "新公司\n负责增长实验"})
+    result = auth_client.post(f"/api/points/{uid}/migrate").json()
     assert result == {"projects_created": 1, "points_created": 1, "skipped_experiences": 2}
 
 
-def test_migrate_user_without_profile(client):
-    uid = f"u_{uuid.uuid4().hex[:12]}"
-    response = client.post(f"/api/points/{uid}/migrate")
+def test_migrate_user_without_profile(auth_client, auth_user):
+    uid = auth_user["user_id"]
+    response = auth_client.post(f"/api/points/{uid}/migrate")
     assert response.status_code == 200
     assert response.json() == {"projects_created": 0, "points_created": 0, "skipped_experiences": 0}
-    assert client.post("/api/points/bad.id/migrate").status_code == 400
+    assert auth_client.post("/api/points/bad.id/migrate").status_code == 403
 
 
 def test_split_title_check_only_applies_to_first_raw_line():

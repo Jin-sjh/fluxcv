@@ -150,82 +150,81 @@ def test_text_never_has_marker_lines_even_when_user_text_looks_like_markers():
 from test_resume_snapshot import _PROJECTS, _digest, _request, _uid, _user  # noqa: E402
 
 
-def _saved(client, **overrides):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS)
+def _saved(auth_client, uid, **overrides):
+    made = _user(auth_client, uid, _PROJECTS)
     body = _request(made, [(0, [0, 1]), (2, [1])], scenario="campus_recruit", **overrides).model_dump(mode="json", exclude_none=True)
-    resp = client.post(f"/api/resumes/{uid}", json=body)
+    resp = auth_client.post(f"/api/resumes/{uid}", json=body)
     assert resp.status_code == 201, resp.text
     return uid, made, resp.json()
 
 
-def _export(client, uid, rid, fmt):
-    return client.get(f"/api/resumes/{uid}/{rid}/export", params={"format": fmt} if fmt else {})
+def _export(auth_client, uid, rid, fmt):
+    return auth_client.get(f"/api/resumes/{uid}/{rid}/export", params={"format": fmt} if fmt else {})
 
 
-def test_http_exports_both_formats(client):
-    uid, made, snap = _saved(client)
+def test_http_exports_both_formats(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
     assert snap["markup"] is None
     for fmt in ("markup", "text"):
-        resp = _export(client, uid, snap["id"], fmt)
+        resp = _export(auth_client, uid, snap["id"], fmt)
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert set(body) == {"resume_id", "format", "content"}
         assert (body["resume_id"], body["format"]) == (snap["id"], fmt)
         expected = r.render(ResumeSnapshot(**snap), fmt)
         assert body["content"] == expected and expected
-    markup = _export(client, uid, snap["id"], "markup").json()["content"]
+    markup = _export(auth_client, uid, snap["id"], "markup").json()["content"]
     assert markup.startswith("@[name](姓名: 张三)") and "# 产品实习生" in markup and "::internship_experience" in markup
     assert "清洗数据" in markup and "搭建看板" in markup and "写论文" in markup and "写周报" not in markup
-    text = _export(client, uid, snap["id"], "text").json()["content"]
+    text = _export(auth_client, uid, snap["id"], "text").json()["content"]
     assert text.startswith("张三\n") and "::" not in text and "@[" not in text
 
 
-def test_http_every_status_can_be_exported(client):
-    uid, made, snap = _saved(client)
+def test_http_every_status_can_be_exported(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
     base = f"/api/resumes/{uid}/{snap['id']}"
-    assert _export(client, uid, snap["id"], "markup").status_code == 200
-    assert client.post(f"{base}/submit").status_code == 200
-    assert _export(client, uid, snap["id"], "text").status_code == 200
-    assert client.post(f"{base}/archive").status_code == 200
-    assert _export(client, uid, snap["id"], "markup").status_code == 200
+    assert _export(auth_client, uid, snap["id"], "markup").status_code == 200
+    assert auth_client.post(f"{base}/submit").status_code == 200
+    assert _export(auth_client, uid, snap["id"], "text").status_code == 200
+    assert auth_client.post(f"{base}/archive").status_code == 200
+    assert _export(auth_client, uid, snap["id"], "markup").status_code == 200
 
 
-def test_http_errors(client):
-    uid, made, snap = _saved(client)
-    assert _export(client, uid, snap["id"], None).status_code == 422
-    assert _export(client, uid, snap["id"], "pdf").status_code == 422
-    gone = _export(client, uid, "nope", "markup")
+def test_http_errors(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
+    assert _export(auth_client, uid, snap["id"], None).status_code == 422
+    assert _export(auth_client, uid, snap["id"], "pdf").status_code == 422
+    gone = _export(auth_client, uid, "nope", "markup")
     assert gone.status_code == 404 and gone.json()["code"] == "RESUME_NOT_FOUND"
-    bad = _export(client, "bad.id", "x", "markup")
-    assert bad.status_code == 400 and bad.json()["code"] == "INVALID_USER_ID"
-    other = _export(client, _uid(), snap["id"], "markup")
-    assert other.status_code == 404
+    bad = _export(auth_client, "bad.id", "x", "markup")
+    assert bad.status_code == 403 and bad.json()["code"] == "ACCESS_DENIED"
+    other = _export(auth_client, _uid(), snap["id"], "markup")
+    assert other.status_code == 403 and other.json()["code"] == "ACCESS_DENIED"
 
 
-def test_http_export_writes_nothing(client):
-    uid, made, snap = _saved(client)
+def test_http_export_writes_nothing(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
     before = _digest()
     for fmt in ("markup", "text"):
-        _export(client, uid, snap["id"], fmt)
+        _export(auth_client, uid, snap["id"], fmt)
     assert _digest() == before
-    assert client.get(f"/api/resumes/{uid}/{snap['id']}").json()["updated_at"] == snap["updated_at"]
+    assert auth_client.get(f"/api/resumes/{uid}/{snap['id']}").json()["updated_at"] == snap["updated_at"]
 
 
-def test_http_export_is_frozen_against_library_and_profile_changes(client):
-    uid, made, snap = _saved(client)
-    first = _export(client, uid, snap["id"], "markup").json()["content"]
-    assert client.patch(f"/api/points/{uid}/{made[0]['points'][0]}", json={"line": "改过的原文"}).status_code == 200
-    assert client.post(f"/api/points/{uid}/{made[0]['points'][1]}/status", json={"action": "archive"}).status_code == 200
-    assert client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}}).status_code == 200
-    assert _export(client, uid, snap["id"], "markup").json()["content"] == first
+def test_http_export_is_frozen_against_library_and_profile_changes(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
+    first = _export(auth_client, uid, snap["id"], "markup").json()["content"]
+    assert auth_client.patch(f"/api/points/{uid}/{made[0]['points'][0]}", json={"line": "改过的原文"}).status_code == 200
+    assert auth_client.post(f"/api/points/{uid}/{made[0]['points'][1]}/status", json={"action": "archive"}).status_code == 200
+    assert auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}}).status_code == 200
+    assert _export(auth_client, uid, snap["id"], "markup").json()["content"] == first
 
 
-def test_http_export_does_not_read_library_or_profile(client, monkeypatch):
+def test_http_export_does_not_read_library_or_profile(auth_client, uid, monkeypatch):
     from app import database
     from app.modules.resume_snapshot import service as snapshot_service
 
-    uid, made, snap = _saved(client)
+    uid, made, snap = _saved(auth_client, uid)
 
     def boom(*args, **kwargs):
         raise AssertionError("export must only read the snapshot file")
@@ -233,11 +232,11 @@ def test_http_export_does_not_read_library_or_profile(client, monkeypatch):
     monkeypatch.setattr(database.Database, "load_point_library", staticmethod(boom))
     monkeypatch.setattr(database.Database, "get_profile", staticmethod(boom))
     monkeypatch.setattr(snapshot_service, "build_structure", boom)
-    assert _export(client, uid, snap["id"], "markup").status_code == 200
+    assert _export(auth_client, uid, snap["id"], "markup").status_code == 200
 
 
-def test_http_existing_snapshot_routes_still_work(client):
-    uid, made, snap = _saved(client)
-    assert client.get(f"/api/resumes/{uid}/{snap['id']}").json()["id"] == snap["id"]
-    assert [x["id"] for x in client.get(f"/api/resumes/{uid}").json()] == [snap["id"]]
-    assert "/api/resumes/{user_id}/{resume_id}/export" in client.get("/openapi.json").json()["paths"]
+def test_http_existing_snapshot_routes_still_work(auth_client, uid):
+    uid, made, snap = _saved(auth_client, uid)
+    assert auth_client.get(f"/api/resumes/{uid}/{snap['id']}").json()["id"] == snap["id"]
+    assert [x["id"] for x in auth_client.get(f"/api/resumes/{uid}").json()] == [snap["id"]]
+    assert "/api/resumes/{user_id}/{resume_id}/export" in auth_client.get("/openapi.json").json()["paths"]

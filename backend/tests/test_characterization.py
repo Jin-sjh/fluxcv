@@ -42,56 +42,60 @@ def test_api_health(client):
 
 # --- profile ------------------------------------------------------------
 
-def test_profile_roundtrip(client):
-    resp = client.post("/api/profile/u_profile", json=PROFILE)
+def test_profile_roundtrip(auth_client, auth_user):
+    uid = auth_user["user_id"]
+    resp = auth_client.post(f"/api/profile/{uid}", json=PROFILE)
     assert resp.status_code == 200
-    assert resp.json() == {"success": True, "user_id": "u_profile"}
+    assert resp.json() == {"success": True, "user_id": uid}
 
-    got = client.get("/api/profile/u_profile").json()
-    assert got["user_id"] == "u_profile"
+    got = auth_client.get(f"/api/profile/{uid}").json()
+    assert got["user_id"] == uid
     assert got["basic_info"]["name"] == "测试用户"
     assert got["skills"] == ["Python", "SQL"]
     assert got["education"][0]["school"] == "测试大学"
 
 
-def test_profile_is_written_to_data_dir(client):
+def test_profile_is_written_to_data_dir(auth_client, auth_user):
     from app.config import settings
 
-    client.post("/api/profile/u_file", json=PROFILE)
-    stored = json.loads((settings.DATA_DIR / "user_u_file.json").read_text(encoding="utf-8"))
-    assert stored["user_id"] == "u_file"
+    uid = auth_user["user_id"]
+    auth_client.post(f"/api/profile/{uid}", json=PROFILE)
+    stored = json.loads((settings.DATA_DIR / f"{uid}.json").read_text(encoding="utf-8"))
+    assert stored["user_id"] == uid
     assert stored["user_profile"]["basic_info"]["name"] == "测试用户"
 
 
-def test_unknown_profile_returns_empty_profile_not_404(client):
-    resp = client.get("/api/profile/u_does_not_exist")
+def test_unknown_profile_returns_empty_profile_not_404(auth_client, auth_user):
+    uid = auth_user["user_id"]
+    resp = auth_client.get(f"/api/profile/{uid}")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["user_id"] == "u_does_not_exist"
+    assert body["user_id"] == uid
     assert body["experiences"] == []
     assert body["basic_info"]["name"] == ""
 
 
 # --- experience ---------------------------------------------------------
 
-def test_experience_add_list_delete(client):
-    client.post("/api/profile/u_exp", json=PROFILE)
+def test_experience_add_list_delete(auth_client, auth_user):
+    uid = auth_user["user_id"]
+    auth_client.post(f"/api/profile/{uid}", json=PROFILE)
 
-    resp = client.post("/api/experience/u_exp", json=EXPERIENCE)
+    resp = auth_client.post(f"/api/experience/{uid}", json=EXPERIENCE)
     assert resp.status_code == 200
     exp_id = resp.json()["experience_id"]
     assert exp_id
 
-    listed = client.get("/api/experience/u_exp").json()
+    listed = auth_client.get(f"/api/experience/{uid}").json()
     assert [e["id"] for e in listed] == [exp_id]
     assert listed[0]["company"] == "某公司"
 
-    profile = client.get("/api/profile/u_exp").json()
+    profile = auth_client.get(f"/api/profile/{uid}").json()
     assert [e["id"] for e in profile["experiences"]] == [exp_id]
 
-    assert client.delete(f"/api/experience/u_exp/{exp_id}").json() == {"success": True}
-    assert client.get("/api/experience/u_exp").json() == []
-    assert client.delete(f"/api/experience/u_exp/{exp_id}").status_code == 404
+    assert auth_client.delete(f"/api/experience/{uid}/{exp_id}").json() == {"success": True}
+    assert auth_client.get(f"/api/experience/{uid}").json() == []
+    assert auth_client.delete(f"/api/experience/{uid}/{exp_id}").status_code == 404
 
 
 # --- LLM-backed routes without an API key -------------------------------

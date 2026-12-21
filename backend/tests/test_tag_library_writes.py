@@ -123,8 +123,8 @@ def test_list_filter_normalizes_query_tag(svc, uid, project):
     assert svc.list_points(uid, tag="区块链") == []
 
 
-def test_migration_normalizes_tags_and_records_pending(client):
-    uid = f"user_tagmig_{uuid.uuid4().hex[:10]}"
+def test_migration_normalizes_tags_and_records_pending(auth_client, auth_user):
+    uid = auth_user["user_id"]
     payload = {
         "user_id": uid,
         "user_profile": {
@@ -142,9 +142,9 @@ def test_migration_normalizes_tags_and_records_pending(client):
     database.DATA_DIR.mkdir(parents=True, exist_ok=True)
     (database.DATA_DIR / f"{uid}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     database._load_all_data()
-    response = client.post(f"/api/points/{uid}/migrate")
+    response = auth_client.post(f"/api/points/{uid}/migrate")
     assert response.status_code == 200, response.text
-    points = client.get(f"/api/points/{uid}").json()
+    points = auth_client.get(f"/api/points/{uid}").json()
     assert points and all(p["tags"] == ["数据分析"] for p in points)
     pending = _file(uid)["pending_tags"]
     assert set(pending) == {"区块链"}

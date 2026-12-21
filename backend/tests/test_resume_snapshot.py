@@ -161,7 +161,7 @@ def test_exception_carries_status_code_and_details():
     assert exc.to_dict()["code"] == "RESUME_NOT_FOUND"
 
 
-def test_exception_is_turned_into_http_response(client):
+def test_exception_is_turned_into_http_response(auth_client, uid):
     from app.main import app
 
     @app.get("/__probe_snapshot_exception")
@@ -170,7 +170,7 @@ def test_exception_is_turned_into_http_response(client):
                                       details={"status": "submitted"})
 
     try:
-        response = client.get("/__probe_snapshot_exception")
+        response = auth_client.get("/__probe_snapshot_exception")
         assert response.status_code == 409
         body = response.json()
         assert body["code"] == "RESUME_STATUS_CONFLICT" and body["details"] == {"status": "submitted"}
@@ -437,19 +437,19 @@ def _digest():
             for p in sorted(database.DATA_DIR.rglob("*")) if p.is_file()}
 
 
-def _user(client, uid, projects, default_scenario=None, skills=None):
+def _user(auth_client, uid, projects, default_scenario=None, skills=None):
     """projects: [(name, type, time, [lines])] -> [{"id": project_id, "points": [point_id, ...]}]"""
     profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
                "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": skills or []}
     if default_scenario:
         profile["default_scenario"] = default_scenario
-    assert client.post(f"/api/profile/{uid}", json=profile).status_code == 200
+    assert auth_client.post(f"/api/profile/{uid}", json=profile).status_code == 200
     made = []
     for name, ptype, time, lines in projects:
-        project = client.post(f"/api/points/{uid}/projects", json={"name": name, "type": ptype, "time": time}).json()
+        project = auth_client.post(f"/api/points/{uid}/projects", json={"name": name, "type": ptype, "time": time}).json()
         ids = []
         for line in lines:
-            point = client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": line})
+            point = auth_client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": line})
             assert point.status_code == 200, point.text
             ids.append(point.json()["id"])
         made.append({"id": project["id"], "points": ids})
@@ -470,9 +470,9 @@ def _request(made, picks, **overrides):
     return ResumeCreateRequest(**body)
 
 
-def _create_resume(client, uid=None, made=None, scenario="campus_recruit", **overrides):
+def _create_resume(auth_client, uid=None, made=None, scenario="campus_recruit", **overrides):
     uid = uid or _uid()
-    made = made or _user(client, uid, _PROJECTS)
+    made = made or _user(auth_client, uid, _PROJECTS)
     snap = _run(snapshot_service.create(uid, _request(made, [(0, [0, 1]), (2, [1])], scenario=scenario, **overrides)))
     return uid, made, snap
 
@@ -482,8 +482,8 @@ def _lines(snapshot, key):
     return [[p["line"] for p in e["points"]] for e in module.content]
 
 
-def test_create_returns_a_draft_snapshot(client):
-    uid, made, snap = _create_resume(client)
+def test_create_returns_a_draft_snapshot(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     assert snap.status == "draft" and snap.applied_to is None and snap.scenario == "campus_recruit"
     assert snap.id and snap.created_at == snap.updated_at
     assert (snap.jd.company, snap.jd.position, snap.jd.text) == ("字节", "产品实习生", "招聘产品实习生")
@@ -494,19 +494,19 @@ def test_create_returns_a_draft_snapshot(client):
     assert (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
 
 
-def test_create_assigns_new_ids_and_uses_given_title(client):
-    uid, made, first = _create_resume(client)
+def test_create_assigns_new_ids_and_uses_given_title(auth_client, uid):
+    uid, made, first = _create_resume(auth_client, uid)
     second = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="campus_recruit", title="我的简历")))
     assert first.id != second.id and second.title == "我的简历"
 
 
-def test_create_scenario_comes_from_request_then_default_then_error(client):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS, default_scenario="campus_recruit")
+def test_create_scenario_comes_from_request_then_default_then_error(auth_client, uid, make_user):
+    made = _user(auth_client, uid, _PROJECTS, default_scenario="campus_recruit")
     assert _run(snapshot_service.create(uid, _request(made, [(0, [0])]))).scenario == "campus_recruit"
     assert _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="internship"))).scenario == "internship"
-    uid2 = _uid()
-    made2 = _user(client, uid2, _PROJECTS)
+    other, other_client = make_user()
+    uid2 = other["user_id"]
+    made2 = _user(other_client, uid2, _PROJECTS)
     with pytest.raises(Exception) as err:
         _run(snapshot_service.create(uid2, _request(made2, [(0, [0])])))
     assert getattr(err.value, "code", None) == "SCENARIO_REQUIRED"
@@ -522,8 +522,8 @@ def test_create_invalid_user_id_is_400_and_writes_nothing():
     assert _digest() == before
 
 
-def test_create_invalid_selection_saves_nothing(client):
-    uid, made, snap = _create_resume(client)
+def test_create_invalid_selection_saves_nothing(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     path = database.DATA_DIR / "resumes" / f"{uid}.json"
     before = path.read_bytes()
     bad = _request(made, [(0, [0])], scenario="campus_recruit")
@@ -534,14 +534,13 @@ def test_create_invalid_selection_saves_nothing(client):
     assert path.read_bytes() == before
 
 
-def test_create_hidden_type_and_draft_points_are_rejected(client):
-    uid = _uid()
-    made = _user(client, uid, [("学生会", "campus", "2021.09-2022.06", ["组织活动"]),
+def test_create_hidden_type_and_draft_points_are_rejected(auth_client, uid):
+    made = _user(auth_client, uid, [("学生会", "campus", "2021.09-2022.06", ["组织活动"]),
                                ("某实习", "internship", "2023.06-2023.09", ["一条"])])
     with pytest.raises(ResumeSnapshotException) as err:
         _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="social_recruit")))
     assert err.value.details["reason"] == "unknown_project"
-    draft = client.post(f"/api/points/{uid}", json={"project_id": made[1]["id"], "line": "草稿", "status": "draft"}).json()
+    draft = auth_client.post(f"/api/points/{uid}", json={"project_id": made[1]["id"], "line": "草稿", "status": "draft"}).json()
     req = _request(made, [(1, [0])], scenario="internship")
     req.selection[0].point_ids = [draft["id"]]
     with pytest.raises(ResumeSnapshotException) as err:
@@ -549,20 +548,20 @@ def test_create_hidden_type_and_draft_points_are_rejected(client):
     assert err.value.details["reason"] == "unknown_point"
 
 
-def test_snapshot_is_frozen_against_later_library_and_profile_changes(client):
-    uid, made, snap = _create_resume(client)
+def test_snapshot_is_frozen_against_later_library_and_profile_changes(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     before = snapshot_service.get(uid, snap.id).model_dump(mode="json")
     first_point = made[0]["points"][0]
-    assert client.patch(f"/api/points/{uid}/{first_point}", json={"line": "改过的原文"}).status_code == 200
-    assert client.post(f"/api/points/{uid}/{made[0]['points'][1]}/status", json={"action": "archive"}).status_code == 200
-    assert client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}}).status_code == 200
+    assert auth_client.patch(f"/api/points/{uid}/{first_point}", json={"line": "改过的原文"}).status_code == 200
+    assert auth_client.post(f"/api/points/{uid}/{made[0]['points'][1]}/status", json={"action": "archive"}).status_code == 200
+    assert auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}}).status_code == 200
     after = snapshot_service.get(uid, snap.id).model_dump(mode="json")
     assert after == before
     assert _lines(snapshot_service.get(uid, snap.id), "internship_experience") == [["清洗数据", "搭建看板"]]
 
 
-def test_get_reads_only_the_snapshot_file_not_the_library(client, monkeypatch):
-    uid, made, snap = _create_resume(client)
+def test_get_reads_only_the_snapshot_file_not_the_library(auth_client, uid, monkeypatch):
+    uid, made, snap = _create_resume(auth_client, uid)
 
     def boom(*args, **kwargs):
         raise AssertionError("get must not read the point library or the profile")
@@ -573,8 +572,8 @@ def test_get_reads_only_the_snapshot_file_not_the_library(client, monkeypatch):
     assert snapshot_service.get(uid, snap.id).id == snap.id
 
 
-def test_list_is_newest_first_filters_by_status_and_has_summaries(client):
-    uid, made, first = _create_resume(client)
+def test_list_is_newest_first_filters_by_status_and_has_summaries(auth_client, uid):
+    uid, made, first = _create_resume(auth_client, uid)
     second = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship", title="第二份")))
     listed = _run_list(uid)
     assert [r.id for r in listed] == [second.id, first.id]
@@ -593,16 +592,16 @@ def test_list_for_a_user_without_resumes_is_empty():
     assert snapshot_service.list_resumes(_uid()) == []
 
 
-def test_get_unknown_resume_is_404_with_truncated_id(client):
-    uid, made, snap = _create_resume(client)
+def test_get_unknown_resume_is_404_with_truncated_id(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.get(uid, "x" * 300)
     assert (err.value.status_code, err.value.code) == (404, "RESUME_NOT_FOUND")
     assert len(err.value.details["resume_id"]) == 64
 
 
-def test_users_cannot_see_each_others_resumes(client):
-    uid, made, snap = _create_resume(client)
+def test_users_cannot_see_each_others_resumes(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     other = _uid()
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.get(other, snap.id)
@@ -610,8 +609,8 @@ def test_users_cannot_see_each_others_resumes(client):
     assert snapshot_service.list_resumes(other) == []
 
 
-def test_list_and_get_write_nothing(client):
-    uid, made, snap = _create_resume(client)
+def test_list_and_get_write_nothing(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     before = _digest()
     snapshot_service.list_resumes(uid)
     snapshot_service.list_resumes(uid, "draft")
@@ -619,9 +618,8 @@ def test_list_and_get_write_nothing(client):
     assert _digest() == before
 
 
-def test_create_does_not_touch_user_or_point_library_files(client):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS)
+def test_create_does_not_touch_user_or_point_library_files(auth_client, uid):
+    made = _user(auth_client, uid, _PROJECTS)
     before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
     _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
     after = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
@@ -642,8 +640,8 @@ def _conflict(call, status, action):
     assert err.value.details == {"status": status, "action": action}
 
 
-def test_update_changes_only_given_fields_and_keeps_modules(client):
-    uid, made, snap = _create_resume(client)
+def test_update_changes_only_given_fields_and_keeps_modules(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     out = snapshot_service.update(uid, snap.id, UpdateRequest(jd={"company": "美团"}))
     assert (out.jd.company, out.jd.position, out.jd.text) == ("美团", "产品实习生", "招聘产品实习生")
     assert out.title == snap.title and out.modules == snap.modules and out.status == "draft"
@@ -653,14 +651,14 @@ def test_update_changes_only_given_fields_and_keeps_modules(client):
     assert snapshot_service.get(uid, snap.id) == out
 
 
-def test_update_empty_body_is_not_a_write(client):
-    uid, made, snap = _create_resume(client)
+def test_update_empty_body_is_not_a_write(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     out = snapshot_service.update(uid, snap.id, UpdateRequest())
     assert out.updated_at == snap.updated_at
 
 
-def test_update_unknown_and_non_draft(client):
-    uid, made, snap = _create_resume(client)
+def test_update_unknown_and_non_draft(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.update(uid, "nope", UpdateRequest(title="x"))
     assert err.value.code == "RESUME_NOT_FOUND"
@@ -668,16 +666,16 @@ def test_update_unknown_and_non_draft(client):
     _conflict(lambda: snapshot_service.update(uid, snap.id, UpdateRequest(title="x")), "submitted", "update")
 
 
-def test_submit_defaults_from_jd_and_records_application(client):
-    uid, made, snap = _create_resume(client)
+def test_submit_defaults_from_jd_and_records_application(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     out = snapshot_service.submit(uid, snap.id, SubmitReq())
     assert out.status == "submitted" and out.applied_to.company == "字节" and out.applied_to.position == "产品实习生"
     assert out.applied_to.channel == "" and out.applied_to.applied_at.tzinfo is not None
     assert out.modules == snap.modules and out.updated_at > snap.updated_at
 
 
-def test_submit_uses_given_values_and_treats_naive_time_as_utc(client):
-    uid, made, snap = _create_resume(client)
+def test_submit_uses_given_values_and_treats_naive_time_as_utc(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     out = snapshot_service.submit(uid, snap.id, SubmitReq(
         company="腾讯", position="运营", channel="官网", applied_at=datetime(2026, 12, 20, 9, 0)))
     assert (out.applied_to.company, out.applied_to.position, out.applied_to.channel) == ("腾讯", "运营", "官网")
@@ -686,8 +684,8 @@ def test_submit_uses_given_values_and_treats_naive_time_as_utc(client):
     assert out.jd.company == "字节"
 
 
-def test_submit_without_company_or_position_is_422_and_stays_draft(client):
-    uid, made, snap = _create_resume(client, jd={"text": "只有 JD 原文"})
+def test_submit_without_company_or_position_is_422_and_stays_draft(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid, jd={"text": "只有 JD 原文"})
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.submit(uid, snap.id, SubmitReq(company="腾讯"))
     assert (err.value.status_code, err.value.code) == (422, "APPLICATION_INCOMPLETE")
@@ -696,8 +694,8 @@ def test_submit_without_company_or_position_is_422_and_stays_draft(client):
     assert out.status == "submitted"
 
 
-def test_submit_only_from_draft(client):
-    uid, made, snap = _create_resume(client)
+def test_submit_only_from_draft(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     snapshot_service.submit(uid, snap.id, SubmitReq())
     _conflict(lambda: snapshot_service.submit(uid, snap.id, SubmitReq()), "submitted", "submit")
     other = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
@@ -705,8 +703,8 @@ def test_submit_only_from_draft(client):
     _conflict(lambda: snapshot_service.submit(uid, other.id, SubmitReq()), "archived", "submit")
 
 
-def test_archive_from_draft_or_submitted_keeps_application_and_is_terminal(client):
-    uid, made, snap = _create_resume(client)
+def test_archive_from_draft_or_submitted_keeps_application_and_is_terminal(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     sub = snapshot_service.submit(uid, snap.id, SubmitReq(channel="官网"))
     out = snapshot_service.archive(uid, snap.id)
     assert out.status == "archived" and out.applied_to == sub.applied_to and out.updated_at > sub.updated_at
@@ -716,15 +714,15 @@ def test_archive_from_draft_or_submitted_keeps_application_and_is_terminal(clien
     assert snapshot_service.archive(uid, draft.id).applied_to is None
 
 
-def test_status_filter_after_transitions(client):
-    uid, made, snap = _create_resume(client)
+def test_status_filter_after_transitions(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     snapshot_service.submit(uid, snap.id, SubmitReq())
     assert [r.id for r in snapshot_service.list_resumes(uid, "submitted")] == [snap.id]
     assert snapshot_service.list_resumes(uid, "draft") == []
 
 
-def test_other_resumes_are_untouched_by_a_transition(client):
-    uid, made, a = _create_resume(client)
+def test_other_resumes_are_untouched_by_a_transition(auth_client, uid):
+    uid, made, a = _create_resume(auth_client, uid)
     b = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
     before = snapshot_service.get(uid, b.id)
     snapshot_service.submit(uid, a.id, SubmitReq())
@@ -747,11 +745,11 @@ def _pt(snapshot, point_id):
     return None
 
 
-def test_sync_refreshes_changed_points_and_project_fields(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_refreshes_changed_points_and_project_fields(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     p0 = made[0]["points"][0]
-    assert client.patch(f"/api/points/{uid}/{p0}", json={"line": "新的原文", "tags": ["Python"]}).status_code == 200
-    assert client.patch(f"/api/points/{uid}/projects/{made[0]['id']}", json={"name": "改名公司", "role": "新角色"}).status_code == 200
+    assert auth_client.patch(f"/api/points/{uid}/{p0}", json={"line": "新的原文", "tags": ["Python"]}).status_code == 200
+    assert auth_client.patch(f"/api/points/{uid}/projects/{made[0]['id']}", json={"name": "改名公司", "role": "新角色"}).status_code == 200
     result = _sync(uid, snap.id)
     assert result.unsynced_points == [] and result.dropped_modules == []
     point = _pt(result.resume, p0)
@@ -762,47 +760,47 @@ def test_sync_refreshes_changed_points_and_project_fields(client):
     assert snapshot_service.get(uid, snap.id) == result.resume
 
 
-def test_sync_keeps_selection_and_order_and_does_not_add_new_points(client):
-    uid, made, snap = _create_resume(client)
-    new = client.post(f"/api/points/{uid}", json={"project_id": made[0]["id"], "line": "新增的点"}).json()
+def test_sync_keeps_selection_and_order_and_does_not_add_new_points(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
+    new = auth_client.post(f"/api/points/{uid}", json={"project_id": made[0]["id"], "line": "新增的点"}).json()
     result = _sync(uid, snap.id)
     assert _lines(result.resume, "internship_experience") == _lines(snap, "internship_experience")
     assert _pt(result.resume, new["id"]) is None
     assert [m.key for m in result.resume.modules] == [m.key for m in snap.modules]
 
 
-def test_sync_unavailable_point_keeps_original_text(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_unavailable_point_keeps_original_text(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     p1 = made[0]["points"][1]
-    assert client.post(f"/api/points/{uid}/{p1}/status", json={"action": "archive"}).status_code == 200
+    assert auth_client.post(f"/api/points/{uid}/{p1}/status", json={"action": "archive"}).status_code == 200
     result = _sync(uid, snap.id)
     assert [(u.point_id, u.project_id, u.line, u.reason) for u in result.unsynced_points] == \
         [(p1, made[0]["id"], "搭建看板", "unavailable")]
     assert _pt(result.resume, p1)["line"] == "搭建看板"
 
 
-def test_sync_moved_point_is_not_pulled_into_the_other_project(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_moved_point_is_not_pulled_into_the_other_project(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     p0 = made[0]["points"][0]
-    assert client.patch(f"/api/points/{uid}/{p0}", json={"project_id": made[1]["id"], "line": "挪走后改的"}).status_code == 200
+    assert auth_client.patch(f"/api/points/{uid}/{p0}", json={"project_id": made[1]["id"], "line": "挪走后改的"}).status_code == 200
     result = _sync(uid, snap.id)
     assert [(u.point_id, u.reason) for u in result.unsynced_points] == [(p0, "moved")]
     assert _pt(result.resume, p0)["line"] == "清洗数据"
     assert _lines(result.resume, "internship_experience") == [["清洗数据", "搭建看板"]]
 
 
-def test_sync_deleted_point_and_project_are_unavailable(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_deleted_point_and_project_are_unavailable(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     p = made[2]["points"][1]
-    assert client.delete(f"/api/points/{uid}/{p}").status_code == 200
+    assert auth_client.delete(f"/api/points/{uid}/{p}").status_code == 200
     result = _sync(uid, snap.id)
     assert [(u.point_id, u.reason) for u in result.unsynced_points] == [(p, "unavailable")]
     assert _lines(result.resume, "project_experience") == [["写论文"]]
 
 
-def test_sync_profile_modules_follow_the_current_profile_and_report_dropped(client):
-    uid, made, snap = _create_resume(client)
-    assert client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}, "skills": ["SQL"], "education": []}).status_code == 200
+def test_sync_profile_modules_follow_the_current_profile_and_report_dropped(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
+    assert auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "李四"}, "skills": ["SQL"], "education": []}).status_code == 200
     result = _sync(uid, snap.id)
     basic = next(m for m in result.resume.modules if m.key == "basic_info").content
     assert basic["name"] == "李四"
@@ -810,15 +808,15 @@ def test_sync_profile_modules_follow_the_current_profile_and_report_dropped(clie
     assert "education" in result.dropped_modules and "education" not in [m.key for m in result.resume.modules]
 
 
-def test_sync_is_idempotent_apart_from_updated_at(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_is_idempotent_apart_from_updated_at(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     a = _sync(uid, snap.id).resume
     b = _sync(uid, snap.id).resume
     assert a.model_dump(exclude={"updated_at"}) == b.model_dump(exclude={"updated_at"})
 
 
-def test_sync_only_drafts_and_unknown(client):
-    uid, made, snap = _create_resume(client)
+def test_sync_only_drafts_and_unknown(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     snapshot_service.submit(uid, snap.id, SubmitReq())
     with pytest.raises(ResumeSnapshotException) as err:
         _sync(uid, snap.id)
@@ -828,15 +826,14 @@ def test_sync_only_drafts_and_unknown(client):
     assert err.value.code == "RESUME_NOT_FOUND"
 
 
-def test_sync_uses_the_snapshot_scenario_not_the_default(client):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS, default_scenario="social_recruit")
+def test_sync_uses_the_snapshot_scenario_not_the_default(auth_client, uid):
+    made = _user(auth_client, uid, _PROJECTS, default_scenario="social_recruit")
     snap = _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
     assert _sync(uid, snap.id).resume.scenario == "campus_recruit"
 
 
-def test_sync_concurrent_with_submit_never_loses_a_write(client, monkeypatch):
-    uid, made, snap = _create_resume(client)
+def test_sync_concurrent_with_submit_never_loses_a_write(auth_client, uid, monkeypatch):
+    uid, made, snap = _create_resume(auth_client, uid)
     real = snapshot_service.build_structure
 
     async def slow(user_id, scenario):
@@ -861,8 +858,8 @@ def test_sync_concurrent_with_submit_never_loses_a_write(client, monkeypatch):
 
 # ---------------------------------------------------------------- 2.3 copy, delete
 
-def test_copy_makes_a_new_draft_in_any_status(client):
-    uid, made, snap = _create_resume(client)
+def test_copy_makes_a_new_draft_in_any_status(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     snapshot_service.submit(uid, snap.id, SubmitReq(channel="官网"))
     snapshot_service.archive(uid, snap.id)
     original = snapshot_service.get(uid, snap.id)
@@ -875,31 +872,31 @@ def test_copy_makes_a_new_draft_in_any_status(client):
     assert [r.id for r in snapshot_service.list_resumes(uid)][0] == new.id
 
 
-def test_copy_is_independent_of_the_original(client):
-    uid, made, snap = _create_resume(client)
+def test_copy_is_independent_of_the_original(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     new = snapshot_service.copy(uid, snap.id)
     snapshot_service.update(uid, new.id, UpdateRequest(jd={"company": "别家"}))
     assert snapshot_service.get(uid, snap.id).jd.company == "字节"
 
 
-def test_copy_title_is_truncated_to_100(client):
-    uid, made, snap = _create_resume(client, title="t" * 96)
+def test_copy_title_is_truncated_to_100(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid, title="t" * 96)
     assert len(snapshot_service.copy(uid, snap.id).title) == 100
     assert snapshot_service.copy(uid, snap.id).title.endswith("（副本）")
-    uid2, made2, snap2 = _create_resume(client, title="t" * 100)
+    uid2, made2, snap2 = _create_resume(auth_client, uid, title="t" * 100)
     new = snapshot_service.copy(uid2, snap2.id)
     assert len(new.title) == 100 and new.title.endswith("（副本）")
 
 
-def test_copy_unknown_is_404(client):
-    uid, made, snap = _create_resume(client)
+def test_copy_unknown_is_404(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.copy(uid, "nope")
     assert err.value.code == "RESUME_NOT_FOUND"
 
 
-def test_delete_removes_in_any_status_and_leaves_others(client):
-    uid, made, a = _create_resume(client)
+def test_delete_removes_in_any_status_and_leaves_others(auth_client, uid):
+    uid, made, a = _create_resume(auth_client, uid)
     b = _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
     snapshot_service.submit(uid, a.id, SubmitReq())
     assert snapshot_service.delete(uid, a.id) is None
@@ -912,8 +909,8 @@ def test_delete_removes_in_any_status_and_leaves_others(client):
     assert err.value.code == "RESUME_NOT_FOUND"
 
 
-def test_delete_does_not_touch_library_or_profile(client):
-    uid, made, snap = _create_resume(client)
+def test_delete_does_not_touch_library_or_profile(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
     snapshot_service.copy(uid, snap.id)
     snapshot_service.delete(uid, snap.id)
@@ -926,85 +923,84 @@ def _http_body(made, picks, **overrides):
     return _request(made, picks, **overrides).model_dump(mode="json", exclude_none=True)
 
 
-def _http_create(client, uid=None, made=None):
+def _http_create(auth_client, uid=None, made=None):
     uid = uid or _uid()
-    made = made or _user(client, uid, _PROJECTS)
-    resp = client.post(f"/api/resumes/{uid}", json=_http_body(made, [(0, [0, 1]), (2, [1])], scenario="campus_recruit"))
+    made = made or _user(auth_client, uid, _PROJECTS)
+    resp = auth_client.post(f"/api/resumes/{uid}", json=_http_body(made, [(0, [0, 1]), (2, [1])], scenario="campus_recruit"))
     assert resp.status_code == 201, resp.text
     return uid, made, resp.json()
 
 
-def test_http_full_flow(client):
-    uid, made, snap = _http_create(client)
+def test_http_full_flow(auth_client, uid):
+    uid, made, snap = _http_create(auth_client, uid)
     base = f"/api/resumes/{uid}"
     assert snap["status"] == "draft" and snap["title"] == "字节 · 产品实习生"
-    assert client.get(f"{base}/{snap['id']}").json() == snap
-    listed = client.get(base).json()
+    assert auth_client.get(f"{base}/{snap['id']}").json() == snap
+    listed = auth_client.get(base).json()
     assert [r["id"] for r in listed] == [snap["id"]] and "modules" not in listed[0]
-    patched = client.patch(f"{base}/{snap['id']}", json={"title": "改名"}).json()
+    patched = auth_client.patch(f"{base}/{snap['id']}", json={"title": "改名"}).json()
     assert patched["title"] == "改名"
-    synced = client.post(f"{base}/{snap['id']}/sync")
+    synced = auth_client.post(f"{base}/{snap['id']}/sync")
     assert synced.status_code == 200 and set(synced.json()) == {"resume", "unsynced_points", "dropped_modules"}
-    submitted = client.post(f"{base}/{snap['id']}/submit")
+    submitted = auth_client.post(f"{base}/{snap['id']}/submit")
     assert submitted.status_code == 200 and submitted.json()["status"] == "submitted"
-    assert client.post(f"{base}/{snap['id']}/submit", json={"channel": "x"}).status_code == 409
-    copied = client.post(f"{base}/{snap['id']}/copy")
+    assert auth_client.post(f"{base}/{snap['id']}/submit", json={"channel": "x"}).status_code == 409
+    copied = auth_client.post(f"{base}/{snap['id']}/copy")
     assert copied.status_code == 201 and copied.json()["status"] == "draft"
-    assert client.post(f"{base}/{snap['id']}/archive").json()["status"] == "archived"
-    assert [r["id"] for r in client.get(base, params={"status": "archived"}).json()] == [snap["id"]]
-    deleted = client.delete(f"{base}/{snap['id']}")
+    assert auth_client.post(f"{base}/{snap['id']}/archive").json()["status"] == "archived"
+    assert [r["id"] for r in auth_client.get(base, params={"status": "archived"}).json()] == [snap["id"]]
+    deleted = auth_client.delete(f"{base}/{snap['id']}")
     assert deleted.status_code == 200 and deleted.json() == {"success": True, "id": snap["id"]}
-    assert client.get(f"{base}/{snap['id']}").status_code == 404
+    assert auth_client.get(f"{base}/{snap['id']}").status_code == 404
 
 
-def test_http_error_bodies_and_codes(client):
-    uid, made, snap = _http_create(client)
+def test_http_error_bodies_and_codes(auth_client, uid):
+    uid, made, snap = _http_create(auth_client, uid)
     base = f"/api/resumes/{uid}"
-    gone = client.get(f"{base}/nope")
+    gone = auth_client.get(f"{base}/nope")
     assert gone.status_code == 404 and gone.json()["code"] == "RESUME_NOT_FOUND"
-    assert client.get("/api/resumes/bad.id").status_code == 400
-    assert client.get(f"{base}", params={"status": "weird"}).status_code == 422
-    assert client.post(base, json={}).status_code == 422
-    assert client.post(base, json={**_http_body(made, [(0, [0])], scenario="campus_recruit"), "x": 1}).status_code == 422
-    nodefault = _uid()
-    made2 = _user(client, nodefault, _PROJECTS)
-    resp = client.post(f"/api/resumes/{nodefault}", json=_http_body(made2, [(0, [0])]))
+    assert auth_client.get("/api/resumes/bad.id").status_code == 403
+    assert auth_client.get("/api/resumes/bad.id").json()["code"] == "ACCESS_DENIED"
+    assert auth_client.get(f"{base}", params={"status": "weird"}).status_code == 422
+    assert auth_client.post(base, json={}).status_code == 422
+    assert auth_client.post(base, json={**_http_body(made, [(0, [0])], scenario="campus_recruit"), "x": 1}).status_code == 422
+    resp = auth_client.post(base, json=_http_body(made, [(0, [0])]))
     assert resp.status_code == 400 and resp.json()["code"] == "SCENARIO_REQUIRED"
     bad = _http_body(made, [(0, [0])], scenario="campus_recruit")
     bad["selection"][0]["point_ids"] = [made[1]["points"][0]]
-    resp = client.post(base, json=bad)
+    resp = auth_client.post(base, json=bad)
     assert resp.status_code == 400 and resp.json()["code"] == "INVALID_SELECTION"
     assert resp.json()["details"]["reason"] == "point_not_in_project"
-    noname = client.post(base, json=_http_body(made, [(0, [0])], scenario="campus_recruit", jd={"text": "x"})).json()
-    resp = client.post(f"{base}/{noname['id']}/submit")
+    noname = auth_client.post(base, json=_http_body(made, [(0, [0])], scenario="campus_recruit", jd={"text": "x"})).json()
+    resp = auth_client.post(f"{base}/{noname['id']}/submit")
     assert resp.status_code == 422 and resp.json()["code"] == "APPLICATION_INCOMPLETE"
-    assert client.patch(f"{base}/{snap['id']}", json={"title": " "}).status_code == 422
+    assert auth_client.patch(f"{base}/{snap['id']}", json={"title": " "}).status_code == 422
 
 
-def test_http_does_not_break_existing_resume_routes(client):
-    paths = set(client.get("/openapi.json").json()["paths"])
+def test_http_does_not_break_existing_resume_routes(auth_client, uid):
+    paths = set(auth_client.get("/openapi.json").json()["paths"])
     assert "/api/resumes/{user_id}" in paths
     assert "/api/resume-selection/{user_id}" in paths
     assert not any(p.startswith("/api/resume/") for p in paths)
 
 
-def test_http_routes_never_write_the_library_or_profile(client):
-    uid, made, snap = _http_create(client)
+def test_http_routes_never_write_the_library_or_profile(auth_client, uid):
+    uid, made, snap = _http_create(auth_client, uid)
     base = f"/api/resumes/{uid}"
     before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
-    for call in (lambda: client.get(base), lambda: client.get(f"{base}/{snap['id']}"),
-                 lambda: client.patch(f"{base}/{snap['id']}", json={"title": "t"}),
-                 lambda: client.post(f"{base}/{snap['id']}/sync"), lambda: client.post(f"{base}/{snap['id']}/copy"),
-                 lambda: client.post(f"{base}/{snap['id']}/submit"), lambda: client.post(f"{base}/{snap['id']}/archive"),
-                 lambda: client.delete(f"{base}/{snap['id']}")):
+    for call in (lambda: auth_client.get(base), lambda: auth_client.get(f"{base}/{snap['id']}"),
+                 lambda: auth_client.patch(f"{base}/{snap['id']}", json={"title": "t"}),
+                 lambda: auth_client.post(f"{base}/{snap['id']}/sync"), lambda: auth_client.post(f"{base}/{snap['id']}/copy"),
+                 lambda: auth_client.post(f"{base}/{snap['id']}/submit"), lambda: auth_client.post(f"{base}/{snap['id']}/archive"),
+                 lambda: auth_client.delete(f"{base}/{snap['id']}")):
         call()
     assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before
 
 
 # ---------------------------------------------------------------- review fix: malformed file is never overwritten
 
-def test_malformed_top_level_file_is_not_treated_as_empty_or_overwritten(client):
-    uid, made, snap = _create_resume(client)
+def test_malformed_top_level_file_is_not_treated_as_empty_or_overwritten(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     path = _resume_file(uid)
     path.write_text("[]", encoding="utf-8")
     with pytest.raises(Exception):
@@ -1020,15 +1016,14 @@ def test_model_create_accepts_missing_jd():
     assert request.jd is None
 
 
-def test_create_without_jd_returns_201_with_empty_jd_fields(client):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS)
+def test_create_without_jd_returns_201_with_empty_jd_fields(auth_client, uid):
+    made = _user(auth_client, uid, _PROJECTS)
     picks = [(0, [0, 1]), (2, [1])]
-    with_jd = client.post(f"/api/resumes/{uid}", json=_http_body(made, picks, scenario="campus_recruit"))
+    with_jd = auth_client.post(f"/api/resumes/{uid}", json=_http_body(made, picks, scenario="campus_recruit"))
     assert with_jd.status_code == 201, with_jd.text
     body = _http_body(made, picks, scenario="campus_recruit", title="无 JD 简历")
     body.pop("jd")
-    resp = client.post(f"/api/resumes/{uid}", json=body)
+    resp = auth_client.post(f"/api/resumes/{uid}", json=body)
     assert resp.status_code == 201, resp.text
     snap = resp.json()
     assert snap["status"] == "draft"
@@ -1036,12 +1031,11 @@ def test_create_without_jd_returns_201_with_empty_jd_fields(client):
     assert snap["modules"] == with_jd.json()["modules"]
 
 
-def test_create_without_jd_or_title_uses_default_title(client):
-    uid = _uid()
-    made = _user(client, uid, _PROJECTS)
+def test_create_without_jd_or_title_uses_default_title(auth_client, uid):
+    made = _user(auth_client, uid, _PROJECTS)
     body = _http_body(made, [(0, [0])], scenario="campus_recruit")
     body.pop("jd")
-    resp = client.post(f"/api/resumes/{uid}", json=body)
+    resp = auth_client.post(f"/api/resumes/{uid}", json=body)
     assert resp.status_code == 201, resp.text
     assert resp.json()["title"] == "未命名简历"
 
@@ -1062,10 +1056,9 @@ def test_model_update_rejects_unknown_scenario():
         UpdateRequest(scenario="gov")
 
 
-def test_create_blank_draft_keeps_only_profile_modules(client):
-    uid = _uid()
-    _user(client, uid, _PROJECTS)
-    resp = client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
+def test_create_blank_draft_keeps_only_profile_modules(auth_client, uid):
+    _user(auth_client, uid, _PROJECTS)
+    resp = auth_client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
     assert resp.status_code == 201, resp.text
     snap = resp.json()
     assert snap["status"] == "draft" and snap["title"] == "空白草稿" and snap["markup"] is None
@@ -1073,27 +1066,27 @@ def test_create_blank_draft_keeps_only_profile_modules(client):
     assert snap["jd"] == {"company": "", "position": "", "text": ""}
 
 
-def test_create_blank_draft_still_follows_the_scenario_rules(client):
-    uid = _uid()
-    _user(client, uid, _PROJECTS, default_scenario="internship")
-    resp = client.post(f"/api/resumes/{uid}", json={"selection": []})
+def test_create_blank_draft_still_follows_the_scenario_rules(auth_client, uid, make_user):
+    _user(auth_client, uid, _PROJECTS, default_scenario="internship")
+    resp = auth_client.post(f"/api/resumes/{uid}", json={"selection": []})
     assert resp.status_code == 201 and resp.json()["scenario"] == "internship"
-    uid2 = _uid()
-    _user(client, uid2, _PROJECTS)
-    resp = client.post(f"/api/resumes/{uid2}", json={"selection": []})
+    other, other_client = make_user()
+    uid2 = other["user_id"]
+    _user(other_client, uid2, _PROJECTS)
+    resp = other_client.post(f"/api/resumes/{uid2}", json={"selection": []})
     assert resp.status_code == 400 and resp.json()["code"] == "SCENARIO_REQUIRED"
     assert not _resume_file(uid2).exists()
 
 
-def _blank_draft(client, uid=None, scenario="campus_recruit"):
+def _blank_draft(auth_client, uid=None, scenario="campus_recruit"):
     uid = uid or _uid()
-    _user(client, uid, _PROJECTS)
+    _user(auth_client, uid, _PROJECTS)
     snap = _run(snapshot_service.create(uid, CreateRequest(title="空白草稿", scenario=scenario, selection=[])))
     return uid, snap
 
 
-def test_update_scenario_on_a_blank_draft_changes_only_the_scenario(client):
-    uid, blank = _blank_draft(client)
+def test_update_scenario_on_a_blank_draft_changes_only_the_scenario(auth_client, uid):
+    uid, blank = _blank_draft(auth_client, uid)
     saved = snapshot_service.save_source(uid, blank.id, "@[name](姓名: 张三)\n")
     out = snapshot_service.update(uid, blank.id, UpdateRequest(scenario="social_recruit"))
     assert out.scenario == "social_recruit" and out.status == "draft"
@@ -1103,20 +1096,20 @@ def test_update_scenario_on_a_blank_draft_changes_only_the_scenario(client):
     assert snapshot_service.get(uid, blank.id) == out
 
 
-def test_update_scenario_to_the_same_value_is_not_a_write(client):
-    uid, blank = _blank_draft(client)
+def test_update_scenario_to_the_same_value_is_not_a_write(auth_client, uid):
+    uid, blank = _blank_draft(auth_client, uid)
     out = snapshot_service.update(uid, blank.id, UpdateRequest(scenario="campus_recruit"))
     assert out.updated_at == blank.updated_at
 
 
-def test_update_scenario_to_the_same_value_on_a_draft_with_points_is_not_a_write(client):
-    uid, made, snap = _create_resume(client)
+def test_update_scenario_to_the_same_value_on_a_draft_with_points_is_not_a_write(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     out = snapshot_service.update(uid, snap.id, UpdateRequest(scenario=snap.scenario))
     assert out.scenario == snap.scenario and out.updated_at == snap.updated_at
 
 
-def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(client):
-    uid, made, snap = _create_resume(client)
+def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     before = _resume_file(uid).read_bytes()
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit", title="不该写进去"))
@@ -1126,21 +1119,24 @@ def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(client
     assert snapshot_service.get(uid, snap.id).title == snap.title
 
 
-def test_update_scenario_on_a_non_draft_is_a_status_conflict(client):
-    uid, made, snap = _create_resume(client)
+def test_update_scenario_on_a_non_draft_is_a_status_conflict(auth_client, uid):
+    uid, made, snap = _create_resume(auth_client, uid)
     snapshot_service.submit(uid, snap.id, SubmitReq())
     _conflict(lambda: snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit")),
               "submitted", "update")
 
 
-def test_http_blank_draft_scenario_patch(client):
-    uid = _uid()
-    _user(client, uid, _PROJECTS)
-    created = client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
+def test_http_blank_draft_scenario_patch(auth_client, uid, make_user):
+    _user(auth_client, uid, _PROJECTS)
+    created = auth_client.post(f"/api/resumes/{uid}", json={"title": "空白草稿", "scenario": "campus_recruit", "selection": []})
     assert created.status_code == 201, created.text
-    ok = client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "social_recruit"})
+    ok = auth_client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "social_recruit"})
     assert ok.status_code == 200 and ok.json()["scenario"] == "social_recruit"
-    assert client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "gov"}).status_code == 422
-    uid2, made2, snap2 = _http_create(client)
-    refused = client.patch(f"/api/resumes/{uid2}/{snap2['id']}", json={"scenario": "internship"})
+    assert auth_client.patch(f"/api/resumes/{uid}/{created.json()['id']}", json={"scenario": "gov"}).status_code == 422
+    other, other_client = make_user()
+    uid2 = other["user_id"]
+    made2 = _user(other_client, uid2, _PROJECTS)
+    created2 = other_client.post(f"/api/resumes/{uid2}", json=_http_body(made2, [(0, [0, 1]), (2, [1])], scenario="campus_recruit"))
+    assert created2.status_code == 201, created2.text
+    refused = other_client.patch(f"/api/resumes/{uid2}/{created2.json()['id']}", json={"scenario": "internship"})
     assert refused.status_code == 409 and refused.json()["code"] == "SCENARIO_NOT_CHANGEABLE"

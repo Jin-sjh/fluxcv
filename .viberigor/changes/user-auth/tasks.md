@@ -44,7 +44,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_demo_account.py` 全部通过。
   - Depends on: 1.2, 1.4
 
-- [ ] 1.8 业务路由换装与既有测试改造
+- [x] 1.8 业务路由换装与既有测试改造
   - Files: `backend/app/routes/` 下挂载清单内的全部业务路由器（`uploads.py`, `resume_export.py`, `gap_fill.py`, `point_library.py`, `resume_selection.py`, `resume_snapshot.py`, `resume_structure.py`, `tags.py` 等，以 `routes/__init__.py` 为准）, `backend/tests/conftest.py`, `backend/tests/test_gap_fill.py`, `backend/tests/test_resume_selection.py`, `backend/tests/test_resume_snapshot.py`, `backend/tests/test_resume_export.py`, `backend/tests/test_resume_structure.py`, `backend/tests/test_point_api.py`, `backend/tests/test_point_library.py`, `backend/tests/test_resume_source.py`, `backend/tests/test_resume_source_api.py`, `backend/tests/test_workspace_ai_flow.py`, `backend/tests/test_legacy_cleanup.py`
   - Steps: `conftest.py` 增加 `auth_user`/`auth_headers` 夹具：真实调用 `POST /api/auth/register` 获得会话（不打桩 JWT），业务测试默认带会话；各业务路由器加身份一致性检查：路径/请求体 `user_id` 与会话身份不一致返回 403 `ACCESS_DENIED`（快照的 `SCENARIO_REQUIRED` 等其余错误码不变）；把既有测试里的 `X-Admin-Token` 头改为会话 Bearer、`INVALID_USER_ID` 400 用例改为 403 语义（含仅大小写不同的用户隔离用例改 403）；运维面用例（`test_admin_auth.py`、`test_llm_config_routes.py`、`test_config_loading.py`）不改。
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests` 全部通过且通过数不少于基线 1296 加本变更新增。

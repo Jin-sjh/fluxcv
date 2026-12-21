@@ -6,12 +6,12 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 4 执行任务进行中，S41-5）
-- 分支：main（本地领先 `origin/main` 6 个提交：`f8c74d5`、`9c521df`、`352c860`、`3860cc9`、`cd40c36`、`df48503`，推送需用户当次同意）
-- 当前阶段与步骤：阶段 1、2、3 已过门禁并提交；S41-5 按 `tasks.md` 逐任务执行（vr-implement：失败测试 → 最小实现 → Verify → 记录 → 打勾 → 一次提交）
+- 分支：main（本地领先 `origin/main` 11 个提交：阶段 3 产物 3 个、阶段 4 任务 1.1–1.8 共 8 个（最新为 1.8，hash 提交后回填），推送需用户当次同意）
+- 当前阶段与步骤：阶段 1、2、3 已过门禁并提交；S41-5 组 1（后端 1.1–1.8）完成，Checkpoint① 已到达
 - 当前需求及其目录：`.viberigor/changes/user-auth/`（提案、设计、14 份规格变更与 `tasks.md` 已确认；任务顺序 1.1–1.8 → 2.1–2.5 → 3.1–3.3 与 A1/A2 假设已经用户确认）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；阶段 4 起点提交 `df48503`（即最近提交）；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
-- 阻塞与所需输入：推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）
-- 下一动作：执行 1.1–1.8，到 Checkpoint①（后端全量 pytest 绿）停等用户确认
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；Checkpoint① 即 1.8 提交（hash 提交后回填）；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
+- 阻塞与所需输入：①推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）；②Checkpoint①（后端全量 pytest 绿）停等用户确认
+- 下一动作：向用户输出 Checkpoint① 小结并停等确认；确认后进入前端任务 2.1
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1389,7 +1389,7 @@
 | S41-2 | 1. 需求与分级 | 写 `change.yaml` 与 `proposal.md`；阶段小结，等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/user-auth/change.yaml`、`proposal.md`（新增能力 `user-auth`；修改 `api-access-control`、`workspace-ai`、`core-workspace`、`resume-management`、`resume-editor`、`frontend-api-errors`，其余业务能力阶段 3 逐份核对）；12 条验收条件 | 等待用户确认范围与验收 |
 | S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 已完成 | `.viberigor/changes/user-auth/design.md`（Decisions 11 条）；工程评审（对象 design.md，评审者：全新上下文子 agent，2 轮）：首轮 1 必须解决+6 建议解决+2 可不管，全部修复/处理；复查通过，另 1 建议解决已采纳、2 可不管顺手改 | 用户确认方案，进入 S41-4 |
 | S41-4 | 3. 规格与任务 | 逐能力写 `specs/<能力>/spec.md`（含逐份核对其余业务能力正式规格），写 `tasks.md`；过 vr-task-breakdown 粒度检查后阶段小结等用户确认 | vr-spec-propose + vr-task-breakdown | 已完成 | 14 份规格变更全部落盘（user-auth、api-access-control、frontend-api-errors、resume-export、workspace-ai、core-workspace、resume-management、resume-editor、experience-point-library、resume-selection、gap-fill、resume-structure、resume-snapshot、legacy-cleanup）；`tasks.md` 已写并过 vr-task-breakdown 检查（3 组 16 任务，修订 6 组：粒度检查 5 处 + 账号字段对齐 design Decision 5） | 用户确认任务顺序与 A1/A2，进入 S41-5 执行任务 |
-| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中 | 1.1（`2e4201a`）、1.2（`69e8935`）、1.3（`7e5c810`）、1.4（`9f39c14`）、1.5（`bdb99f5`）、1.6（`4009b91`）、1.7 完成（演示账号启动预置） | 执行 1.8 业务路由换装与既有测试改造 |
+| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中（组 1 完成，CP① 停等） | 1.1（`2e4201a`）、1.2（`69e8935`）、1.3（`7e5c810`）、1.4（`9f39c14`）、1.5（`bdb99f5`）、1.6（`4009b91`）、1.7（`9e41ffe`）、1.8 完成（业务路由换装与既有测试改造，提交待回填）；CP① 全量 1373 passed + 1 skipped | Checkpoint① 小结停等用户确认；确认后执行 2.1 |
 
 ### 事件历史
 
@@ -1407,6 +1407,7 @@
 - `2026-12-21` `S41-5`：任务 1.2（账号存储与账号服务）完成，提交 `69e8935`。实现前失败证据：`ImportError: cannot import name 'UsernameTaken'`。新增 `app/services/accounts.py`（accounts.json 键为 `username_lower`；bcrypt 哈希；临时文件 + `os.replace` 原子写；user_id 沿 `user_<epoch_ms>_<6位base36>` 格式与前端一致；validate/lookup/verify/set_password/record_session/remove_session）与 `tests/test_accounts.py`（20 用例）。Files 漏列的 `exceptions.py` 增补 `UsernameTaken`(409)，其余三异常留给 1.4；`find_account_by_user_id` 等存储原语为 1.3 必需，一并交付。全量 pytest 1316 passed + 1 skipped（基线 1296 + 新增 20）。
 - `2026-12-21` `S41-5`：任务 1.3（会话令牌服务）完成，提交 `7e5c810`。实现前失败证据：collection 报 `AuthNotConfigured` 不存在。新增 `app/services/tokens.py`（`issue_token`/`verify_token`/`revoke_session`；payload 恰为 `{sub, ver, sid, exp}`；模块内 `InvalidSession` 401 沿 `AdminTokenInvalid` 模式）与 `tests/test_token_service.py`（14 用例）；`exceptions.py` 漏列增补 `AuthNotConfigured`(503)。改密服务函数即 1.2 的 `accounts.set_password`，旧密码校验由 1.4 路由组装。测试密钥加长消除 InsecureKeyLengthWarning。全量 pytest 1330 passed + 1 skipped。
 - `2026-12-21` `S41-5`：任务 1.4（auth 路由与错误码）完成，提交 `9f39c14`。实现前失败证据：auth 端点 404（18 failed）。新增 `models/auth.py`、`routes/auth.py`（register 201/login 公开；logout/change-password 自带 Bearer 会话依赖；演示账号停用登录 401 已随本任务实现，1.7 只补启动 ensure 测试）、挂载 auth 路由；`exceptions.py` 补 `InvalidCredentials`(401/可 400)/`AccessDenied`(403)。裁决 spec/tasks 注册状态码冲突：按 tasks.md 201 实现，spec.md 场景文字已同步为 201。全量 pytest 1350 passed + 1 skipped。
-- `2026-12-21` `S41-5`：任务 1.7（演示账号预置）完成，提交待回填。实现前失败证据：ImportError（DEMO_USER_ID 未定义）。`accounts.py` 新增 `ensure_demo_account()`（Decision 8 幂等同步）+ `main.py` lifespan 调用；登录侧开关复查随 1.4 已实现、本任务补用例。Verify 5 passed + 相关套件 104 passed。
+- `2026-12-21` `S41-5`：任务 1.7（演示账号预置）完成，提交 `9e41ffe`。实现前失败证据：ImportError（DEMO_USER_ID 未定义）。`accounts.py` 新增 `ensure_demo_account()`（Decision 8 幂等同步）+ `main.py` lifespan 调用；登录侧开关复查随 1.4 已实现、本任务补用例。Verify 5 passed + 相关套件 104 passed。
+- `2026-12-21` `S41-5`：任务 1.8（业务路由换装与既有测试改造）完成，提交待回填——Checkpoint① 到达。实现前证据：全量 306 failed（既有业务测试持管理令牌打会话面 401）。`security.py` 新增 `ensure_own_identity`，9 个业务路由 36 handler 加身份一致性检查（不一致 403 ACCESS_DENIED）；`conftest.py` 增 `auth_client`/`uid`/`make_user`；18 个既有测试文件转会话 Bearer（`INVALID_USER_ID` 400→403；I-013 两个 HTTP 用例转服务层、删除 1 个不可达 API 用例；I-014 截断用例转服务层；legacy 管理令牌写业务面改断言 401）。逐文件单跑全绿后全量 `pytest -q tests` 1373 passed + 1 skipped，306 失败全部转绿。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。
 - `2026-12-21` `S41-5`：任务 1.5（网关双层门与会话依赖）完成。实现前失败证据：test_session_gate 6 failed（公开注册被 ASGI 管理门拦截 401≠201 等）。`security.py` 重构双门 `AuthGate`：运维面（config×3、test-connection、GET /api/profiles）走管理令牌，其余 /api 走 Bearer 会话挂 `request.state.identity`；新增 `require_current_user`；公开清单增补 register/login。`GET /api/profiles` 归运维面（前端零调用）；conftest 增会话级 TEST_JWT_SECRET；test_admin_auth 仅 OPEN_ROUTES 增补两个公开端点；test_llm_config_routes 一个业务用例改 Bearer。Verify 41 passed + 运维面 73 passed；全量 306 failed 为 1.8 预期改造中间态。

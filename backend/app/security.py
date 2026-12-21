@@ -22,7 +22,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.exceptions import FluxCVException
+from app.exceptions import AccessDenied, FluxCVException
 from app.services.tokens import InvalidSession, verify_token
 from app.utils import get_logger
 
@@ -88,6 +88,12 @@ async def require_current_user(request: Request) -> Dict[str, Any]:
     if identity is None:
         raise InvalidSession()
     return identity
+
+
+def ensure_own_identity(user_id: str, identity: Dict[str, Any]) -> None:
+    """Decision 7: a path/body user_id must equal the session identity (403)."""
+    if user_id != identity["user_id"]:
+        raise AccessDenied()
 
 
 # Requests that need no token at all: (method, path).

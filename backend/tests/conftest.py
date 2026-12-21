@@ -13,6 +13,7 @@ Isolation:
 import os
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
@@ -115,3 +116,54 @@ def _auth_secrets(monkeypatch):
 @pytest.fixture
 def client():
     return TestClient(app, headers={"X-Admin-Token": TEST_ADMIN_TOKEN})
+
+
+AUTH_PASSWORD = "super-secret-1"
+
+
+@pytest.fixture
+def auth_user(client):
+    """A real registered session via POST /api/auth/register (no JWT stubbing)."""
+    username = f"user_{uuid.uuid4().hex[:10]}"
+    response = client.post(
+        "/api/auth/register", json={"username": username, "password": AUTH_PASSWORD}
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+@pytest.fixture
+def auth_headers(auth_user):
+    """Bearer header for the session registered by auth_user."""
+    return {"Authorization": f"Bearer {auth_user['token']}"}
+
+
+@pytest.fixture
+def auth_client(auth_user):
+    """TestClient whose default Authorization header is auth_user's Bearer token.
+
+    Business (session-face) tests use this instead of the admin-token client.
+    """
+    return TestClient(app, headers={"Authorization": f"Bearer {auth_user['token']}"})
+
+
+@pytest.fixture
+def uid(auth_user):
+    """The session user's id, so path/body user_id always matches the session."""
+    return auth_user["user_id"]
+
+
+@pytest.fixture
+def make_user(client):
+    """Factory for additional sessions: returns (auth_user-like payload, TestClient with its Bearer)."""
+
+    def _make():
+        username = f"user_{uuid.uuid4().hex[:10]}"
+        response = client.post(
+            "/api/auth/register", json={"username": username, "password": AUTH_PASSWORD}
+        )
+        assert response.status_code == 201, response.text
+        user = response.json()
+        return user, TestClient(app, headers={"Authorization": f"Bearer {user['token']}"})
+
+    return _make

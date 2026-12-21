@@ -267,26 +267,21 @@ def test_assemble_experience_sorted_by_time():
 # ---------------------------------------------------------------- 2.6 GET /api/resume-structure/{user_id}
 
 import hashlib  # noqa: E402
-import uuid  # noqa: E402
 
 from app.config import settings  # noqa: E402
 
 RS = "/api/resume-structure"
 
 
-def _new_uid():
-    return f"u_{uuid.uuid4().hex[:12]}"
-
-
-def _setup_user(client, uid, default_scenario=None):
+def _setup_user(auth_client, uid, default_scenario=None):
     profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
                "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []}
     if default_scenario:
         profile["default_scenario"] = default_scenario
-    assert client.post(f"/api/profile/{uid}", json=profile).status_code == 200
-    project = client.post(f"/api/points/{uid}/projects",
+    assert auth_client.post(f"/api/profile/{uid}", json=profile).status_code == 200
+    project = auth_client.post(f"/api/points/{uid}/projects",
                           json={"name": "某公司", "type": "internship", "time": "2023.06-2023.09"}).json()
-    assert client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": "做了一件事"}).status_code == 200
+    assert auth_client.post(f"/api/points/{uid}", json={"project_id": project["id"], "line": "做了一件事"}).status_code == 200
     return project
 
 
@@ -295,10 +290,9 @@ def _error_code(resp, status):
     return resp.json().get("code")
 
 
-def test_structure_api_uses_default_scenario(client):
-    uid = _new_uid()
-    _setup_user(client, uid, default_scenario="internship")
-    resp = client.get(f"{RS}/{uid}")
+def test_structure_api_uses_default_scenario(auth_client, uid):
+    _setup_user(auth_client, uid, default_scenario="internship")
+    resp = auth_client.get(f"{RS}/{uid}")
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert (body["user_id"], body["scenario"], body["scenario_source"]) == (uid, "internship", "default")
@@ -306,32 +300,30 @@ def test_structure_api_uses_default_scenario(client):
     assert body["hints"] == []
 
 
-def test_structure_api_request_overrides_default(client):
-    uid = _new_uid()
-    _setup_user(client, uid, default_scenario="internship")
-    body = client.get(f"{RS}/{uid}", params={"scenario": "social_recruit"}).json()
+def test_structure_api_request_overrides_default(auth_client, uid):
+    _setup_user(auth_client, uid, default_scenario="internship")
+    body = auth_client.get(f"{RS}/{uid}", params={"scenario": "social_recruit"}).json()
     assert (body["scenario"], body["scenario_source"]) == ("social_recruit", "request")
     assert "work_experience" in [m["key"] for m in body["modules"]]
 
 
-def test_structure_api_scenario_required(client):
-    uid = _new_uid()
-    _setup_user(client, uid)
-    assert _error_code(client.get(f"{RS}/{uid}"), 400) == "SCENARIO_REQUIRED"
+def test_structure_api_scenario_required(auth_client, uid):
+    _setup_user(auth_client, uid)
+    assert _error_code(auth_client.get(f"{RS}/{uid}"), 400) == "SCENARIO_REQUIRED"
 
 
-def test_structure_api_invalid_scenario(client):
-    assert client.get(f"{RS}/{_new_uid()}", params={"scenario": "gov"}).status_code == 422
+def test_structure_api_invalid_scenario(auth_client, uid):
+    assert auth_client.get(f"{RS}/{uid}", params={"scenario": "gov"}).status_code == 422
 
 
-def test_structure_api_invalid_user_id(client):
-    resp = client.get(f"{RS}/bad.id", params={"scenario": "internship"})
-    assert _error_code(resp, 400) == "INVALID_USER_ID"
-    assert _error_code(client.get(f"{RS}/bad.id"), 400) == "INVALID_USER_ID"
+def test_structure_api_invalid_user_id(auth_client):
+    resp = auth_client.get(f"{RS}/bad.id", params={"scenario": "internship"})
+    assert _error_code(resp, 403) == "ACCESS_DENIED"
+    assert _error_code(auth_client.get(f"{RS}/bad.id"), 403) == "ACCESS_DENIED"
 
 
-def test_structure_api_new_user(client):
-    resp = client.get(f"{RS}/{_new_uid()}", params={"scenario": "internship"})
+def test_structure_api_new_user(auth_client, uid):
+    resp = auth_client.get(f"{RS}/{uid}", params={"scenario": "internship"})
     assert resp.status_code == 200, resp.text
     assert resp.json()["modules"] == [] and resp.json()["hints"] == ["POINT_LIBRARY_EMPTY"]
 
@@ -342,15 +334,14 @@ def _tree_digest():
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def test_structure_api_is_read_only(client):
-    uid = _new_uid()
-    _setup_user(client, uid, default_scenario="campus_recruit")
+def test_structure_api_is_read_only(auth_client, uid):
+    _setup_user(auth_client, uid, default_scenario="campus_recruit")
     before = _tree_digest()
     for scenario in ("internship", "campus_recruit", "social_recruit"):
-        assert client.get(f"{RS}/{uid}", params={"scenario": scenario}).status_code == 200
-    assert client.get(f"{RS}/{uid}").status_code == 200
+        assert auth_client.get(f"{RS}/{uid}", params={"scenario": scenario}).status_code == 200
+    assert auth_client.get(f"{RS}/{uid}").status_code == 200
     assert _tree_digest() == before
-    assert client.get(f"/api/profile/{uid}").json()["default_scenario"] == "campus_recruit"
+    assert auth_client.get(f"/api/profile/{uid}").json()["default_scenario"] == "campus_recruit"
 
 
 def test_assemble_social_shows_other_last():
@@ -364,13 +355,12 @@ def test_assemble_social_shows_other_last():
 
 # ---------------------------------------------------------------- spec scenario: not migrated yet (spec-verify W1)
 
-def test_structure_api_hint_before_migration(client):
-    uid = _new_uid()
-    client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三"}})
-    assert client.post(f"/api/experience/{uid}", json={
+def test_structure_api_hint_before_migration(auth_client, uid):
+    auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三"}})
+    assert auth_client.post(f"/api/experience/{uid}", json={
         "type": "internship", "company": "某公司", "role": "实习生", "time": "2023.06-2023.09",
         "raw_input": "负责数据清洗"}).status_code == 200
-    body = client.get(f"{RS}/{uid}", params={"scenario": "internship"}).json()
+    body = auth_client.get(f"{RS}/{uid}", params={"scenario": "internship"}).json()
     assert body["hints"] == ["POINT_LIBRARY_EMPTY"]
     assert not any(m["key"].endswith("_experience") for m in body["modules"])
 

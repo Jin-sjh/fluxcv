@@ -174,7 +174,7 @@ class TestCleanExperienceDraft:
 class TestStructureRoute:
     URL = "/api/experience/structure"
 
-    def test_json_request_returns_project_and_points_without_writing_old_experience(self, client, monkeypatch):
+    def test_json_request_returns_project_and_points_without_writing_old_experience(self, auth_client, monkeypatch):
         from app.models.experience_structure import LLMExperienceDraft
         from app.services import llm_gateway
 
@@ -189,8 +189,8 @@ class TestStructureRoute:
             )
 
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
-        before = client.get(self.URL).json()
-        resp = client.post(self.URL, json={"raw_input": "  一段经历原文  "})
+        before = auth_client.get(self.URL).json()
+        resp = auth_client.post(self.URL, json={"raw_input": "  一段经历原文  "})
         assert resp.status_code == 200
         assert resp.json() == {
             "project": {"name": "校园二手平台", "organization": "某大学", "role": "开发者",
@@ -200,7 +200,7 @@ class TestStructureRoute:
                 {"line": "设计推荐模块", "tags": ["推荐系统"], "metric": None},
             ],
         }
-        assert client.get(self.URL).json() == before
+        assert auth_client.get(self.URL).json() == before
 
     @pytest.mark.parametrize("payload", [
         {},
@@ -209,7 +209,7 @@ class TestStructureRoute:
         {"raw_input": "a" * 10001},
         {"raw_input": "ok", "extra": 1},
     ])
-    def test_invalid_body_returns_422_without_calling_llm(self, client, monkeypatch, payload):
+    def test_invalid_body_returns_422_without_calling_llm(self, auth_client, monkeypatch, payload):
         from app.services import llm_gateway
 
         calls = []
@@ -218,11 +218,11 @@ class TestStructureRoute:
             calls.append(args)
 
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
-        resp = client.post(self.URL, json=payload)
+        resp = auth_client.post(self.URL, json=payload)
         assert resp.status_code == 422
         assert calls == []
 
-    def test_malformed_json_returns_422_without_calling_llm(self, client, monkeypatch):
+    def test_malformed_json_returns_422_without_calling_llm(self, auth_client, monkeypatch):
         from app.services import llm_gateway
 
         calls = []
@@ -231,7 +231,7 @@ class TestStructureRoute:
             calls.append(args)
 
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
-        resp = client.post(self.URL, content=b"{not-json",
+        resp = auth_client.post(self.URL, content=b"{not-json",
                            headers={"Content-Type": "application/json"})
         assert resp.status_code == 422
         assert calls == []
@@ -243,8 +243,8 @@ class TestStructureRoute:
         resp = TestClient(app).post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 401
 
-    def test_without_api_key_returns_503(self, client):
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+    def test_without_api_key_returns_503(self, auth_client):
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 503
         body = resp.json()
         assert body["code"] == "LLM_NOT_CONFIGURED"
@@ -285,17 +285,17 @@ class TestStructureRoute:
         monkeypatch.setattr(settings, "FLUXCV_API_KEY", key)
         monkeypatch.setenv("LLM_PURPOSE_EXPERIENCE_STRUCTURING_MAX_ATTEMPTS", "1")
 
-    def test_invalid_llm_json_returns_502_invalid_output_without_echo(self, client, monkeypatch):
+    def test_invalid_llm_json_returns_502_invalid_output_without_echo(self, auth_client, monkeypatch):
         self._configure_llm(monkeypatch)
         self._use_completion(monkeypatch, self._reply("UPSTREAM-RAW-MARKER not json"))
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "invalid_output"}
         assert body["message"] == "The LLM call failed (invalid_output)"
         assert "UPSTREAM-RAW-MARKER" not in resp.text
 
-    def test_empty_after_cleaning_returns_502_invalid_output(self, client, monkeypatch):
+    def test_empty_after_cleaning_returns_502_invalid_output(self, auth_client, monkeypatch):
         import json as _json
 
         self._configure_llm(monkeypatch)
@@ -303,11 +303,11 @@ class TestStructureRoute:
             "project": {"name": "项目", "type": "project"},
             "points": [{"line": "   "}],
         })))
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         assert resp.json()["details"] == {"reason": "invalid_output"}
 
-    def test_upstream_error_returns_502_and_hides_secret_and_text(self, client, monkeypatch, caplog):
+    def test_upstream_error_returns_502_and_hides_secret_and_text(self, auth_client, monkeypatch, caplog):
         import logging
 
         key = "sk-test-secret-abc12345"
@@ -319,7 +319,7 @@ class TestStructureRoute:
 
         self._use_completion(monkeypatch, boom)
         caplog.set_level(logging.DEBUG)
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "upstream_error"}
@@ -327,7 +327,7 @@ class TestStructureRoute:
         assert key not in resp.text and marker not in resp.text
         assert key not in caplog.text
 
-    def test_timeout_returns_502_timeout(self, client, monkeypatch):
+    def test_timeout_returns_502_timeout(self, auth_client, monkeypatch):
         import asyncio
 
         self._configure_llm(monkeypatch)
@@ -337,13 +337,13 @@ class TestStructureRoute:
             await asyncio.sleep(5)
 
         self._use_completion(monkeypatch, hang)
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "timeout"}
 
     @pytest.mark.parametrize("cause", ["auth_failed", "model_not_found", "bad_request", "upstream_error"])
-    def test_gateway_upstream_causes_are_502_upstream_error(self, client, monkeypatch, cause):
+    def test_gateway_upstream_causes_are_502_upstream_error(self, auth_client, monkeypatch, cause):
         from app.services import llm_gateway
         from app.services.llm_errors import GatewayError
 
@@ -353,7 +353,7 @@ class TestStructureRoute:
             raise GatewayError(cause=cause, detail="upstream 401 model secret")
 
         monkeypatch.setattr(llm_gateway, "structured", boom)
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "upstream_error"}
@@ -366,7 +366,7 @@ class TestStructureRoute:
         "Empty response",
         "must be a mapping",
     ])
-    def test_upstream_text_hints_are_not_invalid_output(self, client, monkeypatch, message):
+    def test_upstream_text_hints_are_not_invalid_output(self, auth_client, monkeypatch, message):
         from app.services import llm_gateway
 
         self._configure_llm(monkeypatch)
@@ -375,11 +375,11 @@ class TestStructureRoute:
             raise RuntimeError(message)
 
         monkeypatch.setattr(llm_gateway, "structured", boom)
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         assert resp.json()["details"] == {"reason": "upstream_error"}
 
-    def test_local_provider_without_key_is_not_503(self, client, monkeypatch):
+    def test_local_provider_without_key_is_not_503(self, auth_client, monkeypatch):
         import json as _json
         import types
 
@@ -401,6 +401,6 @@ class TestStructureRoute:
         fake = types.SimpleNamespace(chat=types.SimpleNamespace(
             completions=types.SimpleNamespace(create=create)))
         monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
-        resp = client.post(self.URL, json={"raw_input": "一段经历"})
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 200
         assert resp.json()["project"]["name"] == "本地项目"
