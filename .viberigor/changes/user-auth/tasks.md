@@ -14,7 +14,7 @@
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_accounts.py` 全部通过。
   - Depends on: 1.1
 
-- [ ] 1.3 会话令牌服务
+- [x] 1.3 会话令牌服务
   - Files: `backend/app/services/tokens.py`（新增）, `backend/tests/test_token_service.py`（新增）
   - Steps: 先写测试再实现。测试覆盖：签发 HS256 令牌 payload 为 `{sub, ver, sid, exp}`（exp 为签发时间 + 7 天）、校验通过返回会话身份、过期令牌 401、payload `ver` 小于账号当前 `password_version` 401、签名错误 401、`sid` 不在账号 `active_sessions` 401、`FLUXCV_JWT_SECRET` 未配置 503 `AUTH_NOT_CONFIGURED`；实现 `issue_token`/`verify_token`，以及登出（移除 sid）与改密（`password_version+1` 并清空 `active_sessions`）的服务函数。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_token_service.py` 全部通过。

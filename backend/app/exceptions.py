@@ -131,6 +131,19 @@ class UsernameTaken(FluxCVException):
         )
 
 
+class AuthNotConfigured(FluxCVException):
+    """The server has no JWT secret: auth flows refuse to sign or verify sessions"""
+
+    log_level = "warning"
+
+    def __init__(self, message: str = "服务端未设置 FLUXCV_JWT_SECRET，请在服务端 .env 中配置后重启"):
+        super().__init__(
+            message=message,
+            code="AUTH_NOT_CONFIGURED",
+            status_code=503,
+        )
+
+
 class PointLibraryException(FluxCVException):
     """Raised by the experience point library; carries its own HTTP status code"""
 
