@@ -156,8 +156,8 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已同步 | `.viberigor/specs/resume-library/spec.md`（新建）、`core-workspace/spec.md`、`workspace-ai/spec.md`；同步报告见上 |
-| PR | 已创建 | [#30](https://github.com/SinanHammer/fluxcv/pull/30)（`feat/resume-library` → `main`，13 个提交，OPEN、MERGEABLE；项目无 CI，`gh pr checks` 无检查项） |
-| 合并 | 未做 | 尚未获得用户对合并的当次明确同意；等待合并决定 |
+| PR | 已合并 | [#30](https://github.com/SinanHammer/fluxcv/pull/30)（`feat/resume-library` → `main`，合并提交 `8c42e08`，MERGED；远端分支 `feat/resume-library` 已删除；项目无 CI，`gh pr checks` 无检查项） |
+| 合并 | 已合并 | 按默认合并提交方式合并，合并提交 `8c42e08`；已核对最后一个提交 `bece47f` 进入 `origin/main`（`git merge-base --is-ancestor bece47f origin/main` 输出 `merged`） |
 | 发布 | 未做 | 本任务无部署配置或生产发布动作 |
 | 发布后验证 | 未做 | 无发布 |
 
