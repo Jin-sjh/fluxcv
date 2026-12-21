@@ -58,7 +58,7 @@
   - Verify: `cd frontend && npx tsc --noEmit` 错误数不增加；`npm run lint` 不新增错误。
   - Depends on: 无
 
-- [ ] 2.2 登录与注册页
+- [x] 2.2 登录与注册页
   - Files: `frontend/src/app/login/page.tsx`（新增）, `frontend/src/app/register/page.tsx`（新增）
   - Steps: 客户端页面：用户名+密码表单，提交调 `POST /api/auth/login`/`register`；成功 `setSession` 并清除 `fluxcv_current_user` 旧键（design Compatibility），跳 `?next=` 目标页或 `/workspace`；错误用 `APIError.message` 内联显示在表单上（不弹全局提示、不触发会话事件；503 `AUTH_NOT_CONFIGURED` 同样内联、不开令牌框）；已登录访问时重定向 `/workspace`；两页互跳链接。
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。

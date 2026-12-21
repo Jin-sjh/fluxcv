@@ -112,9 +112,29 @@ async function request<T>(path: string, options?: RequestInit, face: ApiFace = "
   return res.json();
 }
 
+/** register 即登录：后端创建账号并直接签发会话（change user-auth） */
+export interface AuthSessionResponse {
+  token: string;
+  user_id: string;
+  username: string;
+}
+
 export const apiClient = {
   // Health
   health: () => request<{ status: string }>("/health"),
+
+  // Auth (face "auth": 401/503 AUTH_NOT_CONFIGURED stay inline errors, no gate events)
+  authLogin: (username: string, password: string) =>
+    request<AuthSessionResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }, "auth"),
+
+  authRegister: (username: string, password: string) =>
+    request<AuthSessionResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }, "auth"),
 
   // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
