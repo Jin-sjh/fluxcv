@@ -64,7 +64,7 @@
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。
   - Depends on: 2.1
 
-- [ ] 2.3 会话门、跳转回目标页与登出
+- [x] 2.3 会话门、跳转回目标页与登出
   - Files: `frontend/src/components/session-gate.tsx`（新增）, `frontend/src/app/workspace/page.tsx`, `frontend/src/app/resumes/page.tsx`
   - Steps: `session-gate.tsx` 客户端组件：无会话时跳 `/login?next=<当前路径>`；监听 `fluxcv:session-expired` 清会话并跳登录页（并发只跳一次）；workspace 与 resumes 页面包一层；工作区与管理页加登出按钮：调 `POST /api/auth/logout` 后 `clearSession` 跳 `/login`。
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。

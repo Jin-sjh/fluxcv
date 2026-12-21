@@ -136,6 +136,11 @@ export const apiClient = {
       body: JSON.stringify({ username, password }),
     }, "auth"),
 
+  authLogout: () =>
+    request<{ success: boolean }>("/api/auth/logout", {
+      method: "POST",
+    }, "auth"),
+
   // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
     request<{ success: boolean; config: ModelConfigData }>("/api/config", undefined, "admin"),

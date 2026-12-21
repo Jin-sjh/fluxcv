@@ -20,6 +20,7 @@ import { apiClient } from "@/lib/api-client";
 import { ADMIN_TOKEN_CHANGED_EVENT, getAdminToken } from "@/lib/admin-token";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
 import { ensureCurrentUserId } from "@/lib/storage";
+import { LogoutButton, SessionGate } from "@/components/session-gate";
 import type {
   ExperiencePoint,
   Project,
@@ -383,17 +384,20 @@ function WorkspaceContent() {
             if (userId) void refreshSnapshots(userId);
           }}
           headerActions={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => (drawerOpen ? closeDrawer() : selectTab(activeTab))}
-              aria-expanded={drawerOpen}
-              className="h-8 gap-1.5"
-            >
-              <PanelRight className="h-4 w-4" aria-hidden />
-              功能
-            </Button>
+            <>
+              <LogoutButton />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => (drawerOpen ? closeDrawer() : selectTab(activeTab))}
+                aria-expanded={drawerOpen}
+                className="h-8 gap-1.5"
+              >
+                <PanelRight className="h-4 w-4" aria-hidden />
+                功能
+              </Button>
+            </>
           }
         />
       )}
@@ -656,8 +660,10 @@ function WorkspaceLoading() {
 
 export default function WorkspacePage() {
   return (
-    <Suspense fallback={<WorkspaceLoading />}>
-      <WorkspaceContent />
-    </Suspense>
+    <SessionGate>
+      <Suspense fallback={<WorkspaceLoading />}>
+        <WorkspaceContent />
+      </Suspense>
+    </SessionGate>
   );
 }

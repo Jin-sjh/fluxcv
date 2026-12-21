@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api-client";
+import { LogoutButton, SessionGate } from "@/components/session-gate";
 import {
   SCENARIO_LABELS,
   STATUS_LABELS,
@@ -54,6 +55,14 @@ function appliedLabel(snapshot: ResumeSummary): string | null {
 }
 
 export default function ResumesPage() {
+  return (
+    <SessionGate>
+      <ResumesContent />
+    </SessionGate>
+  );
+}
+
+function ResumesContent() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<ResumeSummary[]>([]);
@@ -227,16 +236,19 @@ export default function ResumesPage() {
             <span className="shrink-0 text-xs text-slate-500">{snapshots.length} 份</span>
           )}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => void handleCreate()}
-          disabled={creating || !userId || loading || loadError !== null || pending !== null}
-          className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-          {creating ? "创建中…" : "新建简历"}
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <LogoutButton />
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleCreate()}
+            disabled={creating || !userId || loading || loadError !== null || pending !== null}
+            className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {creating ? "创建中…" : "新建简历"}
+          </Button>
+        </div>
       </header>
 
       <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
