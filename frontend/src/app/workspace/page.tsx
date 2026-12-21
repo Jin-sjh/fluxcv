@@ -17,9 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
-import { SESSION_EXPIRED_EVENT, getSession } from "@/lib/session";
+import { SESSION_EXPIRED_EVENT, getSession, getUser } from "@/lib/session";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
-import { ensureCurrentUserId } from "@/lib/storage";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import { ChangePasswordButton } from "@/components/change-password";
 import type {
@@ -195,8 +194,9 @@ function WorkspaceContent() {
   }, []);
 
   useEffect(() => {
-    const uid = ensureCurrentUserId();
+    const uid = getUser()?.userId ?? null;
     setUserId(uid);
+    if (!uid) return; // SessionGate 会在无会话时跳登录，这里不发起请求
     void refreshLibrary(uid);
     void refreshSnapshots(uid);
     void refreshProfile(uid);

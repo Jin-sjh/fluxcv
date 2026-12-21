@@ -96,7 +96,7 @@
   - Verify: `grep -n "FLUXCV_JWT_SECRET" backend/.env.example backend/API.md README.md` 均有匹配；No test needed。
   - Depends on: 1.8, 2.5
 
-- [ ] 3.3 端到端集成检查
+- [x] 3.3 端到端集成检查
   - Files: 无新文件（检查任务，结论记入 verification.md）
   - Steps: 手工走查：注册 → 录入 → 选点 → 快照 → 导出 → 登出 → 重新登录 → 改密后旧会话失效 → 会话过期自动跳登录并回跳；演示账号开启后 `demo` 登录可见演示数据、关闭后被拒；运维面令牌流程（配置读写、连接测试）不受影响；刷新页面会话保持；跑最终全量检查。
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests` 全部通过；`cd frontend && npm run lint && npx tsc --noEmit && npm run build` 通过（构建后还原 `frontend/dist`）；走查结论记入 verification.md。

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api-client";
+import { getUser } from "@/lib/session";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import {
   SCENARIO_LABELS,
@@ -26,7 +27,6 @@ import {
   defaultSnapshotTitle,
   formatDateTime,
 } from "@/lib/resume-meta";
-import { ensureCurrentUserId } from "@/lib/storage";
 import type { ResumeSubmitRequest, ResumeSummary } from "@/types";
 import { RenameResumeDialog, SubmitResumeDialog } from "./resume-dialogs";
 
@@ -93,8 +93,9 @@ function ResumesContent() {
   }, []);
 
   useEffect(() => {
-    const uid = ensureCurrentUserId();
+    const uid = getUser()?.userId ?? null;
     setUserId(uid);
+    if (!uid) return; // SessionGate 会在无会话时跳登录，这里不发起请求
     void loadSnapshots(uid);
   }, [loadSnapshots]);
 

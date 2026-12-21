@@ -37,7 +37,7 @@ import {
   type QuickModule,
   type ResumeDocument,
 } from "@/lib/resume-source";
-import { getCurrentUserId } from "@/lib/storage";
+import { getUser } from "@/lib/session";
 import type {
   ResumeSnapshot,
   ResumeStatus,
@@ -178,7 +178,7 @@ export function ResumeEditor({
   }, []);
 
   useEffect(() => {
-    const uid = getCurrentUserId();
+    const uid = getUser()?.userId ?? null;
     setUserId(uid);
     setLoadError(null);
     setSaveError(null);
@@ -193,7 +193,7 @@ export function ResumeEditor({
     }
     if (!uid) {
       setLoading(false);
-      setLoadError("未找到本地当前用户，请先在工作区打开或创建一份简历快照。");
+      setLoadError("登录会话缺失，请重新登录。");
       return;
     }
     let active = true;
