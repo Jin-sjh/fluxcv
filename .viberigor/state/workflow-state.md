@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 2 方案设计进行中）
 - 分支：main（本地领先 `origin/main` 4 个提交：`f8c74d5`、`9c521df`、`352c860`、阶段 1 产物提交，推送需用户当次同意）
-- 当前阶段与步骤：阶段 1 门禁已通过（用户确认范围与验收）；S41-3 阶段 2 方案设计进行中（会话机制比较、密码策略、改密会话失效、演示数据入库 4 个未决项要在本阶段裁决）
+- 当前阶段与步骤：阶段 2 产物已写并通过工程评审（2 轮）；S41-3 等用户确认方案（design.md），门禁过后提交并进阶段 3
 - 当前需求及其目录：`.viberigor/changes/user-auth/`（`change.yaml`、`proposal.md` 已确认）
 - 本任务起点提交与最近一次提交：任务起点 `352c860`；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
 - 阻塞与所需输入：推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）
@@ -1387,9 +1387,11 @@
 |---|---|---|---|---|---|---|
 | S41-1 | 1. 需求与分级 | 需求澄清（部署形态=本地现状按公网标准设计、开放注册、管理令牌收窄到运维面、旧数据不迁移仅保留 `user_demo_showcase`、预置可登录演示账号、范围含改密码），核对公开暴露面与 `api-access-control` 现状，清单经用户认可 | vr-clarify | 已完成 | 澄清结论清单（6 决策 + 8 假设，见 `proposal.md`）；事实核对：`PUBLIC_REQUESTS` 白名单仅 health/vocabulary/scenarios/docs/logo 图片，无隐藏公开暴露面；CORS 禁 credentials 是会话方案选型约束 | 进入 S41-2 写提案 |
 | S41-2 | 1. 需求与分级 | 写 `change.yaml` 与 `proposal.md`；阶段小结，等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/user-auth/change.yaml`、`proposal.md`（新增能力 `user-auth`；修改 `api-access-control`、`workspace-ai`、`core-workspace`、`resume-management`、`resume-editor`、`frontend-api-errors`，其余业务能力阶段 3 逐份核对）；12 条验收条件 | 等待用户确认范围与验收 |
-| S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 进行中 | | |
+| S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 进行中 | `.viberigor/changes/user-auth/design.md`（Decisions 11 条）；工程评审（对象 design.md，评审者：全新上下文子 agent，2 轮） | 4 决策点用户拍板；首轮 1 必须解决+6 建议解决+2 可不管，全部修复/处理；复查通过，另 1 建议解决已采纳、2 可不管顺手改 | 等待用户确认方案与高风险取舍 |
 
 ### 事件历史
 
 - `2026-12-21` `S41-1`：用户提出做真正的用户管理（登录体系）。逐项澄清并经用户拍板：①当前本地使用、架构按未来公网开放设计，安全机制按公网标准；②开放注册（用户名+密码，无邮箱验证），公网阶段验证码/限流为后续迭代；③业务接口改登录会话鉴权，管理令牌收窄到运维面（模型配置等）；④旧数据不迁移，仅保留 `user_demo_showcase` 数据文件；⑤预置可登录演示账号，数据键固定 `user_demo_showcase`，启用开关与密码由 `.env` 控制；⑥范围含修改密码（注册/登录/登出/改密闭环）。假设 8 条随清单经用户认可（会话机制阶段 2 定、用户名规则、账号带不可变内部 `user_id` 作数据键、bcrypt/argon2、公开白名单保持、`AdminTokenGate` 改登录入口、注销/邮箱/找回密码不做、定级 L3）。事实核对：`backend/app/security.py` 的 `PUBLIC_REQUESTS` 与 `PUBLIC_GET_PATTERNS` 无业务数据暴露；正式规格 `api-access-control` 禁 CORS credentials，是 cookie 会话方案的改约约束。开执行段 41，任务起点 `352c860`；`frontend/dist` 的 dev server 残留按惯例 `git restore`+`git clean` 还原，未跟踪运行时数据 `backend/data/resumes/` 与 `backend/data/user_demo_showcase.json` 原样保留不提交。
 - `2026-12-21` `S41-2`：写 `change.yaml` 与 `proposal.md`（Why、Classification L3、What Changes 10 条、需保留行为 6 条、验收 12 条、能力清单：新增 `user-auth`，修改 `api-access-control`/`workspace-ai`/`core-workspace`/`resume-management`/`resume-editor`/`frontend-api-errors`，其余业务能力阶段 3 逐份核对；Impact 含前后端文件、配置与文档、I-013 关联）。阶段小结后用户确认范围与验收，阶段 1 门禁通过，产物提交。
+- `2026-12-21` `S41-3`：方案比较 4 决策点经用户拍板——①会话机制选 Bearer JWT（localStorage + `Authorization: Bearer`；不改 CORS 不带 credentials 约束；新增 PyJWT/bcrypt 依赖，`.env` 增 `FLUXCV_JWT_SECRET`，未配置时登录 503 `AUTH_NOT_CONFIGURED`）；②密码下限仅长度 ≥8（NIST 800-63B，上限 72 字节）；③改密后已发会话全部立即失效（`password_version` + `active_sessions` 机制，前端回登录页）；④`backend/data/user_demo_showcase.json` 入库为演示资产。执行者取舍：JWT HS256/7 天/payload 含 `sid`、用户名 3–32 `[A-Za-z0-9_]`、演示账号用户名 `demo`、账号存储 `DATA_DIR/accounts.json`、新增错误码 `INVALID_CREDENTIALS`/`ACCESS_DENIED`/`USERNAME_TAKEN`/`AUTH_NOT_CONFIGURED`。
+- `2026-12-21` `S41-3`：写 `design.md`（Context 引 api-access-control 与 resume-library 两份归档 knowledge.md；Impact 全落点；Decisions 11 条，评审新增：AI 入口探测改会话语义 + `GET /api/ai/status`、auth 端点 503 `AUTH_NOT_CONFIGURED` 内联分流）。工程评审（评审者：全新上下文子 agent，2 轮）：首轮 1 必须解决（workspace-ai 入口缺失）+6 建议解决+2 可不管，全部修复或处理；复查通过，新增 1 建议解决已采纳、2 可不管已顺手改。阶段小结待用户门禁。
