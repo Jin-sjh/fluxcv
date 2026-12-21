@@ -147,6 +147,10 @@ export const apiClient = {
       body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
     }, "auth"),
 
+  // AI availability probe (business face: login session, change user-auth task 1.6)
+  getAiStatus: () =>
+    request<{ has_api_key: boolean; llm_available: boolean }>("/api/ai/status", undefined, "business"),
+
   // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
     request<{ success: boolean; config: ModelConfigData }>("/api/config", undefined, "admin"),

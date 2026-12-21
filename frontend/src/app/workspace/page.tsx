@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
-import { ADMIN_TOKEN_CHANGED_EVENT, getAdminToken } from "@/lib/admin-token";
+import { SESSION_EXPIRED_EVENT, getSession } from "@/lib/session";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
 import { ensureCurrentUserId } from "@/lib/storage";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
@@ -206,16 +206,18 @@ function WorkspaceContent() {
     let active = true;
     let probeSeq = 0;
 
+    // AI 入口只取决于登录会话与服务端 LLM 可用性（业务面 GET /api/ai/status）：
+    // 未登录不发起探测；探测失败静默为不可用，不显示 AI 报错。
     const probeAiAvailability = async () => {
       const seq = ++probeSeq;
-      if (!getAdminToken()) {
+      if (getSession() === null) {
         setAiAvailable(false);
         return;
       }
       try {
-        const response = await apiClient.getModelConfig();
+        const status = await apiClient.getAiStatus();
         if (active && seq === probeSeq) {
-          setAiAvailable(response.success === true && response.config?.llm_available === true);
+          setAiAvailable(status.llm_available === true);
         }
       } catch {
         if (active && seq === probeSeq) setAiAvailable(false);
@@ -223,13 +225,12 @@ function WorkspaceContent() {
     };
 
     void probeAiAvailability();
-    const handleTokenChange = () => {
-      void probeAiAvailability();
-    };
-    window.addEventListener(ADMIN_TOKEN_CHANGED_EVENT, handleTokenChange);
+    // 会话过期时收起 AI 入口（SessionGate 同时跳登录页）。
+    const onSessionExpired = () => setAiAvailable(false);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     return () => {
       active = false;
-      window.removeEventListener(ADMIN_TOKEN_CHANGED_EVENT, handleTokenChange);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     };
   }, []);
 

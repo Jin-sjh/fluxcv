@@ -76,7 +76,7 @@
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。
   - Depends on: 2.3
 
-- [ ] 2.5 AI 入口探测改造
+- [x] 2.5 AI 入口探测改造
   - Files: `frontend/src/app/workspace/page.tsx`（AI 标签所在组件）, `frontend/src/lib/api-client.ts`
   - Steps: `api-client.ts` 增加 `getAiStatus()`（`GET /api/ai/status`，业务面凭据）；工作区 AI 入口改为：已登录时探测并以 `llm_available` 决定显示「AI 增强」，未登录不发起探测，登录状态变化后重新探测，探测失败静默（不显示 AI 报错）；移除打开工作区时对 `GET /api/config` 的 AI 探测依赖（运维面令牌读写与连接测试行为不变）。
   - Verify: `npx tsc --noEmit`、`npm run lint` 通过；`npm run build` 成功（构建后还原 `frontend/dist`）。
