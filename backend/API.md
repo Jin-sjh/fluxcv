@@ -6,21 +6,60 @@
 - **API 文档**: http://localhost:8000/docs (Swagger UI)
 - **健康检查**: http://localhost:8000/health
 
-## 鉴权（管理令牌）
+## 鉴权（两层门）
 
-除下表列出的开放接口外，所有 `/api` 路由都需要管理令牌。令牌由服务端环境变量 `FLUXCV_ADMIN_TOKEN` 设定（见 `.env.example`）。
+`/api` 路由由两层门保护（见 `app/security.py` 的 `AuthGate`），两层凭据相互独立：管理令牌不能访问业务路由，会话令牌也不能访问运维面端点。
 
-- 请求头二选一：`X-Admin-Token: <令牌>` 或 `Authorization: Bearer <令牌>`。
+| 门 | 保护范围 | 凭据 | 服务端未配置时 |
+|---|---|---|---|
+| 运维面（管理令牌） | 模型配置读写（GET/POST `/api/config`）、清除 API Key（DELETE `/api/config/api-key`）、连接测试（POST `/api/test-connection`）、用户列表（GET `/api/profiles`） | `X-Admin-Token: <管理令牌>` 或 `Authorization: Bearer <管理令牌>` | HTTP 503 `ADMIN_TOKEN_NOT_CONFIGURED` |
+| 会话面（登录会话） | 其余全部 `/api` 业务路由（档案、经历、点库、选点、快照、导出、标签、AI 状态等） | `Authorization: Bearer <会话令牌>`（见下文「登录会话」） | HTTP 503 `AUTH_NOT_CONFIGURED` |
+
+### 管理令牌（运维面）
+
+- 令牌由服务端环境变量 `FLUXCV_ADMIN_TOKEN` 设定（见 `.env.example`）。
 - 缺失或错误的令牌：HTTP 401，错误码 `UNAUTHORIZED`。
-- 服务端未设置（或只含空白）`FLUXCV_ADMIN_TOKEN`：受保护接口一律 HTTP 503，错误码 `ADMIN_TOKEN_NOT_CONFIGURED`，消息提示在服务端 `.env` 中配置后重启。服务启动时会输出一条警告。
+- 服务端未设置（或只含空白）`FLUXCV_ADMIN_TOKEN`：运维面接口一律 HTTP 503，错误码 `ADMIN_TOKEN_NOT_CONFIGURED`，消息提示在服务端 `.env` 中配置后重启。服务启动时会输出一条警告。
 - 鉴权失败只记为 WARNING 日志，日志和响应都不包含令牌。
 
-开放接口（无需令牌）：
+### 登录会话（业务面）
+
+会话为 JWT（HS256，由 `FLUXCV_JWT_SECRET` 签名），注册/登录成功后签发；此后所有业务请求带请求头 `Authorization: Bearer <token>`。令牌固定有效期（默认 7 天，`FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS`），到期或登出后需重新登录，无刷新机制；修改密码成功后该账号**全部**旧会话立即失效。
+
+认证接口：
+
+| 方法 | 路径 | 说明 | 成功响应 |
+|---|---|---|---|
+| POST | `/api/auth/register` | 注册，即注册即登录（公开） | 201 `{token, user_id, username}` |
+| POST | `/api/auth/login` | 登录（公开） | 200 `{token, user_id, username}` |
+| POST | `/api/auth/logout` | 登出当前会话（需 Bearer） | 200 `{success: true}` |
+| POST | `/api/auth/change-password` | 修改密码（需 Bearer），请求体 `{old_password, new_password}` | 200 `{success: true}`；该账号全部旧会话失效 |
+
+- 用户名：3–32 个字符，仅字母、数字与下划线；用户 id 由服务端生成（`user_` 前缀随机串），数据文件名不使用用户名。
+- 密码：至少 8 个字符且不超过 72 字节（UTF-8）。
+- 字段格式不合法：HTTP 422，错误码 `VALIDATION_ERROR`，`details.field` 指明字段。
+
+认证与会话错误码：
+
+| HTTP | 错误码 | 场景 |
+|---|---|---|
+| 400 | `INVALID_CREDENTIALS` | 修改密码时旧密码不正确（消息「原密码不正确」） |
+| 401 | `INVALID_CREDENTIALS` | 登录用户名或密码错误；演示账号被停用后登录 |
+| 401 | `UNAUTHORIZED` | 会话缺失、格式错误、已过期、已登出，或修改密码后的旧令牌 |
+| 403 | `ACCESS_DENIED` | 持有效会话访问其他用户的数据（路径/请求体 `user_id` 与会话身份不一致） |
+| 409 | `USERNAME_TAKEN` | 注册用户名已存在（大小写不敏感比对） |
+| 503 | `AUTH_NOT_CONFIGURED` | 服务端未设置（或空白）`FLUXCV_JWT_SECRET`，认证与会话面整体不可用 |
+
+演示账号：`FLUXCV_DEMO_ACCOUNT_ENABLED=true` 且 `FLUXCV_DEMO_ACCOUNT_PASSWORD` 非空时，服务启动创建用户名 `demo` 的账号（数据键固定 `user_demo_showcase`）；账号已存在时只同步密码与演示标记，不影响其会话。登录时会再次检查运行时开关，停用后返回 401 `INVALID_CREDENTIALS`。
+
+开放接口（无需任何凭据）：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health` | 根路径健康检查 |
 | GET | `/api/health` | 健康检查 |
+| POST | `/api/auth/register` | 注册（公开，成功即登录） |
+| POST | `/api/auth/login` | 登录（公开） |
 | GET | `/api/tags/vocabulary` | 内置标签词表 |
 | GET | `/api/scenarios` | 简历场景模板 |
 | GET | `/uploads/logos/{filename}` | 已上传的公司 Logo 图片（只放行随机文件名） |
@@ -716,9 +755,24 @@ INSTRUCTOR_MODEL=gpt-4o-mini
 # Optional: override the .env path loaded at startup (default: backend/.env)
 # FLUXCV_ENV_FILE=C:/path/to/your/.env
 
-# Admin token: every /api route except /api/health, /api/tags/vocabulary and
-# /api/scenarios requires it. Unset = protected routes return 503.
+# Admin token for the operations surface only (model config read/write,
+# clear API key, connection test, user list). Business /api routes use Bearer
+# login sessions instead (see the "鉴权（两层门）" section).
+# Unset = operations routes return 503.
 FLUXCV_ADMIN_TOKEN=
+
+# Login sessions (business API): JWT HS256 secret. Blank/unset = auth and
+# business endpoints return 503 AUTH_NOT_CONFIGURED. Generate a long random
+# value, e.g.: python -c "import secrets; print(secrets.token_urlsafe(48))"
+FLUXCV_JWT_SECRET=
+# Access token lifetime in days (fixed; tokens expire, no refresh).
+# FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS=7
+
+# Demo account (username `demo`, data key `user_demo_showcase`): created on
+# startup only when enabled AND the password is non-blank; login re-checks
+# the switch at request time.
+# FLUXCV_DEMO_ACCOUNT_ENABLED=false
+# FLUXCV_DEMO_ACCOUNT_PASSWORD=
 
 # Comma-separated browser origins allowed by CORS
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000

@@ -90,7 +90,7 @@
   - Verify: No test needed（由 1.7 的测试与 3.3 的手工走查覆盖）。
   - Depends on: 1.7
 
-- [ ] 3.2 文档同步
+- [x] 3.2 文档同步
   - Files: `backend/API.md`, `backend/.env.example`, `frontend/.env.example`, `README.md`
   - Steps: `API.md` 增加认证章节：注册/登录/登出/改密接口、Bearer 会话用法、公开清单新增两个 auth 接口、401/403/409/503 错误码、两层门语义（业务会话/运维令牌）；`.env.example` 与 1.1 同步；`README.md` 部署节补 `FLUXCV_JWT_SECRET` 与演示账号两个开关的说明。
   - Verify: `grep -n "FLUXCV_JWT_SECRET" backend/.env.example backend/API.md README.md` 均有匹配；No test needed。

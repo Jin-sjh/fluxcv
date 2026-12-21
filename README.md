@@ -22,7 +22,7 @@
 | 后端 | Python 3.12 + FastAPI + Pydantic 2 |
 | AI | OpenAI 兼容接口，经统一 LLM 网关与用途表调用 |
 | 存储 | 本地 JSON 文件（`DATA_DIR`，默认 `backend/data`） |
-| 鉴权 | 管理令牌 `FLUXCV_ADMIN_TOKEN`，除开放接口外 `/api` 默认拒绝 |
+| 鉴权 | 两层门：业务面用登录会话（JWT，`FLUXCV_JWT_SECRET`），运维面（模型配置/连接测试）用管理令牌 `FLUXCV_ADMIN_TOKEN`；注册/登录等开放接口免凭据 |
 | 部署 | 前端静态导出（`frontend/dist`），实际部署方式待确认 |
 
 ## 项目结构
@@ -102,11 +102,16 @@ FLUXCV_API_KEY=your_api_key_here
 FLUXCV_BASE_URL=https://api.openai.com/v1
 DEFAULT_MODEL=gpt-4o-mini
 INSTRUCTOR_MODEL=gpt-4o-mini
+FLUXCV_JWT_SECRET=
 FLUXCV_ADMIN_TOKEN=
+# FLUXCV_DEMO_ACCOUNT_ENABLED=false
+# FLUXCV_DEMO_ACCOUNT_PASSWORD=
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 ```
 
-- `FLUXCV_ADMIN_TOKEN` 为空时，除 `/health`、`/api/health`、`/api/tags/vocabulary`、`/api/scenarios` 和文档接口外，受保护接口返回 503；前端首次访问工作区时会要求输入令牌并保存在浏览器本地。
+- `FLUXCV_JWT_SECRET`：登录会话（JWT）签名密钥，业务接口凭它鉴权；为空时认证与业务接口返回 503 `AUTH_NOT_CONFIGURED`。建议用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成长随机值。
+- `FLUXCV_ADMIN_TOKEN`：仅运维面（模型配置读写、清除 API Key、连接测试、用户列表）需要；为空时运维面接口返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`；前端首次使用配置页时会要求输入令牌并保存在浏览器本地。普通用户经注册/登录获得 Bearer 会话访问业务接口，与管理令牌相互独立。
+- 演示账号：`FLUXCV_DEMO_ACCOUNT_ENABLED=true` 且 `FLUXCV_DEMO_ACCOUNT_PASSWORD` 非空时，服务启动创建用户名 `demo` 的演示账号（数据键 `user_demo_showcase`）；登录时会再次检查开关，停用后该账号无法登录。
 - 前端通过构建时变量 `NEXT_PUBLIC_API_URL` 指定后端地址（未设置时默认 `http://localhost:8000`），示例见 `frontend/.env.example`。
 - 完整变量说明见 [backend/API.md](backend/API.md) 与 `backend/.env.example`。
 
