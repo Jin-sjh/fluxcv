@@ -8,7 +8,8 @@
 
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
-| 1.1 | Verify：`./venv/Scripts/python -c "from app.config import settings; print(settings.fluxcv_jwt_secret)"`（输出 None）＋`./venv/Scripts/python -c "import jwt, bcrypt"`（无错）；项目规则检查：`./venv/Scripts/python -m pytest -q tests` | 通过；全量 1296 passed, 1 skipped，与基线一致 | 实现前已见预期失败：`No module named 'bcrypt'`、`Settings` 无 `fluxcv_jwt_secret`。PyJWT 2.15.1 原已是 supabase 传递依赖，本次在 requirements.txt 显式声明（>=2.8.0）；新装 bcrypt 5.1.0。四个配置项的行为断言由 1.2/1.3/1.7 的测试承接；`.env.example` 管理令牌注释保持原文（运维面语义收窄的描述属 3.2 文档同步） |
+| 1.1 | Verify：`./venv/Scripts/python -c "from app.config import settings; print(settings.fluxcv_jwt_secret)"`（输出 None）＋`./venv/Scripts/python -c "import jwt, bcrypt"`（无错）；项目规则检查：`./venv/Scripts/python -m pytest -q tests` | 通过；全量 1296 passed, 1 skipped，与基线一致 | 实现前已见预期失败：`No module named 'bcrypt'`、`Settings` 无 `fluxcv_jwt_secret`。PyJWT 2.15.1 原已是 supabase 传递依赖，本次在 requirements.txt 显式声明（>=2.8.0）；新装 bcrypt 5.1.0。四个配置项的行为断言由 1.2/1.3/1.7 的测试承接；`.env.example` 管理令牌注释保持原文（运维面语义收窄的描述属 3.2 文档同步）。提交 `2e4201a` |
+| 1.2 | `./venv/Scripts/python -m pytest -q tests/test_accounts.py`（20 passed）；项目规则检查：`./venv/Scripts/python -m pytest -q tests` | 通过；全量 1316 passed, 1 skipped（基线 1296 + 新增 20） | 实现前已见失败：`ImportError: cannot import name 'UsernameTaken'`。`exceptions.py` 增加 `UsernameTaken`(409)——tasks.md 1.2 Files 漏列该文件，服务契约需要类型化领域异常（沿 `PointLibraryException` 模式），1.4 再补其余三个异常。`find_account_by_user_id`、`record_session`/`remove_session` 是 1.3 会话服务必需的存储原语，一并实现并测试。首跑 7 个失败源于测试间 `accounts.json` 未隔离（conftest 的会话级 DATA_DIR），加 `_clean_accounts` 夹具修复（测试自身问题，非实现缺陷） |
 
 ## 规格一致性
 

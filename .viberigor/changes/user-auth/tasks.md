@@ -8,7 +8,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -c "from app.config import settings; print(settings.fluxcv_jwt_secret)"` 正常导入输出 None；`./venv/Scripts/python -c "import jwt, bcrypt"` 无错误。
   - Depends on: 无
 
-- [ ] 1.2 账号存储与账号服务
+- [x] 1.2 账号存储与账号服务
   - Files: `backend/app/services/accounts.py`（新增）, `backend/tests/test_accounts.py`（新增）
   - Steps: 先写测试再实现。测试覆盖：创建账号（原始大小写存储、`username_lower` 小写折叠查重、生成不可变 `user_id`、重复注册返回 409 `USERNAME_TAKEN`、用户名不符合 3–32 `[A-Za-z0-9_]` 或密码少于 8 字符/超过 72 字节返回 422）、密码校验正确与错误、`password_version` 递增、改密后清空 `active_sessions`、按用户名查询存在与不存在；实现：账号存 `DATA_DIR/accounts.json`，字段 `username`（原始大小写）、`username_lower`（唯一键）、`user_id`（不可变，`user_<epoch_ms>_<rand>` 格式，作全部业务数据键）、`password_hash`、`password_version`、`active_sessions`、`is_demo`、`created_at`；bcrypt 哈希不存明文；原子写（临时文件 + `os.replace`）；文件不存在时视为无账号。
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_accounts.py` 全部通过。

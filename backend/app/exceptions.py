@@ -119,6 +119,18 @@ class RateLimitException(FluxCVException):
         )
 
 
+class UsernameTaken(FluxCVException):
+    """Raised when registering an already-taken username (case-folded match)"""
+
+    def __init__(self, message: str = "Username already taken", details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            code="USERNAME_TAKEN",
+            details=details,
+            status_code=409
+        )
+
+
 class PointLibraryException(FluxCVException):
     """Raised by the experience point library; carries its own HTTP status code"""
 
