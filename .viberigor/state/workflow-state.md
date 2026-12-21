@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 3 规格变更与任务清单进行中）
-- 分支：main（本地领先 `origin/main` 5 个提交：`f8c74d5`、`9c521df`、`352c860`、`3860cc9`、`cd40c36`，推送需用户当次同意）
-- 当前阶段与步骤：阶段 1、2 已过门禁并提交；S41-4 按设计逐能力写规格变更与 `tasks.md`，写完过 vr-task-breakdown 检查
-- 当前需求及其目录：`.viberigor/changes/user-auth/`（`change.yaml`、`proposal.md`、`design.md` 已确认）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；最近提交 `cd40c36`（阶段 2 方案）；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
+- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 4 执行任务进行中，S41-5）
+- 分支：main（本地领先 `origin/main` 6 个提交：`f8c74d5`、`9c521df`、`352c860`、`3860cc9`、`cd40c36`、`df48503`，推送需用户当次同意）
+- 当前阶段与步骤：阶段 1、2、3 已过门禁并提交；S41-5 按 `tasks.md` 逐任务执行（vr-implement：失败测试 → 最小实现 → Verify → 记录 → 打勾 → 一次提交）
+- 当前需求及其目录：`.viberigor/changes/user-auth/`（提案、设计、14 份规格变更与 `tasks.md` 已确认；任务顺序 1.1–1.8 → 2.1–2.5 → 3.1–3.3 与 A1/A2 假设已经用户确认）
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；阶段 4 起点提交 `df48503`（即最近提交）；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
 - 阻塞与所需输入：推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）
-- 下一动作：写完全部规格变更与 `tasks.md`，阶段小结请用户确认任务顺序
+- 下一动作：执行 1.1–1.8，到 Checkpoint①（后端全量 pytest 绿）停等用户确认
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1389,7 +1389,7 @@
 | S41-2 | 1. 需求与分级 | 写 `change.yaml` 与 `proposal.md`；阶段小结，等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/user-auth/change.yaml`、`proposal.md`（新增能力 `user-auth`；修改 `api-access-control`、`workspace-ai`、`core-workspace`、`resume-management`、`resume-editor`、`frontend-api-errors`，其余业务能力阶段 3 逐份核对）；12 条验收条件 | 等待用户确认范围与验收 |
 | S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 已完成 | `.viberigor/changes/user-auth/design.md`（Decisions 11 条）；工程评审（对象 design.md，评审者：全新上下文子 agent，2 轮）：首轮 1 必须解决+6 建议解决+2 可不管，全部修复/处理；复查通过，另 1 建议解决已采纳、2 可不管顺手改 | 用户确认方案，进入 S41-4 |
 | S41-4 | 3. 规格与任务 | 逐能力写 `specs/<能力>/spec.md`（含逐份核对其余业务能力正式规格），写 `tasks.md`；过 vr-task-breakdown 粒度检查后阶段小结等用户确认 | vr-spec-propose + vr-task-breakdown | 已完成 | 14 份规格变更全部落盘（user-auth、api-access-control、frontend-api-errors、resume-export、workspace-ai、core-workspace、resume-management、resume-editor、experience-point-library、resume-selection、gap-fill、resume-structure、resume-snapshot、legacy-cleanup）；`tasks.md` 已写并过 vr-task-breakdown 检查（3 组 16 任务，修订 6 组：粒度检查 5 处 + 账号字段对齐 design Decision 5） | 用户确认任务顺序与 A1/A2，进入 S41-5 执行任务 |
-| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中 | 无 | 执行 1.1 依赖与会话配置 |
+| S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 进行中 | `verification.md` 已建立（阶段 4 起点提交 `df48503`）；任务 1.1 完成（PyJWT/bcrypt 依赖、config 四项与去空白属性、`.env.example` 说明；全量 pytest 1296 passed + 1 skipped 与基线一致） | 执行 1.2 账号存储与账号服务 |
 
 ### 事件历史
 
@@ -1402,4 +1402,5 @@
 - `2026-12-21` `S41-4`：写规格变更第 1 批 4 份——`specs/user-auth/spec.md`（新能力：注册/登录/登出/改密/会话构成/账号存储/演示账号/前端登录注册页 8 条 ADDED）、`specs/api-access-control/spec.md`（Purpose 改两层语义；MODIFIED 7 条收窄到运维面 + ADDED 4 条业务会话门/身份一致/401 回登录页/未配密钥 503）、`specs/frontend-api-errors/spec.md`（MODIFIED 1 条：401/503 事件按面分流）、`specs/resume-export/spec.md`（MODIFIED 1 条：INVALID_USER_ID 400 → 身份不一致 403）。
 - `2026-12-21` `S41-4`：写规格变更第 2–4 批 10 份——`workspace-ai`（AI 入口改会话+`GET /api/ai/status` 判定 6 场景；导入抽取场景 1 改会话语义）、`core-workspace`（探测来源改 `/api/ai/status`）、`resume-management`（401 会话失效跳登录、503 提示重试）、`resume-editor`（source 读取/保存改 403 语义）、`experience-point-library`（只操作会话身份数据、大小写不同 403）、`resume-selection`（身份不一致 403）、`gap-fill`（身份不一致 403，删「请求体和用户 id 都不合法」顺序场景）、`resume-structure`（身份校验先于场景判断、403）、`resume-snapshot`（身份不一致 403 不保存）、`legacy-cleanup`（旧接口 404 的凭据前提从管理令牌改为有效登录会话）。写 `tasks.md`：3 组 16 任务（后端 1.1–1.8 会话切换、前端 2.1–2.5 登录注册与会话、收尾 3.1–3.3）。
 - `2026-12-21` `S41-4`：vr-task-breakdown 粒度检查（对照 proposal 12 条 AC、design Decisions 11 条与 Checkpoints、14 份规格变更场景）：覆盖对照无遗漏——每条 AC 与场景均有承接任务、design 三段 Checkpoints 分别落在组 1/组 2/组 3 边界、依赖无循环。修订 tasks.md 5 处：1.4 Steps 补 AC11 断言（注册响应不含明文密码与哈希、日志不含明文密码）；1.7 Depends on 由 `1.2, 1.5` 改 `1.2, 1.4`（is_demo 登录查开关走 auth 接口，不需网关）；1.7 幂等语句改为已存在只同步密码哈希与 `is_demo`、不动 `active_sessions` 与 `password_version`；1.8 Files 补 `test_legacy_cleanup.py`（旧接口 404 凭据前提变更）；2.2 补成功后清 `fluxcv_current_user` 旧键与 503 `AUTH_NOT_CONFIGURED` 内联。复核另发现 1.2 账号字段清单缺 `user_id`/`username_lower`、原始大小写存储写成转小写、`version` 命名与 design Decision 5 及 `user-auth` 规格变更不符，已对齐（1.2 补全字段清单、1.2/1.3/1.4 统一 `password_version`）。阶段小结待用户门禁。
-- `2026-12-21` `S41-4`：用户确认任务顺序（1.1–1.8 → 2.1–2.5 → 3.1–3.3）与两个假设——A1：`GET /api/ai/status` 返回 `{has_api_key, llm_available}`、入口按 `llm_available` 显示（保留本地模型免 Key 场景）；A2：改密旧密码错误返回 400 `INVALID_CREDENTIALS`「原密码不正确」（401 会误触发前端会话失效跳转）。阶段 3 门禁通过，14 份规格变更与 `tasks.md` 随执行记录更新提交，进入 S41-5。
+- `2026-12-21` `S41-4`：用户确认任务顺序（1.1–1.8 → 2.1–2.5 → 3.1–3.3）与两个假设——A1：`GET /api/ai/status` 返回 `{has_api_key, llm_available}`、入口按 `llm_available` 显示（保留本地模型免 Key 场景）；A2：改密旧密码错误返回 400 `INVALID_CREDENTIALS`「原密码不正确」（401 会误触发前端会话失效跳转）。阶段 3 门禁通过，14 份规格变更与 `tasks.md` 随执行记录更新提交 `df48503`，进入 S41-5。
+- `2026-12-21` `S41-5`：任务 1.1（依赖与会话配置）完成。实现前采集到预期失败证据（`import jwt, bcrypt` 报 `No module named 'bcrypt'`；`settings.fluxcv_jwt_secret` 属性不存在）。`requirements.txt` 显式声明 `PyJWT>=2.8.0`（环境中已作为 supabase 传递依赖存在 2.15.1）并新装 bcrypt 5.1.0；`config.py` 新增 `FLUXCV_JWT_SECRET`、`FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS=7`、`FLUXCV_DEMO_ACCOUNT_ENABLED=False`、`FLUXCV_DEMO_ACCOUNT_PASSWORD` 四字段及 `fluxcv_jwt_secret`/`fluxcv_demo_account_password` 去空白属性（空串视为未配置，`.env` 热更新经 TypeAdapter 对 bool/int 生效）；`.env.example` 补四变量说明（管理令牌注释保持原文，运维面语义收窄描述留给 3.2 文档同步）。全量 pytest 1296 passed + 1 skipped 与基线一致。

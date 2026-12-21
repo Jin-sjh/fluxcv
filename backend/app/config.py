@@ -69,6 +69,17 @@ class Settings(BaseSettings):
     # Empty or whitespace-only means unset: protected routes then return 503.
     FLUXCV_ADMIN_TOKEN: Optional[str] = Field(default=None, alias="FLUXCV_ADMIN_TOKEN")
 
+    # Login session (JWT) settings (see app/security.py). A blank or whitespace
+    # -only secret counts as unset: auth endpoints then return 503 AUTH_NOT_CONFIGURED.
+    FLUXCV_JWT_SECRET: Optional[str] = Field(default=None, alias="FLUXCV_JWT_SECRET")
+    FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS: int = Field(default=7, alias="FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS")
+
+    # Demo account (username `demo`, data key `user_demo_showcase`). Created on
+    # startup only when FLUXCV_DEMO_ACCOUNT_ENABLED is true AND the password is
+    # non-blank; login re-checks the runtime switch.
+    FLUXCV_DEMO_ACCOUNT_ENABLED: bool = Field(default=False, alias="FLUXCV_DEMO_ACCOUNT_ENABLED")
+    FLUXCV_DEMO_ACCOUNT_PASSWORD: Optional[str] = Field(default=None, alias="FLUXCV_DEMO_ACCOUNT_PASSWORD")
+
     CORS_ORIGINS: str = Field(
         default="http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005,http://127.0.0.1:3000",
         alias="CORS_ORIGINS"
@@ -94,6 +105,18 @@ class Settings(BaseSettings):
     def has_api_key(self) -> bool:
         """Check if API key is configured"""
         return bool(self.FLUXCV_API_KEY)
+
+    @property
+    def fluxcv_jwt_secret(self) -> Optional[str]:
+        """JWT secret trimmed; blank/whitespace-only counts as unset"""
+        value = (self.FLUXCV_JWT_SECRET or "").strip()
+        return value or None
+
+    @property
+    def fluxcv_demo_account_password(self) -> Optional[str]:
+        """Demo account password trimmed; blank counts as unset"""
+        value = (self.FLUXCV_DEMO_ACCOUNT_PASSWORD or "").strip()
+        return value or None
 
     @property
     def has_supabase(self) -> bool:

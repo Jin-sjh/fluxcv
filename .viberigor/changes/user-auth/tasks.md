@@ -2,7 +2,7 @@
 
 ## 1. 后端：账号、会话与双层门
 
-- [ ] 1.1 依赖与会话配置
+- [x] 1.1 依赖与会话配置
   - Files: `backend/requirements.txt`, `backend/app/config.py`, `backend/.env.example`
   - Steps: `requirements.txt` 增加 `PyJWT` 与 `bcrypt` 并安装；`config.py` 新增 `FLUXCV_JWT_SECRET: Optional[str]`（读取时去首尾空白，空串视为未配置）、`FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS: int = 7`、`FLUXCV_DEMO_ACCOUNT_ENABLED: bool = False`、`FLUXCV_DEMO_ACCOUNT_PASSWORD: Optional[str]`（同样去空白）；`.env.example` 补充四个变量的说明。
   - Verify: `cd backend && ./venv/Scripts/python -c "from app.config import settings; print(settings.fluxcv_jwt_secret)"` 正常导入输出 None；`./venv/Scripts/python -c "import jwt, bcrypt"` 无错误。
