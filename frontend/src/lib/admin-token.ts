@@ -1,6 +1,8 @@
 /**
- * Admin token for the backend's protected /api routes (change api-access-control).
- * Saved once in localStorage by the user; attached to every api-client request.
+ * Admin token for the backend's ops face only (change user-auth):
+ * /api/config, /api/config/api-key, /api/test-connection.
+ * Business /api routes no longer send it — they use the login session (lib/session.ts).
+ * Saved once in localStorage by the user; api-client attaches it to ops-face requests.
  */
 
 const STORAGE_KEY = "fluxcv_admin_token";

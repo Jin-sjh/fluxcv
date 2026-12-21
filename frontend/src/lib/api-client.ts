@@ -35,13 +35,19 @@ import type {
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
 import { formatAPIErrorMessage } from "@/lib/api-error";
+import { getSession, notifySessionExpired, sessionHeaders } from "@/lib/session";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+/** Which side of the backend's two-layer gate a request targets (change user-auth). */
+type ApiFace = "business" | "admin" | "auth";
 
 /** Window events the AdminTokenGate listens for (change api-access-control). */
 export const ADMIN_TOKEN_REQUIRED_EVENT = "fluxcv:admin-token-required";
 export const ADMIN_TOKEN_UNCONFIGURED_EVENT = "fluxcv:admin-token-unconfigured";
 const ADMIN_TOKEN_NOT_CONFIGURED_CODE = "ADMIN_TOKEN_NOT_CONFIGURED";
+/** auth endpoints handle their own 401 (wrong password, disabled account): no gate events. */
+const AUTH_PATH_PREFIX = "/api/auth/";
 
 export class APIError extends Error {
   status: number;
@@ -56,39 +62,53 @@ export class APIError extends Error {
   }
 }
 
-/** Every request goes through here: caller headers merged, admin token last so callers cannot override it. */
-async function send(path: string, options?: RequestInit): Promise<Response> {
+/**
+ * Every request goes through here: default headers, then caller headers, then the
+ * credentials for the target face last so callers cannot override them (change user-auth).
+ */
+async function send(path: string, options?: RequestInit, face: ApiFace = "business"): Promise<Response> {
   const { headers: callerHeaders, ...rest } = options ?? {};
   // Normalise through Headers so a caller may pass a plain object, a Headers instance or pairs.
   const headers = new Headers({ "Content-Type": "application/json" });
   new Headers(callerHeaders).forEach((value, key) => headers.set(key, value));
-  Object.entries(adminHeaders()).forEach(([key, value]) => headers.set(key, value));
+  const credentials = face === "admin" ? adminHeaders() : sessionHeaders();
+  Object.entries(credentials).forEach(([key, value]) => headers.set(key, value));
   return fetch(`${API_BASE}${path}`, { ...rest, headers });
 }
 
-async function toAPIError(res: Response): Promise<APIError> {
+async function toAPIError(res: Response, face: ApiFace, path: string): Promise<APIError> {
   const raw: unknown = await res.json().catch(() => ({}));
   const body: { message?: unknown; detail?: unknown; code?: string; details?: Record<string, unknown> } =
     raw !== null && typeof raw === "object" && !Array.isArray(raw)
       ? (raw as { message?: unknown; detail?: unknown; code?: string; details?: Record<string, unknown> })
       : {};
   const message = formatAPIErrorMessage(body, res.statusText, res.status);
-  notifyAuthFailure(res.status, body.code);
+  notifyAuthFailure(face, path, res.status, body.code);
   return new APIError(res.status, message, body.details, body.code);
 }
 
-function notifyAuthFailure(status: number, code?: string): void {
+/**
+ * Gate events by face (change user-auth): the ops face keeps its admin-token events;
+ * a business 401 with a saved session ends the session (SessionGate listens);
+ * auth endpoints and 503 AUTH_NOT_CONFIGURED surface as plain APIError, no events.
+ */
+function notifyAuthFailure(face: ApiFace, path: string, status: number, code?: string): void {
   if (typeof window === "undefined") return;
   if (status === 401) {
-    window.dispatchEvent(new Event(ADMIN_TOKEN_REQUIRED_EVENT));
-  } else if (status === 503 && code === ADMIN_TOKEN_NOT_CONFIGURED_CODE) {
+    if (face === "auth" || path.startsWith(AUTH_PATH_PREFIX)) return;
+    if (face === "admin") {
+      window.dispatchEvent(new Event(ADMIN_TOKEN_REQUIRED_EVENT));
+    } else if (getSession()) {
+      notifySessionExpired();
+    }
+  } else if (status === 503 && code === ADMIN_TOKEN_NOT_CONFIGURED_CODE && face === "admin") {
     window.dispatchEvent(new Event(ADMIN_TOKEN_UNCONFIGURED_EVENT));
   }
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await send(path, options);
-  if (!res.ok) throw await toAPIError(res);
+async function request<T>(path: string, options?: RequestInit, face: ApiFace = "business"): Promise<T> {
+  const res = await send(path, options, face);
+  if (!res.ok) throw await toAPIError(res, face, path);
   return res.json();
 }
 
@@ -96,27 +116,28 @@ export const apiClient = {
   // Health
   health: () => request<{ status: string }>("/health"),
 
-  // Config
+  // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
-    request<{ success: boolean; config: ModelConfigData }>("/api/config"),
+    request<{ success: boolean; config: ModelConfigData }>("/api/config", undefined, "admin"),
 
   updateModelConfig: (data: ModelConfigRequest) =>
     request<ModelConfigResponse>("/api/config", {
       method: "POST",
       body: JSON.stringify(data),
-    }),
+    }, "admin"),
 
   clearApiKey: () =>
     request<ClearApiKeyResponse>("/api/config/api-key", {
       method: "DELETE",
-    }),
+    }, "admin"),
 
   testConnection: (params?: TestConnectionRequest) =>
     request<TestConnectionResponse>(
       "/api/test-connection",
       params === undefined
         ? { method: "POST" }
-        : { method: "POST", body: JSON.stringify(params) }
+        : { method: "POST", body: JSON.stringify(params) },
+      "admin"
     ),
 
   structureExperience: (data: ExperienceStructureRequest) =>
@@ -285,13 +306,12 @@ export const apiClient = {
     const form = new FormData();
     form.append("file", file);
     // FormData 由浏览器自动设置 multipart boundary，不能手动加 JSON Content-Type。
-    const headers = new Headers(adminHeaders());
     const res = await fetch(`${API_BASE}/api/uploads/logos`, {
       method: "POST",
       body: form,
-      headers,
+      headers: sessionHeaders(),
     });
-    if (!res.ok) throw await toAPIError(res);
+    if (!res.ok) throw await toAPIError(res, "business", "/api/uploads/logos");
     return (await res.json()) as LogoUploadResponse;
   },
 };

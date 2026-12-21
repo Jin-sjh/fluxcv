@@ -52,7 +52,7 @@
 
 ## 2. 前端：登录注册与会话
 
-- [ ] 2.1 会话存储与 api-client 分流
+- [x] 2.1 会话存储与 api-client 分流
   - Files: `frontend/src/lib/session.ts`（新增）, `frontend/src/lib/api-client.ts`, `frontend/src/lib/admin-token.ts`
   - Steps: `session.ts`：`getSession`/`setSession`/`clearSession`/`getUser`，键 `fluxcv_session` 存 `{token, userId, username}` JSON，SSR 无 `window` 时安全返回 null。`api-client.ts`：请求头合并顺序为默认头 → 调用方头 → 认证头（会话 Bearer 有会话时附带；运维面方法显式附带 `X-Admin-Token`，认证头最后合并不可覆盖；`requestBlob` 同出口）；401 分流：带会话的业务请求 401 清会话并派发 `fluxcv:session-expired`（同一时刻只派发一次），auth 接口自身的 401 不派发；503 `AUTH_NOT_CONFIGURED` 作为普通错误抛出不派发令牌事件；运维面 401/503 `ADMIN_TOKEN_NOT_CONFIGURED` 行为保持；`admin-token.ts` 保持运维面语义。
   - Verify: `cd frontend && npx tsc --noEmit` 错误数不增加；`npm run lint` 不新增错误。
