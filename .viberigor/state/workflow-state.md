@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 40（工作区功能区「简历信息库」部分构建，L2，阶段 7 沉淀与归档完成，执行段已关闭）
-- 分支：main（已同步 origin/main `8c42e08`；本地 `feat/resume-library` 保留，远端分支已删除）
-- 当前阶段与步骤：执行段 40 阶段 7（沉淀与归档）完成：`knowledge.md` 已写入、需求目录已归档到 `.viberigor/changes/archive/2026-12-21-resume-library/`、`baseline.md` 已更新；阶段 7 提交 `9c521df` 在本地，等待用户对推送的当次同意
-- 当前需求及其目录：已归档至 `.viberigor/changes/archive/2026-12-21-resume-library/`（原 `.viberigor/changes/resume-library/` 已不存在）
-- 本任务起点提交与最近一次提交：任务起点 `5e0e954`；最近一次提交为 `9c521df`（阶段 7 归档与基线），状态记录提交见随后记录；本地 `main` 领先 `origin/main` 3 个提交（`f8c74d5`、`9c521df` 与状态记录提交）
-- 阻塞与所需输入：推送阶段 7 提交需要用户当次明确同意（当前未同意）
-- 下一动作：等待用户确认推送本地提交到 `origin/main`；执行段 40 已关闭，下一任务从阶段 1 开始
+- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 2 方案设计进行中）
+- 分支：main（本地领先 `origin/main` 4 个提交：`f8c74d5`、`9c521df`、`352c860`、阶段 1 产物提交，推送需用户当次同意）
+- 当前阶段与步骤：阶段 1 门禁已通过（用户确认范围与验收）；S41-3 阶段 2 方案设计进行中（会话机制比较、密码策略、改密会话失效、演示数据入库 4 个未决项要在本阶段裁决）
+- 当前需求及其目录：`.viberigor/changes/user-auth/`（`change.yaml`、`proposal.md` 已确认）
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；工作区除有意保留的未跟踪运行时数据（`backend/data/resumes/`、`backend/data/user_demo_showcase.json`）外干净
+- 阻塞与所需输入：推送执行段 40/41 的本地提交需要用户当次明确同意（遗留）
+- 下一动作：完成阶段 2 `design.md`（含 L3 工程评审），阶段小结等用户确认
 - 最后更新时间：2026-12-21
 
 ## 安装结果
@@ -1370,3 +1370,26 @@
 - `2026-12-21` `S40-10`：完成阶段 5：规格一致性第 1 轮无 CRITICAL/WARNING，1 条 SUGGESTION（规划产物 props 清单滞后）；六类验证 lint/tsc/build 通过并还原 dist、pytest `1296 passed, 1 skipped`（234.07s）、QA 86/86、7 条提交信息符合格式；独立子 agent 审查第 1 轮报 1 WARNING（邮箱 `type="email"` 与 design 决策 7 冲突）+ 4 SUGGESTION，修复提交 `d427fab`（移除 `type="email"`、amber 改 slate、删除按钮加行号 `aria-label`），修复后 lint/tsc/build 与 QA 86/86 通过、定向检查邮箱 `abc` 保存成功；第 2 轮复查 0/0/0；`verification.md` 补齐规格一致性、回归验证、审查表、QA 无障碍与未覆盖范围。
 - `2026-12-21` `S40-11`：进入阶段 6：用 vr-spec-sync 合并正式规格——新建 `.viberigor/specs/resume-library/spec.md`（5 条需求、23 场景，Purpose 取自规格变更原文），`core-workspace/spec.md` 修改 2 条需求（工作区入口相互独立、无 Key 时工作区可用），`workspace-ai/spec.md` 修改 1 条需求（AI 增强入口按 Key 显示）；自检无变更标题、场景齐全、无重复、未提及内容保持不变；`verification.md` 写变更说明、规格同步报告与交付表，提交 `e111b59`。用户当次确认推送并创建 PR：新建并推送分支 `feat/resume-library`（承载 13 个提交），创建 PR #30（base main，OPEN、MERGEABLE，项目无 CI 检查）；交付表更新 PR 状态，合并/发布记未做，等待用户对合并的当次同意。随后用户确认按默认方式合并并删除远端分支：PR #30 以合并提交 `8c42e08` 合并进 `main`，远端分支 `feat/resume-library` 已删除，`git merge-base --is-ancestor bece47f origin/main` 输出 `merged`；本地 `main` 已快进到 `8c42e08`，`verification.md` 交付表更新 PR/合并状态，发布/发布后验证记未做。
 - `2026-12-21` `S40-12`：用户确认进入阶段 7。写 `knowledge.md`（modules：`frontend`/`resume-library`/`core-workspace`/`workspace-ai`；记录已归档点统计缺陷、`type="email"` 原生校验冲突、`NEXT_PUBLIC_API_URL` 构建期固化与隔离 QA 编排经验）；用 `git mv` 将需求目录归档至 `.viberigor/changes/archive/2026-12-21-resume-library/`，归档前核对目录齐全、任务全部勾选、3 个能力规格变更与正式规格逐条一致（已同步）；更新 `baseline.md`（基于提交 `f8c74d5`，检查结果采用阶段 5 在 `d427fab` 上的全量记录并注明出处，覆盖缺口更新为信息库 86 项 QA 覆盖与剩余未覆盖项，已知失败无新增）；执行段 40 关闭，阶段 7 产物提交 `9c521df`。
+
+## 执行段 41
+
+- 类型：任务（用户管理与登录体系）
+- 目标与范围：为 fluxcv 引入真正的账号体系：后端建账号存储与登录会话鉴权，业务接口从管理令牌改为登录身份驱动，前端从自报 `user_id` 改为登录身份（注册/登录/登出/修改密码）；管理令牌收窄到运维面（模型配置等）；开放注册（用户名+密码，无邮箱验证）；旧数据不迁移，预置可登录演示账号绑定 `user_demo_showcase`（`.env` 控制启用与密码）；架构按未来公网开放设计。不含邮箱绑定、找回密码、账号注销；公网阶段的验证码/限流为后续迭代。
+- 关联需求或任务编号、需求目录：`.viberigor/changes/user-auth/`（待创建）
+- 任务等级（L0–L4）：L3（C3 跨模块：后端鉴权层与全部业务路由 + 前端入口与会话管理；R3 动公共契约且涉及鉴权；阶段 2 加工程评审，阶段 4 按检查点分段确认）
+- 任务起点提交：`352c860`
+- 开始时间：2026-12-21
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S41-1 | 1. 需求与分级 | 需求澄清（部署形态=本地现状按公网标准设计、开放注册、管理令牌收窄到运维面、旧数据不迁移仅保留 `user_demo_showcase`、预置可登录演示账号、范围含改密码），核对公开暴露面与 `api-access-control` 现状，清单经用户认可 | vr-clarify | 已完成 | 澄清结论清单（6 决策 + 8 假设，见 `proposal.md`）；事实核对：`PUBLIC_REQUESTS` 白名单仅 health/vocabulary/scenarios/docs/logo 图片，无隐藏公开暴露面；CORS 禁 credentials 是会话方案选型约束 | 进入 S41-2 写提案 |
+| S41-2 | 1. 需求与分级 | 写 `change.yaml` 与 `proposal.md`；阶段小结，等待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/user-auth/change.yaml`、`proposal.md`（新增能力 `user-auth`；修改 `api-access-control`、`workspace-ai`、`core-workspace`、`resume-management`、`resume-editor`、`frontend-api-errors`，其余业务能力阶段 3 逐份核对）；12 条验收条件 | 等待用户确认范围与验收 |
+| S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 进行中 | | |
+
+### 事件历史
+
+- `2026-12-21` `S41-1`：用户提出做真正的用户管理（登录体系）。逐项澄清并经用户拍板：①当前本地使用、架构按未来公网开放设计，安全机制按公网标准；②开放注册（用户名+密码，无邮箱验证），公网阶段验证码/限流为后续迭代；③业务接口改登录会话鉴权，管理令牌收窄到运维面（模型配置等）；④旧数据不迁移，仅保留 `user_demo_showcase` 数据文件；⑤预置可登录演示账号，数据键固定 `user_demo_showcase`，启用开关与密码由 `.env` 控制；⑥范围含修改密码（注册/登录/登出/改密闭环）。假设 8 条随清单经用户认可（会话机制阶段 2 定、用户名规则、账号带不可变内部 `user_id` 作数据键、bcrypt/argon2、公开白名单保持、`AdminTokenGate` 改登录入口、注销/邮箱/找回密码不做、定级 L3）。事实核对：`backend/app/security.py` 的 `PUBLIC_REQUESTS` 与 `PUBLIC_GET_PATTERNS` 无业务数据暴露；正式规格 `api-access-control` 禁 CORS credentials，是 cookie 会话方案的改约约束。开执行段 41，任务起点 `352c860`；`frontend/dist` 的 dev server 残留按惯例 `git restore`+`git clean` 还原，未跟踪运行时数据 `backend/data/resumes/` 与 `backend/data/user_demo_showcase.json` 原样保留不提交。
+- `2026-12-21` `S41-2`：写 `change.yaml` 与 `proposal.md`（Why、Classification L3、What Changes 10 条、需保留行为 6 条、验收 12 条、能力清单：新增 `user-auth`，修改 `api-access-control`/`workspace-ai`/`core-workspace`/`resume-management`/`resume-editor`/`frontend-api-errors`，其余业务能力阶段 3 逐份核对；Impact 含前后端文件、配置与文档、I-013 关联）。阶段小结后用户确认范围与验收，阶段 1 门禁通过，产物提交。
