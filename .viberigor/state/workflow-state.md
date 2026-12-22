@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：42 与 43 已关闭；执行段 44（简历信息库整合折叠面板，L2）进行中——阶段 1
 - 分支：main；本地头 `14ca91c`（执行段 42 收尾提交，未推送）；远端头 `7e5e936`
-- 当前阶段与步骤：执行段 44 阶段 1：需求澄清完成（Q1–Q5 用户逐项拍板，结论清单已认可），`change.yaml` 与 `proposal.md` 已写，等用户确认范围与验收（阶段 1 门禁）
+- 当前阶段与步骤：执行段 44 进行中：阶段 1 提案（`cf5a91c`）与阶段 2 设计（`c0b1e0e`）均已用户确认；阶段 3 产物已写（3 份规格 delta + tasks.md 4 组 7 任务），等用户确认任务顺序（阶段 3 门禁）
 - 当前需求及其目录：`.viberigor/changes/unified-library-panel/`（抽屉内总览/档案/录入/手动选点四 tab 合并为折叠面板，点/项目全管理面前端补齐）
-- 本任务起点提交与最近一次提交：S44 起点 `14ca91c`；尚无本任务提交
+- 本任务起点提交与最近一次提交：S44 起点 `14ca91c`；阶段 1 `cf5a91c`；阶段 2 `c0b1e0e`；阶段 3 产物未提交（在工作区）
 - 阻塞与所需输入：无。前后端服务在跑（8000/3000），`frontend/dist` 有 dev 实时残留、`backend/data/accounts.json` 与 `resumes/` 为运行时数据——均不入库，任务收尾停服务后按前端目录规则还原
-- 下一动作：用户确认提案后提交阶段 1 产物，进入阶段 2 写 `design.md`
+- 下一动作：用户确认规格与任务后提交阶段 3 产物，进入阶段 4 按 tasks.md 逐任务执行
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1507,9 +1507,13 @@
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S44-1 | 1 需求与分级 | 口述需求澄清（范围、点操作深度、tab 兼容、完备度、删除暴露 5 项用户拍板）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论清单（Q1–Q5 全选 A）获用户认可；`change.yaml`、`proposal.md`（12 条验收；修改能力 3 个：core-workspace、resume-library、workspace-ai）；用户确认提案，提交 `cf5a91c` | 进入阶段 2 |
-| S44-2 | 2 方案 | 读归档经验与前端规则，核实契约与依赖缺口，写 `design.md`（L2 不做工程评审）；用户确认方案 | vr-frontend、vr-spec-propose | 待确认 | `design.md`（Context 含三归档 knowledge 避坑引用；11 项决定：自研折叠不引依赖、区段 state 在面板、tab 四键→锚点+URL 同步收窄、摘要条、项目卡/点行/历史 Dialog/归档区/粘性条、抽屉 640px、极端内容、isSelectablePoint 迁移）；影响分析与回退齐全，无 Open Questions | 等用户确认方案（阶段 2 门禁） |
+| S44-2 | 2 方案 | 读归档经验与前端规则，核实契约与依赖缺口，写 `design.md`（L2 不做工程评审）；用户确认方案 | vr-frontend、vr-spec-propose | 已完成 | `design.md`（Context 含三归档 knowledge 避坑引用；11 项决定：自研折叠不引依赖、区段 state 在面板、tab 四键→锚点+URL 同步收窄、摘要条、项目卡/点行/历史 Dialog/归档区/粘性条、抽屉 640px、极端内容、isSelectablePoint 迁移）；影响分析与回退齐全，无 Open Questions；用户确认（4 项落点：URL 收窄、自研折叠、640px、window.confirm），提交 `c0b1e0e` | 进入阶段 3 |
+| S44-3 | 3 规格与任务 | 写 3 份规格 delta（core-workspace、resume-library、workspace-ai）与 `tasks.md`（4 组 7 任务：数据层→组件→整合→集成检查），自查门禁 | vr-spec-propose、vr-task-breakdown | 待确认 | `specs/core-workspace/spec.md`（MODIFIED 1 条「工作区入口相互独立」，6 场景）；`specs/resume-library/spec.md`（RENAMED 1 + MODIFIED 4 全文复制改述 + ADDED 7：项目卡/就地编辑/状态操作/历史回滚/归档区/项目管理/粘性条）；`specs/workspace-ai/spec.md`（MODIFIED 3：入口范围、带入落点、审阅落点，行为不变）；`tasks.md` 每任务 Files/Steps/Verify 齐全、依赖无循环；AC1–12 与 delta 场景逐条有承接任务 | 等用户确认任务顺序（阶段 3 门禁） |
 
 ### 事件历史
 
 - `2026-12-22` `S44-0`：用户要求运行项目：后端 8000、前端 3000 起服（3000 原被执行段 42 前的旧 next dev 占用报 500，经用户同意停旧起新）。运行确认：当前跑的都是 `14ca91c` 工作区代码。用户反馈信息库组织割裂、希望折叠展开代替跳转，开执行段 44。
 - `2026-12-22` `S44-1`：vr-clarify 逐项澄清（一次一问，全部选 A 推荐项）：Q1 整合范围=信息库+选点合为折叠面板、快照/导出/AI 不动；Q2 项目卡内勾选+就地编辑+加点+建项目；Q3 `?tab=overview|profile|entry|select` 保留为区段锚点；Q4 版本历史/回滚与项目编辑/删除全做；Q5 删除暴露=归档为主、硬删仅归档区+二次确认、项目仅空置灰删除。事实核实：后端 `point_library.py` 有 projects PATCH/DELETE（非空 409 PROJECT_NOT_EMPTY）、点 PATCH/DELETE（硬删连历史）/status/history/rollback 全现成；前端仅 draft-review 用了 updatePoint/changePointStatus；选中态只存内存、归档点自动掉出已选（page.tsx:327-331）；`core-workspace` spec:9/80 与 `resume-library` spec:8-105、`workspace-ai` spec:9/92-94/128 记录现行为。定级 L2，建目录写提案，等门禁。
+- `2026-12-22` `S44-1`：用户确认提案（12 条验收、3 个修改能力），提交 `cf5a91c`，进入阶段 2。
+- `2026-12-22` `S44-2`：读 `scopes/frontend.md`、三份归档 knowledge 与 `ui/` 组件清单（无 accordion，决定自研折叠不引依赖）、`point.py:67-158` 契约、`api-client`/`types` 缺口（5 方法+2 类型）。写 `design.md`（11 决定，含 vr-frontend 状态清单/数据分层/组件拆分；抽屉 640px；URL 同步收窄；window.confirm 沿用）。用户确认 4 项落点，提交 `c0b1e0e`，进入阶段 3。
+- `2026-12-22` `S44-3`：写 3 份规格 delta 与 tasks.md（4 组 7 任务）。门禁自查：每条需求有 SHALL/场景、MODIFIED 均整块复制含全部保留场景（resume-library「档案编辑与保存」6 场景、「信息库总览」6 场景改述为「信息库摘要条」5 场景并 RENAMED，其余原样保留）；tasks 每任务 Files/Steps/Verify 齐全、依赖 1.1→2.1→2.2/2.3→2.4→3.1→4.1 无循环；proposal AC1–12 与 delta 全部场景逐条对到任务（4.1 断言清单覆盖 AC2–12）。无 skip_specs 需要，无新增能力。
