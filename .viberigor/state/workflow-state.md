@@ -6,12 +6,12 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：无——执行段 42（移除旧经历链路，L3）已于 2026-12-22 交付并归档关闭
-- 分支：main；远端头 `b29e0ed`，本地领先多个提交（含接入 `9e65c34`、S42 阶段 1–7），推送需用户当次同意
+- 分支：main；远端头 `7e5e936`（接入 `9e65c34` 与执行段 42 阶段 1–7 的全部提交已推送，本地与远端同步）
 - 当前阶段与步骤：执行段 42 阶段 1–7 全部完成。阶段 6：先补全 4 份省略场景的 delta（用户决定），7 份规格变更合并进 `.viberigor/specs/` 并自检通过，提交 `0e4aed3`。阶段 7：写 `knowledge.md`、需求目录 `git mv` 归档至 `archive/2026-12-22-remove-legacy-experience-chain/`（14 文件）、`baseline.md` 基于 `0e4aed3` 更新
 - 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-remove-legacy-experience-chain/`，已归档且正式规格已同步）
 - 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入 `9e65c34`；阶段 6 `0e4aed3`；阶段 7 收尾提交待回填
 - 阻塞与所需输入：无
-- 下一动作：等用户提出下一个任务；本地提交待用户同意后推送
+- 下一动作：等用户提出下一个任务
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1465,6 +1465,7 @@
 - `2026-12-22` `S42-5`：阶段 5 收尾。规格一致性逐条核对 7 份 delta 与实现/测试，0 CRITICAL / 0 WARNING / 1 SUGGESTION（tasks 1.4 校验文案「3 条」改「新增断言」）。独立审查（子代理额度不足，改主执行者全新视角）0/0/2：核对 `_save_user_data` pop 只影响该键、点库 `_load` pop 只读不落盘、`delete_user` 三处删除各自 try、5 个数据文件仅删 experiences 且其余逐字段相等（removed 2/2/2/3/1）、`UserProfile(`/`_add_project` 无残留实参、`test_experience_structure.py` 未改、前端无死导入；migrate 405 由路由表断言双保险不改。提交信息 `1971250..HEAD` 退出码 0。verification.md 填齐规格一致性/回归/审查/QA/验收 1–10。阶段 5 完成，等用户确认进入阶段 6。
 - `2026-12-22` `S42-6`：用户确认进入阶段 6。规格同步定性：4 份 delta 省略场景、用了非标准「MODIFIED/REMOVED Scenarios」小节，按合并判定属阻塞；报用户后选择「先补全规格变更再整体同步」。把 resume-library（信息库总览补 6 场景、录入入口补 1 场景去迁移）、resume-structure（点库为空补 2 场景）、user-profile（删除用户补 7 场景、读取档案补 7 场景改 2 处）、workspace-ai（导入抽取契约补 5 场景、导入预览补 5 场景）重写为完整需求块，用户过目确认后合并 7 份进 `.viberigor/specs/`。自检：无变更标题残留、各需求场景数吻合、已删需求消失、无重名、未提及内容不变，7 份均判已同步。verification.md 写同步报告与交付表（正式规格已同步；PR/合并/发布不适用）。阶段 6 完成，提交 `0e4aed3`。
 - `2026-12-22` `S42-7`：用户确认进入阶段 7。写 `knowledge.md`（恢复核对真实状态、migrate 405 因路径被点详情路由吸收、规格变更须整块含全部保留场景、数据文件就地清理保留换行与逐字段核对、QA 水合未完成致 fill 被重置与 `[role=alert]` 命中路由播报器的坑）；核对需求目录自足（change/proposal/design/review/tasks/verification/knowledge + 7 delta）、任务 20/20、7 份规格变更与正式规格逐条已一致后 `git mv` 归档至 `archive/2026-12-22-remove-legacy-experience-chain/`（14 文件，原位置已空）；`baseline.md` 基于 `0e4aed3` 更新（后端 1355 passed+1 skipped/`30cd832`、前端 `f850ad6`、提交检查 `1971250..HEAD`、特征测试删 `test_experience_add_list_delete` 并更新 `test_legacy_cleanup` 描述、覆盖缺口去「旧档案迁移」）。执行段 42 关闭；阶段 7 提交本地完成，未推送（推送需用户同意）；下一个任务回到阶段 1。
+- `2026-12-22` `S42-7` 推送：用户同意后 `git push origin main`（`b29e0ed..7e5e936`），`git fetch origin` 后 `git rev-parse HEAD` 与 `origin/main` 均为 `7e5e936`，本地与远端同步。
 
 ## 执行段 43
 
