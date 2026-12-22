@@ -772,7 +772,7 @@ from app.models import LLMPointSelection as _L3, LLMProjectSelection as _L2, LLM
 def _sel_user(auth_client, uid, projects, default_scenario=None):
     """projects: [(name, type, time, [lines])] -> creates profile, projects and confirmed points."""
     profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
-               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []}
+               "education": [{"school": "某大学"}], "honors": [], "skills": []}
     if default_scenario:
         profile["default_scenario"] = default_scenario
     assert auth_client.post(f"/api/profile/{uid}", json=profile).status_code == 200

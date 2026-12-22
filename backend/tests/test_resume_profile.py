@@ -57,7 +57,6 @@ def test_model_old_profile_dict_still_valid():
         "user_id": "u",
         "basic_info": {"name": "测试", "phone": "", "email": ""},
         "education": [{"school": "测试大学", "major": "计算机", "degree": "本科", "time": "2020-2024"}],
-        "experiences": [],
         "honors": ["奖学金"],
         "skills": ["Python"],
     }
@@ -90,7 +89,7 @@ def _write_user_file(uid, user_profile):
 
 def test_read_old_file_gives_empty_new_fields(auth_client, uid):
     _write_user_file(uid, {"basic_info": {"name": "老用户", "phone": "", "email": ""},
-                           "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []})
+                           "education": [{"school": "某大学"}], "honors": [], "skills": []})
     body = auth_client.get(f"/api/profile/{uid}").json()
     assert body["basic_info"]["name"] == "老用户"
     assert body["job_intention"] == {"positions": [], "cities": []}
@@ -101,7 +100,7 @@ def test_read_old_file_gives_empty_new_fields(auth_client, uid):
 def test_read_new_fields_after_reload(auth_client, uid):
     _write_user_file(uid, {"basic_info": {"name": "新用户", "phone": "", "email": ""},
                            "education": [{"school": "某大学", "courses": ["数据结构"], "ranking": "前 10%"}],
-                           "experiences": [], "honors": [], "skills": [], **NEW_FIELDS})
+                           "honors": [], "skills": [], **NEW_FIELDS})
     body = auth_client.get(f"/api/profile/{uid}").json()
     for key, value in NEW_FIELDS.items():
         assert body[key] == value, key
@@ -110,7 +109,7 @@ def test_read_new_fields_after_reload(auth_client, uid):
 
 def test_read_tolerates_bad_values(auth_client, uid):
     _write_user_file(uid, {"basic_info": {"name": "脏数据", "phone": "", "email": ""},
-                           "education": [], "experiences": [], "honors": [], "skills": ["SQL"],
+                           "education": [], "honors": [], "skills": ["SQL"],
                            "default_scenario": "gov", "job_intention": "产品经理",
                            "certificates": [{"detail": "缺名称"}], "self_evaluation": 123})
     resp = auth_client.get(f"/api/profile/{uid}")
@@ -120,7 +119,6 @@ def test_read_tolerates_bad_values(auth_client, uid):
     assert body["default_scenario"] is None
     assert body["job_intention"] == {"positions": [], "cities": []}
     assert body["certificates"] == [] and body["self_evaluation"] == ""
-    assert auth_client.post(f"/api/points/{uid}/migrate").status_code == 200
 
 
 # ---------------------------------------------------------------- 1.4 save only the fields that were sent
@@ -131,7 +129,6 @@ OLD = {
     "basic_info": {"name": "张三", "phone": "138", "email": "a@b.c"},
     "education": [{"school": "某大学", "major": "计算机", "degree": "本科", "time": "2020-2024",
                    "courses": ["数据结构", "操作系统"], "ranking": "前 10%"}],
-    "experiences": [],
     "honors": ["奖学金"],
     "skills": ["Python"],
 }
@@ -225,7 +222,7 @@ def test_save_explicit_courses_replace_old(auth_client, uid):
 
 def test_read_unknown_user_has_empty_new_fields(auth_client, uid):
     body = auth_client.get(f"/api/profile/{uid}").json()
-    assert body["experiences"] == [] and body["basic_info"]["name"] == ""
+    assert body["basic_info"]["name"] == ""
     assert body["default_scenario"] is None and body["job_intention"] == {"positions": [], "cities": []}
 
 
@@ -233,7 +230,7 @@ def test_read_unknown_user_has_empty_new_fields(auth_client, uid):
 
 def test_review_bad_course_field_keeps_education(auth_client, uid):
     """I-1: a bad courses/ranking value must not wipe the whole education list."""
-    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}, "experiences": [], "honors": [],
+    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}, "honors": [],
                            "skills": [], "education": [{"school": "S", "courses": ["x"], "ranking": None},
                                                        {"school": "T", "courses": "不是列表"},
                                                        {"school": "U", "courses": ["好课"]}]})
@@ -245,7 +242,7 @@ def test_review_bad_course_field_keeps_education(auth_client, uid):
 
 def test_review_merge_keeps_non_list_raw_value(auth_client, uid):
     """M-1: a field that was not sent must be kept as-is, not split into characters."""
-    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}, "experiences": [],
+    _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""},
                            "honors": "一个字符串", "skills": [], "education": []})
     assert _post(auth_client, uid, {"default_scenario": "internship"}).status_code == 200
     stored = json.loads((settings.DATA_DIR / f"{uid}.json").read_text(encoding="utf-8"))

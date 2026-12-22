@@ -591,7 +591,7 @@ def test_route_answer_suggested_points_do_not_enter_any_resume(auth_client, uid,
     FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队", "tags": []}))
     assert _post_a(auth_client, uid, _abody(pid)).json()["status"] == "proposed"
     auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
-                                             "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []})
+                                             "education": [{"school": "某大学"}], "honors": [], "skills": []})
     structure = auth_client.get(f"/api/resume-structure/{uid}", params={"scenario": "internship"})
     assert structure.status_code == 200
     assert "搭建日报看板" in structure.text            # control: a confirmed point does show up
@@ -858,7 +858,7 @@ class TestGapLLMFailureMapping:
 def test_route_touches_only_the_point_library_file(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
     auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
-                                             "education": [], "experiences": [], "honors": [], "skills": []})
+                                             "education": [], "honors": [], "skills": []})
     files = _files(uid)
     others = {f: (DATA_DIR / f).read_bytes() for f in files if "point_library" not in f.replace("\\", "/")}
     FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}))

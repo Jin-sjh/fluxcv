@@ -12,18 +12,8 @@ PROFILE = {
     "user_id": "ignored-by-route",
     "basic_info": {"name": "测试用户", "phone": "13800000000", "email": "t@example.com"},
     "education": [{"school": "测试大学", "major": "计算机", "degree": "本科", "time": "2020-2024"}],
-    "experiences": [],
     "honors": ["奖学金"],
     "skills": ["Python", "SQL"],
-}
-
-EXPERIENCE = {
-    "type": "internship",
-    "company": "某公司",
-    "role": "数据分析实习生",
-    "time": "2023.06-2023.09",
-    "raw_input": "做了用户留存分析",
-    "tags": ["SQL", "数据分析"],
 }
 
 # --- health -------------------------------------------------------------
@@ -71,31 +61,7 @@ def test_unknown_profile_returns_empty_profile_not_404(auth_client, auth_user):
     assert resp.status_code == 200
     body = resp.json()
     assert body["user_id"] == uid
-    assert body["experiences"] == []
     assert body["basic_info"]["name"] == ""
-
-
-# --- experience ---------------------------------------------------------
-
-def test_experience_add_list_delete(auth_client, auth_user):
-    uid = auth_user["user_id"]
-    auth_client.post(f"/api/profile/{uid}", json=PROFILE)
-
-    resp = auth_client.post(f"/api/experience/{uid}", json=EXPERIENCE)
-    assert resp.status_code == 200
-    exp_id = resp.json()["experience_id"]
-    assert exp_id
-
-    listed = auth_client.get(f"/api/experience/{uid}").json()
-    assert [e["id"] for e in listed] == [exp_id]
-    assert listed[0]["company"] == "某公司"
-
-    profile = auth_client.get(f"/api/profile/{uid}").json()
-    assert [e["id"] for e in profile["experiences"]] == [exp_id]
-
-    assert auth_client.delete(f"/api/experience/{uid}/{exp_id}").json() == {"success": True}
-    assert auth_client.get(f"/api/experience/{uid}").json() == []
-    assert auth_client.delete(f"/api/experience/{uid}/{exp_id}").status_code == 404
 
 
 # --- LLM-backed routes without an API key -------------------------------

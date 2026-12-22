@@ -4,11 +4,11 @@
 
 ## 任务 1：测试改造与移除锁定（red-green）
 
-- [ ] **1.1 删整文件**：删除 `backend/tests/test_point_migration.py`
-- [ ] **1.2 删用例**：删 `test_characterization.py::test_experience_add_list_delete`、`test_tag_library_writes.py::test_migration_normalizes_tags_and_records_pending`
-- [ ] **1.3 改写**：`test_resume_structure.py::test_structure_api_hint_before_migration` 改为纯空库场景（不再先建旧经历，断言 `POINT_LIBRARY_EMPTY` 不变）；`test_characterization.py` 档案响应断言去 `experiences`；`test_resume_profile.py` 删迁移断言与 `experiences==[]` 断言
-- [ ] **1.4 移除锁定（red）**：往 `test_legacy_cleanup.py` 的 `LEGACY_REQUESTS`/`LEGACY_ROUTE_PATHS` 加入 `POST /api/points/{uid}/migrate`、`GET/POST /api/experience/{uid}`、`DELETE /api/experience/{uid}/{id}`，带有效会话断言 404；先跑该测试确认 3 条新断言红（当前端点仍在）
-- [ ] **1.5 机械清理**：删各 fixture 的 `"experiences": []`（`test_gap_fill.py`、`test_resume_selection.py`、`test_resume_snapshot.py`、`test_known_issue_fixes.py`、`test_characterization.py`、`test_resume_profile.py`、`test_resume_structure.py:278`）与 `test_tag_library_writes.py:42` 的 `"migrated_experience_ids": []`
+- [x] **1.1 删整文件**：删除 `backend/tests/test_point_migration.py`
+- [x] **1.2 删用例**：删 `test_characterization.py::test_experience_add_list_delete`、`test_tag_library_writes.py::test_migration_normalizes_tags_and_records_pending`
+- [x] **1.3 改写**：`test_resume_structure.py::test_structure_api_hint_before_migration` 改为纯空库场景（不再先建旧经历，断言 `POINT_LIBRARY_EMPTY` 不变）；`test_characterization.py` 档案响应断言去 `experiences`；`test_resume_profile.py` 删迁移断言与 `experiences==[]` 断言
+- [x] **1.4 移除锁定（red）**：往 `test_legacy_cleanup.py` 的 `LEGACY_REQUESTS`/`LEGACY_ROUTE_PATHS` 加入 `POST /api/points/{uid}/migrate`、`GET/POST /api/experience/{uid}`、`DELETE /api/experience/{uid}/{id}`，带有效会话断言 404；先跑该测试确认 3 条新断言红（当前端点仍在）
+- [x] **1.5 机械清理**：删各 fixture 的 `"experiences": []`（`test_gap_fill.py`、`test_resume_selection.py`、`test_resume_snapshot.py`、`test_known_issue_fixes.py`、`test_characterization.py`、`test_resume_profile.py`、`test_resume_structure.py:278`）与 `test_tag_library_writes.py:42` 的 `"migrated_experience_ids": []`
 - Verify：`pytest -q tests/test_legacy_cleanup.py` 3 条新断言红（迁移端点仍存在）；其余被改测试随任务 2 一起转绿
 
 ## 任务 2：后端移除（green）

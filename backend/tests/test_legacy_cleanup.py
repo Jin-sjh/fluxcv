@@ -33,6 +33,10 @@ LEGACY_REQUESTS = [
     ("POST", "/api/gap/identify"),
     ("POST", "/api/gap/questions"),
     ("POST", "/api/gap/fill"),
+    ("POST", "/api/points/user_legacy/migrate"),
+    ("GET", "/api/experience/user_legacy"),
+    ("POST", "/api/experience/user_legacy"),
+    ("DELETE", "/api/experience/user_legacy/exp_0"),
 ]
 
 LEGACY_ROUTE_PATHS = {
@@ -56,6 +60,9 @@ LEGACY_ROUTE_PATHS = {
     "/api/gap/identify",
     "/api/gap/questions",
     "/api/gap/fill",
+    "/api/points/{user_id}/migrate",
+    "/api/experience/{user_id}",
+    "/api/experience/{user_id}/{experience_id}",
 }
 
 
@@ -63,6 +70,8 @@ LEGACY_ROUTE_PATHS = {
 def test_legacy_endpoint_returns_404(auth_client, method, path):
     if method == "GET":
         resp = auth_client.get(path)
+    elif method == "DELETE":
+        resp = auth_client.delete(path)
     else:
         resp = auth_client.post(path, json={})
     assert resp.status_code == 404

@@ -171,7 +171,7 @@ def test_case_variant_point_library_files_are_separate():
 
 def test_case_variant_profiles_api_isolated():
     upper, lower = _case_pair()
-    base = {"education": [], "experiences": [], "honors": [], "skills": []}
+    base = {"education": [], "honors": [], "skills": []}
     assert asyncio.run(database.Database.create_or_update_profile(upper, {
         **base, "name": "甲", "phone": "", "email": ""}))
     assert asyncio.run(database.Database.get_profile(lower)) is None
@@ -186,7 +186,7 @@ def test_uppercase_profile_saved_file_reloads():
     upper, _ = _case_pair()
     assert asyncio.run(database.Database.create_or_update_profile(upper, {
         "name": "甲", "phone": "", "email": "",
-        "education": [], "experiences": [], "honors": [], "skills": []}))
+        "education": [], "honors": [], "skills": []}))
     database._load_all_data()
     saved = asyncio.run(database.Database.get_profile(upper))
     assert saved["name"] == "甲"
@@ -201,7 +201,7 @@ def test_old_uppercase_file_does_not_shadow_encoded_file():
     assert old is None or old.get("basic_info", {}).get("name") != "旧"
     assert asyncio.run(database.Database.create_or_update_profile(upper, {
         "name": "新", "phone": "", "email": "",
-        "education": [], "experiences": [], "honors": [], "skills": []}))
+        "education": [], "honors": [], "skills": []}))
     database._load_all_data()
     saved = asyncio.run(database.Database.get_profile(upper))
     assert saved["name"] == "新"

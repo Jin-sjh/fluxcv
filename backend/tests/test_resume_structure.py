@@ -275,7 +275,7 @@ RS = "/api/resume-structure"
 
 def _setup_user(auth_client, uid, default_scenario=None):
     profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
-               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": []}
+               "education": [{"school": "某大学"}], "honors": [], "skills": []}
     if default_scenario:
         profile["default_scenario"] = default_scenario
     assert auth_client.post(f"/api/profile/{uid}", json=profile).status_code == 200
@@ -353,13 +353,10 @@ def test_assemble_social_shows_other_last():
     assert [e["project"]["id"] for e in modules["other_experience"].content] == ["o1"]
 
 
-# ---------------------------------------------------------------- spec scenario: not migrated yet (spec-verify W1)
+# ---------------------------------------------------------------- spec scenario: point library empty (spec-verify W1)
 
-def test_structure_api_hint_before_migration(auth_client, uid):
+def test_structure_api_hint_when_point_library_empty(auth_client, uid):
     auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三"}})
-    assert auth_client.post(f"/api/experience/{uid}", json={
-        "type": "internship", "company": "某公司", "role": "实习生", "time": "2023.06-2023.09",
-        "raw_input": "负责数据清洗"}).status_code == 200
     body = auth_client.get(f"{RS}/{uid}", params={"scenario": "internship"}).json()
     assert body["hints"] == ["POINT_LIBRARY_EMPTY"]
     assert not any(m["key"].endswith("_experience") for m in body["modules"])

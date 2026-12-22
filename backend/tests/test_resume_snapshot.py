@@ -440,7 +440,7 @@ def _digest():
 def _user(auth_client, uid, projects, default_scenario=None, skills=None):
     """projects: [(name, type, time, [lines])] -> [{"id": project_id, "points": [point_id, ...]}]"""
     profile = {"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
-               "education": [{"school": "某大学"}], "experiences": [], "honors": [], "skills": skills or []}
+               "education": [{"school": "某大学"}], "honors": [], "skills": skills or []}
     if default_scenario:
         profile["default_scenario"] = default_scenario
     assert auth_client.post(f"/api/profile/{uid}", json=profile).status_code == 200
