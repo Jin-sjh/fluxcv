@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：42 与 43 已关闭；执行段 44（简历信息库整合折叠面板，L2）进行中——阶段 1
-- 分支：main；本地头 `14ca91c`（执行段 42 收尾提交，未推送）；远端头 `7e5e936`
-- 当前阶段与步骤：执行段 44 阶段 1–6 全部完成（阶段 6：3 份规格 delta 合并进 `.viberigor/specs/` 自检通过，I-021 修复回写）；等用户确认进入阶段 7（knowledge.md、归档、基线更新）
-- 当前需求及其目录：`.viberigor/changes/unified-library-panel/`（抽屉四 tab 合并折叠面板，已交付，正式规格已同步，未归档）
-- 本任务起点提交与最近一次提交：S44 起点 `14ca91c`；阶段 3 `2d109f5`；任务链 `14feb9d`→`54fa2d6`；审查修复 `4d118c5`；delta 补场景 `429b0c7`；阶段 6 提交待回填
-- 阻塞与所需输入：无。前后端服务在跑（8000/9424→3000 dev 已热加载最新代码），`frontend/dist` 有 dev 实时残留、`backend/data/accounts.json` 与 `resumes/` 为运行时数据——均不入库，阶段 7 收尾停服务后按前端目录规则还原
-- 下一动作：用户确认后执行阶段 7：写 `knowledge.md`、归档需求目录、更新 `baseline.md`，然后征求推送同意
+- 活跃执行段：无——执行段 44（简历信息库整合折叠面板，L2）已于 2026-12-22 交付并归档关闭
+- 分支：main；本地头 `8bfd0a7`（含执行段 44 全部提交）；远端头 `7e5e936`（落后，执行段 44 与执行段 42 收尾提交 `14ca91c` 未推送，推送需用户同意）
+- 当前阶段与步骤：执行段 44 阶段 1–7 全部完成。阶段 5：双审查 2C/8W 全修、QA 复跑 46/46；阶段 6：3 份规格 delta 合并进 `.viberigor/specs/` 自检通过、I-021 修复回写（`3972031`）；阶段 7：写 `knowledge.md`、需求目录 `git mv` 归档至 `archive/2026-12-22-unified-library-panel/`（9 文件）、`baseline.md` 基于 `8bfd0a7` 更新
+- 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-unified-library-panel/`，已归档且正式规格已同步）
+- 本任务起点提交与最近一次提交：S44 起点 `14ca91c`；阶段 1 `cf5a91c`；阶段 2 `c0b1e0e`；阶段 3 `2d109f5`；任务链 `14feb9d`→`54fa2d6`；审查修复 `4d118c5`；delta 补场景 `429b0c7`；阶段 6 `3972031`；阶段 7 归档 `8bfd0a7`；阶段 7 收尾提交待回填
+- 阻塞与所需输入：无。前后端服务在跑（后端 8000、前端 3000 均为热加载最新代码，可直接体验新面板）；`frontend/dist` 随 dev 运行有残留、`backend/data/accounts.json` 与 `resumes/` 为运行时数据——均不入库，推送前按前端目录规则还原 dist
+- 下一动作：征求推送同意（`7e5e936..HEAD`，含执行段 42 收尾提交 `14ca91c` 与执行段 44 全部）；之后等用户提出下一个任务
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1511,7 +1511,8 @@
 | S44-3 | 3 规格与任务 | 写 3 份规格 delta（core-workspace、resume-library、workspace-ai）与 `tasks.md`（4 组 7 任务：数据层→组件→整合→集成检查），自查门禁 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/core-workspace/spec.md`（MODIFIED 1 条「工作区入口相互独立」，6 场景）；`specs/resume-library/spec.md`（RENAMED 1 + MODIFIED 4 全文复制改述 + ADDED 7：项目卡/就地编辑/状态操作/历史回滚/归档区/项目管理/粘性条）；`specs/workspace-ai/spec.md`（MODIFIED 3：入口范围、带入落点、审阅落点，行为不变）；`tasks.md` 每任务 Files/Steps/Verify 齐全、依赖无循环；AC1–12 与 delta 场景逐条有承接任务；用户确认任务顺序，提交 `2d109f5` | 进入阶段 4 |
 | S44-4 | 4 开发 | 按 `tasks.md` 逐任务执行（L2 无检查点），每任务 Verify+登记+提交 | vr-implement | 已完成 | 7/7 任务打勾；提交 `14feb9d`（1.1）、`09de254`（2.1）、`27b67d5`（2.2）、`23cd135`（2.3）、`9bd3245`（2.4）、`b6b17f7`（3.1）、`54fa2d6`（4.1+集成检查）；每任务验证记录见 verification.md；冒烟 17/17、集成走查 41/41（含起点回退失败证据）、后端 1355+1 持平基线；记 I-021/I-022 | 进入阶段 5 |
 | S44-5 | 5 回归与审查 | 规格一致性（子 agent 全新上下文）、代码审查（子 agent）、六类回归、QA 复跑、验收逐条取证 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性 0C/4W/4S + 4 项规格外行为待裁；审查 2C/7W/7S，除注明不改的 4 条外全部修复（提交 `4d118c5`）；修复后回归：tsc/lint/build 0、QA 复跑 **46/46**、提交信息 `14ca91c..HEAD` 退出码 0、后端持平（前端零改动区间）；verification.md 填齐规格一致性/审查/回归/QA/验收 1–12/未覆盖；用户阶段 5 CP 裁决（vr-clarify 逐问）：①规格外行为按 A 补 3 场景（`429b0c7`）②I-021 顺手修复、I-022 留待、不提交 GitHub | 进入阶段 6 |
-| S44-6 | 6 交付 | 合并 3 份规格变更进正式规格、写变更说明、I-021 回写、提交 | vr-spec-sync、vr-git | 已完成 | 3 份 delta 全部合并：`core-workspace`（需求块替换 + Purpose/无Key 处 3 项措辞随同步核对修订）、`resume-library`（RENAMED 信息库总览→摘要条 + MODIFIED 4 + ADDED 7，12 需求/46 场景）、`workspace-ai`（3 块落点措辞 + Purpose 1 词）；自检通过（无变更标题残留、12 需求无重名、无「信息库总览」残留、场景数吻合、未提及内容不变）；I-021 已修复（README 删「旧经历迁移」）并回写 issues.md，I-022 保持待处理；verification.md 交付节完成；提交 hash 待回填 | 进入阶段 7（需用户确认） |
+| S44-6 | 6 交付 | 合并 3 份规格变更进正式规格、写变更说明、I-021 回写、提交 | vr-spec-sync、vr-git | 已完成 | 3 份 delta 全部合并：`core-workspace`（需求块替换 + Purpose/无Key 处 3 项措辞随同步核对修订）、`resume-library`（RENAMED 信息库总览→摘要条 + MODIFIED 4 + ADDED 7，12 需求/46 场景）、`workspace-ai`（3 块落点措辞 + Purpose 1 词）；自检通过（无变更标题残留、12 需求无重名、无「信息库总览」残留、场景数吻合、未提及内容不变）；I-021 已修复（README 删「旧经历迁移」）并回写 issues.md，I-022 保持待处理；verification.md 交付节完成；提交 `3972031` | 进入阶段 7 |
+| S44-7 | 7 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新测试基线、关闭执行段 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | `knowledge.md`（modules/tags/problem_type 已填；经验含 Dialog 按 id 派生 live 实体、baseVersionRef 防陈旧编辑静默覆盖、dev×build 同 distDir 互踩 -4094、QA 断言与 fixture 解耦、RENAMED 整块同步口径）随 `git mv` 归档至 `.viberigor/changes/archive/2026-12-22-unified-library-panel/`（9 文件、任务 7/7、3 份 delta 与正式规格逐条已一致），提交 `8bfd0a7`；`baseline.md` 基于 `8bfd0a7` 更新（前端三件套改 `4d118c5` 并写入 dev×build 互踩与 `--dist-dir` 不支持注意、E2E 补段 44 46 项、提交信息检查行改 `14ca91c..HEAD`、覆盖缺口标注段 40 86 项 QA 与旧四 tab 描述仅作历史基线、新增项目编辑断言未覆盖与 I-022 窄屏溢出条目）；执行段 44 关闭 | 推送需用户同意；`frontend/dist` 随 3000 dev 运行再残留，推送前按前端目录规则还原 |
 
 ### 事件历史
 
@@ -1523,4 +1524,5 @@
 - `2026-12-22` `S44-3`：用户确认规格与任务顺序，提交 `2d109f5`，进入阶段 4。
 - `2026-12-22` `S44-4`：逐任务 TDD-等价（项目无前端测试设施，沿用 S40/S41 口径：每任务 tsc/lint/build + 行为由 3.1 冒烟与 4.1 走查取证）。7 任务提交 `14feb9d/09de254/27b67d5/23cd135/9bd3245/b6b17f7/54fa2d6`。集成检查含起点回退失败证据。记 I-021/I-022。
 - `2026-12-22` `S44-5`：规格一致性与代码审查双子 agent 全新上下文执行（两路独立报出 Dialog 陈旧版本 CRITICAL，修复为面板按 id 派生 live point + Dialog key 重置；point-row `baseVersionRef` 防陈旧编辑静默覆盖）。8 项 WARNING 全修、4 项 SUGGESTION 注明不改，提交 `4d118c5`；修复后 QA 复跑 46/46、tsc/lint/build 0、提交信息检查 0。用户经 vr-clarify 逐问裁决：规格外 4 项按 A 处理（3 处补场景 `429b0c7`、档案清提示不入规格）；I-021 阶段 6 顺手修复、I-022 留待、均不提交 GitHub。阶段 5 关闭。
-- `2026-12-22` `S44-6`：vr-spec-sync 合并 3 份 delta 进 `.viberigor/specs/`：resume-library 整文件重写（RENAMED 生效：信息库总览→信息库摘要条；MODIFIED 4 块整块替换；ADDED 7 块追加，12 需求 46 场景无重名）；core-workspace 替换「工作区入口相互独立」块（6 场景）并随同步核对修订 3 处过时措辞（Purpose、无 Key 需求句与场景、`?tab=ai` 回落对象，均为入口结构改名的连带，不含新行为）；workspace-ai 替换 3 个需求块与 Purpose 一词（全 spec「手动选点」引用清零）。自检：无变更标题残留、无重名、无「信息库总览」残留、场景数吻合。I-021 修复（README 删「旧经历迁移」）并回写状态，I-022 保持待处理。verification.md 交付节完成。
+- `2026-12-22` `S44-6`：vr-spec-sync 合并 3 份 delta 进 `.viberigor/specs/`：resume-library 整文件重写（RENAMED 生效：信息库总览→信息库摘要条；MODIFIED 4 块整块替换；ADDED 7 块追加，12 需求 46 场景无重名）；core-workspace 替换「工作区入口相互独立」块（6 场景）并随同步核对修订 3 处过时措辞（Purpose、无 Key 需求句与场景、`?tab=ai` 回落对象，均为入口结构改名的连带，不含新行为）；workspace-ai 替换 3 个需求块与 Purpose 一词（全 spec「手动选点」引用清零）。自检：无变更标题残留、无重名、无「信息库总览」残留、场景数吻合。I-021 修复（README 删「旧经历迁移」）并回写状态，I-022 保持待处理。verification.md 交付节完成。提交 `3972031`。
+- `2026-12-22` `S44-7`：写 `knowledge.md`（Dialog 按 id 派生 live 实体 + key 重挂载、`baseVersionRef` 防陈旧编辑静默覆盖、`librarySeq` 刷新守卫、dev×build 同 `frontend/dist` 互踩 -4094 与 `next dev` 不支持 `--dist-dir`、QA 断言与 fixture 解耦/破坏性动作排最后、RENAMED 整块同步口径）；核对需求目录自足（change/proposal/design/tasks/verification/knowledge + 3 delta、任务 7/7、3 份 delta 与正式规格逐条已一致）后 `git mv` 归档至 `archive/2026-12-22-unified-library-panel/`（9 文件，原位置已空），提交 `8bfd0a7`；`baseline.md` 基于 `8bfd0a7` 更新（前端三件套改 `4d118c5`、E2E 补段 44 46 项、提交信息检查 `14ca91c..HEAD`、覆盖缺口标注段 40 旧四 tab 描述仅作历史基线并加项目编辑 PATCH 断言/I-022 两条）。执行段 44 关闭；3000 dev 仍运行、`frontend/dist` 随其再产生残留，推送前按前端目录规则还原。
