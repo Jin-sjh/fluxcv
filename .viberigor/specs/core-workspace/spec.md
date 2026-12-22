@@ -35,13 +35,6 @@
 - **WHEN** 用户提交的点的 `project_id` 不存在
 - **THEN** 界面显示错误，点库不新增记录
 
-### Requirement: 旧档案迁移由用户触发
-工作区 SHALL 提供“迁移旧档案”操作，由用户主动触发，调用 `POST /api/points/{user_id}/migrate`。应用启动或打开工作区时 MUST NOT 自动迁移。
-
-#### Scenario: 未触发迁移
-- **WHEN** 用户打开工作区但没有点击迁移
-- **THEN** 点库不因打开页面而变化
-
 ### Requirement: 手动选点不依赖 JD 与 AI
 工作区 SHALL 按项目分组列出点库中的点，用户可以勾选任意已确认或已锁定的点，形成快照的选择。手动选点 MUST NOT 调用 JD 匹配或 LLM，也 MUST NOT 要求填写 JD。
 

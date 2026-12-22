@@ -123,14 +123,28 @@
 
 ## 交付
 
-变更说明：<待阶段 6 填写。>
+变更说明：移除「旧档案迁移」功能与整条旧经历遗留链路——后端删除 `POST /api/points/{user_id}/migrate`、`/api/experience/{user_id}` CRUD、`migration.py`、`tagging_service.py`、`Experience`/`StarExperience`/`ExperienceType`/`MigrationResult`/`Project.source_experience_id`/`UserProfile.experiences` 与存储层旧经历读写；`POST /api/experience/structure` 原地保留。前端删除录入面板迁移卡片、`migratePoints` 与相关类型、总览「旧经历」行。存量 5 个用户数据文件的 `experiences` 死键就地清理。已删端点带会话返回 404（migrate 因路径被点详情路由吸收返回 405）。
+
+**规格同步报告（阶段 6）**：动笔前先定性——4 份规格变更（resume-library、resume-structure、user-profile、workspace-ai）原为省略场景的简写并使用了非标准的「MODIFIED/REMOVED Scenarios」小节，按合并判定属阻塞；经用户决定「先补全规格变更再整体同步」，已把这 4 份重写为完整需求块（复制正式规格原块 + 应用声明的正文/场景改动 + 原样保留未提及场景），其余 3 份（experience-point-library、core-workspace 纯 REMOVED；legacy-cleanup 完整块）本就合格。同步结果：
+
+| 能力 | 结果 | 需求操作 |
+|---|---|---|
+| experience-point-library | 合并 | 删除「从旧经历迁移」 |
+| core-workspace | 合并 | 删除「旧档案迁移由用户触发」 |
+| legacy-cleanup | 合并 | 修改「旧后端接口与旧模块已移除」（补 migrate/experience CRUD、405 说明、`point_library.migration` 与 `ExperienceService`/`TaggingService` 约束，新增「迁移端点不可用」场景） |
+| resume-library | 合并 | 修改「信息库总览」（去旧经历统计）、修改「简历信息库录入入口」（去迁移卡片与「旧档案迁移」场景） |
+| resume-structure | 合并 | 修改「点库为空时提示」（「还没迁移」→「点库为空」） |
+| user-profile | 合并 | 修改「删除用户及其数据」（首句去旧经历）、修改「读取档案」（去 `experiences` 字段与两处场景措辞） |
+| workspace-ai | 合并 | 修改「导入抽取接口契约」（structure 唯一端点、去顺序防御、旧档案→档案、「静态路由唯一命中」场景）、修改「导入预览编辑与保存」（旧档案→档案） |
+
+自检：7 份正式规格无 `## ADDED/MODIFIED/...` 变更标题残留；各修改需求场景数与预期一致（信息库总览 6、录入入口 1、删除用户 7、读取档案 7、导入抽取契约 5、导入预览 5、点库为空 2、旧后端接口 3）；「从旧经历迁移」「旧档案迁移由用户触发」已从正式规格消失；无同名重复需求；规格变更未提及的内容与顺序保持不变。逐能力按「已同步」标准复比，7 份全部已同步。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 已完成 | 7 份能力合并进 `.viberigor/specs/`，自检通过 |
+| PR | 未做 | 仓库无 PR 流程，直接 main |
+| 合并 | 不适用 | — |
+| 发布 | 未做 | 本地单机，无流水线 |
+| 发布后验证 | 不适用 | — |
 
 本任务记下的范围外问题：无

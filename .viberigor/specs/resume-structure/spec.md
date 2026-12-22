@@ -102,8 +102,8 @@
 ### Requirement: 点库为空时提示
 用户在点库里一个项目都没有（包括点库文件不存在）时，响应的 `hints` SHALL 包含 `POINT_LIBRARY_EMPTY`；有至少一个项目时不包含，即使这些项目都没有可展示的点。
 
-#### Scenario: 还没迁移
-- **WHEN** 用户有旧经历但还没执行迁移，请求简历结构
+#### Scenario: 点库为空
+- **WHEN** 用户的点库里一个项目都没有（包括点库文件不存在），请求简历结构
 - **THEN** `hints` 包含 `POINT_LIBRARY_EMPTY`，模块里没有经历模块
 
 #### Scenario: 有项目但没有可用点
