@@ -28,7 +28,7 @@
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
   - Depends on: 1.1, 2.1
 
-- [ ] 2.4 信息库面板容器：摘要条、档案区、粘性条与锚点
+- [x] 2.4 信息库面板容器：摘要条、档案区、粘性条与锚点
   - Files: `frontend/src/app/workspace/library-panel.tsx`（新）、`frontend/src/app/workspace/profile-section.tsx`（新）
   - Steps: 摘要条=项目数/经历点总数（含归档）/待确认/已选 一行统计 +「新建项目」（原录入面板项目表单，成功后刷新并展开新卡）+ AI 可用时「去确认」回调；档案区=折叠头（姓名/未填写+已填概况）/展开复用 `ProfilePanel`（props 不变）；项目点库区=`ProjectCard` 列表+`ArchiveSection`+无项目空态；底部 `sticky` 已选条（有效已选数、0 禁用、点击回调前往快照）；`initialSection` prop 支持 profile/points 锚点（展开+scrollIntoView）；区段展开状态存组件内
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
