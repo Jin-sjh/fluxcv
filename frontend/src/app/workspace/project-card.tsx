@@ -448,7 +448,7 @@ export function ProjectCard({
               }}
             >
               <Plus className="h-4 w-4" aria-hidden />
-              添加点
+              {points.length === 0 ? "添加经历点" : "添加点"}
             </Button>
           )}
         </div>

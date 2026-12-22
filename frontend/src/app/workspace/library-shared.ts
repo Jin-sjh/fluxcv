@@ -4,7 +4,7 @@ import { APIError } from "@/lib/api-client";
 import type { ExperiencePoint, PointStatus, StatusAction } from "@/types";
 import { errorMessage } from "./errors";
 
-export const SELECTABLE_STATUSES: PointStatus[] = ["confirmed", "locked"];
+const SELECTABLE_STATUSES: PointStatus[] = ["confirmed", "locked"];
 
 export const STATUS_LABELS: Record<PointStatus, string> = {
   draft: "草稿",
@@ -38,6 +38,8 @@ export function statusActionsFor(point: ExperiencePoint): StatusAction[] {
       return ["unlock", "archive"];
     case "archived":
       return ["restore"];
+    default:
+      return [];
   }
 }
 

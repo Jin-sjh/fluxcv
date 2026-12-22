@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +52,7 @@ interface LibraryPanelProps {
   onGoDraftReview: () => void;
   selectedPointIds: string[];
   onCheckedChange: (pointId: string, checked: boolean) => void;
+  onPruneSelected: (existingIds: Set<string>) => void;
   onGoSnapshot: () => void;
   anchor: LibraryAnchor;
   anchorNonce: number;
@@ -79,13 +80,15 @@ export function LibraryPanel({
   onGoDraftReview,
   selectedPointIds,
   onCheckedChange,
+  onPruneSelected,
   onGoSnapshot,
   anchor,
   anchorNonce,
 }: LibraryPanelProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [expandedProjectIds, setExpandedProjectIds] = useState<string[]>([]);
-  const [historyPoint, setHistoryPoint] = useState<ExperiencePoint | null>(null);
+  const [historyPointId, setHistoryPointId] = useState<string | null>(null);
+  const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [projectForm, setProjectForm] = useState({
     name: "",
@@ -99,6 +102,7 @@ export function LibraryPanel({
 
   const profileSectionRef = useRef<HTMLDivElement | null>(null);
   const projectsSectionRef = useRef<HTMLDivElement | null>(null);
+  const summarySectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (anchor === "profile") {
@@ -107,9 +111,27 @@ export function LibraryPanel({
     } else if (anchor === "points") {
       projectsSectionRef.current?.scrollIntoView({ block: "start" });
     } else if (anchor === "overview") {
-      profileSectionRef.current?.scrollIntoView({ block: "start" });
+      summarySectionRef.current?.scrollIntoView({ block: "start" });
     }
   }, [anchor, anchorNonce]);
+
+  // 项目/点被删除后清理残留的展开态与勾选态
+  useEffect(() => {
+    const projectIds = new Set(projects.map((project) => project.id));
+    setExpandedProjectIds((prev) => prev.filter((id) => projectIds.has(id)));
+    const pointIds = new Set(points.map((point) => point.id));
+    onPruneSelected(pointIds);
+  }, [projects, points, onPruneSelected]);
+
+  const openHistory = useCallback((point: ExperiencePoint) => {
+    setHistoryPointId(point.id);
+  }, []);
+
+  const historyTarget = historyPointId
+    ? points.find((point) => point.id === historyPointId) ??
+      archivedPoints.find((point) => point.id === historyPointId) ??
+      null
+    : null;
 
   const pendingCount = points.filter(
     (point) => point.status === "draft" || point.status === "suggested"
@@ -155,14 +177,25 @@ export function LibraryPanel({
 
   return (
     <div className="space-y-4 pb-16">
-      <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+      <div ref={summarySectionRef} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
-            <span>项目 {projects.length}</span>
-            <span>经历点 {points.length + archivedPoints.length}</span>
-            <span>待确认 {pendingCount}</span>
-            <span>已选 {selectedCount}</span>
-          </p>
+          {libraryError ? (
+            <span className="flex flex-wrap items-center gap-2 text-sm text-red-700">
+              统计加载失败：{libraryError}
+              <Button type="button" variant="outline" size="sm" onClick={onRetryLibrary}>
+                重试
+              </Button>
+            </span>
+          ) : libraryLoading && projects.length === 0 && points.length === 0 && archivedPoints.length === 0 ? (
+            <span className="text-sm text-slate-600">正在加载统计…</span>
+          ) : (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
+              <span>项目 {projects.length}</span>
+              <span>经历点 {points.length + archivedPoints.length}</span>
+              <span>待确认 {pendingCount}</span>
+              <span>已选 {selectedCount}</span>
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -302,16 +335,22 @@ export function LibraryPanel({
 
       <div ref={projectsSectionRef} className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-900">项目点库</h3>
-        {libraryError ? (
+        {libraryError && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             <span>{libraryError}</span>
             <Button type="button" variant="outline" size="sm" onClick={onRetryLibrary}>
               重试
             </Button>
           </div>
-        ) : libraryLoading && projects.length === 0 ? (
+        )}
+        {flashMessage && (
+          <p role="status" className="text-sm text-emerald-700">
+            {flashMessage}
+          </p>
+        )}
+        {!libraryError && libraryLoading && projects.length === 0 ? (
           <p className="text-sm text-slate-600">正在加载点库…</p>
-        ) : projects.length === 0 && points.length === 0 ? (
+        ) : libraryError && projects.length === 0 && points.length === 0 ? null : projects.length === 0 && points.length === 0 ? (
           <div className="rounded-md border border-dashed border-slate-300 p-6 text-center">
             <p className="text-sm text-slate-600">还没有项目</p>
             <Button
@@ -331,7 +370,10 @@ export function LibraryPanel({
                 key={project.id}
                 userId={userId}
                 project={project}
-                points={points.filter((point) => point.project_id === project.id)}
+                points={points
+                  .filter((point) => point.project_id === project.id)
+                  .slice()
+                  .sort((a, b) => b.created_at.localeCompare(a.created_at))}
                 archivedCount={
                   archivedPoints.filter((point) => point.project_id === project.id).length
                 }
@@ -340,7 +382,7 @@ export function LibraryPanel({
                 onToggleExpanded={toggleProject}
                 onCheckedChange={onCheckedChange}
                 onChanged={onLibraryChange}
-                onShowHistory={setHistoryPoint}
+                onShowHistory={openHistory}
               />
             ))}
             {points.some(
@@ -361,7 +403,7 @@ export function LibraryPanel({
                         checked={selectedPointIds.includes(point.id)}
                         onCheckedChange={onCheckedChange}
                         onChanged={onLibraryChange}
-                        onShowHistory={setHistoryPoint}
+                        onShowHistory={openHistory}
                       />
                     ))}
                 </ul>
@@ -375,6 +417,7 @@ export function LibraryPanel({
           archivedPoints={archivedPoints}
           projects={projects}
           onChanged={onLibraryChange}
+          onShowHistory={openHistory}
         />
       </div>
 
@@ -388,13 +431,18 @@ export function LibraryPanel({
       </div>
 
       <PointHistoryDialog
+        key={historyPointId ?? "none"}
         userId={userId}
-        point={historyPoint}
-        open={historyPoint !== null}
+        point={historyTarget}
+        open={historyPointId !== null && historyTarget !== null}
         onOpenChange={(value) => {
-          if (!value) setHistoryPoint(null);
+          if (!value) setHistoryPointId(null);
         }}
         onChanged={onLibraryChange}
+        onRolledBack={(version) => {
+          setFlashMessage(`已回滚至 v${version}`);
+          window.setTimeout(() => setFlashMessage(null), 5000);
+        }}
       />
     </div>
   );

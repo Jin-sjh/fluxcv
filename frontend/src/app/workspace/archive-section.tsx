@@ -16,6 +16,7 @@ interface ArchiveSectionProps {
   archivedPoints: ExperiencePoint[];
   projects: Project[];
   onChanged: () => Promise<void> | void;
+  onShowHistory: (point: ExperiencePoint) => void;
 }
 
 export function ArchiveSection({
@@ -23,6 +24,7 @@ export function ArchiveSection({
   archivedPoints,
   projects,
   onChanged,
+  onShowHistory,
 }: ArchiveSectionProps) {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -113,6 +115,16 @@ export function ArchiveSection({
                     </span>
                   </span>
                   <span className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-600"
+                      disabled={busyId !== null}
+                      onClick={() => onShowHistory(point)}
+                    >
+                      历史
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"

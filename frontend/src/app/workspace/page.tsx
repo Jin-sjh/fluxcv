@@ -137,8 +137,10 @@ function WorkspaceContent() {
 
   const snapshotsSeq = useRef(0);
   const profileSeq = useRef(0);
+  const librarySeq = useRef(0);
 
   const refreshLibrary = useCallback(async (uid: string) => {
+    const seq = ++librarySeq.current;
     setLibraryLoading(true);
     setLibraryError(null);
     try {
@@ -147,13 +149,15 @@ function WorkspaceContent() {
         apiClient.listPoints(uid),
         apiClient.listPoints(uid, "archived"),
       ]);
-      setProjects(nextProjects);
-      setPoints(nextPoints);
-      setArchivedPoints(nextArchivedPoints);
+      if (seq === librarySeq.current) {
+        setProjects(nextProjects);
+        setPoints(nextPoints);
+        setArchivedPoints(nextArchivedPoints);
+      }
     } catch (error) {
-      setLibraryError(errorMessage(error));
+      if (seq === librarySeq.current) setLibraryError(errorMessage(error));
     } finally {
-      setLibraryLoading(false);
+      if (seq === librarySeq.current) setLibraryLoading(false);
     }
   }, []);
 
@@ -299,6 +303,12 @@ function WorkspaceContent() {
     });
   }, []);
 
+  const pruneSelected = useCallback((existingIds: Set<string>) => {
+    setSelectedPointIds((prev) =>
+      prev.every((id) => existingIds.has(id)) ? prev : prev.filter((id) => existingIds.has(id))
+    );
+  }, []);
+
   const handleSaveProfile = useCallback(
     async (data: UserProfileUpdate) => {
       if (!userId) return;
@@ -415,7 +425,7 @@ function WorkspaceContent() {
           <aside
             role="dialog"
             aria-label="工作区功能"
-            className="relative z-10 flex h-full w-full max-w-[560px] flex-col overflow-y-auto bg-slate-50 p-4 shadow-xl"
+            className="relative z-10 flex h-full w-full max-w-[640px] flex-col overflow-y-auto bg-slate-50 p-4 shadow-xl"
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900">工作区功能</h2>
@@ -484,6 +494,7 @@ function WorkspaceContent() {
                     }}
                     selectedPointIds={selectedPointIds}
                     onCheckedChange={handleCheckedChange}
+                    onPruneSelected={pruneSelected}
                     onGoSnapshot={() => selectTab("snapshot")}
                     anchor={anchorFor(effectiveTab)}
                     anchorNonce={anchorNonce}

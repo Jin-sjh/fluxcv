@@ -20,6 +20,7 @@ interface PointHistoryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChanged: () => Promise<void> | void;
+  onRolledBack?: (version: number) => void;
 }
 
 function formatTime(raw: string): string {
@@ -37,6 +38,7 @@ export function PointHistoryDialog({
   open,
   onOpenChange,
   onChanged,
+  onRolledBack,
 }: PointHistoryDialogProps) {
   const [versions, setVersions] = useState<PointVersion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,6 +60,7 @@ export function PointHistoryDialog({
   }, [userId, point]);
 
   useEffect(() => {
+    setVersions([]);
     if (open && point) void loadHistory();
   }, [open, point, loadHistory]);
 
@@ -75,6 +78,7 @@ export function PointHistoryDialog({
         expected_version: point.version,
       });
       onOpenChange(false);
+      onRolledBack?.(version);
       await onChanged();
     } catch (e) {
       setError(pointErrorMessage(e));

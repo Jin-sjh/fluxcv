@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { History, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,19 @@ export function PointRow({
   const [notice, setNotice] = useState<string | null>(null);
 
   const selectable = isSelectablePoint(point);
+
+  // 外部刷新（含 409 自动重载/并发）使该点版本前进时，丢弃陈旧编辑表单，防止用旧输入静默覆盖新内容
+  const baseVersionRef = useRef(point.version);
+  useEffect(() => {
+    if (baseVersionRef.current !== point.version) {
+      baseVersionRef.current = point.version;
+      if (editing) {
+        setEditing(false);
+        setError(null);
+        setNotice("该点已有新变化，表单已刷新为最新内容，请重新编辑");
+      }
+    }
+  }, [point.version, editing]);
 
   const startEdit = () => {
     setLine(point.line);
