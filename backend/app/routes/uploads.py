@@ -1,7 +1,7 @@
 """
 Logo 上传与读取路由（变更 resume-school-tags-company-logos）。
 
-- POST /api/uploads/logos：需管理令牌，上传 PNG / JPEG / WebP / GIF 图片，返回可公开访问的 URL。
+- POST /api/uploads/logos：需登录会话（Bearer），上传 PNG / JPEG / WebP / GIF 图片，返回可公开访问的 URL。
 - GET /uploads/logos/{filename}：按随机文件名公开读取，供预览的 <img> 使用；只有合法文件名
   才会在 app/security.py 的网关中放行。
 """

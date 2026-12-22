@@ -40,6 +40,11 @@ async def lifespan(app: FastAPI):
     if not (settings.FLUXCV_ADMIN_TOKEN or "").strip():
         # Protected routes return 503 until the token is set; the value is never logged.
         logger.warning("FLUXCV_ADMIN_TOKEN is not set: all protected /api routes will return 503")
+    if not settings.fluxcv_jwt_secret:
+        # Auth endpoints return 503 until the secret is set; the value is never logged.
+        logger.warning(
+            "FLUXCV_JWT_SECRET is not set: register/login and session checks will return 503"
+        )
     # 演示账号预置（Decision 8）：开关+密码齐备才创建/同步，幂等。
     from app.services.accounts import ensure_demo_account
     ensure_demo_account()

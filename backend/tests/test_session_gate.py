@@ -164,6 +164,20 @@ def test_secret_unset_gives_503_on_business_and_auth(monkeypatch, raw_client):
     assert register.status_code == 503
 
 
+def test_startup_warns_when_jwt_secret_unset(monkeypatch, caplog):
+    # Spec scenario "启动时警告": unset secret warns at startup, without leaking the value.
+    import logging
+
+    monkeypatch.setattr(settings, "FLUXCV_JWT_SECRET", None)
+    with caplog.at_level(logging.WARNING, logger="app.main"):
+        with TestClient(app):
+            pass
+
+    jwt_warnings = [r for r in caplog.records if "FLUXCV_JWT_SECRET is not set" in r.getMessage()]
+    assert jwt_warnings
+    assert all(SECRET not in r.getMessage() for r in jwt_warnings)
+
+
 # ---- ops face ----------------------------------------------------------------
 
 def test_ops_face_without_admin_token_is_401(raw_client):

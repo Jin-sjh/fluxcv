@@ -40,6 +40,25 @@ def test_api_unknown_user_is_empty(auth_client, uid):
     assert _ok(auth_client.get(f"{BASE}/{uid}/projects")) == []
 
 
+def test_api_case_variant_user_id_is_isolated(auth_client, uid):
+    """change user-auth: an id differing only in case is a different identity (403, no file)."""
+    import os
+
+    from app import database
+
+    project = _project(auth_client, uid)
+    point = _point(auth_client, uid, project["id"], line="自己的点")
+    variant = uid.swapcase()
+    _err(auth_client.get(f"{BASE}/{variant}"), 403, "ACCESS_DENIED")
+    _err(auth_client.get(f"{BASE}/{variant}/projects"), 403, "ACCESS_DENIED")
+    _err(auth_client.post(f"{BASE}/{variant}/projects", json={"name": "x"}), 403, "ACCESS_DENIED")
+    # Exact names: Path.exists() is case-insensitive on Windows, listdir is not.
+    files = os.listdir(database.DATA_DIR / "point_library")
+    assert f"{uid}.json" in files and f"{variant}.json" not in files
+    assert [p["id"] for p in _ok(auth_client.get(f"{BASE}/{uid}"))] == [point["id"]]
+    assert [p["id"] for p in _ok(auth_client.get(f"{BASE}/{uid}/projects"))] == [project["id"]]
+
+
 # ---------------------------------------------------------------- projects
 
 def test_api_project_crud(auth_client, uid):

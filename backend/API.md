@@ -69,7 +69,7 @@
 
 ## 用户 id 与数据文件
 
-- 用户 id 只允许字母、数字、`_`、`-`，长度 1–64；不合法时返回 HTTP 400 `INVALID_USER_ID`，`details.user_id` 回显的 id 截断到最多 64 个字符，且不读写任何文件。
+- 用户 id 只允许字母、数字、`_`、`-`，长度 1–64；服务端生成的 id 恒为合法格式。HTTP 面上路径/请求体的 `user_id` 先做会话身份一致性检查，与登录身份不一致（含格式不合法）一律返回 HTTP 403 `ACCESS_DENIED`，不读写任何文件；400 `INVALID_USER_ID` 仅存在于服务层数据键校验（`details.user_id` 截断到最多 64 个字符）。
 - 仅大小写不同的用户 id（如 `Alice` 与 `alice`）视为不同用户，数据文件分开存放，互不读取、互不覆盖、删除互不影响。
 - 文件名中的大写字母会转义为 `%XX`（`Alice` → `%41lice`）；全小写 id 的文件名保持不变（`user_<id>.json`、`point_library/<id>.json`、`resumes/<id>.json`）。点库备份文件名同样使用转义后的 id。
 
@@ -166,7 +166,7 @@
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
-| 用户 id 不合法（只允许字母、数字、`_`、`-`，最长 64 位） | 400 | `INVALID_USER_ID` |
+| `user_id` 与登录会话身份不一致 | 403 | `ACCESS_DENIED` |
 | 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
 | `scenario` 取值非法 | 422 | FastAPI 默认格式 |
 
@@ -176,7 +176,7 @@
 
 #### POST /api/experience/structure
 
-把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受管理令牌保护，只做整理，不写点库或旧经历档案。
+把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受登录会话保护（Bearer），只做整理，不写点库或旧经历档案。
 
 **请求体**（JSON，不允许多余字段）:
 ```json
@@ -212,7 +212,7 @@
 
 | 情况 | 状态码 | `code` / 说明 |
 |---|---|---|
-| 未配置或缺少/错误管理令牌 | 503 / 401 | `ADMIN_TOKEN_NOT_CONFIGURED` / `UNAUTHORIZED` |
+| 未配置 `FLUXCV_JWT_SECRET` 或缺少/错误会话令牌 | 503 / 401 | `AUTH_NOT_CONFIGURED` / `UNAUTHORIZED` |
 | 请求体校验失败 | 422 | FastAPI 默认格式，不调用 LLM |
 | 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`，消息提示设置 `FLUXCV_API_KEY`；本地免 Key 服务商不返回 503 |
 | LLM 超时、上游出错、输出格式不对或清洗后无有效内容 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
@@ -285,7 +285,7 @@
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
-| 用户 id 不合法 | 400 | `INVALID_USER_ID` |
+| `user_id` 与登录会话身份不一致 | 403 | `ACCESS_DENIED` |
 | 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
 | 当前场景下没有可选的点（含点只在被场景隐藏的类型里） | 400 | `NO_CANDIDATE_POINTS` |
 | `jd_text` 为空或过长、多余字段、`scenario` 取值非法 | 422 | FastAPI 默认格式 |
@@ -296,7 +296,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ### 5. 简历快照与投递记录
 
-把用户最终选定的点和档案模块冻结成一份简历；之后改点库或档案，不影响已保存的简历。**这组接口不调用 LLM**，也不读写点库和档案（只有"同步"会读取）。所有路径带 `user_id`，没有登录鉴权（与其他接口一致）。
+把用户最终选定的点和档案模块冻结成一份简历；之后改点库或档案，不影响已保存的简历。**这组接口不调用 LLM**，也不读写点库和档案（只有"同步"会读取）。所有路径带 `user_id`，受登录会话保护：`user_id` 与登录身份不一致时返回 403 `ACCESS_DENIED`（见「鉴权」）。
 
 状态：`draft`（草稿）→ `submitted`（已投递）；`draft` 或 `submitted` → `archived`（已淘汰/归档）。`archived` 是终点，要继续用就复制。
 
@@ -343,7 +343,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
-| 用户 id 不合法 | 400 | `INVALID_USER_ID` |
+| `user_id` 与登录会话身份不一致 | 403 | `ACCESS_DENIED` |
 | 没传场景，档案也没有默认场景 | 400 | `SCENARIO_REQUIRED` |
 | 选择不合法 | 400 | `INVALID_SELECTION`，`details.reason` 为 `duplicate_project`、`unknown_project`、`duplicate_point`、`unknown_point`、`point_not_in_project` |
 | 简历不存在 | 404 | `RESUME_NOT_FOUND` |
@@ -408,11 +408,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
-| 用户 id 不合法 | 400 | `INVALID_USER_ID` |
+| `user_id` 与登录会话身份不一致 | 403 | `ACCESS_DENIED` |
 | 简历不存在或不属于该用户 | 404 | `RESUME_NOT_FOUND` |
 | 对非草稿保存源码 | 409 | `RESUME_STATUS_CONFLICT`，`details.action` 为 `source` |
 | 没有 `format` 或取值不是 `markup`、`text`；`source` 请求体不合法或超过长度 | 422 | FastAPI 默认格式 |
-| 缺少管理令牌 | 401 | `UNAUTHORIZED` |
+| 未登录（缺少/错误会话令牌） | 401 | `UNAUTHORIZED` |
 
 ### 6.1 Logo 上传与读取
 
@@ -420,13 +420,13 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 #### POST /api/uploads/logos
 
-上传公司 Logo，需要管理令牌。请求为 `multipart/form-data`，文件字段名 `file`。只接受 PNG、JPEG、WebP、GIF（按文件魔数校验，不信任 `Content-Type`；不接受 SVG），大小不超过 2MB。成功后返回 200 和 `{"url": "<BACKEND_URL>/uploads/logos/<32位随机名>.<ext>"}`，返回的绝对地址可直接写入源码的 `@[logo](url)` 供预览显示。
+上传公司 Logo，需要登录会话（Bearer）。请求为 `multipart/form-data`，文件字段名 `file`。只接受 PNG、JPEG、WebP、GIF（按文件魔数校验，不信任 `Content-Type`；不接受 SVG），大小不超过 2MB。成功后返回 200 和 `{"url": "<BACKEND_URL>/uploads/logos/<32位随机名>.<ext>"}`，返回的绝对地址可直接写入源码的 `@[logo](url)` 供预览显示。
 
 **错误**:
 
 | 情况 | 状态码 | `code` |
 |---|---|---|
-| 缺少或错误的管理令牌 | 401 | `UNAUTHORIZED` |
+| 缺少或错误的会话令牌 | 401 | `UNAUTHORIZED` |
 | 空文件或不是 PNG/JPEG/WebP/GIF | 422 | `INVALID_IMAGE` |
 | 文件超过 2MB | 413 | `LOGO_TOO_LARGE`，`details.max_bytes` 为 2097152 |
 | 缺少 `file` 字段或 multipart 格式不对 | 422 | FastAPI 默认格式 |
@@ -487,12 +487,12 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | 情况 | 状态码 | `code` |
 |---|---|---|
 | 请求体不合格（空白、超长、多余字段、`history` 超过 6 轮） | 422 | FastAPI 默认格式 |
-| 用户 id 不合法（请求体合法时） | 400 | `INVALID_USER_ID` |
+| `user_id` 与登录会话身份不一致（请求体合法时） | 403 | `ACCESS_DENIED` |
 | 项目不存在（包括 LLM 调用期间被删除） | 404 | `PROJECT_NOT_FOUND` |
 | 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`；本地免 Key 服务商不返回 503 |
 | LLM 超时、上游出错、输出格式不对 | 502 | `LLM_FAILED`（`details.reason` 是失败类别，不回显上游的原始文字） |
 
-注意：请求体校验（422）在用户 id 校验（400）之前，所以用户 id 和请求体都不合法时返回 422。任何失败都不写点库。
+注意：请求体校验（422）在会话身份检查之前，所以请求体不合法时返回 422；请求体合法但 `user_id` 与会话身份不一致时返回 403。任何失败都不写点库。
 
 ## 8. 模型配置与大模型调用
 
@@ -621,7 +621,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 标签词表是随代码发布的产品数据：能力域按企业招聘的职能大类划分（11 类），每个标签（技能或工具）挂在一个能力域下，并可有别名。点库的标签写入经过归一：别名和大小写、空白变体归为标准标签；词表外的标签不保存到点上，记入该用户的**待归位**清单，由用户处理。
 
-所有接口在 `/api/tags` 下。用户 id 规则同点库（`INVALID_USER_ID`，400）。
+所有接口在 `/api/tags` 下。`user_id` 与登录身份不一致时返回 403 `ACCESS_DENIED`（见「鉴权」）。
 
 ### 9.1 查询内置词表
 
@@ -716,7 +716,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 | 错误码 | HTTP | 场景 |
 |---|---|---|
-| `INVALID_USER_ID` | 400 | 用户 id 不合法 |
+| `ACCESS_DENIED` | 403 | 访问其他用户的 user_id（与会话身份不一致） |
 | `UNKNOWN_DOMAIN` | 422 | 自定义标签的能力域不存在 |
 | `UNKNOWN_TAG` | 422 | 待归位处理的目标不是已知标签 |
 | `TAG_CONFLICT` | 409 | 自定义标签与标准标签、别名或其他能力域的自定义标签冲突 |
