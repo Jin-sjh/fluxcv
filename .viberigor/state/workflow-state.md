@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 42（任务「移除旧经历链路」，L3）——阶段 4 已交付（任务 1–5 全部完成并提交），阶段 5（规格一致性、六类回归、独立审查）进行中；QA 20/20 已在本轮完成
-- 分支：main；远端头 `b29e0ed`，本地领先多个提交（含接入 `9e65c34`、S42 阶段 1–3、任务 1–5），推送需用户当次同意
-- 当前阶段与步骤：S42-3 阶段 3 产物已在 `af9e97e`（补提交 r2 修订 `238b994`）；S42-4 任务 1–5 提交 `db6202b`、`30cd832`、`f850ad6`、`cb63378`（任务 5 记录提交待回填）；S42-5 待做规格一致性与独立审查，然后阶段小结等用户门禁
+- 活跃执行段：执行段 42（任务「移除旧经历链路」，L3）——阶段 1–5 完成，阶段 5 小结待用户确认进入阶段 6（规格同步）
+- 分支：main；远端头 `b29e0ed`，本地领先多个提交（含接入 `9e65c34`、S42 阶段 1–3、任务 1–5、阶段 5 记录），推送需用户当次同意
+- 当前阶段与步骤：S42-1～S42-5 全部完成；任务提交 `db6202b`/`30cd832`/`f850ad6`/`cb63378`/`feb4868`；阶段 5 记录提交待回填；规格一致性 0/0/1、独立审查 0/0/2、QA 20/20、后端 1355+1、前端全绿
 - 当前需求及其目录：`.viberigor/changes/remove-legacy-experience-chain/`
-- 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入 `9e65c34`；最新任务提交 `cb63378`（任务 5 记录待提交）
+- 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入 `9e65c34`；最新任务提交 `feb4868`（阶段 5 记录待提交）
 - 阻塞与所需输入：无
-- 下一动作：阶段 5 规格一致性检查与独立代码审查
+- 下一动作：等用户确认进入阶段 6（合并 7 份规格变更进正式规格、写变更说明）
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1450,7 +1450,7 @@
 | S42-2 | 2. 方案 | 补读作用域规则，核实悬点（TaggingService/异常类调用方、`_add_project` 签名），写 `design.md`（接口契约影响分析、决定、数据兼容、测试影响、规格影响映射）；工程评审；等用户确认 | vr-interface-design、vr-spec-propose、vr-critique | 已完成 | `design.md`（D1–D7：structure 原地保留、档案去 experiences 并在 `_save_user_data` pop 旧键、点库 pop migrated_experience_ids、401/404 鉴权口径、测试改造清单、8 能力规格映射）；`review.md`（工程评审 2 必须解决 4 建议解决全部采纳：档案保存非整体替换→显式 pop、resume-library 信息库总览漏映射、test_legacy_cleanup 落点、清理清单补 2 处）；用户已确认设计，阶段 2 门禁通过 | 进入阶段 3 |
 | S42-3 | 3. 规格与任务 | 写 7 份规格 delta（experience-point-library、core-workspace、resume-library、user-profile、workspace-ai、resume-structure、legacy-cleanup）与 `tasks.md`（5 任务：测试改造→后端移除→前端移除→文档同步→全量回归）；等用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | 7 份 `specs/<能力>/spec.md` 与 `tasks.md`（5 任务含 2.0/2.6 补录项）；提交 `af9e97e`；阶段 3 门禁已过（用户确认后进入阶段 4） | 进入阶段 4 |
 | S42-4 | 4. 执行任务 | 按 `tasks.md` 逐任务（先红后绿）：测试改造 → 后端移除 → 前端移除 → 文档同步 → 全量回归 | vr-implement | 已完成 | 任务 1–5 全部打勾；提交 `db6202b`（测试改造）、`30cd832`（后端移除，含 2.0 锁定补录与 2.6 D9 数据清理）、`f850ad6`（前端移除）、`cb63378`（文档）；实施期发现并修正「migrate POST 返回 405 而非 404」（规格变更与测试同步）；后端全量 1355 passed + 1 skipped，前端 lint/tsc/build 全绿，隔离 QA 20/20 | 进入阶段 5 |
-| S42-5 | 5. 回归与审查 | 规格一致性检查、六类回归、独立代码审查、QA 与验收证据 | vr-spec-verify、vr-code-review、vr-verify-done | 进行中 | | |
+| S42-5 | 5. 回归与审查 | 规格一致性检查、六类回归、独立代码审查、QA 与验收证据 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性：7 份 delta 逐条核对，0 CRITICAL / 0 WARNING / 1 SUGGESTION（tasks 文案，已改）；六类回归全绿（后端 1355+1、前端 lint/tsc/build 0 错、提交信息 `1971250..HEAD` 退出码 0、QA 20/20）；独立审查 0/0/2（子代理额度不足改主执行者直接做），核对 pop 收敛、delete_user、数据文件逐字段、无死导入；verification.md 已填规格一致性/回归/审查/QA/验收 1–10 | 阶段小结，等用户确认进入阶段 6 |
 
 ### 事件历史
 
@@ -1460,6 +1460,7 @@
 - `2026-12-22` `S42-3`：恢复核对：`af9e97e` 已提交阶段 3 的 7 份规格 delta 与 tasks.md，但第二轮评审修订（proposal/design D8/D9、review）与执行记录未提交；补提交 `238b994` 后工作区只剩任务 1 的测试改动。测试改动与 tasks.md 1.1–1.5 一一对应，运行状态与设计一致（`test_legacy_cleanup` 新断言红、其余 138 绿）。创建 `verification.md`、打勾 1.1–1.5，提交 `db6202b`。
 - `2026-12-22` `S42-4`：任务 2 实施：补录 2.0（模块导入锁定 + snapshot fixture）与 2.6（D9 五个用户数据文件就地清理）；完成路由/模块/模型/存储/服务/异常删除与前端移除；全仓 grep 仅剩导入锁定与文档字符串。实测发现 `POST /api/points/{uid}/migrate` 因路径被点详情路由 `/{user_id}/{point_id}` 吸收返回 405，同步修正规格变更（新增「迁移端点不可用」场景）与测试断言，全量转绿。任务 3（前端）、任务 4（文档）、任务 5（全量回归）逐一提交 `30cd832`、`f850ad6`、`cb63378`。
 - `2026-12-22` `S42-5`：隔离数据副本（`%TEMP%` 复制 `backend/data`）+ 隔离后端 8100 + 前端 dev 3100（3000 被无关 node 进程占用，未触碰；CORS/LLM 环境变量覆盖）用 Playwright（Edge headless）跑 20 项断言：注册/登录会话、抽屉默认简历信息库、录入页无迁移卡片、总览无旧经历行（空态与有数据态）、录入项目与点并落库、导入抽取面板存在且失败优雅报错且不写点库/档案、三个 experience 端点 404、migrate POST 405、档案响应无 `experiences`、无未捕获异常——20/20 PASS；`frontend/dist` 已还原。后端全量 1355 passed + 1 skipped；前端 lint/tsc/build 全绿。QA 成功预览路径因隔离环境 LLM 端点不可用未复现，契约由 `test_experience_structure.py` 覆盖。
+- `2026-12-22` `S42-5`：阶段 5 收尾。规格一致性逐条核对 7 份 delta 与实现/测试，0 CRITICAL / 0 WARNING / 1 SUGGESTION（tasks 1.4 校验文案「3 条」改「新增断言」）。独立审查（子代理额度不足，改主执行者全新视角）0/0/2：核对 `_save_user_data` pop 只影响该键、点库 `_load` pop 只读不落盘、`delete_user` 三处删除各自 try、5 个数据文件仅删 experiences 且其余逐字段相等（removed 2/2/2/3/1）、`UserProfile(`/`_add_project` 无残留实参、`test_experience_structure.py` 未改、前端无死导入；migrate 405 由路由表断言双保险不改。提交信息 `1971250..HEAD` 退出码 0。verification.md 填齐规格一致性/回归/审查/QA/验收 1–10。阶段 5 完成，等用户确认进入阶段 6。
 
 ## 执行段 43
 

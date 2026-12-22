@@ -32,15 +32,44 @@
 
 ## 规格一致性
 
-<待阶段 5 由 vr-spec-verify 填写。>
+对照 7 份规格变更逐条核对实现与测试（vr-spec-verify 做法，主执行者直接做）：
+
+- `experience-point-library` REMOVED「从旧经历迁移」：migrate 路由与 `migration.py` 已删，`MigrationResult`/`source_experience_id` 已删；点库无复制入口。一致。
+- `core-workspace` REMOVED「旧档案迁移由用户触发」：`point-entry.tsx` 迁移卡片与 `handleMigrate` 已删。一致。
+- `resume-library` MODIFIED：总览无「旧经历」统计项、空档案判定不依赖 `experiences`（`library-overview.tsx` 已删）；录入入口无迁移卡片；REMOVED 场景「旧档案迁移」。一致。
+- `resume-structure` MODIFIED 场景「点库为空」：`test_structure_api_hint_when_point_library_empty` 纯空库、断言 `POINT_LIBRARY_EMPTY` 不变。一致。
+- `user-profile` MODIFIED「读取档案」响应去 `experiences`、「删除用户」描述去旧经历：`profile_service.get_profile` 不再组装、`UserProfile` 无该字段、`delete_user` 无旧经历清理；「不存在的用户」场景不再断言 `experiences`。一致。
+- `workspace-ai` MODIFIED：`POST /api/experience/structure` 为路由组唯一端点、无路由顺序防御、措辞「档案」；`experience.py` 仅 structure 一条路由，`test_experience_structure.py` 全套未改并通过。一致。
+- `legacy-cleanup` MODIFIED：已删端点带会话 404、migrate POST 405（路径吸收，已在规格记录）、模块不可导入、`ExperienceService` 无旧读写、无 `TaggingService`；`test_legacy_cleanup.py` 三类断言齐备。一致。
+
+结论：与规格一致，无 CRITICAL、无 WARNING。1 条 SUGGESTION：`tasks.md` 1.4 的 Verify 文案「3 条新断言」与实际新增 4 条端点断言不符，已改文案。
 
 ## 回归验证
 
-<待阶段 5 填写。失败项逐个对照测试基线，标明是新增还是历史遗留。>
+失败项逐个对照测试基线，标明是新增还是历史遗留。
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+| 静态检查 | 前端 `npm run lint`、`npx tsc --noEmit` | 通过（0 错误 0 警告 / tsc 退出码 0） | 无 | 无 |
+| 单元 | 后端 `pytest -q tests` | 1355 passed, 1 skipped | 无 | 无（基线 1375+1，差值为删除的旧迁移/旧经历用例） |
+| 集成 | 后端全量含路由/鉴权用例 | 通过 | 无 | 无 |
+| 兼容性回归 | 档案响应键集合、点库读写、删除用户 | 通过（QA + 单测） | 无 | 无 |
+| 端到端 | 隔离数据副本浏览器（Edge headless + Playwright） | 20/20 PASS | 无 | 无 |
+| 性能与安全 | 未做专项 | 不适用 | — | 本次仅删除端点、缩小暴露面，无性能与安全面新增行为 |
+| 提交信息 | `bash tools/check-commit-msg.sh --range 1971250..HEAD` | 退出码 0 | 无 | 无 |
 
 ## 审查
 
-<待阶段 5 由独立审查填写。>
+独立代码审查（子代理额度不足，主执行者直接做，全新视角逐项核对删除完整性/行为正确性/测试质量/数据清理/前端/规格一致性）：
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+| CRITICAL：无 | 主执行者审查 | — |
+| WARNING：无 | 主执行者审查 | — |
+| SUGGESTION：`tasks.md` 1.4 Verify 文案「3 条新断言」与实际 4 条端点断言不符 | 主执行者审查 | 已修正文案为「新增断言」 |
+| SUGGESTION：`test_legacy_cleanup.py` 对 migrate POST 断言 405 依赖 FastAPI 路径吸收；若将来在 `/{user_id}/{point_id}` 增加 POST 路由，该路径行为会变 | 主执行者审查 | 不改：路由表断言 `test_route_table_has_no_legacy_paths` 已独立锁定 migrate 路径不注册，双保险 |
+
+核对记录：`_save_user_data` 的 `pop("experiences")` 只影响该键、其余键写入不变；点库 `_load` 的 `pop("migrated_experience_ids")` 作用在每次 `json.load` 新读入的 dict 上，只读路径不落盘；`delete_user` 仍分别删档案文件、点库、简历快照（各自 try）；5 个数据文件仅删 `experiences` 键、其余逐字段相等（脚本核对 removed=2/2/2/3/1，rest_equal 全 True）；`UserProfile(` 构造点（profile_service 两处、resume_structure 一处）均无 `experiences` 实参；`_add_project`/`create_project` 无 `source_experience_id` 实参；`test_experience_structure.py` 未改动；前端 4 文件无死导入（`Upload` 已移除，其余 import 仍在用）。
 
 ## QA
 
