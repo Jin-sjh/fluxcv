@@ -7,11 +7,15 @@
 ## MODIFIED Requirements
 
 ### Requirement: 受保护接口需要管理令牌
-管理令牌只保护运维面接口：`GET /api/config`、`POST /api/config`、`DELETE /api/config/api-key`、`POST /api/test-connection`。令牌由 `X-Admin-Token` 请求头或 `Authorization: Bearer <token>` 请求头提供，两者任一匹配即可。缺失或不匹配的令牌 MUST 返回 401，错误码为 `UNAUTHORIZED`。管理令牌对业务接口没有效力：带管理令牌访问需要登录会话的业务接口同样按无会话拒绝。鉴权 MUST 发生在请求体解析之前。
+管理令牌只保护运维面接口：`GET /api/config`、`POST /api/config`、`DELETE /api/config/api-key`、`POST /api/test-connection`、`GET /api/profiles`。其中 `GET /api/profiles` 为用户列表接口，前端零调用，归入运维面是 2026-12-22 阶段小结 CP 的裁决。令牌由 `X-Admin-Token` 请求头或 `Authorization: Bearer <token>` 请求头提供，两者任一匹配即可。缺失或不匹配的令牌 MUST 返回 401，错误码为 `UNAUTHORIZED`。管理令牌对业务接口没有效力：带管理令牌访问需要登录会话的业务接口同样按无会话拒绝。鉴权 MUST 发生在请求体解析之前。
 
 #### Scenario: 无令牌访问运维面接口
 - **WHEN** 客户端不带任何令牌请求 `GET /api/config`
 - **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，且不执行业务逻辑
+
+#### Scenario: 用户列表接口在运维面
+- **WHEN** 客户端不带任何令牌（或仅带有效登录会话）请求 `GET /api/profiles`
+- **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，且不返回任何用户列表数据
 
 #### Scenario: 用请求头 X-Admin-Token 通过
 - **WHEN** 客户端带正确的 `X-Admin-Token` 请求头访问运维面接口
