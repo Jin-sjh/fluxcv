@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
 - 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 5 收尾：验证全部完成，小结停等 CP）
 - 分支：main（本地领先 `origin/main` 21 个提交：阶段 3 产物、阶段 4 任务 1.1–1.8/2.1–2.5、收尾 3.1–3.3、阶段 5 验证与修复（最新 `79681dc`），推送需用户当次同意）
-- 当前阶段与步骤：阶段 1–4 已过门禁；阶段 5 规格一致性检查、回归验证、独立代码审查、W2/W3/W4 处理与定向浏览器走查全部完成；待阶段小结 CP（W1 裁决、W-R1 是否立项、是否推送）
+- 当前阶段与步骤：阶段 1–5 全部完成且阶段 5 CP 已通过（2026-12-22：W1 改规格、W-R1 不立项、推送同意）；进入阶段 6 交付
 - 当前需求及其目录：`.viberigor/changes/user-auth/`（提案、设计、14 份规格变更与 `tasks.md` 已确认；任务顺序 1.1–1.8 → 2.1–2.5 → 3.1–3.3 与 A1/A2 假设已经用户确认）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；CP① `81d20b5`；CP③ 后阶段 5：`9ae8461`（回归/验收产物）、`79681dc`（W2/W4/W-R2 修复）；本轮 bookkeeping 提交待回填
-- 阻塞与所需输入：①阶段小结 CP 待用户裁决——W1（`GET /api/profiles` 改规格 vs 改实现，建议改规格）、W-R1（accounts.json 多 worker 并发写）是否立项；②推送 21 个本地提交需用户当次明确同意
-- 下一动作：提交本轮 verification.md 与执行记录更新，向用户呈阶段 5 小结并停等 CP；CP 通过后进入阶段 6 交付（规格同步需 W1 裁决先行）
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；CP① `81d20b5`；CP③ 后阶段 5：`9ae8461`（回归/验收产物）、`79681dc`（W2/W4/W-R2 修复）、`1279f02`（审查表/处理栏/定向走查/未覆盖范围回填）
+- 阻塞与所需输入：无——阶段 5 CP 已通过（W1 改规格、W-R1 不立项、推送 22 个本地提交已获同意）
+- 下一动作：推送 22 个本地提交；阶段 6 交付——按 vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`（含 W1 裁决：`api-access-control` 运维面清单补列 `GET /api/profiles`），随后阶段 7 归档
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1420,7 +1420,8 @@
 - `2026-12-22` `S41-5`：阶段 5 回归验证＋验收条件核验：后端全量 pytest 1373 passed＋1 skipped（339s）；前端 lint/tsc/build 沿 3.3 证据（此后前端代码未再改动）；提交信息检查 `df48503..HEAD` 退出码 0；真实浏览器走查 6 路径＋curl API 层补充（详录 verification.md QA 节）；12 条验收条件逐条对照，10 条通过、W1–W4 作为缺口单列。产出 verification.md「回归验证」「验收条件」节，随 `9ae8461` 提交。
 - `2026-12-22` `S41-5`：阶段 5 独立代码审查（只读子代理；令牌链路 HS256/hmac.compare_digest/exp/ver/sid、`?next=` safeNext 拒外域、凭据不落 console/URL、401 去重均核查无问题；无 CRITICAL）：WARNING×2——W-R1 `accounts.json` 读改写无锁＋固定 tmp 名（多 worker 互丢更新；属文件存储层既有属性非本次引入，单进程形态安全，记录待用户确认是否立项）；W-R2 `API.md`/`uploads.py` 鉴权文档未跟上双门改造（已修复）。SUGGESTION×5 记录不修（active_sessions 不清扫、跨 tab 会话僵尸态自愈、demo 开关不清旧会话、HEAD 被会话门 401、登录无速率限制）。
 - `2026-12-22` `S41-5`：阶段 5 修复一次提交 `79681dc fix(backend)`：W4 升级为补实现——核查发现 JWT 启动警告从未落地（main.py lifespan 原仅管理令牌警告，前轮「代码已实现」判断有误），补 lifespan 警告＋caplog 用例 `test_startup_warns_when_jwt_secret_unset`；W2 补 `test_api_case_variant_user_id_is_isolated`（alice→Alice 三端点 403＋`os.listdir` 精确名断言不产生 `Alice.json`；首跑误判系 Windows `Path.exists()` 大小写不敏感，已注记入测试）；W-R2 补 `API.md` 15 处＋`uploads.py` docstring。全量复跑 1375 passed＋1 skipped（389.8s），目标套件 43 passed。verification.md「审查」表与 W1–W4 处理栏同轮回填。
-- `2026-12-22` `S41-5`：W3 定向浏览器走查完成（Playwright Edge headless，uvicorn :8000＋Next dev :3000 临时密钥注入）：错误密码内联 401 不跳转、改密成功回登录页并清本地会话、`fluxcv_session` token 改垃圾值后业务面并发 8×401 单次跳转 `/login?next=%2Fworkspace` 并清会话，共 11 断言全过（含旧密码失效/新密码复登），服务端日志逐条佐证（`GET /api/scenarios` 公开端点全程 200）。清理：测试账号 `wtuser0112` 与数据文件删除、双服务停止、`frontend/dist` 经 `git checkout`＋`git clean` 还原。verification.md QA「定向走查」「未覆盖的范围」「范围外问题」等节回填，与执行记录更新一次提交（hash 待回填）。阶段 5 验证全部完成，下一步小结停等 CP。
+- `2026-12-22` `S41-5`：W3 定向浏览器走查完成（Playwright Edge headless，uvicorn :8000＋Next dev :3000 临时密钥注入）：错误密码内联 401 不跳转、改密成功回登录页并清本地会话、`fluxcv_session` token 改垃圾值后业务面并发 8×401 单次跳转 `/login?next=%2Fworkspace` 并清会话，共 11 断言全过（含旧密码失效/新密码复登），服务端日志逐条佐证（`GET /api/scenarios` 公开端点全程 200）。清理：测试账号 `wtuser0112` 与数据文件删除、双服务停止、`frontend/dist` 经 `git checkout`＋`git clean` 还原。verification.md QA「定向走查」「未覆盖的范围」「范围外问题」等节回填，与执行记录更新一次提交 `1279f02`。阶段 5 验证全部完成。
+- `2026-12-22` `S41-5`：阶段 5 小结 CP 用户确认通过，三项裁决：①W1 改规格——`GET /api/profiles` 补列 `api-access-control` 规格运维面清单（阶段 6 规格同步时执行），代码不动；②W-R1 不立项——accounts.json 并发写属文件存储层既有属性，本地单进程形态安全；③同意推送 22 个本地提交至 origin/main。阶段 5 关闭，进入阶段 6 交付。
 - `2026-12-22` `S41-5`：Checkpoint② 用户确认，进入收尾组。任务 3.1（演示数据入库）完成，提交 `8842096`。三件套齐备并人工核对：档案 `backend/data/user_demo_showcase.json`（格式与现有单用户文件一致）、点库 `point_library/user_demo_showcase.json`（6 项目）、快照 `resumes/user_demo_showcase.json`（draft×2 + submitted×1）；内容为演示假数据无真实个人信息。按 design.md L45 仅档案文件入库（点库目录被 .gitignore 排除、快照为运行时数据）。Verify：No test needed（1.7 测试 + 3.3 走查覆盖），人工核对通过。
 - `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交 `ee02691`——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。

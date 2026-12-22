@@ -56,7 +56,7 @@
   - 说明：实现期的有意识决策（本文件「任务验证」1.5 范围备注①：该端点返回全部用户列表且前端零调用，收归会话面会让任意登录用户枚举用户身份），但规格变更与 tasks.md 1.5 均未同步
   - 归因：规格 → 阶段 3（待用户裁决的另一读法：改实现把该端点收归会话面 → 阶段 4；按信息暴露面判断运维面更合理，建议改规格）
   - 修法：在 `specs/api-access-control/spec.md` 的「受保护接口需要管理令牌」需求正文运维面清单补列 `GET /api/profiles`（获取所有用户列表，前端零调用），并补对应场景行；不改代码
-  - 处理：待裁决——阶段 5 小结 CP 停等用户确认（实现期的有意识决策，建议按修法改规格）；代码未动
+  - 处理：已裁决（2026-12-22 阶段小结 CP 用户确认）——按修法改规格，`GET /api/profiles` 补列 `api-access-control` 运维面清单（规格同步在阶段 6 执行）；代码未动
 - **W2** 场景「大小写不同的用户点库隔离」（experience-point-library）无按场景条件断言的测试
   - 位置：`backend/tests/test_point_api.py` 仅 `test_api_invalid_user_id`（`bad.id`）覆盖身份不一致；搜过 `backend/tests/` 全部文件的 `Alice|case|大小写`，改动前后均无大小写专项用例（属既有缺口，但 tasks.md 1.8 步骤明示「含仅大小写不同的用户隔离用例改 403」）
   - 归因：实现 → 阶段 4
@@ -109,7 +109,7 @@
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
-| W-R1 `accounts.json` 读改写无锁且临时文件名固定（`accounts.json.tmp`）：单进程 async 内安全，多 worker／多实例部署会互丢更新 | 代码审查 WARNING | 记录不修——属文件存储层既有属性（点库/档案同构），非本变更引入；design.md Risks 已记「每请求读一次 accounts.json」的设计代价；当前部署形态为本地单进程。是否立项待阶段 5 小结 CP 用户确认 |
+| W-R1 `accounts.json` 读改写无锁且临时文件名固定（`accounts.json.tmp`）：单进程 async 内安全，多 worker／多实例部署会互丢更新 | 代码审查 WARNING | 记录不修——属文件存储层既有属性（点库/档案同构），非本变更引入；design.md Risks 已记「每请求读一次 accounts.json」的设计代价；当前部署形态为本地单进程。2026-12-22 阶段小结 CP 用户确认不立项 |
 | W-R2 文档未跟上双门改造：`API.md` 多处错误表仍写 400 `INVALID_USER_ID`／「管理令牌」鉴权语义，`uploads.py` L4 docstring 仍写「需管理令牌」 | 代码审查 WARNING | 已修复——`API.md` 15 处（错误表 400 行改 403 `ACCESS_DENIED`、会话门 503/401 语义、经历整理/快照/Logo 上传的鉴权描述、错误码汇总表）＋`uploads.py` docstring 改「需登录会话（Bearer）」；提交 `79681dc` |
 | S-1 `active_sessions` 只增不减（无后台清扫，仅登出/改密/停用移除），过期会话条目长期留存 | 代码审查 SUGGESTION | 记录不修——校验时 exp/ver/sid 不匹配即拒，过期条目仅占存储，不影响鉴权正确性 |
 | S-2 跨 tab 会话过期成僵尸态：另一 tab 不监听过期事件，停留旧页面直到下次请求 401 自愈 | 代码审查 SUGGESTION | 记录不修——本地单用户工具影响有限；自愈路径已由定向走查 P3 验证 |
