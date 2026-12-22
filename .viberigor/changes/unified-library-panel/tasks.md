@@ -22,7 +22,7 @@
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
   - Depends on: 2.1
 
-- [ ] 2.3 版本历史 Dialog 与归档区
+- [x] 2.3 版本历史 Dialog 与归档区
   - Files: `frontend/src/app/workspace/point-history.tsx`（新）、`frontend/src/app/workspace/archive-section.tsx`（新）
   - Steps: 历史 Dialog 打开时 GET history，按版本倒序渲染 version/actor/action/时间/内容预览，当前版本无回滚按钮，其余经 `window.confirm` 后 POST rollback（`version`、`actor=human`、`expected_version`），成功关 Dialog 回调刷新，409 显示错误+刷新列表；归档区=折叠头显数量，列表按项目分组归档点，每条「恢复」（POST status）与「彻底删除」（`window.confirm` 文案含"连历史版本一起删除，不可恢复"→ DELETE），成功回调刷新
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
