@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: 导出接口
-`GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text` SHALL 返回 200 和 `{"resume_id", "format", "content"}`，`content` 是按所选格式由该简历快照生成的文本。`format` 必填，只能是 `markup` 或 `text`，缺少或取值不对时返回 422。任何状态（草稿、已投递、已淘汰）的简历都可以导出。用户 id 不合法返回 400 `INVALID_USER_ID`；简历不存在返回 404 `RESUME_NOT_FOUND`。接口不调用 LLM，不需要 API Key。
+`GET /api/resumes/{user_id}/{resume_id}/export?format=markup|text` 需要有效登录会话（见 `api-access-control`），路径 `user_id` 与会话身份不一致时返回 403 `ACCESS_DENIED`，只处理会话身份自己的数据。SHALL 返回 200 和 `{"resume_id", "format", "content"}`，`content` 是按所选格式由该简历快照生成的文本。`format` 必填，只能是 `markup` 或 `text`，缺少或取值不对时返回 422。任何状态（草稿、已投递、已淘汰）的简历都可以导出。简历不存在返回 404 `RESUME_NOT_FOUND`。接口不调用 LLM，不需要 API Key。
 
 #### Scenario: 导出协议文本
 - **WHEN** 对一份已保存的简历请求 `format=markup`
@@ -21,9 +21,9 @@
 - **WHEN** 没有 `format`，或 `format=pdf`
 - **THEN** 返回 422
 
-#### Scenario: 简历不存在和用户 id 不合法
-- **WHEN** 简历 id 不存在，或用户 id 含有不允许的字符
-- **THEN** 分别返回 404 `RESUME_NOT_FOUND` 和 400 `INVALID_USER_ID`
+#### Scenario: 简历不存在和身份不一致
+- **WHEN** 简历 id 不存在，或路径 `user_id` 与会话身份不一致
+- **THEN** 分别返回 404 `RESUME_NOT_FOUND` 和 403 `ACCESS_DENIED`
 
 ### Requirement: 协议文本的整体结构
 协议文本（`format=markup`）SHALL 是简历源码格式：快照的 `markup` 非 null 时原样返回，否则由快照 `modules` 与 JD 岗位生成。生成时先逐行输出基本信息的非空字段 `@[key](标签: 值)`（默认标签如 `name→姓名`，未知键用键名），JD 岗位非空时输出 `# 岗位`；之后每个模块按快照顺序输出为 `::key`，标题与默认标题不同时写成 `::key 标题`；块与块之间空一行，文本以恰好一个换行结尾，内容全空时输出一个换行。不认识的模块键或形状不符的模块跳过。

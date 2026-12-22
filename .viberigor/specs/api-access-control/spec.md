@@ -1,45 +1,49 @@
 # api-access-control Specification
 
 ## Purpose
-服务端 API 的访问控制：除少数公开接口外，所有接口都需要管理令牌；未配置令牌时拒绝而不是放行；跨域来源由配置决定；前端负责保存令牌并在需要时请求输入。
+服务端 API 的访问控制分两层：`/api` 下除开放清单外的业务接口需要登录会话，且请求身份必须与会话一致；管理令牌收窄到运维面接口（模型配置与连接测试、用户列表），未配置时拒绝而不是放行；未配置会话密钥时认证接口拒绝而不是放行；跨域来源由配置决定；前端分别保存登录会话与运维令牌，在需要时请求输入。
 
 ## Requirements
 ### Requirement: 受保护接口需要管理令牌
-除开放清单外，每个 `/api` 路由 SHALL 要求管理令牌。令牌由 `X-Admin-Token` 请求头或 `Authorization: Bearer <token>` 请求头提供，两者任一匹配即可。缺失或不匹配的令牌 MUST 返回 401，错误码为 `UNAUTHORIZED`。
+管理令牌只保护运维面接口：`GET /api/config`、`POST /api/config`、`DELETE /api/config/api-key`、`POST /api/test-connection`、`GET /api/profiles`。其中 `GET /api/profiles` 为用户列表接口，前端零调用，归入运维面是 2026-12-22 阶段小结 CP 的裁决。令牌由 `X-Admin-Token` 请求头或 `Authorization: Bearer <token>` 请求头提供，两者任一匹配即可。缺失或不匹配的令牌 MUST 返回 401，错误码为 `UNAUTHORIZED`。管理令牌对业务接口没有效力：带管理令牌访问需要登录会话的业务接口同样按无会话拒绝。鉴权 MUST 发生在请求体解析之前。
 
-#### Scenario: 无令牌访问受保护接口
-- **WHEN** 客户端不带任何令牌请求 `GET /api/profiles`
+#### Scenario: 无令牌访问运维面接口
+- **WHEN** 客户端不带任何令牌请求 `GET /api/config`
 - **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，且不执行业务逻辑
 
+#### Scenario: 用户列表接口在运维面
+- **WHEN** 客户端不带任何令牌（或仅带有效登录会话）请求 `GET /api/profiles`
+- **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，且不返回任何用户列表数据
+
 #### Scenario: 用请求头 X-Admin-Token 通过
-- **WHEN** 客户端带正确的 `X-Admin-Token` 请求头访问受保护接口
+- **WHEN** 客户端带正确的 `X-Admin-Token` 请求头访问运维面接口
 - **THEN** 请求按原有行为处理，返回业务结果
 
 #### Scenario: 用 Bearer 令牌通过
-- **WHEN** 客户端带 `Authorization: Bearer <正确令牌>` 访问受保护接口
+- **WHEN** 客户端带 `Authorization: Bearer <正确令牌>` 访问运维面接口
 - **THEN** 请求按原有行为处理
 
 #### Scenario: 错误令牌被拒绝
-- **WHEN** 客户端带错误的令牌访问受保护接口
+- **WHEN** 客户端带错误的令牌访问运维面接口
 - **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`
 
+#### Scenario: 管理令牌不能访问业务接口
+- **WHEN** 客户端只带正确的管理令牌（无论以哪种请求头形式）请求需要登录会话的业务接口
+- **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，不执行业务逻辑
+
 #### Scenario: 无请求体的写入请求先被拒绝
-- **WHEN** 客户端不带令牌也不带请求体发送 `POST` 到受保护接口
+- **WHEN** 客户端不带令牌也不带请求体发送 `POST` 到运维面接口
 - **THEN** 返回 HTTP 401，而不是 422
 
 #### Scenario: 畸形请求体在鉴权前被拒绝
-- **WHEN** 客户端不带令牌，发送内容为非法 JSON 的 `POST` 到受保护接口
+- **WHEN** 客户端不带令牌，发送内容为非法 JSON 的 `POST` 到运维面接口
 - **THEN** 返回 HTTP 401，而不是请求体校验错误（422），且请求体不被解析
 
-#### Scenario: 未知路径默认拒绝
-- **WHEN** 客户端不带令牌请求一个不存在的 `/api` 路径
-- **THEN** 返回 HTTP 401，而不是 404
-
 ### Requirement: 未配置令牌时拒绝访问
-当服务端的 `FLUXCV_ADMIN_TOKEN` 未设置或为空白时，受保护接口 MUST 返回 HTTP 503，错误码为 `ADMIN_TOKEN_NOT_CONFIGURED`，消息说明需要在服务端配置该变量。服务端 SHALL 在启动时输出一条警告日志。
+当服务端的 `FLUXCV_ADMIN_TOKEN` 未设置或为空白时，运维面接口 MUST 返回 HTTP 503，错误码为 `ADMIN_TOKEN_NOT_CONFIGURED`，消息说明需要在服务端配置该变量。服务端 SHALL 在启动时输出一条警告日志。
 
 #### Scenario: 未配置时请求被拒绝
-- **WHEN** `FLUXCV_ADMIN_TOKEN` 未设置，客户端请求受保护接口（即使带了任意令牌）
+- **WHEN** `FLUXCV_ADMIN_TOKEN` 未设置，客户端请求运维面接口（即使带了任意令牌）
 - **THEN** 返回 HTTP 503，错误码 `ADMIN_TOKEN_NOT_CONFIGURED`，且不执行业务逻辑
 
 #### Scenario: 启动时警告
@@ -47,15 +51,19 @@
 - **THEN** 日志中出现一条警告，内容不包含任何令牌值
 
 ### Requirement: 公开接口保持开放
-以下接口 SHALL 不需要令牌即可访问：`GET /health`、`GET /api/health`、`GET /api/tags/vocabulary`、`GET /api/scenarios`，以及 `/docs`、`/redoc` 和 `/openapi.json`。其他接口不属于开放清单。
+以下接口 SHALL 不需要管理令牌也不需要登录会话即可访问：`GET /health`、`GET /api/health`、`GET /api/tags/vocabulary`、`GET /api/scenarios`、`POST /api/auth/register`、`POST /api/auth/login`，以及 `/docs`、`/redoc` 和 `/openapi.json`。其他接口不属于开放清单。
 
 #### Scenario: 词表接口开放且返回词表
-- **WHEN** 客户端不带令牌请求 `GET /api/tags/vocabulary`
+- **WHEN** 客户端不带任何凭据请求 `GET /api/tags/vocabulary`
 - **THEN** 返回词表内容（包含能力域与标签），而不是某个用户的标签状态
 
 #### Scenario: 健康检查开放
-- **WHEN** 客户端不带令牌请求 `GET /api/health`
+- **WHEN** 客户端不带任何凭据请求 `GET /api/health`
 - **THEN** 返回 HTTP 200
+
+#### Scenario: 注册与登录接口开放
+- **WHEN** 客户端不带任何凭据请求 `POST /api/auth/register` 或 `POST /api/auth/login`
+- **THEN** 请求按注册/登录的业务行为处理（凭据错误等返回各自的状态码），而不是 401 未认证
 
 ### Requirement: 令牌不出现在输出中
 管理令牌 MUST NOT 出现在任何响应体、错误详情或日志中。鉴权失败 SHALL 记为警告级别，而不是错误级别。
@@ -79,41 +87,49 @@
 - **WHEN** 未设置 `CORS_ORIGINS`
 - **THEN** 默认来源列表中不包含 `qoder.com` 或 `aicoding.aicoding-agent`
 
-### Requirement: 前端保存并附带令牌
-前端 SHALL 把管理令牌保存在浏览器 `localStorage` 的 `fluxcv_admin_token` 键下。所有经过 api-client 的请求（包括导出文件和连接测试）MUST 在有令牌时附带 `X-Admin-Token` 请求头，且调用方传入的请求头 MUST NOT 覆盖该请求头。
+### Requirement: 前端保存并附带凭据
+前端 SHALL 把登录会话令牌保存在 `localStorage` 的 `fluxcv_session` 键下（内容含 token、userId、username），把管理令牌保存在 `fluxcv_admin_token` 键下。经过 api-client 的请求按面附带凭据：业务请求在已登录时附带 `Authorization: Bearer <会话令牌>` 请求头；运维面请求（配置读写、连接测试）在已保存令牌时附带 `X-Admin-Token` 请求头。调用方传入的请求头 MUST NOT 覆盖这两个认证请求头；导出文件下载与连接测试与对应面的其他请求使用同一凭据出口。
 
-#### Scenario: 有令牌时请求自动附带
-- **WHEN** 令牌已保存，前端调用任意 api-client 方法
-- **THEN** 请求包含 `X-Admin-Token` 请求头，且 `Content-Type` 仍为 `application/json`
+#### Scenario: 登录后业务请求自动附带会话
+- **WHEN** 用户已登录（`fluxcv_session` 存在），前端调用任意业务 api-client 方法
+- **THEN** 请求包含 `Authorization: Bearer <会话令牌>` 请求头，且 `Content-Type` 仍为 `application/json`
 
-#### Scenario: 调用方请求头不覆盖令牌
+#### Scenario: 运维面请求附带管理令牌
+- **WHEN** 管理令牌已保存（`fluxcv_admin_token` 存在），前端请求 `GET /api/config` 或发起连接测试
+- **THEN** 请求包含 `X-Admin-Token` 请求头，附带行为与既有实现一致
+
+#### Scenario: 调用方请求头不覆盖认证请求头
 - **WHEN** 调用方传入自定义 `headers`
-- **THEN** 默认请求头与令牌请求头都保留，调用方的字段被合并
+- **THEN** 默认请求头与会话/令牌认证请求头都保留，调用方的字段被合并，认证请求头不被覆盖
 
 ### Requirement: 前端在 401 时请求输入令牌
-前端 SHALL 在收到 401 时打开令牌输入框。同一时间最多打开一个输入框，并发的 401 只合并为一次提示。失败的请求不自动重试。令牌保存后输入框关闭。
+前端 SHALL 仅在运维面请求收到 401 时打开令牌输入框。同一时间最多打开一个输入框，并发的 401 只合并为一次提示。失败的请求不自动重试。令牌保存后输入框关闭。业务接口的 401 不打开令牌输入框（见「业务接口 401 回到登录页」）。
 
-#### Scenario: 首次 401 弹出输入框
-- **WHEN** 没有保存令牌的情况下，前端收到 401
+#### Scenario: 运维面首次 401 弹出输入框
+- **WHEN** 没有保存管理令牌的情况下，前端在运维面请求（如读取 `GET /api/config`）收到 401
 - **THEN** 打开令牌输入框，且只打开一个
 
 #### Scenario: 并发 401 只提示一次
-- **WHEN** 多个请求同时收到 401
+- **WHEN** 多个运维面请求同时收到 401
 - **THEN** 页面上只出现一个输入框
 
 ### Requirement: 前端在 503 时显示配置提示
-前端 SHALL 在收到错误码 `ADMIN_TOKEN_NOT_CONFIGURED` 的 503 时，显示提示“服务端未设置 FLUXCV_ADMIN_TOKEN，请在服务端 .env 中配置后重启”，并且 MUST NOT 打开令牌输入框。
+前端 SHALL 在收到错误码 `ADMIN_TOKEN_NOT_CONFIGURED` 的 503 时，显示提示“服务端未设置 FLUXCV_ADMIN_TOKEN，请在服务端 .env 中配置后重启”，并且 MUST NOT 打开令牌输入框。业务接口返回错误码 `AUTH_NOT_CONFIGURED` 的 503 时，前端 SHALL 把服务端返回的错误消息内联显示在触发请求的界面上（登录、注册、修改密码表单或工作区相应位置），MUST NOT 打开令牌输入框。
 
 #### Scenario: 服务端未配置令牌
 - **WHEN** 前端收到 503，错误码为 `ADMIN_TOKEN_NOT_CONFIGURED`
 - **THEN** 页面显示配置提示，没有令牌输入框
 
+#### Scenario: 服务端未配置会话密钥
+- **WHEN** 用户提交登录或注册表单，后端返回 503，错误码为 `AUTH_NOT_CONFIGURED`
+- **THEN** 错误消息内联显示在表单上，没有令牌输入框，也不跳转登录页
+
 ### Requirement: 前端可以清除令牌
-前端 SHALL 提供清除已保存令牌的入口。清除后，下一次受保护请求不再携带令牌，并且收到 401 时重新请求输入。
+前端 SHALL 提供清除已保存管理令牌的入口。清除后，下一次运维面请求不再携带 `X-Admin-Token`，并且收到 401 时重新请求输入。
 
 #### Scenario: 清除后重新输入
-- **WHEN** 用户清除令牌，然后发起受保护请求
-- **THEN** 请求不带令牌，收到 401，并重新打开输入框
+- **WHEN** 用户清除管理令牌，然后发起运维面请求
+- **THEN** 请求不带 `X-Admin-Token`，收到 401，并重新打开输入框
 
 ### Requirement: 前端后端地址统一
 前端 SHALL 通过 `NEXT_PUBLIC_API_URL` 读取后端地址，未设置时使用 `http://localhost:8000`。前端 MUST NOT 读取 `NEXT_PUBLIC_API_BASE_URL`。连接测试 SHALL 通过 api-client 发出，与其他请求使用同一地址。
@@ -125,3 +141,71 @@
 #### Scenario: 旧变量不再生效
 - **WHEN** 只设置了 `NEXT_PUBLIC_API_BASE_URL`
 - **THEN** 请求仍发往默认地址，旧变量被忽略
+
+### Requirement: 业务接口需要登录会话
+除开放清单与运维面接口外，每个 `/api` 路由 SHALL 要求有效登录会话。会话由 `Authorization: Bearer <token>` 请求头提供；网关 MUST 在请求体解析之前完成会话校验。缺失、无效或过期的会话 MUST 返回 401，错误码为 `UNAUTHORIZED`。会话有效时请求进入路由处理，路由通过依赖注入取到会话身份。
+
+#### Scenario: 无会话访问业务接口
+- **WHEN** 客户端不带任何凭据请求 `GET /api/resumes/{user_id}`
+- **THEN** 返回 HTTP 401，错误码 `UNAUTHORIZED`，且不执行业务逻辑、不解析请求体
+
+#### Scenario: 用有效会话访问业务接口
+- **WHEN** 客户端带有效的 `Authorization: Bearer <会话令牌>` 请求业务接口
+- **THEN** 请求按原有业务行为处理
+
+#### Scenario: 无请求体的写入请求先被拒绝
+- **WHEN** 客户端不带会话也不带请求体发送 `POST` 到业务接口
+- **THEN** 返回 HTTP 401，而不是 422
+
+#### Scenario: 畸形请求体在鉴权前被拒绝
+- **WHEN** 客户端不带会话，发送内容为非法 JSON 的 `POST` 到业务接口
+- **THEN** 返回 HTTP 401，而不是请求体校验错误（422），且请求体不被解析
+
+#### Scenario: 未知路径默认拒绝
+- **WHEN** 客户端不带会话请求一个不存在的 `/api` 路径
+- **THEN** 返回 HTTP 401，而不是 404
+
+### Requirement: 请求身份与会话一致
+业务接口收到的路径或请求体里的用户 id MUST 与会话身份一致：不一致时路由 SHALL 返回 403，错误码为 `ACCESS_DENIED`，且 MUST NOT 读写该 id 对应的数据。会话身份等值的 id 必然满足各业务接口对 id 格式的要求。仅大小写不同的 id 视为不同身份。
+
+#### Scenario: 路径身份不一致
+- **WHEN** 已登录用户用路径 `user_id` 为其他用户 id 的业务接口发请求
+- **THEN** 返回 HTTP 403，错误码 `ACCESS_DENIED`，不返回对方数据是否存在的信息
+
+#### Scenario: 请求体身份不一致
+- **WHEN** 已登录用户在请求体里填写了与会话身份不同的用户 id
+- **THEN** 返回 HTTP 403，错误码 `ACCESS_DENIED`，不执行写入
+
+#### Scenario: 会话身份与路径一致时正常处理
+- **WHEN** 已登录用户访问路径 `user_id` 与会话身份一致的接口
+- **THEN** 请求按原有业务行为处理
+
+### Requirement: 业务接口 401 回到登录页
+前端 SHALL 在业务请求收到 401 时清除本地会话并跳转登录页，登录成功后回到发起请求时所在的页面。同一时间只触发一次跳转，并发的 401 合并处理。登录、注册、修改密码等 auth 接口自身的 401（凭据错误）不触发跳转，按表单内联错误显示。
+
+#### Scenario: 会话失效后跳转登录页
+- **WHEN** 已登录用户的会话过期或被登出，前端发起业务请求收到 401
+- **THEN** 清除 `fluxcv_session`，跳转到登录页；登录成功后回到发起请求时所在的页面
+
+#### Scenario: 并发 401 只处理一次
+- **WHEN** 多个业务请求同时收到 401
+- **THEN** 只清除一次会话、只跳转一次登录页
+
+#### Scenario: 登录失败不跳转
+- **WHEN** 用户在登录页提交错误凭据，后端返回 401 `INVALID_CREDENTIALS`
+- **THEN** 错误消息内联显示在表单上，不触发跳转
+
+### Requirement: 未配置会话密钥时拒绝认证
+当服务端的 `FLUXCV_JWT_SECRET` 未设置或为空白时，注册、登录和会话校验 MUST 返回 HTTP 503，错误码为 `AUTH_NOT_CONFIGURED`，消息说明需要在服务端配置该变量。服务端 SHALL 在启动时输出一条警告日志。
+
+#### Scenario: 未配置时注册登录被拒绝
+- **WHEN** `FLUXCV_JWT_SECRET` 未设置，客户端请求 `POST /api/auth/register` 或 `POST /api/auth/login`
+- **THEN** 返回 HTTP 503，错误码 `AUTH_NOT_CONFIGURED`，且不创建账号、不签发会话
+
+#### Scenario: 未配置时已有会话被拒绝
+- **WHEN** `FLUXCV_JWT_SECRET` 未设置，客户端带会话令牌请求业务接口
+- **THEN** 返回 HTTP 503，错误码 `AUTH_NOT_CONFIGURED`，且不执行业务逻辑
+
+#### Scenario: 启动时警告
+- **WHEN** 服务端启动且 `FLUXCV_JWT_SECRET` 未设置
+- **THEN** 日志中出现一条警告，内容不包含任何密钥值

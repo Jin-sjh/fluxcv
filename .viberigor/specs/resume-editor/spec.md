@@ -30,7 +30,7 @@
 - **THEN** 前两行分别是值为 `a(b)c` 和 `张(明)` 的基本信息；第三行是文本 `@[x](y)`；后两行作为普通段落保留，不抛错
 
 ### Requirement: 源码读取
-`GET /api/resumes/{user_id}/{resume_id}/source` SHALL 返回 200 和 `{"resume_id", "content"}`：快照保存过源码时返回保存内容，否则由快照 `modules` 与 JD 岗位按语法生成。接口 MUST 只读，不写文件、不改变 `updated_at`，不读点库和档案，不调用 LLM、不需要 API Key。用户 id 不合法返回 400 `INVALID_USER_ID`，简历不存在或属于别的用户返回 404 `RESUME_NOT_FOUND`，缺少管理令牌返回 401 `UNAUTHORIZED`。
+`GET /api/resumes/{user_id}/{resume_id}/source` 需要有效登录会话（见 `api-access-control`），路径 `user_id` 与会话身份不一致时返回 403 `ACCESS_DENIED`。SHALL 返回 200 和 `{"resume_id", "content"}`：快照保存过源码时返回保存内容，否则由快照 `modules` 与 JD 岗位按语法生成。接口 MUST 只读，不写文件、不改变 `updated_at`，不读点库和档案，不调用 LLM、不需要 API Key。简历不存在返回 404 `RESUME_NOT_FOUND`，缺少会话或会话失效返回 401 `UNAUTHORIZED`。
 
 #### Scenario: 未保存过源码的快照
 - **WHEN** 一份新建快照未保存过源码，请求它的 source
@@ -45,11 +45,11 @@
 - **THEN** source 返回按 `modules` 生成的源码，数据文件不被改写
 
 #### Scenario: 错误与只读
-- **WHEN** 用户 id 含非法字符、简历不存在、或读取前后哈希数据目录，或请求不带令牌
-- **THEN** 分别返回 400 `INVALID_USER_ID`、404 `RESUME_NOT_FOUND`、文件哈希与 `updated_at` 不变、401 `UNAUTHORIZED`
+- **WHEN** 路径 `user_id` 与会话身份不一致、简历不存在、或读取前后哈希数据目录，或请求不带会话
+- **THEN** 分别返回 403 `ACCESS_DENIED`、404 `RESUME_NOT_FOUND`、文件哈希与 `updated_at` 不变、401 `UNAUTHORIZED`
 
 ### Requirement: 草稿保存源码
-`PUT /api/resumes/{user_id}/{resume_id}/source` SHALL 接收 `{"content": str}`（不允许多余字段，`content` 不超过 100000 个字符，违规返回 422），把源码保存到草稿快照的 `markup` 字段并返回 200 和 `{"resume_id", "content"}`，同时更新 `updated_at`；MUST NOT 修改 `modules`、点库和档案。只有 `draft` 可以保存，其他状态返回 409 `RESUME_STATUS_CONFLICT`，`details.status` 为当前状态、`details.action` 为 `"source"`。用户 id 不合法返回 400 `INVALID_USER_ID`，简历不存在返回 404 `RESUME_NOT_FOUND`。任何失败 MUST NOT 改变快照文件；接口需要管理令牌。
+`PUT /api/resumes/{user_id}/{resume_id}/source` 需要有效登录会话（见 `api-access-control`），路径 `user_id` 与会话身份不一致时返回 403 `ACCESS_DENIED`。SHALL 接收 `{"content": str}`（不允许多余字段，`content` 不超过 100000 个字符，违规返回 422），把源码保存到草稿快照的 `markup` 字段并返回 200 和 `{"resume_id", "content"}`，同时更新 `updated_at`；MUST NOT 修改 `modules`、点库和档案。只有 `draft` 可以保存，其他状态返回 409 `RESUME_STATUS_CONFLICT`，`details.status` 为当前状态、`details.action` 为 `"source"`。简历不存在返回 404 `RESUME_NOT_FOUND`。任何失败 MUST NOT 改变快照文件。
 
 #### Scenario: 保存并重新读取
 - **WHEN** 对草稿 PUT 合法源码后分别调用 GET source 和 GET 快照
@@ -68,8 +68,8 @@
 - **THEN** 返回 422，快照文件不变
 
 #### Scenario: 错误码与用户隔离
-- **WHEN** 用户 id 不合法、简历不存在、用别的用户路径保存
-- **THEN** 分别返回 400 `INVALID_USER_ID`、404 `RESUME_NOT_FOUND`、404 `RESUME_NOT_FOUND`，目标快照不变
+- **WHEN** 路径 `user_id` 与会话身份不一致、简历不存在
+- **THEN** 分别返回 403 `ACCESS_DENIED`、404 `RESUME_NOT_FOUND`，目标快照不变
 
 ### Requirement: 编辑页与实时预览
 前端 SHALL 以 `/workspace` 作为简历编辑页：带 `?resume_id=<id>` 时读取该快照与源码，不带时按「进入工作区时打开简历」的要求决定打开哪一份。页面顶部是标题、状态、保存与「导出 .md」，左侧为「编辑模式 / 源码模式」切换，右侧为实时 A4 预览与样式工具栏；源码修改后预览 MUST 即时更新，未识别或格式错误的行按普通文本展示，界面不崩溃、不把内容作为 HTML 或脚本执行。内容为空时显示空状态提示。`submitted` 与 `archived` 快照 MUST 以只读方式打开：可查看和切换预览与源码，不能修改，保存按钮禁用并有只读提示。页面在未配置 LLM Key 时 MUST 完整可用，不显示 AI 入口或 AI 报错。系统 MUST NOT 再提供独立的 `/workspace/resume` 页面。

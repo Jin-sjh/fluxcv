@@ -177,14 +177,19 @@ curl API 层补充（dev server 曾出现一次 RSC 请求挂起、判定本地�
 
 ## 交付
 
-变更说明：<项目没有 CHANGELOG 时写在这里；有的话写“见 CHANGELOG”。>
+变更说明（2026-12-22）：
+
+- **新增账号与会话体系**：`POST /api/auth/register`（注册即登录）、`POST /api/auth/login`、`POST /api/auth/logout`、`POST /api/auth/change-password`。会话为 HS256 JWT（7 天，payload 含 `sub`/`ver`/`sid`/`exp`）；改密后全部旧会话立即失效。前端新增 `/login`、`/register` 页面与会话门：未登录访问 `/workspace`、`/resumes` 跳登录页，登录成功回原目标页；设置区提供修改密码，工作区提供登出。
+- **鉴权模型改为两层**：`/api` 业务接口从「管理令牌」改为「登录会话 + 请求身份与会话一致」（不一致返回 403 `ACCESS_DENIED`）；管理令牌收窄到运维面接口（`GET/POST /api/config`、`DELETE /api/config/api-key`、`POST /api/test-connection`、`GET /api/profiles`）。公开接口新增注册与登录。
+- **数据与配置**：账号存 `backend/data/accounts.json`（bcrypt，原子写；删除该文件即回到无账号状态，业务数据不受影响）。升级注意：**必须配置 `FLUXCV_JWT_SECRET`**（未设置时注册/登录/会话校验返回 503 `AUTH_NOT_CONFIGURED` 并有启动警告）；可选 `FLUXCV_DEMO_ACCOUNT_ENABLED` + `FLUXCV_DEMO_ACCOUNT_PASSWORD` 预置演示账号（数据键固定 `user_demo_showcase`）；运维令牌仍用 `FLUXCV_ADMIN_TOKEN`（未配置时运维面接口 503，行为不变）。
+- **前端行为**：会话存 localStorage `fluxcv_session`（并清除废弃的 `fluxcv_current_user`）；业务请求自动附带 `Authorization: Bearer`，业务 401 清会话跳登录页（并发合并一次）；运维面请求附带 `X-Admin-Token`，401 仍走令牌输入框、503 仍走配置提示。接口文档（API.md）的两层鉴权说明已随 79681dc 同步。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 完成 | 2026-12-22，14 份规格变更全部合入 `.viberigor/specs/`：13 个既有能力合并（api-access-control、core-workspace、experience-point-library、frontend-api-errors、gap-fill、legacy-cleanup、resume-editor、resume-export、resume-management、resume-selection、resume-snapshot、resume-structure、workspace-ai），user-auth 新建；无阻塞，自检通过（无变更标题残留、无重名、未涉及需求一字未动） |
+| PR | 未做 | 仓库无 PR 流程（单人本地仓库，直接提交 main）；本次同步与后续提交的推送待用户当次同意 |
+| 合并 | 不适用 | 无独立分支，工作直接在 main |
+| 发布 | 未做 | 本地单机工具，无发布流水线；交付形态为提交进入 main |
+| 发布后验证 | 不适用 | 未发布；等效验证为阶段 5 全量回归（1375 passed + 1 skipped）与 W3 定向浏览器走查（11/11 通过） |
 
-本任务记下的范围外问题：无新增——审查发现的 W-R1 与 S-1..S-5 处理意见见「审查」表（均记录不修或已修），W-R1 是否立项待阶段 5 小结 CP 用户确认；既有清单见 `.viberigor/issues.md`（I-001..I-020）。
+本任务记下的范围外问题：无新增——审查发现的 W-R1 与 S-1..S-5 处理意见见「审查」表（均记录不修或已修），W-R1（accounts.json 并发写无锁）已经阶段 5 小结 CP 用户确认**不立项**（属文件存储层既有属性，多 worker 部署形态整体不在本变更范围，另见「未覆盖的范围」）；既有清单见 `.viberigor/issues.md`（I-001..I-020）。

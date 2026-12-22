@@ -53,19 +53,15 @@
 - **THEN** 提示词里包含这些历史，数字核对时也使用历史里的回答
 
 ### Requirement: 请求校验与错误顺序
-两个接口 SHALL 拒绝不合格的请求，并且在调用 LLM 之前：请求体多余字段、`requirement`、`answer`、`history[].question`、`history[].answer`、`project_id` 为空白，或超过长度上限（要求 200 字、回答 2000 字、`history[].question` 500 字、`jd_text` 10000 字、`history` 6 轮），`jd_text` 传空白字符串，返回 422；`jd_text` 不传或为 null 表示没有。请求体合法时，用户 id 不合法返回 400 `INVALID_USER_ID`，项目不存在返回 404 `PROJECT_NOT_FOUND`。这些情况都不调用 LLM、不写点库。
+两个接口需要有效登录会话（见 `api-access-control`），网关在请求体解析之前完成会话校验。SHALL 拒绝不合格的请求，并且在调用 LLM 之前：请求体多余字段、`requirement`、`answer`、`history[].question`、`history[].answer`、`project_id` 为空白，或超过长度上限（要求 200 字、回答 2000 字、`history[].question` 500 字、`jd_text` 10000 字、`history` 6 轮），`jd_text` 传空白字符串，返回 422；`jd_text` 不传或为 null 表示没有。请求体合法时，路径 `user_id` 与会话身份不一致返回 403 `ACCESS_DENIED`，项目不存在返回 404 `PROJECT_NOT_FOUND`。这些情况都不调用 LLM、不写点库。
 
 #### Scenario: 各种不合格的请求体
-- **WHEN** 要求为空白、回答超过 2000 字、`history` 有 7 轮、`jd_text` 是空白字符串、或有多余字段
+- **WHEN** 已登录用户提交的请求要求为空白、回答超过 2000 字、`history` 有 7 轮、`jd_text` 是空白字符串、或有多余字段
 - **THEN** 返回 422，LLM 没有被调用
 
-#### Scenario: 用户 id 和项目
-- **WHEN** 用户 id 含不允许的字符，或项目 id 不存在
-- **THEN** 分别返回 400 `INVALID_USER_ID` 和 404 `PROJECT_NOT_FOUND`，LLM 没有被调用
-
-#### Scenario: 请求体和用户 id 都不合法
-- **WHEN** 用户 id 不合法同时请求体也不合法
-- **THEN** 返回 422（请求体校验先于用户 id 校验）
+#### Scenario: 身份不一致和项目
+- **WHEN** 路径 `user_id` 与会话身份不一致，或项目 id 不存在
+- **THEN** 分别返回 403 `ACCESS_DENIED` 和 404 `PROJECT_NOT_FOUND`，LLM 没有被调用
 
 ### Requirement: 防编造校验
 草稿的 `line` 和标签里出现的每个数字串 SHALL 能在用户自己的文字里找到，用户的文字只指本轮 `answer` 和 `history` 各项的 `answer`，不包括追问、要求、JD 和项目信息。比较前先 NFKC 规整、去掉零宽等格式字符、去掉千分位逗号（只在逗号后恰好三位数字时去），整数去前导零、小数去末尾的零；数字串取 ASCII 的整数和小数，来源集合为所有数字串，外加"年.月"写法（整数部分 4 位、小数部分 1 到 2 位）的两段各自一个数。`line` 含找不到的数字串，或含非 ASCII 的十进制数字，整条丢弃并在 `warnings` 里写 `UNGROUNDED_NUMBER`；标签含找不到的数字串则只丢该标签。不检查中文数字。

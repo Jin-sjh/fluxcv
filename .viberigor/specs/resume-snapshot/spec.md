@@ -34,7 +34,7 @@
 - **THEN** 返回 201，状态为 `draft`，`modules` 只含当前场景模板里的档案模块，没有任何经历模块
 
 ### Requirement: 场景与用户 id 的决定
-保存简历时，场景的决定和用户 id 的校验 SHALL 与简历结构接口相同：请求里的场景优先，其次是档案的默认场景；两者都没有时返回 400 `SCENARIO_REQUIRED`；用户 id 只允许字母、数字、`_`、`-`，最长 64 个字符，否则返回 400 `INVALID_USER_ID`。快照里记录保存时用的场景。这两种错误都 MUST NOT 保存任何东西。
+保存简历需要有效登录会话（见 `api-access-control`）。保存时，场景的决定 SHALL 与简历结构接口相同：请求里的场景优先，其次是档案的默认场景；两者都没有时返回 400 `SCENARIO_REQUIRED`；路径 `user_id` 与会话身份不一致时返回 403 `ACCESS_DENIED`，会话身份的校验（网关层）先于场景判断。快照里记录保存时用的场景。这些错误都 MUST NOT 保存任何东西。
 
 #### Scenario: 用默认场景
 - **WHEN** 请求没有 `scenario`，档案的默认场景是 `campus_recruit`
@@ -44,9 +44,9 @@
 - **WHEN** 请求没有 `scenario`，档案也没有默认场景
 - **THEN** 返回 400 `SCENARIO_REQUIRED`
 
-#### Scenario: 用户 id 不合法
-- **WHEN** 用户 id 含有不允许的字符
-- **THEN** 返回 400 `INVALID_USER_ID`
+#### Scenario: 身份不一致
+- **WHEN** 路径 `user_id` 与会话身份不一致
+- **THEN** 返回 403 `ACCESS_DENIED`，不保存任何东西
 
 ### Requirement: 选择的校验
 保存时，`selection` 里的每个项目和点 MUST 是当前场景下可选的：项目至少有一个状态为 confirmed 或 locked 的点，且它的类型在该场景模板里有对应的经历模块；点状态为 confirmed 或 locked 且属于所给项目。不满足时返回 400 `INVALID_SELECTION`，`details.reason` 取 `duplicate_project`、`unknown_project`、`duplicate_point`、`unknown_point`、`point_not_in_project` 之一，并带对应的 id（超过 64 个字符的截断）；检查顺序是先项目重复、再项目是否可用、然后逐个点依次查重复、是否存在、是否属于该项目，遇到第一个问题就返回，且不保存任何东西。

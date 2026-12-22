@@ -6,7 +6,7 @@
 ## Requirements
 
 ### Requirement: 前端解析后端错误消息
-前端收到非 2xx 响应时 SHALL 按下列顺序生成 `APIError.message`：响应体是对象且 `message` 是长度大于 0 的字符串时使用它；否则 `detail` 是长度大于 0 的字符串时使用它；否则 `detail` 是数组时逐项处理——丢弃不是对象的项以及 `msg` 不是非空字符串的项，`msg` 取去首尾空白后的文本，`loc` 是数组时把其中字符串和数字项转成字符串用 `.` 连接、拼接结果非空时输出 `loc: msg` 否则只输出 `msg`，剩余项用 `；` 连接，结果非空时使用它，否则使用“请求参数不合法”；否则回退到 `statusText`（非空时），再回退到 `HTTP <状态码>`。任何情况下 MUST NOT 把对象或数组直接作为错误消息输出（例如 `[object Object]`）；MUST NOT 把 `detail` 数组项里的 `input` 等内容拼进消息。`APIError` 的 `status`、`code`、`details` 以及 401 与 503 `ADMIN_TOKEN_NOT_CONFIGURED` 的令牌事件行为 MUST 保持不变。
+前端收到非 2xx 响应时 SHALL 按下列顺序生成 `APIError.message`：响应体是对象且 `message` 是长度大于 0 的字符串时使用它；否则 `detail` 是长度大于 0 的字符串时使用它；否则 `detail` 是数组时逐项处理——丢弃不是对象的项以及 `msg` 不是非空字符串的项，`msg` 取去首尾空白后的文本，`loc` 是数组时把其中字符串和数字项转成字符串用 `.` 连接、拼接结果非空时输出 `loc: msg` 否则只输出 `msg`，剩余项用 `；` 连接，结果非空时使用它，否则使用“请求参数不合法”；否则回退到 `statusText`（非空时），再回退到 `HTTP <状态码>`。任何情况下 MUST NOT 把对象或数组直接作为错误消息输出（例如 `[object Object]`）；MUST NOT 把 `detail` 数组项里的 `input` 等内容拼进消息。`APIError` 的 `status`、`code`、`details` MUST 保持不变；401 与 503 的事件行为按请求面分流：业务接口的 401 触发会话失效事件（跳转登录页），运维面接口的 401 与 503 `ADMIN_TOKEN_NOT_CONFIGURED` 保留既有令牌事件；业务接口的 503 `AUTH_NOT_CONFIGURED` 作为普通错误交由调用方展示，不触发令牌事件。
 
 #### Scenario: 422 校验数组带字段位置
 - **WHEN** 后端返回 422 与 `{"detail":[{"type":"missing","loc":["body","content"],"msg":"Field required","input":{}}]}`
