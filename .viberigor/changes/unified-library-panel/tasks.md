@@ -1,4 +1,4 @@
-# Tasks
+﻿# Tasks
 
 ## 1. 数据层
 
@@ -10,7 +10,7 @@
 
 ## 2. 组件
 
-- [ ] 2.1 点行组件：勾选、就地编辑与状态操作
+- [x] 2.1 点行组件：勾选、就地编辑与状态操作
   - Files: `frontend/src/app/workspace/library-shared.ts`（新）、`frontend/src/app/workspace/point-row.tsx`（新）
   - Steps: `library-shared.ts` 迁入 `isSelectablePoint` 与标签逗号解析（沿用 `point-entry.tsx` 的 `parseTags`），新增按状态返回可用操作集（确认/锁定/解锁/归档）的辅助；`point-row` 渲染描述（`break-words`）、标签、量化、状态徽标与勾选框（仅 confirmed/locked 可勾，其余禁用带说明）；编辑态行内表单，保存只提交相对原值变化字段并带 `expected_version`、无变化不发 PATCH；状态操作调 `changePointStatus`（`actor=human`）；409 `VERSION_CONFLICT` 走「回调刷新+行内提示」；提交中禁用防重复
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
