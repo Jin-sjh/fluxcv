@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 5 收尾：验证全部完成，小结停等 CP）
-- 分支：main（本地领先 `origin/main` 21 个提交：阶段 3 产物、阶段 4 任务 1.1–1.8/2.1–2.5、收尾 3.1–3.3、阶段 5 验证与修复（最新 `79681dc`），推送需用户当次同意）
-- 当前阶段与步骤：阶段 1–5 全部完成且阶段 5 CP 已通过（2026-12-22：W1 改规格、W-R1 不立项、推送同意）；进入阶段 6 交付
-- 当前需求及其目录：`.viberigor/changes/user-auth/`（提案、设计、14 份规格变更与 `tasks.md` 已确认；任务顺序 1.1–1.8 → 2.1–2.5 → 3.1–3.3 与 A1/A2 假设已经用户确认）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；CP① `81d20b5`；CP③ 后阶段 5：`9ae8461`（回归/验收产物）、`79681dc`（W2/W4/W-R2 修复）、`1279f02`（审查表/处理栏/定向走查/未覆盖范围回填）
-- 阻塞与所需输入：无——阶段 5 CP 已通过（W1 改规格、W-R1 不立项、推送 22 个本地提交已获同意）
-- 下一动作：推送 22 个本地提交；阶段 6 交付——按 vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`（含 W1 裁决：`api-access-control` 运维面清单补列 `GET /api/profiles`），随后阶段 7 归档
+- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 6–7 已完成，待最终文档提交并推送后关闭）
+- 分支：main（本地领先 `origin/main` 2 个提交：`5b30c28` 规格同步、`cd3430c` 归档，本次文档提交后为 3 个；推送需用户当次同意）
+- 当前阶段与步骤：阶段 1–7 全部完成。阶段 6：W1 裁决落入规格变更后，按 vr-spec-sync 将 14 份规格变更合入 `.viberigor/specs/`（`user-auth` 新建，其余 13 份同名合并，含运维面清单补列 `GET /api/profiles`），提交 `5b30c28`；交付节已记 PR 未做（仓库无 PR 流程，直接 main）、合并不适用、发布未做（本地单机无流水线），门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。阶段 7：`knowledge.md` 已写、需求目录归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（提交 `cd3430c`）、`baseline.md` 已基于 `cd3430c` 更新
+- 当前需求及其目录：`.viberigor/changes/archive/2026-12-22-user-auth/`（已归档；正式规格已同步）
+- 本任务起点提交与最近一次提交：任务起点 `352c860`；最新 `cd3430c`（阶段 7 归档）；最终代码改动 `79681dc`（W2/W4/W-R2 修复），其后仅文档、规格与归档提交
+- 阻塞与所需输入：无——待征询推送同意
+- 下一动作：最终文档提交（baseline.md＋本记录）；征询用户同意后推送 3 个本地提交（`5b30c28`、`cd3430c`、文档提交），关闭执行段 41
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1379,7 +1379,7 @@
 - 任务等级（L0–L4）：L3（C3 跨模块：后端鉴权层与全部业务路由 + 前端入口与会话管理；R3 动公共契约且涉及鉴权；阶段 2 加工程评审，阶段 4 按检查点分段确认）
 - 任务起点提交：`352c860`
 - 开始时间：2026-12-21
-- 结束时间：
+- 结束时间：2026-12-22
 
 ### 步骤表
 
@@ -1390,6 +1390,8 @@
 | S41-3 | 2. 方案 | 阶段 1 门禁通过后写 `design.md`：会话机制（Bearer vs cookie）与 CORS credentials 比较、密码策略、改密后会话失效策略、演示数据入库 4 个未决项裁决；L3 加工程评审 | 工程流程 + vr-critique（工程评审） | 已完成 | `.viberigor/changes/user-auth/design.md`（Decisions 11 条）；工程评审（对象 design.md，评审者：全新上下文子 agent，2 轮）：首轮 1 必须解决+6 建议解决+2 可不管，全部修复/处理；复查通过，另 1 建议解决已采纳、2 可不管顺手改 | 用户确认方案，进入 S41-4 |
 | S41-4 | 3. 规格与任务 | 逐能力写 `specs/<能力>/spec.md`（含逐份核对其余业务能力正式规格），写 `tasks.md`；过 vr-task-breakdown 粒度检查后阶段小结等用户确认 | vr-spec-propose + vr-task-breakdown | 已完成 | 14 份规格变更全部落盘（user-auth、api-access-control、frontend-api-errors、resume-export、workspace-ai、core-workspace、resume-management、resume-editor、experience-point-library、resume-selection、gap-fill、resume-structure、resume-snapshot、legacy-cleanup）；`tasks.md` 已写并过 vr-task-breakdown 检查（3 组 16 任务，修订 6 组：粒度检查 5 处 + 账号字段对齐 design Decision 5） | 用户确认任务顺序与 A1/A2，进入 S41-5 执行任务 |
 | S41-5 | 4. 执行任务 | 按 `tasks.md` 逐任务执行（写失败测试 → 最小实现 → 运行 Verify → 记录 verification.md → 打勾 → 一次提交）；Checkpoints ①后端会话切换全量 pytest 绿 ②前端 lint/tsc/build 绿 ③收尾走查，每段结束停等用户确认 | vr-implement | 已完成（S41-5 收尾组 3.1–3.3 完成，CP③ 用户确认通过） | 1.1–1.8 全部完成（CP① 确认）；2.1–2.5 全部完成（CP② 确认）；3.1 完成（`8842096`，演示数据三件套齐备，档案文件按 design 决策入库）；3.2 完成（`e49a406`，API.md 两层门+认证章节、.env.example 与 README 同步）；3.3 完成（全量 1373 passed、前端 lint/tsc/build 通过、真实浏览器走查发现并修复会话身份阻断缺陷、demo 开/关与改密失效经 API 层验证，详见 verification.md 3.3 行与 QA 节） | 停等 CP③ 用户确认；通过后进入阶段 5，回填 3.3 提交 hash | 已完成：CP③ 确认通过，hash `201e516` 已回填，随执行记录更新提交 |
+| S41-6 | 6. 交付 | 合并正式规格、写变更说明、提交（含 CP 裁决 W1 落规格） | vr-spec-sync | 已完成 | W1 先落 delta（运维面清单补列 `GET /api/profiles`）；14 份规格变更合并：`user-auth` 新建（8 条需求 22 场景），其余 13 份同名合并（5 处旧场景为有意改写/迁移，无 REMOVED/RENAMED，无阻塞）；自检通过（无变更标题残留、无「附带令牌」残留、全 specs 无 `INVALID_USER_ID`、无同名需求重复）；verification.md 交付节（规格同步完成；PR 未做——仓库无 PR 流程直接 main；合并不适用；发布未做——本地单机无流水线；发布后验证不适用；范围外问题无新增，W-R1 不立项）；门禁「实际交付范围、正式规格、tasks.md」三者一致已核对；提交 `5b30c28`（15 文件 +314/−106） | 进入阶段 7 |
+| S41-7 | 7. 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新测试基线、关闭执行段 | vr-spec-archive、vr-test-baseline | 已完成 | `knowledge.md` 已写（modules/tags/problem_type 已填）并随目录 `git mv` 归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（20 文件齐全、任务 16/16、14 份规格变更与正式规格逐条判定已一致；W1 delta 编辑漏随 `5b30c28` 入库，`git add` 补齐后由归档提交携带），原位置已空，提交 `cd3430c`；`baseline.md` 基于 `cd3430c` 更新完毕（前端证据 `201e516`、后端 1375 passed/`79681dc`、提交检查 `df48503..cd3430c` 22 条、特征测试表增 6 个认证测试文件、覆盖缺口增认证条目） | 最终文档提交，征询推送同意后关闭执行段 |
 
 ### 事件历史
 
@@ -1422,6 +1424,8 @@
 - `2026-12-22` `S41-5`：阶段 5 修复一次提交 `79681dc fix(backend)`：W4 升级为补实现——核查发现 JWT 启动警告从未落地（main.py lifespan 原仅管理令牌警告，前轮「代码已实现」判断有误），补 lifespan 警告＋caplog 用例 `test_startup_warns_when_jwt_secret_unset`；W2 补 `test_api_case_variant_user_id_is_isolated`（alice→Alice 三端点 403＋`os.listdir` 精确名断言不产生 `Alice.json`；首跑误判系 Windows `Path.exists()` 大小写不敏感，已注记入测试）；W-R2 补 `API.md` 15 处＋`uploads.py` docstring。全量复跑 1375 passed＋1 skipped（389.8s），目标套件 43 passed。verification.md「审查」表与 W1–W4 处理栏同轮回填。
 - `2026-12-22` `S41-5`：W3 定向浏览器走查完成（Playwright Edge headless，uvicorn :8000＋Next dev :3000 临时密钥注入）：错误密码内联 401 不跳转、改密成功回登录页并清本地会话、`fluxcv_session` token 改垃圾值后业务面并发 8×401 单次跳转 `/login?next=%2Fworkspace` 并清会话，共 11 断言全过（含旧密码失效/新密码复登），服务端日志逐条佐证（`GET /api/scenarios` 公开端点全程 200）。清理：测试账号 `wtuser0112` 与数据文件删除、双服务停止、`frontend/dist` 经 `git checkout`＋`git clean` 还原。verification.md QA「定向走查」「未覆盖的范围」「范围外问题」等节回填，与执行记录更新一次提交 `1279f02`。阶段 5 验证全部完成。
 - `2026-12-22` `S41-5`：阶段 5 小结 CP 用户确认通过，三项裁决：①W1 改规格——`GET /api/profiles` 补列 `api-access-control` 规格运维面清单（阶段 6 规格同步时执行），代码不动；②W-R1 不立项——accounts.json 并发写属文件存储层既有属性，本地单进程形态安全；③同意推送 22 个本地提交至 origin/main。阶段 5 关闭，进入阶段 6 交付。
+- `2026-12-22` `S41-6`：阶段 6 交付。先按阶段 5 CP 裁决把 W1 落进规格变更：`api-access-control` delta 运维面清单补列 `GET /api/profiles`（该编辑未随规格同步提交入库，后由归档提交 `cd3430c` 携带）。vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`：`user-auth` 新建（正式规格原不存在，8 条需求 22 场景，Purpose 取自规格变更原文），其余 13 份全部同名合并，无 REMOVED/RENAMED 段；5 处旧场景为有意改写/迁移（受保护接口清单改运维面口径、「未知路径默认拒绝」迁入 ADDED「业务接口需要登录会话」、INVALID_USER_ID 系列改 403 ACCESS_DENIED、AI 入口场景改会话探测、操作状态错误处理改会话门），无静默丢失；`api-access-control` 特殊点：7 条 MODIFIED 中「前端保存并附带令牌→附带凭据」按内容血缘整块替换，Purpose 直接改两层鉴权描述，未涉及场景原样保留。自检通过：无变更标题残留、无「前端保存并附带令牌」残留、全 specs 无 `INVALID_USER_ID`、无同名需求重复。verification.md 写交付节：变更说明 4 条要点＋步骤表（规格同步完成；PR 未做——仓库无 PR 流程直接 main；合并不适用；发布未做——本地单机无流水线；发布后验证不适用）＋范围外问题无新增（W-R1 已裁决不立项）。门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。提交 `5b30c28 docs(specs)`（15 文件 +314/−106）。
+- `2026-12-22` `S41-7`：阶段 7。写 `knowledge.md`（modules/tags/problem_type 已填；经验含 msedge channel、dist 构建后还原、Invoke-RestMethod 测接口、双门鉴权架构、user_id 作数据键及预防条目）。归档前核对：目录自足 20 文件、tasks 16/16 全勾、14 份规格变更与正式规格逐条判定已一致（`5b30c28` 后 delta 无改动）；核对中发现 W1 的 delta 编辑漏随 `5b30c28` 入库（该提交只显式提交正式规格与 verification.md），`git add` 补齐后随归档提交携带。`git mv` 归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（原位置已空，目录齐全，任务全部完成，无警告），提交 `cd3430c chore(workflow)`（20 文件，git mv 保留历史）。`baseline.md` 基于 `cd3430c` 更新：头部与段 41 简介（两层鉴权、BREAKING——业务接口不再接受管理令牌、必配 `FLUXCV_JWT_SECRET`）、前端证据行改 `201e516`、后端行改 1375 passed＋1 skipped/`79681dc`（389.8s）、端到端补段 41 走查、提交信息检查行改 `df48503..cd3430c` 22 条、特征测试表新增 6 个认证测试文件、覆盖缺口新增「认证体系未覆盖」条目。待最终文档提交并经用户同意推送后关闭执行段 41。
 - `2026-12-22` `S41-5`：Checkpoint② 用户确认，进入收尾组。任务 3.1（演示数据入库）完成，提交 `8842096`。三件套齐备并人工核对：档案 `backend/data/user_demo_showcase.json`（格式与现有单用户文件一致）、点库 `point_library/user_demo_showcase.json`（6 项目）、快照 `resumes/user_demo_showcase.json`（draft×2 + submitted×1）；内容为演示假数据无真实个人信息。按 design.md L45 仅档案文件入库（点库目录被 .gitignore 排除、快照为运行时数据）。Verify：No test needed（1.7 测试 + 3.3 走查覆盖），人工核对通过。
 - `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交 `ee02691`——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。

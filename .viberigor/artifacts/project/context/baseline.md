@@ -1,8 +1,8 @@
 # 测试基线
 
-记录日期：2026-12-21（归档 resume-library 后更新）　基于提交：`f8c74d5`　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
+记录日期：2026-12-22（归档 user-auth 后更新）　基于提交：`cd3430c`　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
 
-本次以提交 `f8c74d5` 的代码为准（相对上次基线 `4763b35`，执行段 40 交付了工作区「简历信息库」：抽屉顶部「AI 增强 / 简历信息库」两个一级标签、信息库总览、档案编辑与保存、录入入口，`?tab=` 新增 `overview`/`profile`/`ai` 并兼容旧键，已归档点计入总览统计，AI 增强移除折叠外壳；审查修复移除邮箱原生校验、统一提示色板并给删除按钮加行号 `aria-label`。无后端与依赖改动，后端测试计数不变。代码在最终代码提交 `d427fab` 后未再改动，后续 `42305bd`、`e111b59`、`bece47f`、`8c42e08`、`f8c74d5` 仅文档与合并提交，故检查结果采用阶段 5 在 `d427fab` 上的全量回归记录与 QA（`verification.md`），各条已注明出处（见下表）。
+本次以提交 `cd3430c` 的代码为准（相对上次基线 `f8c74d5`，执行段 41 交付了用户管理与登录体系：注册/登录/登出/修改密码四个 auth 接口、HS256 JWT 会话（7 天，`sub/ver/sid/exp`）、`AuthSessionGate` 业务会话门与 `AdminTokenGate` 运维面收窄（含 `GET /api/profiles`）构成的两层鉴权、前端 `/login` 与 `/register` 页、会话门跳转与改密/登出入口、AI 探测改造（`GET /api/ai/status`）、`FLUXCV_DEMO_ACCOUNT_*` 演示账号预置。**破坏性变更（提案确认的目标）**：`/api` 业务接口不再接受管理令牌，改按登录会话鉴权；新增必配环境变量 `FLUXCV_JWT_SECRET`（未配置时注册/登录/会话校验 503 `AUTH_NOT_CONFIGURED`）。代码在最终代码提交 `79681dc`（W2/W4 修复）后未再改动，后续 `1279f02`、`aa75178`、`5b30c28`、`cd3430c` 仅文档、规格与归档，故后端检查结果采用阶段 5 在 `79681dc` 上的全量回归、前端检查采用阶段 3.3 在 `201e516` 上的实跑（其后前端代码未改动），证据出处为归档 `2026-12-22-user-auth/verification.md`（见下表）。
 
 ## 检查结果
 
@@ -10,15 +10,15 @@
 
 | 类别 | 命令 | 结果 | 备注 |
 |---|---|---|---|
-| 前端构建 | `cd frontend && npm run build` | 通过，退出码 0（2026-12-21，提交 `f8c74d5`，采用阶段 5 在 `d427fab` 上的回归结果） | 静态路由为 `/`、`/_not-found`、`/resumes`、`/workspace`；构建会把 `frontend/dist` 换成静态导出，复测后须执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist` 还原；构建配置跳过类型与 Lint 检查 |
-| 前端类型检查 | `cd frontend && npx tsc --noEmit` | 通过，退出码 0、0 错误（2026-12-21，提交 `f8c74d5`，采用阶段 5 在 `d427fab` 上的回归结果） | tsconfig 会把 `.next/types` 与 `dist/types` 纳入检查：删除路由后要清掉残留的生成类型再跑 |
-| 前端 Lint | `cd frontend && npm run lint` | 通过，退出码 0、0 错误、0 警告（2026-12-21，提交 `f8c74d5`，采用阶段 5 在 `d427fab` 上的回归结果） | `✔ No ESLint warnings or errors`；会在 `frontend/dist/cache/eslint/` 留下缓存，按前端目录规则用 `git clean -fd -- frontend/dist` 清理 |
+| 前端构建 | `cd frontend && npm run build` | 通过，退出码 0（2026-12-21，提交 `201e516`，阶段 3.3 实跑；其后前端代码未改动） | 9 页静态导出（相对上版新增 `/login`、`/register`）；构建会把 `frontend/dist` 换成静态导出，复测后须执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist` 还原；构建配置跳过类型与 Lint 检查 |
+| 前端类型检查 | `cd frontend && npx tsc --noEmit` | 通过，退出码 0、0 错误（2026-12-21，提交 `201e516`，阶段 3.3 实跑；其后前端代码未改动） | tsconfig 会把 `.next/types` 与 `dist/types` 纳入检查：删除路由后要清掉残留的生成类型再跑 |
+| 前端 Lint | `cd frontend && npm run lint` | 通过，退出码 0、0 错误、0 警告（2026-12-21，提交 `201e516`，阶段 3.3 实跑；其后前端代码未改动） | `✔ No ESLint warnings or errors`；会在 `frontend/dist/cache/eslint/` 留下缓存，按前端目录规则用 `git clean -fd -- frontend/dist` 清理 |
 | 依赖安全审计 | `cd frontend && npm audit --omit=dev --registry=https://registry.npmjs.org` | 未通过，退出码 1，5 个漏洞（1 critical、3 high、1 moderate）（2026-12-20 运行结果；本次无依赖改动，未重跑） | 涉及 `next`（≤16.3.0-preview.10，critical，多条 RCE/SSRF/XSS/DoS 通告）、`postcss`（high）、`postcss-selector-parser`（moderate）、`source-map-js`（high）；`npm audit fix --force` 会升级到 `next@16.5.3`（破坏性变更）；默认镜像 `registry.npmmirror.com` 不支持 audit 端点（`[NOT_IMPLEMENTED]`），须指定官方 registry；后端未做依赖审计（没有安装 pip-audit） |
 | 后端 Lint 与类型检查 | 不适用 | — | 项目没有配置 |
-| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过，1296 passed、1 skipped（2026-12-21，提交 `f8c74d5`，采用阶段 5 在 `d427fab` 上的回归结果，234.07s） | 覆盖特征测试、点库、模型配置、管理令牌、工作区 AI、resume、LLM 网关与用量、Logo 上传与公开读取、学校标签纯文本导出；全部使用临时 `DATA_DIR` 与 `FLUXCV_ENV_FILE`，不读写真实 `backend/.env` 与 `backend/data/`；1 skipped 为 Windows 不适用的 POSIX 文件权限位用例；执行段 40 未改后端代码 |
-| 集成测试 | 不适用 | — | 没有前后端联调自动化测试；接口级流程测试见 `tests/test_experience_structure.py`、`tests/test_resume_source_api.py`、`tests/test_llm_config_routes.py` 等；隔离环境浏览器 QA 记录在归档变更的 `verification.md` |
-| 端到端测试 | 不适用 | — | 没有自动化 E2E；浏览器验证靠隔离 `DATA_DIR` 副本、本地隔离后端与前端静态导出/开发服务人工执行（执行段 34 学校标签与 Logo、执行段 35 参考案例弹窗、执行段 39 简历管理页 69 项检查、执行段 40 简历信息库 86 项检查，证据见对应执行段记录与归档 `verification.md`） |
-| 提交信息检查 | `bash tools/check-commit-msg.sh --range <任务起点>..HEAD` | 通过（2026-12-21，任务范围 `5e0e954..42305bd` 共 9 条提交按 `tools/check-commit-msg.sh` 规则逐条核对全部符合，各提交经本地 `commit-msg` hook 放行；后续 `e111b59`、`bece47f`、`f8c74d5` 符合格式，合并提交 `8c42e08` 按规则豁免；`core.hooksPath=tools/git-hooks` 已启用） | 本环境无 POSIX sh，用同一正则核对；项目没有 CI |
+| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过，1375 passed、1 skipped（2026-12-22，提交 `79681dc`，阶段 5 实跑，389.8s） | 覆盖特征测试、点库、模型配置、管理令牌、认证（注册/登录/登出/改密）、JWT 令牌服务、会话门双层网关、演示账号、AI 状态探测、工作区 AI、resume、LLM 网关与用量、Logo 上传与公开读取、学校标签纯文本导出；全部使用临时 `DATA_DIR` 与 `FLUXCV_ENV_FILE`，不读写真实 `backend/.env` 与 `backend/data/`；1 skipped 为 Windows 不适用的 POSIX 文件权限位用例；执行段 41 改动后端（认证体系），既有鉴权与业务路由用例已随任务 1.8 换装，`79681dc` 补大小写隔离与 JWT 启动警告用例 |
+| 集成测试 | 不适用 | — | 没有前后端联调自动化测试；接口级流程测试见 `tests/test_auth_api.py`、`tests/test_session_gate.py`、`tests/test_demo_account.py`、`tests/test_experience_structure.py`、`tests/test_resume_source_api.py`、`tests/test_llm_config_routes.py` 等；隔离环境浏览器 QA 记录在归档变更的 `verification.md` |
+| 端到端测试 | 不适用 | — | 没有自动化 E2E；浏览器验证靠隔离 `DATA_DIR` 副本、本地隔离后端与前端静态导出/开发服务人工执行（执行段 34 学校标签与 Logo、执行段 35 参考案例弹窗、执行段 39 简历管理页 69 项检查、执行段 40 简历信息库 86 项检查、执行段 41 登录/注册/会话门/改密/登出 6 路径走查与阶段 5 定向走查 11 断言，证据见对应执行段记录与归档 `verification.md`） |
+| 提交信息检查 | `bash tools/check-commit-msg.sh --range <任务起点>..HEAD` | 通过（2026-12-22，任务范围 `df48503..cd3430c` 共 22 条提交按 `tools/check-commit-msg.sh` 规则核对全部符合，各提交经本地 `commit-msg` hook 放行；`core.hooksPath=tools/git-hooks` 已启用） | 本环境无 POSIX sh，用同一正则核对；项目没有 CI |
 | CI | 不适用 | — | 项目没有配置 CI（无 `.github/workflows`） |
 
 ### 特征测试（`backend/tests/`）
@@ -48,6 +48,7 @@
 | `test_logo_upload.py` | Logo 上传与公开读取：按文件魔数校验 PNG/JPEG/WebP/GIF、2MB 上限、拒绝 SVG/文本且不写文件、随机 32 位文件名、上传接口需令牌（无令牌 401）、`/uploads/logos/{filename}` 公开读取只放行随机 Logo 文件名 |
 | `test_resume_source_api.py`、`test_resume_snapshot.py` | `GET/PUT /api/resumes/{user_id}/{resume_id}/source`、PUT 仅草稿（已投递/已淘汰 409 `RESUME_STATUS_CONFLICT` 且 `details.action=source`）、同步清空 `markup`、复制保留 `markup`、PATCH 不改 `markup`、权限与校验错误；`selection: []` 创建空白草稿（只含档案模块）、缺 `selection` 与空 `point_ids` 仍 422、改场景只限空白草稿（含经历模块 409 `SCENARIO_NOT_CHANGEABLE` 且整次不写）、同值不改场景不写文件、非草稿改场景 409 `RESUME_STATUS_CONFLICT` |
 | `test_known_issue_fixes.py` | 旧档案 `basic_info`/`skills`/`honors`/`education`/`user_profile` 缺失或类型异常容错（含读取畸形文件后保存）、时间戳非字符串为 null；`Alice`/`alice` 点库、简历、档案、备份文件名隔离与删除互不影响且全小写路径不变；旧大写文件名被跳过；`INVALID_USER_ID` 的 `details.user_id` 截断 64 字符 |
+| `test_accounts.py`、`test_token_service.py`、`test_auth_api.py`、`test_session_gate.py`、`test_demo_account.py`、`test_ai_status.py` | 账号存储（bcrypt、`username_lower` 唯一键、原子写、大小写重名 409）；JWT 会话构成与三重校验（`exp/ver/sid`）、改密版本递增与全失效；注册/登录/登出/改密接口错误码与统一提示、鉴权先于请求体解析（畸形 JSON 401 非 422）、未知路径默认 401、跨面凭据无效（管理令牌打业务接口 401、会话打运维面接口 401）、运维面收窄清单（含 `GET /api/profiles`）、身份一致 403 与大小写变体隔离；演示账号启动同步、运行时开关停用 401；`GET /api/ai/status` 的 `llm_available/has_api_key` 语义 |
 
 ## 已知失败
 
@@ -66,6 +67,7 @@
 - 简历源码语法由后端 Python 与前端 TypeScript 各实现一份解析/生成规则，没有自动跨语言一致性测试；目前靠两侧各自单测与浏览器 QA 的黄金源码对照覆盖，后续修改语法需同步核对两侧。
 - 真实上游 LLM 服务（OpenAI/Moonshot/DeepSeek/Ollama/vLLM）的网络错误、限流、额度与质量未纳入自动化测试；通过 SDK 异常模拟、本机 mock 端点与隔离联调覆盖协议行为。
 - 浏览器 QA 依赖临时环境与本地隔离后端，未自动纳入 CI；跨浏览器、无障碍专项与真实上游 LLM 质量未覆盖。
+- 认证体系未覆盖（归档 `2026-12-22-user-auth/verification.md`「未覆盖的范围」）：性能与并发基准（登录/会话校验吞吐）、多 worker 部署形态（`accounts.json` 并发写无锁，W-R1 已裁决不立项）、7 天 TTL 的真实时间等待（用时间注入模拟）、浏览器兼容矩阵（仅 Chromium/Edge 实测）、运维面四端点的浏览器走查（配置页令牌流程与改版前行为一致，回归由 `test_admin_auth`/`test_llm_config_routes` 全量覆盖）。
 - `/resumes` 管理页（列表、新建、重命名、投递、淘汰、复制、删除、空列表、加载失败重试、无令牌弹窗、窄屏）与编辑页/抽屉入口、抽屉快照标签、导出标签经执行段 39 隔离环境浏览器 QA 69 项检查覆盖（见归档 `2026-12-20-resume-management/verification.md`），未纳入 CI。
 - `/workspace` 的编辑页主体、抽屉与信息库：执行段 40 用隔离环境 Playwright QA 86 项检查覆盖默认抽屉、顶部一级标签与 `?tab=` 7 键、总览档案/点库摘要与空/错/重试、档案表单保存成功/失败/保存中、快照冻结、录入与旧档案迁移、手动选点/快照/导出保留入口、收起展开状态保留、375px、AI 可用/不可用与「去确认」跳转（见归档 `2026-12-21-resume-library/verification.md`）；审查修复后重跑 86/86 并做邮箱 `abc` 定向检查。未覆盖：真实上游 LLM 四子功能网络交互、保存/清除管理令牌的实时切换与配置探测失败、无障碍工具扫描/读屏实测、Chromium 外的浏览器与真实移动设备；均未纳入 CI。执行段 34/35 已补做学校标签与 Logo 选择上传、参考案例弹窗与只读快照载入禁用的浏览器实测。
 - 前后端契约（路径、字段）没有自动校验；前端类型与后端模型靠人工同步。
