@@ -3,6 +3,10 @@
     {
       "agent": "trae",
       "entry": ".trae/rules/viberigor.md"
+    },
+    {
+      "agent": "opencode",
+      "entry": "AGENTS.md"
     }
   ],
   "paths": {
@@ -32,7 +36,8 @@
     ".viberigor/rules/topics/git-workflow.md": "sha256:a53882632ab60806235ed73aae51b88443150057d2956d541bd361388bdd20c4",
     ".trae/rules/viberigor.md#viberigor": "sha256:d9738ac870e32674d16163db04074e0a71a0279dc849fb35ffa8510f36aea712",
     ".trae/rules/backend.md": "sha256:0fbe429afece8508aaf326c1695bf8edeb01c8f38d1c2de7cce4835afce2fcb7",
-    ".trae/rules/frontend.md": "sha256:b03e2b03ba35d59e7bfda561d8016194a1bb799c72f0ba64064a89caf5250461"
+    ".trae/rules/frontend.md": "sha256:b03e2b03ba35d59e7bfda561d8016194a1bb799c72f0ba64064a89caf5250461",
+    "AGENTS.md#viberigor": "sha256:d9738ac870e32674d16163db04074e0a71a0279dc849fb35ffa8510f36aea712"
   },
   "version": "1.0.0"
 }
