@@ -1431,3 +1431,24 @@
 - `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交 `ee02691`——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。
 - `2026-12-21` `S41-5`：任务 1.5（网关双层门与会话依赖）完成。实现前失败证据：test_session_gate 6 failed（公开注册被 ASGI 管理门拦截 401≠201 等）。`security.py` 重构双门 `AuthGate`：运维面（config×3、test-connection、GET /api/profiles）走管理令牌，其余 /api 走 Bearer 会话挂 `request.state.identity`；新增 `require_current_user`；公开清单增补 register/login。`GET /api/profiles` 归运维面（前端零调用）；conftest 增会话级 TEST_JWT_SECRET；test_admin_auth 仅 OPEN_ROUTES 增补两个公开端点；test_llm_config_routes 一个业务用例改 Bearer。Verify 41 passed + 运维面 73 passed；全量 306 failed 为 1.8 预期改造中间态。
+
+## 执行段 42
+
+- 类型：任务（移除旧档案迁移功能与整条旧经历遗留链路）
+- 目标与范围：删除「旧档案迁移」功能（前端录入卡片、`POST /api/points/{user_id}/migrate`、`migration.py`、`MigrationResult`）及旧经历链路（`/api/experience` CRUD 路由、`ExperienceService` 读写方法、profile 的 `experiences` 字段、`TaggingService`、存储层旧经历读写），保留 `POST /api/experience/structure`（导入抽取使用）；同步测试、正式规格与文档。
+- 关联需求或任务编号、需求目录：`.viberigor/changes/remove-legacy-experience-chain/`
+- 任务等级（L0–L4）：L3（删除既有对外接口 `/api/points/{user_id}/migrate` 与 `/api/experience` CRUD、档案响应契约去掉 `experiences`——改动对外契约；无外部调用方，前端同步移除，可回滚）
+- 任务起点提交：`1971250`
+- 开始时间：2026-12-22
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S42-1 | 1. 需求与分级 | 需求澄清（移除范围：仅迁移功能 vs 连旧经历链路；用户选择连链路一起删），定级 L3，写 `change.yaml` 与 `proposal.md`；等用户确认范围与验收 | vr-spec-propose | 已完成 | `change.yaml`、`proposal.md`（10 条验收，修改能力 6 个：experience-point-library、core-workspace、resume-library、user-profile、workspace-ai、resume-structure）；用户确认范围与验收，阶段 1 门禁通过，产物随执行记录提交 | 进入阶段 2 方案 |
+| S42-2 | 2. 方案 | 补读作用域规则，核实悬点（TaggingService/异常类调用方、`_add_project` 签名），写 `design.md`（接口契约影响分析、决定、数据兼容、测试影响、规格影响映射）；工程评审；等用户确认 | vr-interface-design、vr-spec-propose | 进行中 | | |
+
+### 事件历史
+
+- `2026-12-22` `S42-1`：用户指出「旧档案迁移」没有存在价值（无重构数据、从 0 开始）。核对占用面后向用户澄清删除范围，用户选择「连旧经历链路一起删」。任务定级 L3。已还原 `frontend/dist` 的 dev 遗留改动（`git checkout` + `git clean`）。写出 `proposal.md`，用户确认范围与验收，阶段 1 门禁通过。
