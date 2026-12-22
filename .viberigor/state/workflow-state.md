@@ -1506,7 +1506,8 @@
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S44-1 | 1 需求与分级 | 口述需求澄清（范围、点操作深度、tab 兼容、完备度、删除暴露 5 项用户拍板）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 待确认 | 澄清结论清单（Q1 整合范围 A、Q2 卡片全操作 A、Q3 tab 四键保留 A、Q4 版本+项目管理全做 A、Q5 归档为主硬删藏深 A）已获用户认可；`change.yaml`、`proposal.md`（12 条验收；修改能力 3 个：core-workspace、resume-library、workspace-ai）已写 | 等用户确认提案（阶段 1 门禁） |
+| S44-1 | 1 需求与分级 | 口述需求澄清（范围、点操作深度、tab 兼容、完备度、删除暴露 5 项用户拍板）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论清单（Q1–Q5 全选 A）获用户认可；`change.yaml`、`proposal.md`（12 条验收；修改能力 3 个：core-workspace、resume-library、workspace-ai）；用户确认提案，提交 `cf5a91c` | 进入阶段 2 |
+| S44-2 | 2 方案 | 读归档经验与前端规则，核实契约与依赖缺口，写 `design.md`（L2 不做工程评审）；用户确认方案 | vr-frontend、vr-spec-propose | 待确认 | `design.md`（Context 含三归档 knowledge 避坑引用；11 项决定：自研折叠不引依赖、区段 state 在面板、tab 四键→锚点+URL 同步收窄、摘要条、项目卡/点行/历史 Dialog/归档区/粘性条、抽屉 640px、极端内容、isSelectablePoint 迁移）；影响分析与回退齐全，无 Open Questions | 等用户确认方案（阶段 2 门禁） |
 
 ### 事件历史
 
