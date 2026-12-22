@@ -27,28 +27,95 @@
 
 ## 规格一致性
 
-<`vr-spec-verify` 的汇总表、问题清单和结论。CRITICAL 写明如何修复；WARNING 写明已修复或留待用户确认的理由。检查不可用而改为手工检查时在这里注明。>
+检查时间：2026-12-22　轮次：第 1 轮
+改动范围：`df48503..9ae8461`，共 68 个文件
+检查方式：按规格一致性检查逐条对照（只读，未运行测试）
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 16 | 16 | 0 | — | 0 |
+| 需求（新增、修改） | 32 | 31 | 1 | — | 0 |
+| 需求（删除） | 0 | — | — | 无删除类需求 | — |
+| 需求（改名） | 0 | — | — | 无改名类需求 | — |
+| 场景 | 110 | 104 | 6 | — | 0 |
+| 设计决定 | 17 | 17 | 0 | — | 0 |
+| 规格外行为 | — | — | 1（即 W1） | — | — |
+
+场景 6 个问题 = W2、W4 各 1 个场景，W3 涉及 4 个前端场景；均为下文同编号问题，不另立条目。
+
+### CRITICAL
+
+无
+
+### WARNING
+
+- **W1** ADDED 需求「业务接口需要登录会话」（api-access-control）：`GET /api/profiles` 被列入运维面走管理令牌——它既不在规格运维面清单（仅 4 个端点）也不在公开清单，按该需求应要求登录会话；同时构成规格外的管理令牌保护行为
+  - 位置：`backend/app/security.py`（OPS_REQUESTS 含 `/api/profiles`）＋ `backend/app/routes/data_entry/__init__.py`（拆出 `data_entry_ops_router` 挂载）；`backend/tests/test_session_gate.py` 已按运维面语义断言该端点
+  - 说明：实现期的有意识决策（本文件「任务验证」1.5 范围备注①：该端点返回全部用户列表且前端零调用，收归会话面会让任意登录用户枚举用户身份），但规格变更与 tasks.md 1.5 均未同步
+  - 归因：规格 → 阶段 3（待用户裁决的另一读法：改实现把该端点收归会话面 → 阶段 4；按信息暴露面判断运维面更合理，建议改规格）
+  - 修法：在 `specs/api-access-control/spec.md` 的「受保护接口需要管理令牌」需求正文运维面清单补列 `GET /api/profiles`（获取所有用户列表，前端零调用），并补对应场景行；不改代码
+  - 处理：待裁决——阶段 5 小结 CP 停等用户确认（实现期的有意识决策，建议按修法改规格）；代码未动
+- **W2** 场景「大小写不同的用户点库隔离」（experience-point-library）无按场景条件断言的测试
+  - 位置：`backend/tests/test_point_api.py` 仅 `test_api_invalid_user_id`（`bad.id`）覆盖身份不一致；搜过 `backend/tests/` 全部文件的 `Alice|case|大小写`，改动前后均无大小写专项用例（属既有缺口，但 tasks.md 1.8 步骤明示「含仅大小写不同的用户隔离用例改 403」）
+  - 归因：实现 → 阶段 4
+  - 修法：`test_point_api.py` 增 1 条用例：会话身份 `alice` 请求 `Alice` 的点库 → 403，且不产生 `Alice.json` 文件
+  - 处理：已补——`test_api_case_variant_user_id_is_isolated`（auth_client 建 project+point 后对 `uid.swapcase()` 断言 GET 点库/GET projects/POST projects 均 403，再以 `os.listdir(point_library)` 精确名断言不产生变体文件——Windows `Path.exists()` 对路径大小写不敏感，exists() 会命中自身小写文件，故用目录列表比对，该环境特性已注记入测试注释）；目标套件 43 passed、全量 1375 passed；提交 `79681dc`
+- **W3** 4 个前端场景缺真实浏览器证据：「登录页错误内联展示」「修改密码成功回到登录页」（user-auth；后者 UI 跳转部分，API 流已由 curl 验证）、「会话失效后跳转登录页」「并发 401 只处理一次」（api-access-control）
+  - 位置：`frontend/src/app/login/page.tsx`（内联错误）、`frontend/src/components/change-password.tsx`、`frontend/src/components/session-gate.tsx`（过期跳转与 redirecting 标志）；机制均已实现并经代码核对，3.3 走查未触发这些分支（QA 节已披露）；前端无自动化测试基建（基线）
+  - 归因：实现（验证证据缺口，非行为错误）→ 阶段 5 补验
+  - 修法：补一轮定向浏览器走查：错误密码登录看内联 401、改密成功回登录页、把 localStorage 会话 token 改为垃圾值后请求业务接口（401 → 清会话跳登录页）
+  - 处理：已补——2026-12-22 Playwright（Edge headless）定向走查 3 条路径＋旧/新密码复登，共 11 项断言全部通过，「并发 401 只处理一次」由垃圾令牌路径并发 401 单次跳转覆盖（详见 QA 节「定向走查」）
+- **W4** 场景「启动时警告」（api-access-control：未配置 `FLUXCV_JWT_SECRET`）无断言测试
+  - 位置：`backend/app/main.py`（lifespan 内 warning 日志，代码已实现）；`backend/tests/` 搜 `caplog|lifespan|warning` 无启动警告断言；管理令牌侧同名场景为既有缺口，随本条一并说明
+  - 归因：实现 → 阶段 4
+  - 修法：新增 1 条 caplog 用例：未配置 `FLUXCV_JWT_SECRET` 时启动输出警告
+  - 处理：已补——核查发现警告实现缺失（前轮「代码已实现」判断有误：main.py lifespan 原仅含管理令牌警告，JWT 警告从未落地），故升级为补实现＋测试：lifespan 增 `FLUXCV_JWT_SECRET is not set` 警告（对齐管理令牌警告的两行注释风格、不含密钥值）＋caplog 用例 `test_startup_warns_when_jwt_secret_unset`（TestClient 触发 lifespan，断言记录含该文案且均不含 `SECRET` 值）；全量 1375 passed；提交 `79681dc`
+
+### SUGGESTION
+
+无
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL；WARNING 4 个（W1 归因规格、待用户裁决；W2/W4 为补测试；W3 为补一轮定向走查）。本检查未运行测试，验收证据见本文件后续各节。
 
 ## 回归验证
+
+证据来源说明：阶段 5 在 HEAD `79681dc`（含 W2/W4 修复后的最后一次代码改动）实跑后端全量 pytest 与提交信息检查；前端 lint/tsc/build 取自 3.3 实跑（`201e516` 之后前端代码未再改动，`79681dc` 仅涉后端实现/测试与文档）。定向浏览器走查见 QA 节。
 
 失败项逐个对照测试基线，标明是新增还是历史遗留。
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
-| 端到端 | | | | |
-| 性能与安全 | | | | |
-| 提交信息 | | | | |
+| 静态检查 | 前端 `npm run lint`、`npx tsc --noEmit`（3.3 实跑） | 0 警告 0 错误；tsc 0 错误 | 无 | 无 |
+| 单元 | 后端全量 `./venv/Scripts/python -m pytest -q tests`（阶段 5 在 `79681dc` 实跑，389.8s） | 1375 passed, 1 skipped（基线 1373 全绿＋W2/W4 新增 2 条） | 无 | 无 |
+| 集成 | 全量套件中的网关/双门/各能力 API 用例＋3.3 curl API 层（demo 三件套、坏 token 401、改密链路、demo 停用 401） | 通过 | 无 | 无 |
+| 兼容性回归 | 全量套件内运维面用例（test_admin_auth、test_llm_config_routes 等）＋公开清单路由扫描＋`npm run build`（9 页静态导出，构建后 dist 已还原核对） | 运维面 401/503 语义逐字保留；BREAKING（业务接口不再接受管理令牌）为提案已确认的变更目标 | 无 | 无 |
+| 端到端 | 真实浏览器走查 6 路径（3.3 实测）＋定向走查 3 路径（阶段 5 实测，见 QA 节）＋curl API 层补充 | 通过 | 无 | 无 |
+| 性能与安全 | 性能：未运行。原因：本地单实例工具、基线无性能基准、本变更无性能验收线；每请求读一次 accounts.json 属 design.md Risks 已记录的设计代价。安全：由各套件断言（凭据不进响应/日志、401 统一提示不泄露账号存在性、403 先于任何读写、bcrypt 哈希、payload 恰四键）＋网关用例（畸形体 401 非 422、OPTIONS 放行、未知路径 401） | 安全项通过；性能未测（原因如上） | 无 | 无 |
+| 提交信息 | `bash tools/check-commit-msg.sh --range df48503..HEAD`（阶段 5 于 HEAD `79681dc` 复跑；WSL bash 环境；`79681dc` 提交时亦过本地 commit-msg hook） | 退出码 0，全部合格 | 无 | 无 |
 
-没有运行的类别写明原因。
+项目无 CI，Hook 等价命令即提交信息检查（已运行）；CI 实际结果一栏不适用。
 
 ## 审查
 
+独立代码审查（阶段 5，只读子代理，范围 `df48503..79681dc` 前的全部代码改动；令牌链路、`?next=` 开放重定向、凭据处理、401 去重均核查无问题）。无 CRITICAL。
+
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| W-R1 `accounts.json` 读改写无锁且临时文件名固定（`accounts.json.tmp`）：单进程 async 内安全，多 worker／多实例部署会互丢更新 | 代码审查 WARNING | 记录不修——属文件存储层既有属性（点库/档案同构），非本变更引入；design.md Risks 已记「每请求读一次 accounts.json」的设计代价；当前部署形态为本地单进程。是否立项待阶段 5 小结 CP 用户确认 |
+| W-R2 文档未跟上双门改造：`API.md` 多处错误表仍写 400 `INVALID_USER_ID`／「管理令牌」鉴权语义，`uploads.py` L4 docstring 仍写「需管理令牌」 | 代码审查 WARNING | 已修复——`API.md` 15 处（错误表 400 行改 403 `ACCESS_DENIED`、会话门 503/401 语义、经历整理/快照/Logo 上传的鉴权描述、错误码汇总表）＋`uploads.py` docstring 改「需登录会话（Bearer）」；提交 `79681dc` |
+| S-1 `active_sessions` 只增不减（无后台清扫，仅登出/改密/停用移除），过期会话条目长期留存 | 代码审查 SUGGESTION | 记录不修——校验时 exp/ver/sid 不匹配即拒，过期条目仅占存储，不影响鉴权正确性 |
+| S-2 跨 tab 会话过期成僵尸态：另一 tab 不监听过期事件，停留旧页面直到下次请求 401 自愈 | 代码审查 SUGGESTION | 记录不修——本地单用户工具影响有限；自愈路径已由定向走查 P3 验证 |
+| S-3 demo 开关关闭时启动不清理 demo 残留会话 | 代码审查 SUGGESTION | 记录不修——残留 sid 校验不过即 401，无安全影响 |
+| S-4 HEAD 请求被会话门 401（`PUBLIC_REQUESTS` 按方法精确匹配，`HEAD /api/scenarios` 不在白名单） | 代码审查 SUGGESTION | 记录不修——前端不以 HEAD 打业务接口；浏览器预检 OPTIONS 已放行 |
+| S-5 登录无速率限制，可被暴力试密码 | 代码审查 SUGGESTION | 记录不修——本地单实例、无公网暴露形态；如后续公网部署需连同 W-R1、HTTPS 一起另立任务 |
 
 ## QA
 
@@ -65,16 +132,48 @@
 
 curl API 层补充（dev server 曾出现一次 RSC 请求挂起、判定本地环境问题后，受影响条件改在 API 层验证）：demo 登录 200 且三件套 200（3 快照 16 点）；坏 token 401；改密 200→旧 token 401→新密码登录 200；demo 停用后登录 401。
 
+### 定向走查（W3 补验，2026-12-22）
+
+同一环境（uvicorn :8000＋Next dev :3000，临时密钥经环境变量注入）。Playwright（Edge headless）对规定 3 条路径及旧/新密码复登共 11 项断言全部通过；截图 4 张存于走查临时目录（未入库）。
+
+| 路径 | 断言 | 结果 |
+|---|---|---|
+| 错误密码登录 | 表单内联 `role=alert`（「用户名或密码不正确」）、停留 `/login` 无跳转、URL 无 `next=` | 通过 |
+| 正确登录 | 进入 `/workspace` | 通过 |
+| 修改密码成功 | 回 `/login`，localStorage `fluxcv_session` 已清除 | 通过 |
+| 旧密码复登 | 401 内联提示（服务端日志 `FluxCVException: 用户名或密码不正确`） | 通过 |
+| 新密码复登 | 登录成功进 `/workspace`（`password_version` 已 +1） | 通过 |
+| token 改垃圾值访问业务面 | 踢回 `/login?next=%2Fworkspace`，本地会话已清除 | 通过 |
+| 并发 401 只处理一次 | 垃圾令牌下工作台 8 个业务请求并发 401（服务端日志逐条 `登录会话缺失、无效或已过期`），前端仅单次跳转、无循环；`GET /api/scenarios`（公开）全程保持 200 | 通过 |
+
+走查后清理：测试账号 `wtuser0112` 从 `accounts.json` 移除、`resumes/user_1797905635171_tju6t4.json` 删除、双服务停止、`frontend/dist` 经 `git checkout`＋`git clean` 还原（dev 输出不入库）。
+
 ## 验收条件
 
 对应 `proposal.md` 的验收条件，逐条给出证据。
 
 | 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
 |---|---|---|
+| 1. 无有效会话访问业务接口 401、不执行业务、不含用户数据 | test_session_gate（默认拒绝、无请求体/畸形体/未知路径先拒绝）；QA 未登录直访重定向 | 通过 |
+| 2. 注册：创建并可登录；大小写折叠重名 409；用户名/密码不合法被拒；密码下限 ≥8 ≤72 字节（design 决定 3） | test_auth_api（201/409/422）、test_accounts；QA 注册自动登录 | 通过 |
+| 3. 登录：正确凭据获会话；凭据错误统一 INVALID_CREDENTIALS 提示 | test_auth_api；curl demo 停用登录 401 同消息 | 通过 |
+| 4. 身份隔离：全部落自己的数据键；他人 user_id 被拒且不泄露 | 各能力套件 403 用例（test_gap_fill:745、test_resume_selection:962、test_resume_snapshot:963、test_resume_structure:321、test_resume_source_api:85/89、test_resume_export:200、test_tag_routes:556、test_point_api:33）；QA 新用户 17×200+1×201 零 403 | 通过 |
+| 5. 登出后原凭据访问返回 401 | test_session_gate 全路径（登出→旧令牌 401）、test_auth_api | 通过 |
+| 6. 修改密码：旧密码错 400；成功后旧密码失效、新密码可登录；已发会话全失效（design 决定 4） | test_auth_api（400/版本+1/全失效）、test_accounts.set_password；curl 改密 200→旧 token 401→新密码登录 200 | 通过 |
+| 7. 运维接口仍需管理令牌（无/错令牌 401、未配置 503）；业务接口不再接受管理令牌 | test_admin_auth、test_llm_config_routes（随全量绿）、test_session_gate（X-Admin-Token 打业务路径 401） | 通过 |
+| 8. 演示账号：启用可登录且数据为 user_demo_showcase；未启用无法登录 | test_demo_account（5 用例）；curl demo 登录 200＋三件套 200、停用 401；3.1 三件套入库 | 通过 |
+| 9. 公开白名单无需登录可访问 | test_admin_auth 开放清单路由扫描（含新增 register/login）；全量套件公开端点用例 | 通过 |
+| 10. 前端：未登录跳登录、登录进目标页、刷新保持、登出回登录页、认证错误统一引导重登 | QA 走查 6 路径＋W3 定向走查（错误内联、改密回登录页、垃圾令牌并发 401 单次跳转，见 QA 节定向走查） | 通过 |
+| 11. 响应体与日志无明文密码；密码仅哈希存储 | test_auth_api/test_accounts 响应与日志断言；accounts.py bcrypt；test_token_service payload 恰四键 | 通过 |
+| 12. 后端全量 pytest 通过（含重写的既有测试）；前端 lint、tsc 0 错误，build 通过并还原 dist | 3.3 实跑：1373 passed, 1 skipped；lint/tsc 0 错误；build 成功且 `git checkout`+`git clean` 还原后核对 | 通过 |
 
 ## 未覆盖的范围
 
-<没有验证到的行为、环境或数据，以及原因。>
+- **性能**：未运行基准。本地单实例工具、测试基线无性能基准、本变更无性能验收线；「每请求读一次 accounts.json」属 design.md Risks 已记录的设计代价。
+- **多 worker／多实例部署形态**：未验证。`accounts.json` 读改写无锁（审查 W-R1）在该形态下会互丢更新，当前本地单进程运行不触发；公网部署所需的 HTTPS、反向代理、登录速率限制（审查 S-5）亦不在本变更规格内。
+- **会话 24h TTL 自然过期**：未做真实时钟等待。`exp/ver/sid` 校验由 test_token_service 单元覆盖，前端过期跳转由垃圾令牌路径等价覆盖（令牌无效与过期走同一 401 分支）。
+- **浏览器兼容性**：走查仅 Chromium（Edge headless）；Firefox/Safari 未测。移动端／窄屏布局未走查。
+- **运维面四端点的浏览器走查**：未做（配置页令牌流程与 3.3 之前行为一致，回归由 test_admin_auth/test_llm_config_routes 全量覆盖）。
 
 ## 交付
 
@@ -88,4 +187,4 @@ curl API 层补充（dev server 曾出现一次 RSC 请求挂起、判定本地�
 | 发布 | | |
 | 发布后验证 | | |
 
-本任务记下的范围外问题：<问题清单里的编号和当前状态；没有时写“无”。>
+本任务记下的范围外问题：无新增——审查发现的 W-R1 与 S-1..S-5 处理意见见「审查」表（均记录不修或已修），W-R1 是否立项待阶段 5 小结 CP 用户确认；既有清单见 `.viberigor/issues.md`（I-001..I-020）。
