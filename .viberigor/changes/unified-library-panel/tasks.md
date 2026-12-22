@@ -43,7 +43,7 @@
 
 ## 4. 集成检查
 
-- [ ] 4.1 隔离环境整合面板全链路走查
+- [x] 4.1 隔离环境整合面板全链路走查
   - Files: 临时脚本置于 `%TEMP%`（不入库）
   - Steps: 单脚本编排（引用 `2026-12-21-resume-library`/`2026-12-22-remove-legacy-experience-chain` knowledge 的避坑方案）：结束旧监听→全新临时 DATA_DIR seed（含 draft/suggested/confirmed/locked/archived 点与 0 点/多点项目、2000 字点、100 字项目名）→隔离后端 8100（`qa.env`，provider 指向回环地址使 `llm_available=true`，不发起真实 LLM 调用）→`next dev -p 3100` 且 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8100`→Playwright（Edge headless，`networkidle`+`isEnabled` 轮询，`[role=alert]` 过滤空文本）断言：`?tab=` 七键逐键（四键锚点行为、ai 回落、未知收起）；收起再展开保留（区段状态/就地编辑未提交/档案输入）；新建项目+加点后摘要条与卡片计数；就地编辑请求体只含变化字段+`expected_version`（网络监听断言）；状态按钮矩阵（draft 无勾选框、locked 显示解锁、非法组合不出现）；归档已勾选项→已选数减一且归档区可见；恢复回原项目；版本历史倒序+当前版本无回滚+回滚 v1 后内容/版本+1/历史新记录；彻底删除取消不发 DELETE、确认后点与 history 消失；非空项目（含仅剩归档点）删除置灰、空项目删除成功计数更新；粘性条计数即时、0 禁用、点击去快照 tab=snapshot；AI 可用时「去确认」跳草稿审阅、`llm_available=false`（覆盖 provider 为非回环）时不显示；375px 与 1280px 两档布局不破版；结束进程、还原 `frontend/dist`
   - Verify: 脚本 `PASS=ALL FAIL=0`、`unexpected_console=[]`；后端 `pytest -q tests` 与基线持平（1355 passed + 1 skipped）

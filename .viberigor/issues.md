@@ -249,3 +249,14 @@
 - 预期：删除该短语，与 `.viberigor/specs/legacy-cleanup` 现状一致
 - 影响：误导读者以为存在迁移入口；不影响运行。
 - 范围外原因：属执行段 42 文档同步遗漏，与本任务（信息库整合面板）行为无关，不混入本任务提交
+
+## I-022 前端：375px 窄屏下编辑器头部工具条（shrink-0）导致页面横向溢出约 48px
+
+- 状态：待处理
+- 严重程度：低
+- 发现于：2026-12-22，执行段 44 任务 4.1 隔离走查 375px 检查
+- 位置：`frontend/src/app/workspace/resume-editor.tsx` 头部按钮组 `div.flex.shrink-0.items-center.gap-2`（标题/修改/源码/导出按钮行）
+- 现象：375px 视口下 `document.documentElement.scrollWidth - clientWidth = 48`，越界元素全部在编辑器主区，抽屉面板自身无溢出（`[role=dialog]` 内无越界元素、aside 不超视口）
+- 预期：窄屏下按钮组可换行或横向滚动容器包裹
+- 影响：窄屏用户主区可横向拖拽，轻微；不影响信息库面板操作
+- 范围外原因：该文件本次任务零改动（git diff `14ca91c..HEAD` 未含），属历史遗留，与本任务「整合面板」无关
