@@ -59,7 +59,6 @@ def _empty_library(user_id: str) -> dict:
         "projects": {},
         "points": {},
         "history": {},
-        "migrated_experience_ids": [],
     }
 
 
@@ -88,6 +87,8 @@ class PointLibraryService:
 
     def _load(self, user_id: str) -> dict:
         data = Database.load_point_library(user_id) or _empty_library(user_id)
+        # 旧经历迁移已移除：存量文件里的迁移痕迹键在加载时丢弃，写回时收敛消失
+        data.pop("migrated_experience_ids", None)
         ensure_tag_state(data)
         return data
 
@@ -114,21 +115,16 @@ class PointLibraryService:
         data = self._load(user_id)
         return [Project(**p) for p in data["projects"].values()]
 
-    def create_project(
-        self, user_id: str, request: ProjectCreate, source_experience_id: Optional[str] = None
-    ) -> Project:
+    def create_project(self, user_id: str, request: ProjectCreate) -> Project:
         data = self._load(user_id)
-        project = self._add_project(data, request, source_experience_id)
+        project = self._add_project(data, request)
         self._save(user_id, data)
         return project
 
-    def _add_project(
-        self, data: dict, request: ProjectCreate, source_experience_id: Optional[str] = None
-    ) -> Project:
+    def _add_project(self, data: dict, request: ProjectCreate) -> Project:
         now = _now()
         project = Project(
             id=_new_id(),
-            source_experience_id=source_experience_id,
             created_at=now,
             updated_at=now,
             **request.model_dump(),

@@ -43,7 +43,6 @@ PROFILE_EXTRA_KEYS = ("job_intention", "certificates", "self_evaluation", "defau
 
 _memory_storage: Dict[str, Any] = {
     "profiles": {},
-    "experiences": {},
     "chat_sessions": {}
 }
 
@@ -73,7 +72,7 @@ def _save_to_file(filename: str, data: dict):
         logger.error(f"Error saving {filename}: {e}")
 
 
-def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict = None):
+def _save_user_data(user_id: str, profile_data: dict = None):
     """Save user data to user_*.json file"""
     filepath = _legacy_user_path(user_id)
     
@@ -90,6 +89,8 @@ def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict =
     if not isinstance(existing_data.get("user_profile"), dict):
         existing_data["user_profile"] = {}
     user_profile = existing_data["user_profile"]
+    # 旧经历链路已移除：存量文件里的 experiences 键在档案保存时收敛消失
+    user_profile.pop("experiences", None)
     
     if profile_data and isinstance(profile_data, dict):
         existing_data["user_id"] = user_id
@@ -106,9 +107,6 @@ def _save_user_data(user_id: str, profile_data: dict = None, experiences: dict =
             if key in profile_data:
                 user_profile[key] = profile_data[key]
     
-    if experiences is not None and isinstance(experiences, dict):
-        user_profile["experiences"] = list(experiences.values())
-    
     try:
         with open(filepath, 'w', encoding='utf-8') as f:
             json.dump(existing_data, f, ensure_ascii=False, indent=2)
@@ -121,7 +119,6 @@ def _load_all_data():
     global _memory_storage
     
     profiles = {}
-    experiences = {}
     
     for json_file in DATA_DIR.glob("user_*.json"):
         try:
@@ -156,18 +153,10 @@ def _load_all_data():
                     for key in PROFILE_EXTRA_KEYS:
                         if key in user_profile:
                             profiles[user_id][key] = user_profile[key]
-                    
-                    user_experiences = user_profile.get("experiences", [])
-                    if user_experiences:
-                        experiences[user_id] = {}
-                        for idx, exp in enumerate(user_experiences):
-                            exp_id = exp.get("id") or f"exp_{idx}"
-                            experiences[user_id][exp_id] = exp
         except Exception as e:
             logger.error(f"Error loading {json_file}: {e}")
     
     _memory_storage["profiles"] = profiles
-    _memory_storage["experiences"] = experiences
     
     chat_sessions = _load_from_file("chat_sessions.json")
     if isinstance(chat_sessions, dict):
@@ -338,61 +327,6 @@ class Database:
         return True
     
     @staticmethod
-    async def get_experiences(user_id: str) -> List[dict]:
-        """Get user experiences"""
-        if not isinstance(_memory_storage.get("experiences"), dict):
-            _memory_storage["experiences"] = {}
-        if user_id in _memory_storage["experiences"]:
-            return list(_memory_storage["experiences"][user_id].values())
-        return []
-    
-    @staticmethod
-    async def add_experience(user_id: str, experience_id: str, experience_data: dict) -> bool:
-        """Add experience to user profile"""
-        if not isinstance(_memory_storage.get("experiences"), dict):
-            _memory_storage["experiences"] = {}
-        if user_id not in _memory_storage["experiences"]:
-            _memory_storage["experiences"][user_id] = {}
-        
-        _memory_storage["experiences"][user_id][experience_id] = {
-            "id": experience_id,
-            **experience_data
-        }
-        
-        _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
-        return True
-    
-    @staticmethod
-    async def update_experience(user_id: str, experience_id: str, experience_data: dict) -> bool:
-        """Update experience in user profile"""
-        if not isinstance(_memory_storage.get("experiences"), dict):
-            _memory_storage["experiences"] = {}
-        if user_id not in _memory_storage["experiences"]:
-            return False
-        if experience_id not in _memory_storage["experiences"][user_id]:
-            return False
-        
-        _memory_storage["experiences"][user_id][experience_id] = {
-            "id": experience_id,
-            **experience_data
-        }
-        
-        _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
-        return True
-
-    @staticmethod
-    async def delete_experience(user_id: str, experience_id: str) -> bool:
-        """Delete experience from user profile"""
-        if not isinstance(_memory_storage.get("experiences"), dict):
-            _memory_storage["experiences"] = {}
-        if user_id in _memory_storage["experiences"]:
-            if experience_id in _memory_storage["experiences"][user_id]:
-                del _memory_storage["experiences"][user_id][experience_id]
-                _save_user_data(user_id, experiences=_memory_storage["experiences"][user_id])
-                return True
-        return False
-    
-    @staticmethod
     async def delete_user(user_id: str) -> bool:
         """Delete user and all associated data"""
         import traceback
@@ -411,19 +345,9 @@ class Database:
             logger.warning(f"profiles is not dict, resetting: {profiles}")
             _memory_storage["profiles"] = {}
         
-        # Check and fix experiences
-        experiences = _memory_storage.get("experiences")
-        logger.info(f"experiences type: {type(experiences)}")
-        if not isinstance(experiences, dict):
-            logger.warning(f"experiences is not dict, resetting: {experiences}")
-            _memory_storage["experiences"] = {}
-        
         try:
             if user_id in _memory_storage["profiles"]:
                 del _memory_storage["profiles"][user_id]
-            
-            if user_id in _memory_storage["experiences"]:
-                del _memory_storage["experiences"][user_id]
         except Exception as e:
             logger.error(f"Error during deletion: {e}")
             logger.error(f"Traceback: {traceback.format_exc()}")

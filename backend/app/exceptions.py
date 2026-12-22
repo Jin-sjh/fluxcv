@@ -43,17 +43,6 @@ class ProfileNotFoundException(FluxCVException):
         )
 
 
-class ExperienceNotFoundException(FluxCVException):
-    """Raised when experience is not found"""
-    
-    def __init__(self, experience_id: str):
-        super().__init__(
-            message=f"Experience not found: {experience_id}",
-            code="EXPERIENCE_NOT_FOUND",
-            details={"experience_id": experience_id}
-        )
-
-
 class LLMException(FluxCVException):
     """Raised when LLM API call fails"""
     

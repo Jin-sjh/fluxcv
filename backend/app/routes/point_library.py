@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends
 
 from app.models import (
     ExperiencePoint,
-    MigrationResult,
     PointCreate,
     PointUpdate,
     PointVersion,
@@ -25,7 +24,6 @@ from app.models import (
 )
 from app.models.point import Actor, PointStatus
 from app.modules.point_library import PointLibraryService
-from app.modules.point_library.migration import migrate_experiences
 from app.security import ensure_own_identity, require_current_user
 
 router = APIRouter()
@@ -61,15 +59,6 @@ async def delete_project(user_id: str, project_id: str, identity: dict = Depends
     ensure_own_identity(user_id, identity)
     service.delete_project(user_id, project_id)
     return {"success": True}
-
-
-# ---------------------------------------------------------------- migration
-
-@router.post("/{user_id}/migrate", response_model=MigrationResult)
-async def migrate(user_id: str, identity: dict = Depends(require_current_user)):
-    """把旧经历复制进点库（只读旧数据，可重复执行）"""
-    ensure_own_identity(user_id, identity)
-    return await migrate_experiences(user_id, service)
 
 
 # ---------------------------------------------------------------- points

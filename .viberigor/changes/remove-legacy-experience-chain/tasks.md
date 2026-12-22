@@ -13,12 +13,14 @@
 
 ## 任务 2：后端移除（green）
 
-- [ ] **2.1 路由**：重写 `routes/data_entry/experience.py` 只含 `POST /experience/structure`；`routes/point_library.py` 删 `POST /{user_id}/migrate` 路由及 import
-- [ ] **2.2 模块**：删 `modules/point_library/migration.py`；`modules/data_entry/tagging_service.py` 整文件删除；`experience_service.py` 瘦身（删 `get/add/update/delete_experience` 与 uuid 生成，保留 `structure_experience` 及校验辅助）；`modules/data_entry/__init__.py` 清理 `TaggingService` 导出
-- [ ] **2.3 模型**：`models/base.py` 删 `Experience`/`StarExperience`/`ExperienceType`/`UserProfile.experiences`；`models/point.py` 删 `Project.source_experience_id`/`MigrationResult`；`models/__init__.py` 清理导出
-- [ ] **2.4 存储与服务**：`database.py` 删旧经历内存存储、文件加载/回写、`get/add/update/delete_experience`、`delete_user` 旧经历清理；`_save_user_data` 显式 `user_profile.pop("experiences", None)`；`profile_service.py` 响应不再组装 `experiences`；`service.py` 删 `create_project/_add_project` 的 `source_experience_id` 参数、默认数据 `"migrated_experience_ids": []`、`_load` 处 `pop("migrated_experience_ids", None)`
-- [ ] **2.5 异常**：`exceptions.py` 删 `ExperienceNotFoundException`
-- Verify：`pytest -q tests` 全绿（含任务 1 的 404 锁定转绿）；`python -c "import app.modules.point_library.migration"` 报 ImportError；`python -c "from app.main import app"` 正常导入
+- [x] **2.0 移除锁定补齐（design D5 落实，恢复时补录）**：`test_legacy_cleanup.py` 的 `test_legacy_module_is_not_importable` 参数表加入 `app.modules.point_library.migration`、`app.modules.data_entry.tagging_service`（先确认红）；删 `test_resume_snapshot.py:282` 的 `"source_experience_id": "old-1"` fixture 键
+- [x] **2.1 路由**：重写 `routes/data_entry/experience.py` 只含 `POST /experience/structure`；`routes/point_library.py` 删 `POST /{user_id}/migrate` 路由及 import
+- [x] **2.2 模块**：删 `modules/point_library/migration.py`；`modules/data_entry/tagging_service.py` 整文件删除；`experience_service.py` 瘦身（删 `get/add/update/delete_experience` 与 uuid 生成，保留 `structure_experience` 及校验辅助）；`modules/data_entry/__init__.py` 清理 `TaggingService` 导出
+- [x] **2.3 模型**：`models/base.py` 删 `Experience`/`StarExperience`/`ExperienceType`/`UserProfile.experiences`；`models/point.py` 删 `Project.source_experience_id`/`MigrationResult`；`models/__init__.py` 清理导出
+- [x] **2.4 存储与服务**：`database.py` 删旧经历内存存储、文件加载/回写、`get/add/update/delete_experience`、`delete_user` 旧经历清理；`_save_user_data` 显式 `user_profile.pop("experiences", None)`；`profile_service.py` 响应不再组装 `experiences`；`service.py` 删 `create_project/_add_project` 的 `source_experience_id` 参数、默认数据 `"migrated_experience_ids": []`、`_load` 处 `pop("migrated_experience_ids", None)`
+- [x] **2.5 异常**：`exceptions.py` 删 `ExperienceNotFoundException`
+- [x] **2.6 存量数据就地清理（design D9，恢复时补录）**：编辑 5 个入库用户文件删 `experiences` 死键（`backend/data/user_demo_001.json`、`user_demo_002.json`、`user_demo_003.json`、`user_fullstack_001.json`、`user_foauujth.json`）
+- Verify：`pytest -q tests` 全绿（含任务 1 的 404 锁定与 2.0 的导入锁定转绿）；`python -c "import app.modules.point_library.migration"` 报 ImportError；`python -c "from app.main import app"` 正常导入；5 个数据文件 grep 无 `experiences` 残留
 
 ## 任务 3：前端移除
 

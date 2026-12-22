@@ -279,7 +279,7 @@ def _full_point(pid, project_id, line, version=1, status="confirmed"):
 
 def _full_entry(project_id, name, ptype, points):
     project = {"id": project_id, "name": name, "organization": "组织", "role": "角色", "time": "2023.06-2023.09",
-               "type": ptype, "source_experience_id": "old-1", "created_at": _TS, "updated_at": _TS}
+               "type": ptype, "created_at": _TS, "updated_at": _TS}
     return {"project": project, "points": [_full_point(pid, project_id, f"{pid} 的原文", version=i + 2)
                                             for i, pid in enumerate(points)]}
 

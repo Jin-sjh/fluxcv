@@ -4,10 +4,8 @@ fluxCV Data Models
 """
 
 from .base import (
-    StarExperience,
     BasicInfo,
     Education,
-    Experience,
     UserProfile,
     JobIntention,
     Certificate,
@@ -84,7 +82,6 @@ from .point import (
     PointUpdate,
     StatusChange,
     RollbackRequest,
-    MigrationResult,
 )
 
 __all__ = [
@@ -98,12 +95,9 @@ __all__ = [
     "PointUpdate",
     "StatusChange",
     "RollbackRequest",
-    "MigrationResult",
     # Base models
-    "StarExperience",
     "BasicInfo",
     "Education",
-    "Experience",
     "UserProfile",
     "ModuleSpec",
     "EducationDetail",

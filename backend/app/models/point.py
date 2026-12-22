@@ -44,7 +44,6 @@ class Project(BaseModel):
     role: str = ""
     time: str = ""
     type: ProjectType = "project"
-    source_experience_id: Optional[str] = Field(default=None, description="迁移来源的旧经历 id")
     created_at: datetime
     updated_at: datetime
 
@@ -157,9 +156,3 @@ class RollbackRequest(BaseModel):
     version: int = Field(..., ge=1)
     actor: Actor = "human"
     expected_version: Optional[int] = None
-
-
-class MigrationResult(BaseModel):
-    projects_created: int
-    points_created: int
-    skipped_experiences: int

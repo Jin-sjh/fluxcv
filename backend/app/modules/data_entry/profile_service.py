@@ -6,7 +6,7 @@ Profile Service
 from typing import Any, Dict, Optional, List
 
 from pydantic import TypeAdapter, ValidationError
-from app.models import UserProfile, BasicInfo, Education, Experience, StarExperience
+from app.models import UserProfile, BasicInfo, Education
 from app.database import Database, PROFILE_EXTRA_KEYS
 from app.utils import get_logger
 from datetime import datetime
@@ -51,19 +51,6 @@ class ProfileService:
         profile_data = await Database.get_profile(user_id)
         
         if profile_data:
-            exp_data_list = await Database.get_experiences(user_id)
-            experiences = []
-            for exp in exp_data_list:
-                try:
-                    if "refined_content" in exp and exp["refined_content"]:
-                        exp["star"] = exp.pop("refined_content")
-                    if "star" in exp and isinstance(exp["star"], dict):
-                        exp["star"] = StarExperience(**exp["star"])
-                    experiences.append(Experience(**exp))
-                except Exception as e:
-                    logger.error(f"Error parsing experience for user {user_id}: {e}")
-                    continue
-            
             education_data = profile_data.get("education")
             if isinstance(education_data, list):
                 try:
@@ -82,7 +69,6 @@ class ProfileService:
                     email=_text_or_empty(profile_data.get("email")),
                 ),
                 education=education,
-                experiences=experiences,
                 skills=_string_list(profile_data.get("skills")),
                 honors=_string_list(profile_data.get("honors")),
                 created_at=_optional_text(profile_data.get("created_at")),

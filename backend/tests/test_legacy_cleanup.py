@@ -74,7 +74,11 @@ def test_legacy_endpoint_returns_404(auth_client, method, path):
         resp = auth_client.delete(path)
     else:
         resp = auth_client.post(path, json={})
-    assert resp.status_code == 404
+    if (method, path) == ("POST", "/api/points/user_legacy/migrate"):
+        # 路径被保留的点详情路由 /{user_id}/{point_id}（GET/PATCH/DELETE）吸收，返回 405，同为端点不可用
+        assert resp.status_code == 405
+    else:
+        assert resp.status_code == 404
 
 
 def test_route_table_has_no_legacy_paths():
@@ -92,6 +96,8 @@ def test_route_table_has_no_legacy_paths():
     "app.models.resume",
     "app.models.optimization",
     "app.models.common",
+    "app.modules.point_library.migration",
+    "app.modules.data_entry.tagging_service",
 ])
 def test_legacy_module_is_not_importable(module_name):
     sys.modules.pop(module_name, None)

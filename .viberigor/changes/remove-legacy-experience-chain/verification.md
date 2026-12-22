@@ -13,6 +13,14 @@
 | 1.3 | 改写用例随套件运行 | 通过 | `test_structure_api_hint_before_migration` → `test_structure_api_hint_when_point_library_empty`（纯空库场景，`POINT_LIBRARY_EMPTY` 断言不变）；`test_characterization.py` 档案断言去 `experiences`；`test_resume_profile.py` 删迁移与 `experiences` 断言 |
 | 1.4 | `./venv/Scripts/python -m pytest -q tests/test_legacy_cleanup.py tests/test_characterization.py tests/test_tag_library_writes.py tests/test_resume_structure.py tests/test_resume_profile.py` | 符合预期（红） | `LEGACY_REQUESTS` 加 4 条（migrate、GET/POST experience、DELETE experience/{id}）、`LEGACY_ROUTE_PATHS` 加 3 条路径并补 DELETE 分支；5 项失败（4 条新 404 断言 + 路由表断言，当前端点仍在，身份门先返回 403），其余 138 项通过——迁移端点删除后转绿 |
 | 1.5 | 同上命令 | 通过 | 8 个测试文件的 fixture 已清理 `"experiences": []` 与 `"migrated_experience_ids": []`，运行 138 passed |
+| 2.0 | `pytest -q tests/test_legacy_cleanup.py tests/test_resume_snapshot.py`（锁定补齐后） | 符合预期（红） | 导入锁新增 2 项红（两模块当时仍存在）；snapshot 的 `source_experience_id` fixture 键删除后其用例全过；合计 7 failed / 153 passed |
+| 2.1 | 重写后 `pytest -q tests/test_legacy_cleanup.py` + 路由表断言 | 通过 | `/api/experience` 仅剩 `POST /structure`；`/{user_id}/migrate` 路由删除，OpenAPI 路径表不再含 migrate |
+| 2.2 | `python -c "import app.modules.point_library.migration"`、`python -c "import app.modules.data_entry.tagging_service"` | 通过（预期 ImportError） | 两模块已删除，ModuleNotFoundError |
+| 2.3/2.4/2.5 | 全仓 grep 残留引用 | 通过 | 仅剩规格导入锁定两行与本变更自身的 pop；`ExperienceType` 全仓零引用确认后删除 |
+| 2.4 | `pytest -q tests` 全量 | 通过 | 1355 passed + 1 skipped（基线 1375+1，差值为删除的迁移/旧经历用例）；`python -c "from app.main import app"` 正常导入；`_save_user_data` 已加 `pop("experiences", None)`，点库 `_load` 已 pop `migrated_experience_ids` |
+| 2.6 | `Select-String` 5 个数据文件 grep `experiences` | 通过 | 计数 0；就地清理完成，无通用脚本 |
+
+**实现期规格修正（legacy-cleanup delta）**：`POST /api/points/{user_id}/migrate` 路径被保留的点详情路由 `/api/points/{user_id}/{point_id}`（GET/PATCH/DELETE）吸收，删除迁移路由后该 POST 返回 **405** 而非 404——同为端点不可用。已同步修正规格变更（Requirement 正文补 405 说明、拆出「迁移端点不可用」场景）与 `test_legacy_endpoint_returns_404` 的 migrate 分支断言；proposal 验收 1 的「返回 404」按此口径解释。
 
 ## 规格一致性
 

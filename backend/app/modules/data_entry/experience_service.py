@@ -1,12 +1,11 @@
 """
 Experience Service
-模块一：经历管理服务
-负责经历的采集、结构化和管理
+经历导入抽取服务
+负责把经历原文结构化为项目信息与点草稿（不写库）
 """
 
 import logging
 from typing import Any, List, Optional
-from app.models import Experience, StarExperience
 from app.models.experience_structure import (
     EXPERIENCE_LINE_MAX_CHARS,
     EXPERIENCE_METRIC_MAX_CHARS,
@@ -23,20 +22,14 @@ from app.modules.point_library.service import line_key
 from app.modules.resume_selection.prompts import DATA_BEGIN, DATA_END, _block, _clean
 from app.services import llm_gateway, llm_redact
 from app.services.llm_gateway import GatewayError
-from app.database import Database
 import json
 import re
 import unicodedata
-import uuid
 
 logger = logging.getLogger(__name__)
 
 _VALID_PROJECT_TYPES = {"internship", "work", "project", "campus", "research", "other"}
 _LINE_BREAKS = re.compile(r"[\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029]+")
-
-
-def generate_uuid():
-    return str(uuid.uuid4())
 
 
 def _failed(reason: str) -> ExperienceStructureException:
@@ -168,61 +161,7 @@ def _structure_messages(raw_input: str) -> List[dict]:
 
 
 class ExperienceService:
-    """经历管理服务"""
-
-    @staticmethod
-    async def get_experiences(user_id: str) -> List[Experience]:
-        """获取用户所有经历"""
-        exp_data_list = await Database.get_experiences(user_id)
-        experiences = []
-        for exp in exp_data_list:
-            if "refined_content" in exp and exp["refined_content"]:
-                exp["star"] = exp.pop("refined_content")
-            experiences.append(Experience(**exp))
-        return experiences
-
-    @staticmethod
-    async def add_experience(user_id: str, experience: Experience) -> str:
-        """添加新经历"""
-        if not experience.id:
-            experience.id = generate_uuid()
-
-        exp_data = {
-            "id": experience.id,
-            "type": experience.type,
-            "company": experience.company,
-            "role": experience.role,
-            "time": experience.time,
-            "raw_input": experience.raw_input,
-            "description": experience.description,
-            "star": experience.star.model_dump() if experience.star else None,
-            "tags": experience.tags,
-        }
-
-        await Database.add_experience(user_id, experience.id, exp_data)
-        return experience.id
-
-    @staticmethod
-    async def update_experience(user_id: str, experience: Experience) -> bool:
-        """更新经历"""
-        exp_data = {
-            "id": experience.id,
-            "type": experience.type,
-            "company": experience.company,
-            "role": experience.role,
-            "time": experience.time,
-            "raw_input": experience.raw_input,
-            "description": experience.description,
-            "star": experience.star.model_dump() if experience.star else None,
-            "tags": experience.tags,
-        }
-
-        return await Database.update_experience(user_id, experience.id, exp_data)
-
-    @staticmethod
-    async def delete_experience(user_id: str, experience_id: str) -> bool:
-        """删除经历"""
-        return await Database.delete_experience(user_id, experience_id)
+    """经历导入抽取服务"""
 
     @staticmethod
     async def structure_experience(raw_input: str) -> ExperienceStructureResponse:
