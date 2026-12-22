@@ -24,9 +24,9 @@
 
 ## 任务 3：前端移除
 
-- [ ] **3.1 录入面板**：`point-entry.tsx` 删「旧档案迁移」卡片、`handleMigrate`、`MigrationResult` 引用与 `useState<MigrationResult|null>`
-- [ ] **3.2 api-client 与类型**：`api-client.ts` 删 `migratePoints`；`types/index.ts` 删 `MigrationResult`、`Experience`、`StarExperience`、`UserProfile.experiences`
-- [ ] **3.3 总览**：`library-overview.tsx` 删「旧经历」统计行，空档案判定去掉 `experiences` 条件
+- [x] **3.1 录入面板**：`point-entry.tsx` 删「旧档案迁移」卡片、`handleMigrate`、`MigrationResult` 引用与 `useState<MigrationResult|null>`
+- [x] **3.2 api-client 与类型**：`api-client.ts` 删 `migratePoints`；`types/index.ts` 删 `MigrationResult`、`Experience`、`StarExperience`、`UserProfile.experiences`
+- [x] **3.3 总览**：`library-overview.tsx` 删「旧经历」统计行，空档案判定去掉 `experiences` 条件
 - Verify：`npm run lint` 0 错误；`npx tsc --noEmit` 0 错误；`npm run build` 通过后 `git restore --source=HEAD --staged --worktree -- frontend/dist; git clean -fd -- frontend/dist` 还原
 
 ## 任务 4：文档同步

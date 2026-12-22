@@ -133,12 +133,6 @@ export interface PointCreate {
   actor?: Actor;
 }
 
-export interface MigrationResult {
-  projects_created: number;
-  points_created: number;
-  skipped_experiences: number;
-}
-
 export type ScenarioKey = 'internship' | 'campus_recruit' | 'social_recruit';
 
 export type ResumeStatus = 'draft' | 'submitted' | 'archived';
@@ -210,31 +204,10 @@ export interface JobIntention {
   cities: string[];
 }
 
-export interface StarExperience {
-  situation: string;
-  task: string;
-  action: string;
-  result: string;
-  tags: string[];
-}
-
-export interface Experience {
-  id: string;
-  type: string;
-  company: string;
-  role: string;
-  time: string;
-  raw_input: string;
-  description: string;
-  star?: StarExperience | null;
-  tags: string[];
-}
-
 export interface UserProfile {
   user_id: string;
   basic_info: BasicInfo;
   education: Education[];
-  experiences: Experience[];
   honors: string[];
   skills: string[];
   job_intention: JobIntention;
@@ -245,7 +218,7 @@ export interface UserProfile {
   updated_at?: string | null;
 }
 
-/** 保存档案时提交的载荷：只含 user_id 与可编辑的顶层字段，不含 experiences/created_at/updated_at */
+/** 保存档案时提交的载荷：只含 user_id 与可编辑的顶层字段，不含 created_at/updated_at */
 export interface UserProfileUpdate {
   user_id: string;
   basic_info: BasicInfo;

@@ -35,8 +35,7 @@ function isProfileEmpty(profile: UserProfile): boolean {
     profile.certificates.length === 0 &&
     profile.job_intention.positions.length === 0 &&
     profile.job_intention.cities.length === 0 &&
-    profile.self_evaluation.trim() === "" &&
-    profile.experiences.length === 0
+    profile.self_evaluation.trim() === ""
   );
 }
 
@@ -158,7 +157,6 @@ export function LibraryOverview({
                   label="自我评价"
                   value={profile.self_evaluation.trim() === "" ? "未填写" : "已填写"}
                 />
-                <SummaryItem label="旧经历" value={`${profile.experiences.length} 条`} />
               </div>
             </div>
           )}

@@ -9,7 +9,6 @@ import type {
   GapQuestionsRequest,
   GapQuestionsResponse,
   LogoUploadResponse,
-  MigrationResult,
   ModelConfigData,
   ModelConfigRequest,
   ModelConfigResponse,
@@ -246,11 +245,6 @@ export const apiClient = {
         body: JSON.stringify(data),
       }
     ),
-
-  migratePoints: (userId: string) =>
-    request<MigrationResult>(`/api/points/${encodeURIComponent(userId)}/migrate`, {
-      method: "POST",
-    }),
 
   createResumeSnapshot: (userId: string, data: ResumeCreateRequest) =>
     request<ResumeSnapshot>(`/api/resumes/${encodeURIComponent(userId)}`, {

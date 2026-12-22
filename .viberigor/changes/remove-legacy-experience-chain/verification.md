@@ -21,6 +21,10 @@
 | 2.6 | `Select-String` 5 个数据文件 grep `experiences` | 通过 | 计数 0；就地清理完成，无通用脚本 |
 
 **实现期规格修正（legacy-cleanup delta）**：`POST /api/points/{user_id}/migrate` 路径被保留的点详情路由 `/api/points/{user_id}/{point_id}`（GET/PATCH/DELETE）吸收，删除迁移路由后该 POST 返回 **405** 而非 404——同为端点不可用。已同步修正规格变更（Requirement 正文补 405 说明、拆出「迁移端点不可用」场景）与 `test_legacy_endpoint_returns_404` 的 migrate 分支断言；proposal 验收 1 的「返回 404」按此口径解释。
+| 3.1 | 移除后 `npm run lint`、`npx tsc --noEmit`、`npm run build` | 通过 | `point-entry.tsx` 删迁移卡片、`handleMigrate`、`migrating/migrationError/migrationResult` 状态、`MigrationResult` 与 `apiClient.migratePoints` 引用，`Upload` 图标 import 清理 |
+| 3.2 | 同上 | 通过 | `api-client.ts` 删 `migratePoints` 与 `MigrationResult` import；`types/index.ts` 删 `MigrationResult`、`StarExperience`、`Experience` 与 `UserProfile.experiences` |
+| 3.3 | 同上 + grep 残留 | 通过 | `library-overview.tsx` 删「旧经历」统计行与空档案判定中的 `experiences` 条件；全前端 grep 无 `MigrationResult`/`migratePoints`/`experiences` 残留 |
+| 3 Verify | `npm run lint`、`npx tsc --noEmit`、`npm run build` | 通过 | lint 0 错误 0 警告；tsc 退出码 0；build 退出码 0（静态路由 `/`、`/_not-found`、`/login`、`/register`、`/resumes`、`/workspace`）；`frontend/dist` 已还原 |
 
 ## 规格一致性
 
