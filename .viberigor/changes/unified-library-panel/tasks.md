@@ -16,7 +16,7 @@
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
   - Depends on: 1.1
 
-- [ ] 2.2 项目卡组件：折叠、点列表、添加点、项目编辑/删除
+- [x] 2.2 项目卡组件：折叠、点列表、添加点、项目编辑/删除
   - Files: `frontend/src/app/workspace/project-card.tsx`（新）
   - Steps: 头部=项目名+「组织 · 角色 · 时间」一行（空值省略）+点数+折叠态已选数+编辑/删除图标按钮（带 `aria-label`）；展开=非归档点 `PointRow` 列表（点库刷新后新点可见）+「添加点」内联表单（line 必填 ≤2000、tags、metric ≤100，POST `confirmed`，成功后回调刷新）；项目编辑=头部内联表单，PATCH 只提交变化字段，失败保留输入；删除按钮：项目存在任何点（含归档）时禁用并提示，空项目经 `window.confirm` 后 DELETE
   - Verify: tsc/lint 0 错误，build 通过并还原 dist
