@@ -54,6 +54,7 @@ interface LibraryPanelProps {
   onCheckedChange: (pointId: string, checked: boolean) => void;
   onGoSnapshot: () => void;
   anchor: LibraryAnchor;
+  anchorNonce: number;
 }
 
 export function LibraryPanel({
@@ -80,6 +81,7 @@ export function LibraryPanel({
   onCheckedChange,
   onGoSnapshot,
   anchor,
+  anchorNonce,
 }: LibraryPanelProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [expandedProjectIds, setExpandedProjectIds] = useState<string[]>([]);
@@ -107,7 +109,7 @@ export function LibraryPanel({
     } else if (anchor === "overview") {
       profileSectionRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [anchor]);
+  }, [anchor, anchorNonce]);
 
   const pendingCount = points.filter(
     (point) => point.status === "draft" || point.status === "suggested"

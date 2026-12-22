@@ -59,7 +59,7 @@ export function SnapshotPanel({
 
   const handleCreate = async () => {
     if (selection.length === 0) {
-      setCreateError("请先在“手动选点”勾选至少一个点");
+      setCreateError("请先在「简历信息库」勾选至少一个点");
       return;
     }
     setCreating(true);
@@ -87,7 +87,7 @@ export function SnapshotPanel({
         <CardHeader>
           <CardTitle>创建快照</CardTitle>
           <CardDescription>
-            用“手动选点”的结果创建草稿快照，不需要填写 JD。标题留空时自动生成当天日期加序号。
+            用信息库面板勾选的点创建草稿快照，不需要填写 JD。标题留空时自动生成当天日期加序号。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -95,7 +95,7 @@ export function SnapshotPanel({
             <div className="space-y-3 rounded-md border border-dashed border-slate-300 p-4">
               <p className="text-sm text-slate-600">当前还没有选择任何点。</p>
               <Button type="button" variant="outline" onClick={onGoSelect}>
-                去手动选点
+                去选点
               </Button>
             </div>
           ) : (

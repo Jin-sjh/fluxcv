@@ -131,10 +131,10 @@ export function JdMatchPanel({
         setBringMessage("推荐点当前都不可选或已不存在，当前选择未改变。");
       } else if (outcome.excludedCount > 0) {
         setBringMessage(
-          `已带入 ${outcome.availableCount} 个点到手动选点，已排除 ${outcome.excludedCount} 个不可选或不存在的推荐点。`
+          `已带入 ${outcome.availableCount} 个点到信息库面板，已排除 ${outcome.excludedCount} 个不可选或不存在的推荐点。`
         );
       } else {
-        setBringMessage(`已带入 ${outcome.availableCount} 个点到手动选点。`);
+        setBringMessage(`已带入 ${outcome.availableCount} 个点到信息库面板。`);
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -148,7 +148,7 @@ export function JdMatchPanel({
       <div>
         <h3 className="text-base font-semibold">JD 匹配选点</h3>
         <p className="text-sm text-muted-foreground">
-          粘贴 JD 获取要求拆解与推荐点，只读预览后可将可用推荐点带入手动选点。
+          粘贴 JD 获取要求拆解与推荐点，只读预览后可将可用推荐点带入信息库面板勾选。
         </p>
       </div>
 

@@ -36,7 +36,7 @@
 
 ## 3. 整合
 
-- [ ] 3.1 工作区抽屉换装整合面板并移除旧组件
+- [x] 3.1 工作区抽屉换装整合面板并移除旧组件
   - Files: `frontend/src/app/workspace/page.tsx`（抽屉区重写）、删除 `library-overview.tsx`/`point-entry.tsx`/`point-selector.tsx`、改 `ai-panel.tsx`/`jd-match-panel.tsx`/`snapshot-panel.tsx`（落点回调）、`README.md`、核对 `backend/API.md`
   - Steps: `page.tsx` 消费 `LibraryPanel`；`?tab=` 四键映射 `initialSection` 锚点（overview 顶部、profile 档案区、entry/select 项目区），`ai|snapshot|export` 不变；URL 同步收窄为一级入口与收起（区段操作不写 URL）；JD 带入后打开面板展开项目区（仍写 `tab=select`）、`isSelectablePoint` 引用改 `library-shared`；「去创建快照」回调 `selectTab("snapshot")`、快照面板「回到选点」同义改造；README「功能页面」表工作区抽屉描述更新；`backend/API.md` 若有提及抽屉四 tab 的措辞一并核对（预计无）；全仓 grep 确认无旧组件残留引用
   - Verify: tsc/lint 0 错误、build 通过还原 dist；浏览器冒烟（3000 在跑的服务）：打开抽屉默认摘要条、`?tab=profile` 展开档案、加 1 点、就地编辑、确认、勾选、归档、去快照带入成功；控制台无新错误

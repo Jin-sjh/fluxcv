@@ -306,7 +306,7 @@ export function DraftReviewPanel({
           delete next[id];
           return next;
         });
-        setPanelNotice("已确认该点，可在手动选点中选择。");
+        setPanelNotice("已确认该点，可在信息库面板中勾选。");
         await refreshLibrary();
       } catch (e) {
         const reason = draftErrorMessage(e);
@@ -341,7 +341,7 @@ export function DraftReviewPanel({
       <div>
         <h3 className="text-base font-semibold">AI 草稿审阅</h3>
         <p className="text-sm text-muted-foreground">
-          审阅并编辑待确认的草稿点与 AI 建议点，确认后可在手动选点中选择。
+          审阅并编辑待确认的草稿点与 AI 建议点，确认后可在信息库面板中勾选。
         </p>
       </div>
 
