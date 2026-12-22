@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：执行段 41（用户管理与登录体系，L3，阶段 6–7 已完成，待最终文档提交并推送后关闭）
-- 分支：main（本地领先 `origin/main` 2 个提交：`5b30c28` 规格同步、`cd3430c` 归档，本次文档提交后为 3 个；推送需用户当次同意）
-- 当前阶段与步骤：阶段 1–7 全部完成。阶段 6：W1 裁决落入规格变更后，按 vr-spec-sync 将 14 份规格变更合入 `.viberigor/specs/`（`user-auth` 新建，其余 13 份同名合并，含运维面清单补列 `GET /api/profiles`），提交 `5b30c28`；交付节已记 PR 未做（仓库无 PR 流程，直接 main）、合并不适用、发布未做（本地单机无流水线），门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。阶段 7：`knowledge.md` 已写、需求目录归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（提交 `cd3430c`）、`baseline.md` 已基于 `cd3430c` 更新
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-22-user-auth/`（已归档；正式规格已同步）
-- 本任务起点提交与最近一次提交：任务起点 `352c860`；最新 `cd3430c`（阶段 7 归档）；最终代码改动 `79681dc`（W2/W4/W-R2 修复），其后仅文档、规格与归档提交
-- 阻塞与所需输入：无——待征询推送同意
-- 下一动作：最终文档提交（baseline.md＋本记录）；征询用户同意后推送 3 个本地提交（`5b30c28`、`cd3430c`、文档提交），关闭执行段 41
+- 活跃执行段：无——执行段 41（用户管理与登录体系，L3）已于 2026-12-22 交付、推送并关闭
+- 分支：main；远端头 `b29e0ed`（执行段 41 的 3 个提交已推送），本记录提交待随下次推送入库
+- 当前阶段与步骤：执行段 41 阶段 1–7 全部完成。阶段 6：W1 裁决落入规格变更后按 vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`（`user-auth` 新建，其余 13 份同名合并，含运维面清单补列 `GET /api/profiles`），提交 `5b30c28`；交付节记 PR 未做（仓库无 PR 流程，直接 main）、合并不适用、发布未做（本地单机无流水线），门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。阶段 7：`knowledge.md` 已写、需求目录归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（`cd3430c`）、`baseline.md` 基于 `cd3430c` 更新，收尾文档提交 `b29e0ed`
+- 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-user-auth/`，已归档且正式规格已同步）
+- 本任务起点提交与最近一次提交：执行段 41 起点 `352c860`；最新 `b29e0ed`（已推送）；最终代码改动 `79681dc`，其后仅文档、规格与归档提交
+- 阻塞与所需输入：无
+- 下一动作：等用户提出下一个任务
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1426,6 +1426,7 @@
 - `2026-12-22` `S41-5`：阶段 5 小结 CP 用户确认通过，三项裁决：①W1 改规格——`GET /api/profiles` 补列 `api-access-control` 规格运维面清单（阶段 6 规格同步时执行），代码不动；②W-R1 不立项——accounts.json 并发写属文件存储层既有属性，本地单进程形态安全；③同意推送 22 个本地提交至 origin/main。阶段 5 关闭，进入阶段 6 交付。
 - `2026-12-22` `S41-6`：阶段 6 交付。先按阶段 5 CP 裁决把 W1 落进规格变更：`api-access-control` delta 运维面清单补列 `GET /api/profiles`（该编辑未随规格同步提交入库，后由归档提交 `cd3430c` 携带）。vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`：`user-auth` 新建（正式规格原不存在，8 条需求 22 场景，Purpose 取自规格变更原文），其余 13 份全部同名合并，无 REMOVED/RENAMED 段；5 处旧场景为有意改写/迁移（受保护接口清单改运维面口径、「未知路径默认拒绝」迁入 ADDED「业务接口需要登录会话」、INVALID_USER_ID 系列改 403 ACCESS_DENIED、AI 入口场景改会话探测、操作状态错误处理改会话门），无静默丢失；`api-access-control` 特殊点：7 条 MODIFIED 中「前端保存并附带令牌→附带凭据」按内容血缘整块替换，Purpose 直接改两层鉴权描述，未涉及场景原样保留。自检通过：无变更标题残留、无「前端保存并附带令牌」残留、全 specs 无 `INVALID_USER_ID`、无同名需求重复。verification.md 写交付节：变更说明 4 条要点＋步骤表（规格同步完成；PR 未做——仓库无 PR 流程直接 main；合并不适用；发布未做——本地单机无流水线；发布后验证不适用）＋范围外问题无新增（W-R1 已裁决不立项）。门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。提交 `5b30c28 docs(specs)`（15 文件 +314/−106）。
 - `2026-12-22` `S41-7`：阶段 7。写 `knowledge.md`（modules/tags/problem_type 已填；经验含 msedge channel、dist 构建后还原、Invoke-RestMethod 测接口、双门鉴权架构、user_id 作数据键及预防条目）。归档前核对：目录自足 20 文件、tasks 16/16 全勾、14 份规格变更与正式规格逐条判定已一致（`5b30c28` 后 delta 无改动）；核对中发现 W1 的 delta 编辑漏随 `5b30c28` 入库（该提交只显式提交正式规格与 verification.md），`git add` 补齐后随归档提交携带。`git mv` 归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（原位置已空，目录齐全，任务全部完成，无警告），提交 `cd3430c chore(workflow)`（20 文件，git mv 保留历史）。`baseline.md` 基于 `cd3430c` 更新：头部与段 41 简介（两层鉴权、BREAKING——业务接口不再接受管理令牌、必配 `FLUXCV_JWT_SECRET`）、前端证据行改 `201e516`、后端行改 1375 passed＋1 skipped/`79681dc`（389.8s）、端到端补段 41 走查、提交信息检查行改 `df48503..cd3430c` 22 条、特征测试表新增 6 个认证测试文件、覆盖缺口新增「认证体系未覆盖」条目。待最终文档提交并经用户同意推送后关闭执行段 41。
+- `2026-12-22` `S41-7`：用户当次同意推送，`aa75178..b29e0ed` 已推送至 origin/main（`5b30c28` 规格同步、`cd3430c` 归档、`b29e0ed` 阶段 7 收尾文档），远端头 `b29e0ed`。执行段 41 关闭。
 - `2026-12-22` `S41-5`：Checkpoint② 用户确认，进入收尾组。任务 3.1（演示数据入库）完成，提交 `8842096`。三件套齐备并人工核对：档案 `backend/data/user_demo_showcase.json`（格式与现有单用户文件一致）、点库 `point_library/user_demo_showcase.json`（6 项目）、快照 `resumes/user_demo_showcase.json`（draft×2 + submitted×1）；内容为演示假数据无真实个人信息。按 design.md L45 仅档案文件入库（点库目录被 .gitignore 排除、快照为运行时数据）。Verify：No test needed（1.7 测试 + 3.3 走查覆盖），人工核对通过。
 - `2026-12-22` `S41-5`：任务 2.5（AI 入口探测改造）完成，提交 `ee02691`——Checkpoint② 到达。`api-client.ts` 增 `getAiStatus()`（business 面）；workspace AI 探测 effect 改会话凭据（getSession+getAiStatus，llm_available 决定入口；未登录不探测；失败静默；SESSION_EXPIRED_EVENT 时收起；删 ADMIN_TOKEN_CHANGED_EVENT 依赖）；运维面四方法保留（配置页/连接测试不变）。Verify：tsc 0 错误、lint 0 警告、build 成功（已还原 dist）。
 - `2026-12-21` `S41-5`：任务 1.6（AI 可用性探测端点）完成，提交 `4009b91`。实现前失败证据：路由缺失 3 failed（无会话 401 由网关默认拒绝先行通过）。新增 `routes/ai.py` `GET /api/ai/status`（会话面，A1 口径 `{has_api_key, llm_available}` 同 `_config_payload`，不调用模型），挂载 `/api/ai` + `_session`。Verify 4 passed + 相邻套件 45 passed。
