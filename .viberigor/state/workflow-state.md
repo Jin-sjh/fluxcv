@@ -1447,7 +1447,8 @@
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S42-1 | 1. 需求与分级 | 需求澄清（移除范围：仅迁移功能 vs 连旧经历链路；用户选择连链路一起删），定级 L3，写 `change.yaml` 与 `proposal.md`；等用户确认范围与验收 | vr-spec-propose | 已完成 | `change.yaml`、`proposal.md`（10 条验收，修改能力 6 个：experience-point-library、core-workspace、resume-library、user-profile、workspace-ai、resume-structure）；用户确认范围与验收，阶段 1 门禁通过，产物随执行记录提交 | 进入阶段 2 方案 |
-| S42-2 | 2. 方案 | 补读作用域规则，核实悬点（TaggingService/异常类调用方、`_add_project` 签名），写 `design.md`（接口契约影响分析、决定、数据兼容、测试影响、规格影响映射）；工程评审；等用户确认 | vr-interface-design、vr-spec-propose、vr-critique | 已完成 | `design.md`（D1–D7：structure 原地保留、档案去 experiences 并在 `_save_user_data` pop 旧键、点库 pop migrated_experience_ids、401/404 鉴权口径、测试改造清单、8 能力规格映射）；`review.md`（工程评审 2 必须解决 4 建议解决全部采纳：档案保存非整体替换→显式 pop、resume-library 信息库总览漏映射、test_legacy_cleanup 落点、清理清单补 2 处） | 等待用户阶段 2 门禁 |
+| S42-2 | 2. 方案 | 补读作用域规则，核实悬点（TaggingService/异常类调用方、`_add_project` 签名），写 `design.md`（接口契约影响分析、决定、数据兼容、测试影响、规格影响映射）；工程评审；等用户确认 | vr-interface-design、vr-spec-propose、vr-critique | 已完成 | `design.md`（D1–D7：structure 原地保留、档案去 experiences 并在 `_save_user_data` pop 旧键、点库 pop migrated_experience_ids、401/404 鉴权口径、测试改造清单、8 能力规格映射）；`review.md`（工程评审 2 必须解决 4 建议解决全部采纳：档案保存非整体替换→显式 pop、resume-library 信息库总览漏映射、test_legacy_cleanup 落点、清理清单补 2 处）；用户已确认设计，阶段 2 门禁通过 | 进入阶段 3 |
+| S42-3 | 3. 规格与任务 | 写 7 份规格 delta（experience-point-library、core-workspace、resume-library、user-profile、workspace-ai、resume-structure、legacy-cleanup）与 `tasks.md`（5 任务：测试改造→后端移除→前端移除→文档同步→全量回归）；等用户确认 | vr-spec-propose、vr-task-breakdown | 进行中 | | |
 
 ### 事件历史
 
