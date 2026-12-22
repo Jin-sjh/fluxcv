@@ -19,13 +19,16 @@
 | 2.3/2.4/2.5 | 全仓 grep 残留引用 | 通过 | 仅剩规格导入锁定两行与本变更自身的 pop；`ExperienceType` 全仓零引用确认后删除 |
 | 2.4 | `pytest -q tests` 全量 | 通过 | 1355 passed + 1 skipped（基线 1375+1，差值为删除的迁移/旧经历用例）；`python -c "from app.main import app"` 正常导入；`_save_user_data` 已加 `pop("experiences", None)`，点库 `_load` 已 pop `migrated_experience_ids` |
 | 2.6 | `Select-String` 5 个数据文件 grep `experiences` | 通过 | 计数 0；就地清理完成，无通用脚本 |
-
-**实现期规格修正（legacy-cleanup delta）**：`POST /api/points/{user_id}/migrate` 路径被保留的点详情路由 `/api/points/{user_id}/{point_id}`（GET/PATCH/DELETE）吸收，删除迁移路由后该 POST 返回 **405** 而非 404——同为端点不可用。已同步修正规格变更（Requirement 正文补 405 说明、拆出「迁移端点不可用」场景）与 `test_legacy_endpoint_returns_404` 的 migrate 分支断言；proposal 验收 1 的「返回 404」按此口径解释。
 | 3.1 | 移除后 `npm run lint`、`npx tsc --noEmit`、`npm run build` | 通过 | `point-entry.tsx` 删迁移卡片、`handleMigrate`、`migrating/migrationError/migrationResult` 状态、`MigrationResult` 与 `apiClient.migratePoints` 引用，`Upload` 图标 import 清理 |
 | 3.2 | 同上 | 通过 | `api-client.ts` 删 `migratePoints` 与 `MigrationResult` import；`types/index.ts` 删 `MigrationResult`、`StarExperience`、`Experience` 与 `UserProfile.experiences` |
 | 3.3 | 同上 + grep 残留 | 通过 | `library-overview.tsx` 删「旧经历」统计行与空档案判定中的 `experiences` 条件；全前端 grep 无 `MigrationResult`/`migratePoints`/`experiences` 残留 |
 | 3 Verify | `npm run lint`、`npx tsc --noEmit`、`npm run build` | 通过 | lint 0 错误 0 警告；tsc 退出码 0；build 退出码 0（静态路由 `/`、`/_not-found`、`/login`、`/register`、`/resumes`、`/workspace`）；`frontend/dist` 已还原 |
 | 4.1/4.2 | `Select-String` 两文档 grep `/api/points/{user_id}/migrate`、`/api/experience/{user_id}`、`"experiences"`、`旧经历` | 通过 | 残留计数 0；API.md 删档案示例 `experiences`、旧经历 CRUD 条目段、旧经历模型说明段、structure 段与标签写入列举里的旧经历措辞；`项目说明文档.md` 删功能表行、存储表述与接口表两点；`POST /api/experience/structure` 两文档均保留 |
+| 5.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过 | 1355 passed, 1 skipped（217.36s） |
+| 5.2 | 前端 `npm run lint`、`npx tsc --noEmit`、`npm run build` 并还原 dist | 通过 | lint 0 错误 0 警告；tsc 退出码 0；build 退出码 0；`git restore`/`git clean` 还原 `frontend/dist` 后工作区只剩运行时数据未跟踪 |
+| 5.3 | 隔离数据副本浏览器实测（Edge headless + Playwright，20 项断言） | 通过 | 20/20 PASS；详见「QA」节 |
+
+**实现期规格修正（legacy-cleanup delta）**：`POST /api/points/{user_id}/migrate` 路径被保留的点详情路由 `/api/points/{user_id}/{point_id}`（GET/PATCH/DELETE）吸收，删除迁移路由后该 POST 返回 **405** 而非 404——同为端点不可用。已同步修正规格变更（Requirement 正文补 405 说明、拆出「迁移端点不可用」场景）与 `test_legacy_endpoint_returns_404` 的 migrate 分支断言；proposal 验收 1 的「返回 404」按此口径解释。
 
 ## 规格一致性
 
@@ -41,15 +44,53 @@
 
 ## QA
 
-<待阶段 5 填写。>
+隔离环境：`backend/data` 副本复制到临时目录作 `DATA_DIR`；隔离后端 `127.0.0.1:8100`（`FLUXCV_JWT_SECRET`/`FLUXCV_ADMIN_TOKEN`/`CORS_ORIGINS` 临时注入）；前端 `next dev` 于 `127.0.0.1:3100`（`NEXT_PUBLIC_API_URL=http://127.0.0.1:8100`；3000 端口被无关 node 进程占用，未触碰）；Playwright（Edge headless）脚本注册新用户后走真实界面。**20/20 断言通过**：
+
+| 检查 | 结果 |
+|---|---|
+| 注册并进入工作台；会话 token 与 userId 已保存 | PASS |
+| 打开「功能」抽屉默认显示「简历信息库」 | PASS |
+| 总览无「旧经历」行（新用户空档案态） | PASS |
+| 页面无「旧档案迁移」/「迁移旧档案」 | PASS |
+| 录入页无迁移卡片 | PASS |
+| 录入项目 + 提交经历点，UI 提示「已保存到点库」 | PASS |
+| API 点库含刚提交的点（count=1） | PASS |
+| 总览（有数据后）仍无「旧经历」行 | PASS |
+| AI 增强 → 导入抽取面板存在 | PASS |
+| 导入抽取提交后优雅报错（「AI 服务调用失败，请稍后重试」，无崩溃） | PASS |
+| 导入抽取失败不写点库（1 → 1） | PASS |
+| 导入抽取失败不改档案（前后 JSON 相同） | PASS |
+| `GET /api/experience/{uid}` → 404 | PASS |
+| `POST /api/experience/{uid}` → 404 | PASS |
+| `DELETE /api/experience/{uid}/{id}` → 404 | PASS |
+| `POST /api/points/{uid}/migrate` → 405（路径被点详情路由吸收） | PASS |
+| 档案响应无 `experiences` 字段（键集合核对） | PASS |
+| 无前端未捕获异常 | PASS |
+
+补充：隔离环境的 LLM 配置指向不可用端点，导入抽取的**成功预览路径未能在浏览器复现**；该契约由保留的 `tests/test_experience_structure.py` 全套通过覆盖（见「回归验证」）。测试账号与隔离数据在 `%TEMP%` 副本中，仓库数据未改动；`frontend/dist` 已还原。
 
 ## 验收条件
 
-<待阶段 5 逐条对照 proposal.md 验收 1–10 填写证据。>
+对应 `proposal.md` 的验收条件，逐条给出证据。
+
+| 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
+|---|---|---|
+| 1. 录入面板不再显示迁移卡片；`POST /api/points/{user_id}/migrate` 不可用 | QA：录入页无迁移卡片；`POST /api/points/{uid}/migrate` → 405（路径被点详情路由吸收，规格变更已同步说明）；路由表断言 `test_route_table_has_no_legacy_paths` 无该路径 | 通过（404→405 口径已记录） |
+| 2. `/api/experience` 仅保留 `POST /structure`，CRUD 端点 404 | QA：GET/POST/DELETE `/api/experience/*` → 404；`test_legacy_endpoint_returns_404`、路由表断言 | 通过 |
+| 3. 档案响应不含 `experiences`；保存后文件无该键；5 个存量文件死键已清 | QA：档案响应键集合无 `experiences`；`_save_user_data` 显式 `pop`（`test_resume_profile.py` 通过）；5 文件 grep 计数 0（任务 2.6） | 通过 |
+| 4. 总览不再显示「旧经历」行；空状态判定不依赖 `experiences` | QA：总览空档案态与有数据态均无「旧经历」；`library-overview.tsx` 空判定条件已删 | 通过 |
+| 5. 导入抽取端到端可用，不写档案与点库 | QA：面板存在、抽取请求发出、失败优雅报错、失败后点库与档案 JSON 不变；失败路径因隔离环境 LLM 端点不可用；成功预览契约由 `test_experience_structure.py` 全套通过覆盖 | 通过（成功预览路径由测试覆盖） |
+| 6. 标签归一与待归位不变 | `test_tag_library_writes.py`（删旧迁移用例后）、`test_tag_vocabulary*` 全绿 | 通过 |
+| 7. 下游（结构/选点/补点/快照/导出）不变 | 全量 `pytest -q tests` 1355 passed, 1 skipped；相关行为用例保留未改 | 通过 |
+| 8. 文档与规格同步 | 两文档 grep 残留 0（任务 4）；7 份规格变更已写入，阶段 6 合并正式规格 | 通过（正式规格待阶段 6 同步） |
+| 9. 后端 pytest 全绿；前端 lint/tsc/build 0 错误并还原 dist | 任务 5.1/5.2 行；`frontend/dist` 已还原 | 通过 |
+| 10. 隔离数据副本浏览器实测 | QA 20/20 PASS（录入无迁移卡片、总览无旧经历行、录入与导入抽取主链路正常） | 通过 |
 
 ## 未覆盖的范围
 
-<待阶段 5 填写。>
+- 导入抽取的**成功预览与保存**未在浏览器实测（隔离环境无可用 LLM 端点）；由 `test_experience_structure.py` 与点库写入用例覆盖契约。
+- 浏览器实测仅 Edge headless，未覆盖其他浏览器与移动端布局（本次改动不涉及布局）。
+- 迁移端点 POST 返回 405 而非 404 属 FastAPI 路径吸收行为，已在规格变更记录；无外部调用方，不影响使用。
 
 ## 交付
 
