@@ -2,7 +2,7 @@
 
 ## 1. 数据层
 
-- [ ] 1.1 api-client 点/项目管理方法与类型补齐
+- [x] 1.1 api-client 点/项目管理方法与类型补齐
   - Files: `frontend/src/lib/api-client.ts`、`frontend/src/types/index.ts`
   - Steps: 新增 `updateProject`/`deleteProject`/`deletePoint`/`getPointHistory`/`rollbackPoint`（business face，复用 `request<>`，路径与 `backend/app/routes/point_library.py` 一致）；`types` 新增 `ProjectUpdate`（字段全可选）、`PointVersion`（`version/snapshot/actor/action/at`），与 `backend/app/models/point.py:67-158` 对齐
   - Verify: `cd frontend && npx tsc --noEmit` 与 `npm run lint` 均 0 错误；`npm run build` 通过后还原 `frontend/dist`

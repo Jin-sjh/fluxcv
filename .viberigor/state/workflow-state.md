@@ -1508,7 +1508,8 @@
 |---|---|---|---|---|---|---|
 | S44-1 | 1 需求与分级 | 口述需求澄清（范围、点操作深度、tab 兼容、完备度、删除暴露 5 项用户拍板）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论清单（Q1–Q5 全选 A）获用户认可；`change.yaml`、`proposal.md`（12 条验收；修改能力 3 个：core-workspace、resume-library、workspace-ai）；用户确认提案，提交 `cf5a91c` | 进入阶段 2 |
 | S44-2 | 2 方案 | 读归档经验与前端规则，核实契约与依赖缺口，写 `design.md`（L2 不做工程评审）；用户确认方案 | vr-frontend、vr-spec-propose | 已完成 | `design.md`（Context 含三归档 knowledge 避坑引用；11 项决定：自研折叠不引依赖、区段 state 在面板、tab 四键→锚点+URL 同步收窄、摘要条、项目卡/点行/历史 Dialog/归档区/粘性条、抽屉 640px、极端内容、isSelectablePoint 迁移）；影响分析与回退齐全，无 Open Questions；用户确认（4 项落点：URL 收窄、自研折叠、640px、window.confirm），提交 `c0b1e0e` | 进入阶段 3 |
-| S44-3 | 3 规格与任务 | 写 3 份规格 delta（core-workspace、resume-library、workspace-ai）与 `tasks.md`（4 组 7 任务：数据层→组件→整合→集成检查），自查门禁 | vr-spec-propose、vr-task-breakdown | 待确认 | `specs/core-workspace/spec.md`（MODIFIED 1 条「工作区入口相互独立」，6 场景）；`specs/resume-library/spec.md`（RENAMED 1 + MODIFIED 4 全文复制改述 + ADDED 7：项目卡/就地编辑/状态操作/历史回滚/归档区/项目管理/粘性条）；`specs/workspace-ai/spec.md`（MODIFIED 3：入口范围、带入落点、审阅落点，行为不变）；`tasks.md` 每任务 Files/Steps/Verify 齐全、依赖无循环；AC1–12 与 delta 场景逐条有承接任务 | 等用户确认任务顺序（阶段 3 门禁） |
+| S44-3 | 3 规格与任务 | 写 3 份规格 delta（core-workspace、resume-library、workspace-ai）与 `tasks.md`（4 组 7 任务：数据层→组件→整合→集成检查），自查门禁 | vr-spec-propose、vr-task-breakdown | 已完成 | `specs/core-workspace/spec.md`（MODIFIED 1 条「工作区入口相互独立」，6 场景）；`specs/resume-library/spec.md`（RENAMED 1 + MODIFIED 4 全文复制改述 + ADDED 7：项目卡/就地编辑/状态操作/历史回滚/归档区/项目管理/粘性条）；`specs/workspace-ai/spec.md`（MODIFIED 3：入口范围、带入落点、审阅落点，行为不变）；`tasks.md` 每任务 Files/Steps/Verify 齐全、依赖无循环；AC1–12 与 delta 场景逐条有承接任务；用户确认任务顺序，提交 `2d109f5` | 进入阶段 4 |
+| S44-4 | 4 开发 | 按 `tasks.md` 逐任务执行（L2 无检查点），每任务 Verify+登记+提交 | vr-implement | 进行中 | `verification.md` 已建；任务 1.1–4.1 逐任务记录见 verification.md「任务验证」 | — |
 
 ### 事件历史
 

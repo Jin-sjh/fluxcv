@@ -445,3 +445,25 @@ export interface StatusChange {
   actor?: Actor;
   expected_version?: number;
 }
+
+export interface ProjectUpdate {
+  name?: string;
+  organization?: string;
+  role?: string;
+  time?: string;
+  type?: ProjectType;
+}
+
+export interface PointVersion {
+  version: number;
+  snapshot: ExperiencePoint;
+  actor: Actor;
+  action: string;
+  at: string;
+}
+
+export interface PointRollback {
+  version: number;
+  actor?: Actor;
+  expected_version?: number;
+}

@@ -13,9 +13,12 @@ import type {
   ModelConfigRequest,
   ModelConfigResponse,
   PointCreate,
+  PointRollback,
   PointUpdate,
+  PointVersion,
   Project,
   ProjectCreate,
+  ProjectUpdate,
   ResumeCreateRequest,
   ResumeExport,
   ResumeSelectionRequest,
@@ -190,6 +193,23 @@ export const apiClient = {
       body: JSON.stringify(data),
     }),
 
+  updateProject: (userId: string, projectId: string, data: ProjectUpdate) =>
+    request<Project>(
+      `/api/points/${encodeURIComponent(userId)}/projects/${encodeURIComponent(projectId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  deleteProject: (userId: string, projectId: string) =>
+    request<{ success: boolean }>(
+      `/api/points/${encodeURIComponent(userId)}/projects/${encodeURIComponent(projectId)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+
   listPoints: (userId: string, status?: string) =>
     request<ExperiencePoint[]>(
       `/api/points/${encodeURIComponent(userId)}${status ? `?status=${encodeURIComponent(status)}` : ""}`
@@ -213,6 +233,28 @@ export const apiClient = {
   changePointStatus: (userId: string, pointId: string, data: StatusChange) =>
     request<ExperiencePoint>(
       `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/status`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  deletePoint: (userId: string, pointId: string) =>
+    request<{ success: boolean }>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+
+  getPointHistory: (userId: string, pointId: string) =>
+    request<PointVersion[]>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/history`
+    ),
+
+  rollbackPoint: (userId: string, pointId: string, data: PointRollback) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/rollback`,
       {
         method: "POST",
         body: JSON.stringify(data),
