@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 42（任务「移除旧经历链路」，L3）——阶段 1–6 完成，阶段 6 交付小结待用户确认进入阶段 7（沉淀与归档）
-- 分支：main；远端头 `b29e0ed`，本地领先多个提交（含接入 `9e65c34`、S42 阶段 1–6），推送需用户当次同意
-- 当前阶段与步骤：S42-1～S42-6 完成；阶段 6 规格同步前先补全 4 份省略场景的 delta（用户决定），7 份合并进 `.viberigor/specs/` 并自检通过；阶段 6 提交待回填
-- 当前需求及其目录：`.viberigor/changes/remove-legacy-experience-chain/`
-- 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入 `9e65c34`；阶段 5 记录 `3a45fa3`；阶段 6 提交待回填
+- 活跃执行段：无——执行段 42（移除旧经历链路，L3）已于 2026-12-22 交付并归档关闭
+- 分支：main；远端头 `b29e0ed`，本地领先多个提交（含接入 `9e65c34`、S42 阶段 1–7），推送需用户当次同意
+- 当前阶段与步骤：执行段 42 阶段 1–7 全部完成。阶段 6：先补全 4 份省略场景的 delta（用户决定），7 份规格变更合并进 `.viberigor/specs/` 并自检通过，提交 `0e4aed3`。阶段 7：写 `knowledge.md`、需求目录 `git mv` 归档至 `archive/2026-12-22-remove-legacy-experience-chain/`（14 文件）、`baseline.md` 基于 `0e4aed3` 更新
+- 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-remove-legacy-experience-chain/`，已归档且正式规格已同步）
+- 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入 `9e65c34`；阶段 6 `0e4aed3`；阶段 7 收尾提交待回填
 - 阻塞与所需输入：无
-- 下一动作：等用户确认进入阶段 7（写 knowledge.md、归档需求目录、更新测试基线）
+- 下一动作：等用户提出下一个任务；本地提交待用户同意后推送
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1451,7 +1451,8 @@
 | S42-3 | 3. 规格与任务 | 写 7 份规格 delta（experience-point-library、core-workspace、resume-library、user-profile、workspace-ai、resume-structure、legacy-cleanup）与 `tasks.md`（5 任务：测试改造→后端移除→前端移除→文档同步→全量回归）；等用户确认 | vr-spec-propose、vr-task-breakdown | 已完成 | 7 份 `specs/<能力>/spec.md` 与 `tasks.md`（5 任务含 2.0/2.6 补录项）；提交 `af9e97e`；阶段 3 门禁已过（用户确认后进入阶段 4） | 进入阶段 4 |
 | S42-4 | 4. 执行任务 | 按 `tasks.md` 逐任务（先红后绿）：测试改造 → 后端移除 → 前端移除 → 文档同步 → 全量回归 | vr-implement | 已完成 | 任务 1–5 全部打勾；提交 `db6202b`（测试改造）、`30cd832`（后端移除，含 2.0 锁定补录与 2.6 D9 数据清理）、`f850ad6`（前端移除）、`cb63378`（文档）；实施期发现并修正「migrate POST 返回 405 而非 404」（规格变更与测试同步）；后端全量 1355 passed + 1 skipped，前端 lint/tsc/build 全绿，隔离 QA 20/20 | 进入阶段 5 |
 | S42-5 | 5. 回归与审查 | 规格一致性检查、六类回归、独立代码审查、QA 与验收证据 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性：7 份 delta 逐条核对，0 CRITICAL / 0 WARNING / 1 SUGGESTION（tasks 文案，已改）；六类回归全绿（后端 1355+1、前端 lint/tsc/build 0 错、提交信息 `1971250..HEAD` 退出码 0、QA 20/20）；独立审查 0/0/2（子代理额度不足改主执行者直接做），核对 pop 收敛、delete_user、数据文件逐字段、无死导入；verification.md 已填规格一致性/回归/审查/QA/验收 1–10 | 阶段小结，等用户确认进入阶段 6 |
-| S42-6 | 6. 交付 | 合并 7 份规格变更进正式规格、写变更说明、提交 | vr-spec-sync、vr-git | 已完成 | 定性发现 4 份 delta（resume-library/resume-structure/user-profile/workspace-ai）省略场景且用非标准小节，属阻塞；经用户决定先补全为完整需求块再同步；7 份全部合并进 `.viberigor/specs/`，自检通过（无变更标题残留、场景数吻合、已删需求消失、无重名、未提及内容不变）；verification.md 写同步报告与交付表；提交待回填 | 进入阶段 7（等用户确认） |
+| S42-6 | 6. 交付 | 合并 7 份规格变更进正式规格、写变更说明、提交 | vr-spec-sync、vr-git | 已完成 | 定性发现 4 份 delta（resume-library/resume-structure/user-profile/workspace-ai）省略场景且用非标准小节，属阻塞；经用户决定先补全为完整需求块再同步；7 份全部合并进 `.viberigor/specs/`，自检通过（无变更标题残留、场景数吻合、已删需求消失、无重名、未提及内容不变）；verification.md 写同步报告与交付表；提交 `0e4aed3` | 进入阶段 7 |
+| S42-7 | 7. 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新测试基线、关闭执行段 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | `knowledge.md`（modules/tags/problem_type 已填；经验含恢复核对真实状态、migrate 405 路径吸收、规格变更须整块含全部保留场景、数据文件就地清理与 QA 水合/alert 断言坑）随目录 `git mv` 归档至 `.viberigor/changes/archive/2026-12-22-remove-legacy-experience-chain/`（14 文件、任务 20/20、7 份规格变更与正式规格逐条已一致）；`baseline.md` 基于 `0e4aed3` 更新（后端 1355+1/`30cd832`、前端 `f850ad6`、提交检查 `1971250..HEAD`、特征测试删 `test_experience_add_list_delete` 与更新 `test_legacy_cleanup`、覆盖缺口去旧档案迁移）；执行段 42 关闭 | 推送与下一个任务需用户同意 |
 
 ### 事件历史
 
@@ -1462,7 +1463,8 @@
 - `2026-12-22` `S42-4`：任务 2 实施：补录 2.0（模块导入锁定 + snapshot fixture）与 2.6（D9 五个用户数据文件就地清理）；完成路由/模块/模型/存储/服务/异常删除与前端移除；全仓 grep 仅剩导入锁定与文档字符串。实测发现 `POST /api/points/{uid}/migrate` 因路径被点详情路由 `/{user_id}/{point_id}` 吸收返回 405，同步修正规格变更（新增「迁移端点不可用」场景）与测试断言，全量转绿。任务 3（前端）、任务 4（文档）、任务 5（全量回归）逐一提交 `30cd832`、`f850ad6`、`cb63378`。
 - `2026-12-22` `S42-5`：隔离数据副本（`%TEMP%` 复制 `backend/data`）+ 隔离后端 8100 + 前端 dev 3100（3000 被无关 node 进程占用，未触碰；CORS/LLM 环境变量覆盖）用 Playwright（Edge headless）跑 20 项断言：注册/登录会话、抽屉默认简历信息库、录入页无迁移卡片、总览无旧经历行（空态与有数据态）、录入项目与点并落库、导入抽取面板存在且失败优雅报错且不写点库/档案、三个 experience 端点 404、migrate POST 405、档案响应无 `experiences`、无未捕获异常——20/20 PASS；`frontend/dist` 已还原。后端全量 1355 passed + 1 skipped；前端 lint/tsc/build 全绿。QA 成功预览路径因隔离环境 LLM 端点不可用未复现，契约由 `test_experience_structure.py` 覆盖。
 - `2026-12-22` `S42-5`：阶段 5 收尾。规格一致性逐条核对 7 份 delta 与实现/测试，0 CRITICAL / 0 WARNING / 1 SUGGESTION（tasks 1.4 校验文案「3 条」改「新增断言」）。独立审查（子代理额度不足，改主执行者全新视角）0/0/2：核对 `_save_user_data` pop 只影响该键、点库 `_load` pop 只读不落盘、`delete_user` 三处删除各自 try、5 个数据文件仅删 experiences 且其余逐字段相等（removed 2/2/2/3/1）、`UserProfile(`/`_add_project` 无残留实参、`test_experience_structure.py` 未改、前端无死导入；migrate 405 由路由表断言双保险不改。提交信息 `1971250..HEAD` 退出码 0。verification.md 填齐规格一致性/回归/审查/QA/验收 1–10。阶段 5 完成，等用户确认进入阶段 6。
-- `2026-12-22` `S42-6`：用户确认进入阶段 6。规格同步定性：4 份 delta 省略场景、用了非标准「MODIFIED/REMOVED Scenarios」小节，按合并判定属阻塞；报用户后选择「先补全规格变更再整体同步」。把 resume-library（信息库总览补 6 场景、录入入口补 1 场景去迁移）、resume-structure（点库为空补 2 场景）、user-profile（删除用户补 7 场景、读取档案补 7 场景改 2 处）、workspace-ai（导入抽取契约补 5 场景、导入预览补 5 场景）重写为完整需求块，用户过目确认后合并 7 份进 `.viberigor/specs/`。自检：无变更标题残留、各需求场景数吻合、已删需求消失、无重名、未提及内容不变，7 份均判已同步。verification.md 写同步报告与交付表（正式规格已同步；PR/合并/发布不适用）。阶段 6 完成，等用户确认进入阶段 7。
+- `2026-12-22` `S42-6`：用户确认进入阶段 6。规格同步定性：4 份 delta 省略场景、用了非标准「MODIFIED/REMOVED Scenarios」小节，按合并判定属阻塞；报用户后选择「先补全规格变更再整体同步」。把 resume-library（信息库总览补 6 场景、录入入口补 1 场景去迁移）、resume-structure（点库为空补 2 场景）、user-profile（删除用户补 7 场景、读取档案补 7 场景改 2 处）、workspace-ai（导入抽取契约补 5 场景、导入预览补 5 场景）重写为完整需求块，用户过目确认后合并 7 份进 `.viberigor/specs/`。自检：无变更标题残留、各需求场景数吻合、已删需求消失、无重名、未提及内容不变，7 份均判已同步。verification.md 写同步报告与交付表（正式规格已同步；PR/合并/发布不适用）。阶段 6 完成，提交 `0e4aed3`。
+- `2026-12-22` `S42-7`：用户确认进入阶段 7。写 `knowledge.md`（恢复核对真实状态、migrate 405 因路径被点详情路由吸收、规格变更须整块含全部保留场景、数据文件就地清理保留换行与逐字段核对、QA 水合未完成致 fill 被重置与 `[role=alert]` 命中路由播报器的坑）；核对需求目录自足（change/proposal/design/review/tasks/verification/knowledge + 7 delta）、任务 20/20、7 份规格变更与正式规格逐条已一致后 `git mv` 归档至 `archive/2026-12-22-remove-legacy-experience-chain/`（14 文件，原位置已空）；`baseline.md` 基于 `0e4aed3` 更新（后端 1355 passed+1 skipped/`30cd832`、前端 `f850ad6`、提交检查 `1971250..HEAD`、特征测试删 `test_experience_add_list_delete` 并更新 `test_legacy_cleanup` 描述、覆盖缺口去「旧档案迁移」）。执行段 42 关闭；阶段 7 提交本地完成，未推送（推送需用户同意）；下一个任务回到阶段 1。
 
 ## 执行段 43
 
