@@ -31,8 +31,8 @@
 
 ## 任务 4：文档同步
 
-- [ ] **4.1** `backend/API.md`：删旧经历 CRUD 端点条目、档案示例 `experiences`、「先调用迁移接口」「旧经历迁移」待归位措辞、旧经历模型说明段；删 `/migrate` 条目；保留 `/api/experience/structure`
-- [ ] **4.2** `项目说明文档.md`：功能表「旧经历迁移」行、存储说明、接口列表对应条目
+- [x] **4.1** `backend/API.md`：删旧经历 CRUD 端点条目、档案示例 `experiences`、「先调用迁移接口」「旧经历迁移」待归位措辞、旧经历模型说明段；删 `/migrate` 条目；保留 `/api/experience/structure`
+- [x] **4.2** `项目说明文档.md`：功能表「旧经历迁移」行、存储说明、接口列表对应条目
 - Verify：`grep -ri "migrate\|/api/experience/"` 两文档无已删端点残留（`/structure` 除外）
 
 ## 任务 5：全量回归与验收核对

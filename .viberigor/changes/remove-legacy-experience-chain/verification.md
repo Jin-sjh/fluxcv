@@ -25,6 +25,7 @@
 | 3.2 | 同上 | 通过 | `api-client.ts` 删 `migratePoints` 与 `MigrationResult` import；`types/index.ts` 删 `MigrationResult`、`StarExperience`、`Experience` 与 `UserProfile.experiences` |
 | 3.3 | 同上 + grep 残留 | 通过 | `library-overview.tsx` 删「旧经历」统计行与空档案判定中的 `experiences` 条件；全前端 grep 无 `MigrationResult`/`migratePoints`/`experiences` 残留 |
 | 3 Verify | `npm run lint`、`npx tsc --noEmit`、`npm run build` | 通过 | lint 0 错误 0 警告；tsc 退出码 0；build 退出码 0（静态路由 `/`、`/_not-found`、`/login`、`/register`、`/resumes`、`/workspace`）；`frontend/dist` 已还原 |
+| 4.1/4.2 | `Select-String` 两文档 grep `/api/points/{user_id}/migrate`、`/api/experience/{user_id}`、`"experiences"`、`旧经历` | 通过 | 残留计数 0；API.md 删档案示例 `experiences`、旧经历 CRUD 条目段、旧经历模型说明段、structure 段与标签写入列举里的旧经历措辞；`项目说明文档.md` 删功能表行、存储表述与接口表两点；`POST /api/experience/structure` 两文档均保留 |
 
 ## 规格一致性
 

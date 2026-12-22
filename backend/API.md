@@ -89,7 +89,6 @@
     "school": "某某大学", "major": "计算机科学与技术", "degree": "本科", "time": "2021.09-2025.06",
     "gpa": null, "courses": ["数据结构", "操作系统"], "ranking": "前 10%"
   }],
-  "experiences": [...],
   "honors": ["国家奖学金"],
   "skills": ["数据分析", "SQL", "Excel"],
   "job_intention": {"positions": ["产品经理"], "cities": ["上海"]},
@@ -111,12 +110,6 @@
 - 要清空一个字段，就显式发送空值（`""`、`[]`、空对象）；`default_scenario` 发 `null` 表示清除。
 - `default_scenario` 取值非法时返回 422。列表或对象类型的字段发 `null` 时，也返回 422。
 - 教育条目没带 `courses` 或 `ranking` 时，会沿用原档案里 school、major、degree 都相同的条目的值，按顺序一对一匹配；三项都为空的条目不参与匹配。
-
-#### POST /api/profile/{user_id}/experiences
-添加经历。
-
-#### DELETE /api/profile/{user_id}/experiences/{experience_id}
-删除经历。
 
 ### 2. 场景模板与简历结构
 
@@ -142,7 +135,7 @@
 - 不传 `scenario` 时，使用档案里的 `default_scenario`。
 - 模块按模板顺序排列，没有内容的模块不出现。
 - 经历模块只取点库里状态为 `confirmed` 或 `locked` 的点；没有这样的点的项目不出现；项目按时间倒序排列。
-- 点库里一个项目都没有时，`hints` 包含 `POINT_LIBRARY_EMPTY`，此时可以先调用迁移接口。
+- 点库里一个项目都没有时，`hints` 包含 `POINT_LIBRARY_EMPTY`，此时可以先在录入面板新建项目与经历点。
 
 **响应**:
 ```json
@@ -176,7 +169,7 @@
 
 #### POST /api/experience/structure
 
-把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受登录会话保护（Bearer），只做整理，不写点库或旧经历档案。
+把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受登录会话保护（Bearer），只做整理，不写点库或档案。
 
 **请求体**（JSON，不允许多余字段）:
 ```json
@@ -708,7 +701,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ### 有意的行为变化（相对点库接口）
 
-- 点库写入（新建、修改、AI 建议、回滚、旧经历迁移）时，词表外的标签不再保存在点的 `tags` 中，而是进入待归位清单。接口的请求和响应结构不变。
+- 点库写入（新建、修改、AI 建议、回滚）时，词表外的标签不再保存在点的 `tags` 中，而是进入待归位清单。接口的请求和响应结构不变。
 - 点库的标签过滤（`tag` 参数）先经过归一，别名可以命中标准标签。
 - 旧数据文件不会被改动，直到用户确认迁移。
 
@@ -814,9 +807,8 @@ python -m app.main
 
 各接口请求与响应模型定义在 `backend/app/models/`；本地文件默认位于 `DATA_DIR`，字段以对应模型和 `.viberigor/specs/` 为准。
 
-### 档案与旧经历
+### 档案
 - 文件：`DATA_DIR/user_<文件名编码后的 user_id>.json`（全小写 id 文件名不变），字段见第 1 节 `/api/profile/{user_id}` 响应。
-- 旧经历 `Experience` 与 `StarExperience` 定义在 `backend/app/models/base.py`，按 `internship/project/campus/other` 分类，含 `raw_input`、`description`、可选 `star` 与 `tags`；新流程以点库为主，旧经历可供读取和迁移。
 
 ### 点库
 - 文件：`DATA_DIR/point_library/{文件名编码后的 user_id}.json`（全小写 id 文件名不变；含 `schema_version`、`projects`、`points`、`history` 等）。
