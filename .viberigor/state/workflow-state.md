@@ -4,14 +4,14 @@
 
 ## 当前摘要
 
-- 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）
-- 活跃执行段：无——执行段 41（用户管理与登录体系，L3）已于 2026-12-22 交付、推送并关闭
-- 分支：main；远端头 `b29e0ed`（执行段 41 的 3 个提交已推送），本记录提交待随下次推送入库
-- 当前阶段与步骤：执行段 41 阶段 1–7 全部完成。阶段 6：W1 裁决落入规格变更后按 vr-spec-sync 合并 14 份规格变更进 `.viberigor/specs/`（`user-auth` 新建，其余 13 份同名合并，含运维面清单补列 `GET /api/profiles`），提交 `5b30c28`；交付节记 PR 未做（仓库无 PR 流程，直接 main）、合并不适用、发布未做（本地单机无流水线），门禁「实际交付范围、正式规格、tasks.md」三者一致已核对。阶段 7：`knowledge.md` 已写、需求目录归档至 `.viberigor/changes/archive/2026-12-22-user-auth/`（`cd3430c`）、`baseline.md` 基于 `cd3430c` 更新，收尾文档提交 `b29e0ed`
-- 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-user-auth/`，已归档且正式规格已同步）
-- 本任务起点提交与最近一次提交：执行段 41 起点 `352c860`；最新 `b29e0ed`（已推送）；最终代码改动 `79681dc`，其后仅文档、规格与归档提交
-- 阻塞与所需输入：无
-- 下一动作：等用户提出下一个任务
+- 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
+- 活跃执行段：执行段 42（任务「移除旧经历链路」，L3）——记录停在 S42-3（阶段 3）进行中；`af9e97e` 已提交阶段 3 规格与任务清单，工作区另有未提交的第二轮评审修订（proposal/design/review）与疑似阶段 4 组 1 的测试改动，恢复时先核对真实状态再继续
+- 分支：main；远端头 `b29e0ed`，本地领先 5 个提交（`1971250` 执行段 41 收尾记录、S42 阶段 1–3 的 3 个 docs 提交、`9e65c34` 接入提交），推送需用户当次同意
+- 当前阶段与步骤：执行段 43（接入：为 opencode 新增入口）已完成并提交 `9e65c34`——AGENTS.md 受管区块、manifest targets 增 opencode、哈希登记、verify 17 项全 ok、version step=none；执行记录本段登记与 S42 改动按用户决定保持未提交
+- 当前需求及其目录：`.viberigor/changes/remove-legacy-experience-chain/`（执行段 42 进行中）
+- 本任务起点提交与最近一次提交：S42 起点 `1971250`；接入提交后最新 `9e65c34`
+- 阻塞与所需输入：执行段 42 恢复时需核对工作区未提交改动的真实归属（第二轮评审修订与 backend 测试改动）
+- 下一动作：恢复执行段 42——核对阶段 3 产物与工作区改动后从真实位置继续
 - 最后更新时间：2026-12-22
 
 ## 安装结果
@@ -1453,4 +1453,30 @@
 ### 事件历史
 
 - `2026-12-22` `S42-1`：用户指出「旧档案迁移」没有存在价值（无重构数据、从 0 开始）。核对占用面后向用户澄清删除范围，用户选择「连旧经历链路一起删」。任务定级 L3。已还原 `frontend/dist` 的 dev 遗留改动（`git checkout` + `git clean`）。写出 `proposal.md`，用户确认范围与验收，阶段 1 门禁通过。
+- `2026-12-22` `S42-2`：工程评审（全新上下文子 agent）产出 `review.md`：2 必须解决（proposal「无存量旧经历」前提失实——5 个用户文件实有 10 条；design 决策漏列 migrate 路由、migration.py、database.py、tagging_service.py 等删除对象）、6 建议解决、4 可以不管。已修订 proposal（前提、存量处置、验收 3）与 design（新增 D8 删除范围补全、D9 演示数据就地清理，吸收 S1–S6），评审意见全部处置。等用户确认方案进入阶段 3。
 - `2026-12-22` `S42-2`：补读 `scopes/backend.md`、`scopes/frontend.md`、`topics/git-workflow.md`。核实悬点：TaggingService 零调用方、ExperienceNotFoundException 零引用、`create_project` 为公开入口。写 `design.md`（D1–D7）。全新上下文子 agent 工程评审：2 必须解决（`_save_user_data` 原地合并非整体替换→实现时显式 pop experiences；resume-library「信息库总览」需求漏映射）+ 4 建议解决（test_legacy_cleanup 落点、清理清单补 2 处、user-profile 迁移措辞、方法名）全部采纳并并入设计。产物 `design.md`、`review.md` 待用户阶段 2 门禁确认。
+
+## 执行段 43
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：接入
+- 目标与范围：为当前 Agent opencode 新增入口（AGENTS.md 受管区块）并登记 manifest；Trae 接入保留，双 Agent 共用一套 `.viberigor/`；工作流、规则、模板正文已存在且 verify 全 ok，不重写
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-22
+- 结束时间：2026-12-22
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S43-1 | 确定范围 | 目标项目、范围、Agent、项目类型明确 | vr-onboard | 已完成 | 用户确认：为 opencode 加入口；Trae 保留（双 Agent 共用）；接入产物单独提交；接入完成后恢复执行段 42 | — |
+| S43-2 | 读协议和现状 | 文件清单列出，冲突问清 | vr-onboard | 已完成 | manifest v1.0.0、16 个受管文件 verify 全 ok、version step=none（无升级步骤）；Skill 新装 `.agents/skills/`（35 个，与 `.trae/skills/` 内容逐字节一致，skills-lock 源 commit 8b6844c→1885f5a）；发现执行段 42 进行中且工作区有未提交任务改动，已向用户问清处理方式 | — |
+| S43-3 | 写入口并验收 | 入口区块、manifest 登记、验收 | vr-onboard | 已完成 | 新建 `AGENTS.md`（仅受管区块，内容与 Trae 入口一致）；manifest targets 增 `opencode`/`AGENTS.md`；`record AGENTS.md#viberigor` + `stamp`（1.0.0）+ `verify` 17 项全 ok + `version` step=none | — |
+| S43-4 | 提交 | 接入产物单独提交，S42 改动不混入 | vr-onboard | 已完成 | 提交 `9e65c34`（AGENTS.md、manifest.json、skills-lock.json、`.agents/` 共 113 个文件）；commit-msg hook 放行；工作区剩余全部为 S42 相关改动与运行时数据（accounts.json、resumes/） | 恢复执行段 42 |
+
+### 事件历史
+
+- `2026-12-22` `S43-1`：用户在 opencode 会话调用 vr-onboard。核对现状：项目已完整接入（v1.0.0），Skill 重装到 `.agents/skills/`（内容与 `.trae/skills/` 一致，非版本升级），manifest target 只有 trae。四项决定经用户确认：为 opencode 加入口、保留 Trae、接入产物单独提交、接入后恢复执行段 42。
+- `2026-12-22` `S43-2`：`manifest.mjs verify` 全 ok、`version` step=none。读执行记录发现：活跃执行段为 42（移除旧经历链路），记录停在阶段 3，但 `af9e97e` 已提交阶段 3 产物、工作区 backend 测试改动与 tasks.md 组 1 一一对应（疑似阶段 4 已动手未记录）——状态不一致已列入摘要，留待恢复时核对。
+- `2026-12-22` `S43-3`：写入 AGENTS.md 受管区块并更新 manifest；脚本登记哈希与版本后 verify 通过。opencode 在本会话已注入 AGENTS.md 的 viberigor 区块内容（入口加载已实测）；Trae 侧入口此前已实测。
+- `2026-12-22` `S43-4`：提交 `9e65c34`。执行记录的本次登记与 S42 未提交改动一起留在工作区，随执行段 42 后续提交入库。

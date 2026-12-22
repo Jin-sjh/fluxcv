@@ -2,7 +2,7 @@
 
 ## Why
 
-「旧档案迁移」把旧版 STAR 格式经历（profile 的 `experiences`）按行规则复制进点库。但如今没有任何入口再产生旧经历：录入面板直写点库、档案保存不发送 `experiences`、导入抽取（`/api/experience/structure`）只输出结构化结果不落库；认证改造（执行段 41）后所有新用户从零开始，演示数据与现有用户文件均无旧经历。迁移功能已无存在价值。
+「旧档案迁移」把旧版 STAR 格式经历（profile 的 `experiences`）按行规则复制进点库。但如今没有任何入口再产生旧经历：录入面板直写点库、档案保存不发送 `experiences`、导入抽取（`/api/experience/structure`）只输出结构化结果不落库；认证改造（执行段 41）后所有新用户从零开始，不再有任何入口产生旧经历。存量侧核实：5 个入库用户文件仍残留共 10 条旧经历（`user_demo_001/002/003`、`user_fullstack_001`、`user_foauujth`），但迁移是它们唯一的转换路径，且产品方向已定从零开始录入、不回填旧数据——这些残留只是等待清理的死数据。迁移功能已无存在价值，存量残留随本变更就地清除。
 
 连带地，旧经历链路（`GET/POST /api/experience/{user_id}`、`DELETE /api/experience/{user_id}/{experience_id}`、`ExperienceService` 读写方法、`UserProfile.experiences` 字段与存储层旧经历读写、`TaggingService` 按旧经历取标签）没有任何写入方和消费方，属于死链路。本次把迁移功能与整条旧经历链路一并移除，只保留导入抽取在用的 `POST /api/experience/structure`，简化数据模型与接口面。
 
@@ -17,11 +17,11 @@
   - 后端：删除 `POST /api/points/{user_id}/migrate` 路由（`routes/point_library.py`）、`modules/point_library/migration.py`、`models/point.py` 的 `MigrationResult` 模型与 `Project.source_experience_id` 字段、点库默认数据里的 `migrated_experience_ids` 键、`service._add_project` 的 `source_experience_id` 参数。
   - 前端：删除录入面板的「旧档案迁移」卡片与 `handleMigrate` 逻辑（`point-entry.tsx`）、`api-client.ts` 的 `migratePoints` 方法、`types/index.ts` 的 `MigrationResult` 类型。
 - **移除旧经历链路**（保留 `POST /api/experience/structure`）：
-  - 后端：`routes/data_entry/experience.py` 删除 `GET/POST /api/experience/{user_id}` 与 `DELETE /api/experience/{user_id}/{experience_id}`；`experience_service.py` 删除 `get/add/update/delete_experience` 及配套 uuid 生成；删除 `tagging_service.py`（`get_profile_tags` 仅服务旧经历）；`models/base.py` 删除 `Experience`、`StarExperience`、`ExperienceType` 与 `UserProfile.experiences` 字段；`profile_service.py` 响应不再组装 `experiences`；`database.py` 删除旧经历内存存储、文件加载/回写、`Database.get/add/update/delete_experience` 与 `delete_user` 中的旧经历清理；`exceptions.py` 删除 `ExperienceNotFoundException`（核实无其他引用后）。
+  - 后端：`routes/data_entry/experience.py` 删除 `GET/POST /api/experience/{user_id}` 与 `DELETE /api/experience/{user_id}/{experience_id}`；`experience_service.py` 删除 `get/add/update/delete_experience` 及配套 uuid 生成；删除 `tagging_service.py`（`extract_tags_from_experience`、`aggregate_user_skills` 仅服务旧经历，核实无调用方后整删）；`models/base.py` 删除 `Experience`、`StarExperience`、`ExperienceType` 与 `UserProfile.experiences` 字段；`profile_service.py` 响应不再组装 `experiences`；`database.py` 删除旧经历内存存储、文件加载/回写、`Database.get/add/update/delete_experience` 与 `delete_user` 中的旧经历清理；`exceptions.py` 删除 `ExperienceNotFoundException`（核实无其他引用后）。
   - 前端：`types/index.ts` 删除 `Experience`、`StarExperience` 类型与 `UserProfile.experiences`；`library-overview.tsx` 删除「旧经历」统计行及其空档案判定条件。
 - **测试同步**：删除 `test_point_migration.py`、`test_characterization.py` 的旧经历 CRUD 特征测试、`test_tag_library_writes.py` 的迁移标签用例；调整 `test_resume_structure.py`「还没迁移」场景为「点库为空」；清理各测试 fixture 里的 `experiences` 键与迁移断言。
 - **规格与文档同步**：正式规格移除/修改迁移与旧经历相关需求与场景（`experience-point-library`、`core-workspace`、`resume-library`、`user-profile`、`workspace-ai`、`resume-structure`）；`backend/API.md`、`项目说明文档.md` 移除对应端点与说明；阶段 7 更新架构文档与测试基线。
-- **存量数据不迁移**：现有数据文件中残留的 `experiences` 键、点库文件里的 `source_experience_id` 键不做批量清理——读取时被忽略，写回时自然消失；不提供迁移脚本。
+- **存量数据处置**：5 个入库用户数据文件（`user_demo_001/002/003`、`user_fullstack_001`、`user_foauujth`）的就地清理——直接编辑数据文件删除 `experiences` 死键，作为本次删除面的一部分，不提供通用迁移脚本；点库文件里残留的 `source_experience_id` 键不做批量清理——读取时被忽略，写回时自然消失。
 
 ## Existing Behavior To Preserve
 
@@ -36,7 +36,7 @@
 
 1. 录入面板不再显示「旧档案迁移」卡片；`POST /api/points/{user_id}/migrate` 返回 404。
 2. `/api/experience` 仅保留 `POST /api/experience/structure`；`GET/POST /api/experience/{user_id}`、`DELETE /api/experience/{user_id}/{experience_id}` 返回 404。
-3. `GET /api/profile/{user_id}` 响应不含 `experiences` 字段；档案编辑保存后档案内容正确（`experiences` 不再出现在响应与回写文件中）。
+3. `GET /api/profile/{user_id}` 响应不含 `experiences` 字段；档案编辑保存后档案内容正确（`experiences` 不再出现在响应与回写文件中）；5 个存量用户数据文件的 `experiences` 死键已就地清除。
 4. 简历信息库总览不再显示「旧经历」统计行；「档案还没有内容」空状态判定不再依赖 `experiences`。
 5. 导入抽取端到端可用：结构化预览与保存行为与现状一致，不写入档案与点库。
 6. 点库写入的标签归一化与待归位行为不变（`tag-vocabulary` 契约保留，与迁移无关的用例全绿）。
@@ -62,11 +62,11 @@
 - 前端：`app/workspace/point-entry.tsx`、`app/workspace/library-overview.tsx`、`lib/api-client.ts`、`types/index.ts`。
 - 测试：删除 `tests/test_point_migration.py`；调整 `test_characterization.py`、`test_resume_profile.py`、`test_resume_structure.py`、`test_tag_library_writes.py` 及各 fixture 的 `experiences` 键。
 - 文档与规格：`backend/API.md`、`项目说明文档.md`；`.viberigor/specs/` 六个能力的规格变更；阶段 7 更新架构文档、`baseline.md`。
-- 存量数据：不做迁移与清理；旧键读取时忽略、写回自然消失；无脚本。
+- 存量数据：就地清除 5 个用户数据文件的 `experiences` 死键（`user_demo_001/002/003`、`user_fullstack_001`、`user_foauujth`）；点库 `source_experience_id` 键读取时忽略、写回自然消失；无通用脚本。
 
 ## 假设
 
-- `TaggingService` 的 `get_profile_tags` 仅被迁移链路引用（初查无其他调用方，阶段 2 设计前再核实一次，如发现调用方则单独评估）。
+- `TaggingService`（`extract_tags_from_experience`、`aggregate_user_skills`）仅被迁移链路引用（工程评审已核实全仓仅 `data_entry/__init__.py` 导出引用，无其他调用方）。
 - `Experience`、`StarExperience`、`ExperienceType`、`ExperienceNotFoundException` 仅被旧链路引用，随链路一并删除。
 - `POST /api/experience/structure` 及导入抽取面板行为不变；`experience-type.ts` 的项目类型选项是点库共享资源，保留。
 - 点库文件里已有 `source_experience_id` 的项目在 Pydantic 加载时忽略多余键，不做数据迁移。

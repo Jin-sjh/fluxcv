@@ -1,28 +1,43 @@
-# 工程评审记录
+# 工程评审：移除旧经历链路
 
-- 时间：2026-12-22，阶段 2
-- 评审方式：全新上下文子 agent（未参与设计），按「必须解决 / 建议解决 / 可以不管」分级
-- 输入：`proposal.md`、`design.md`、全库代码与规格核实
+## 评审范围与代码基准
 
-## 必须解决（已采纳）
+- 评审对象：`.viberigor/changes/remove-legacy-experience-chain/design.md`（对照同目录 `proposal.md`；`change.yaml` 仅含 created 日期，验收条件取自 proposal.md）。
+- 代码基准：HEAD `6c32d3a`（任务起点 `1971250`，见 `.viberigor/state/workflow-state.md`）。只读评审，未改任何代码与规划文件。
+- 方法：对 design.md D1–D7 的事实性主张逐条读代码核实；全仓 grep `experiences` / `migratePoints` / `MigrationResult` / `source_experience_id` / `migrated_experience_ids` 核对占用面；抽查 D5 点名的测试用例；核对六份 spec 与 D6 映射；核对项目规则。
+- 测试规模实测：`pytest --collect-only` 当前收集 **1376** 例（评审输入中的 1296 为旧数）。D5 把移除锁定用例放进 `test_legacy_cleanup.py`（而非 test_characterization.py）经核实合理：该文件已有 `LEGACY_REQUESTS` 404 + 路由表 disjoint 机制（`test_legacy_cleanup.py:15-73`），是既有的删除面锁定归宿。
 
-1. **D2 档案保存断言与代码不符**：`database.py` 的 `_save_user_data` 对 `existing_data` 原地合并固定键，不是整体替换；存量档案文件的 `experiences` 键保存后仍会残留。
-   **采纳**：实现时在 `_save_user_data` 显式 `user_profile.pop("experiences", None)`，旧键一次保存后收敛（与 D3 点库 pop 同一原则）；验收 3「保存后回写文件不含 experiences」保持成立。
-2. **D6 漏 resume-library「信息库总览」需求**：`resume-library/spec.md:51` 要求档案摘要统计含「旧经历数量」与空档案判定，正是本次要删的 UI。
-   **采纳**：D6 与 proposal Capabilities 补该需求修改。
+## 结论
 
-## 建议解决（已采纳）
+设计的方向、兼容性论证与测试/规格映射基本可靠（绝大部分事实主张核实无误），但**proposal 的核心前提有一处失实（入库演示数据实际含旧经历）**，且 **design.md 决策条目遗漏了后端删除范围的一半文件（含 migrate 路由、database.py、migration.py、tagging_service.py 等）**——这两点必须在阶段 3 前补正，其余为清理清单与措辞精度问题。
 
-3. 测试清理清单补 2 处：`test_resume_structure.py:278` 的 `"experiences": []`；`test_tag_library_writes.py:42` 的 `"migrated_experience_ids": []`。
-4. D3 方法名修正：公开方法为 `create_project`（service.py:117，`source_experience_id` 参数在此），内部 `_add_project`。
-5. 移除锁定用例落点改为现成的 `test_legacy_cleanup.py`（`LEGACY_REQUESTS`/`LEGACY_ROUTE_PATHS` 404+路由表机制）；规格场景并入 `legacy-cleanup` 能力（D6 增补该能力映射）。
-6. `user-profile` 规格「依赖档案的其他接口（如迁移）也不返回 500」场景措辞需去掉迁移引用，D6 增补。
+## 分级问题表
 
-## 可以不管（记录在案）
+| 编号 | 级别 | 问题 | 证据（文件:行号） | 建议 |
+|---|---|---|---|---|
+| M1 | 必须解决 | proposal「Why」前提失实：「演示数据与现有用户文件均无旧经历」不成立——5 个入库用户文件含非空 `experiences`（共 10 条，含完整 STAR 内容）。移除迁移后这些经历成为**永久不可见死数据**（迁移是唯一转换路径），且与 D2「存量旧键在档案一次保存后收敛消失」相矛盾——这些文件不保存档案就永不收敛，死键长期留在入库演示数据里 | proposal.md:5；backend/data/user_demo_001.json:26（2 条）、user_demo_002.json:26（2）、user_demo_003.json:19（2）、user_fullstack_001.json:4（3）、user_foauujth.json:19（1）；design.md:19 | 修正 proposal 前提表述；在本变更内明确演示数据处置：要么就地删除 5 个文件的 `experiences` 键（成本极低，属本次删除面的一部分），要么明确保留死键并记入 `.viberigor/issues.md`。不能维持「无存量」的默认叙述进入阶段 3 |
+| M2 | 必须解决 | design.md 决策条目遗漏后端删除范围（与 proposal.md Impact 不一致，阶段 3/4 若只按 design 拆任务会漏删）：① `routes/point_library.py` 的 migrate 路由（设计正文完全未提，仅契约表带过一句，而验收 1 依赖它）；② `modules/point_library/migration.py` 整文件；③ `database.py` 全部旧经历读写（内存存储 `database.py:44-48`、`_load_all_data:124,160-170`、get/add/update/delete_experience:341-393、delete_user 清理:414-426、`_save_user_data` 的 experiences 参数与写入分支:76,109-110——D2 只说了加 pop，没说删参数与分支）；④ `tagging_service.py` 整文件；⑤ `exceptions.py` 的 `ExperienceNotFoundException`（:46，已核实全仓无引用）；⑥ `models/__init__.py` 导出清理（:7,10,87,101,103）与 `modules/data_entry/__init__.py` 导出（:9,14） | design.md:9-25（D1-D3 全部决策条目）；proposal.md:61-62；routes/point_library.py:66-72；database.py:44-48,76,109-110,124,160-170,341-393,414-426 | design.md 在 D1-D3 内补齐文件级删除清单（或在文档里显式声明「删除范围以 proposal Impact 为准并逐项核对」），确保 migrate 路由、database.py、migration.py、tagging_service.py、两处 `__init__` 导出都进入任务清单 |
+| S1 | 建议解决 | D5 机械清理清单遗漏 `test_resume_snapshot.py:282` 的 `"source_experience_id": "old-1"` fixture 键（`_full_entry`）。该键是纯 dict 内容、不会让测试失败（freeze 不经 Project 模型校验），但属迁移痕迹残留，与 D3「引用点清零」目标不符，spec-verify 阶段会被扫出 | design.md:38；backend/tests/test_resume_snapshot.py:281-282 | 并入 D5 机械清理清单 |
+| S2 | 建议解决 | D2 的「前端同步」只列了 types/index.ts 与 library-overview.tsx，未列 `point-entry.tsx` 迁移卡片与 `handleMigrate`、`api-client.ts` 的 `migratePoints`（契约表 design.md:66 只提了 migratePoints 一句）。迁移卡片删除是验收 1/10 的直接对象 | design.md:20；frontend/src/app/workspace/point-entry.tsx:19,74,150-193；frontend/src/lib/api-client.ts:250-251 | D2 前端同步补全两个文件 |
+| S3 | 建议解决 | D6 对 spec 正文的覆盖不精确：① workspace-ai 的路由顺序措辞不只存在于场景，Requirement 正文（spec.md:36「SHALL 注册在 `POST /api/experience/{user_id}` 之前」）也必须随 D1 改写，D6 该行只写了「场景按 D1 改写」；② core-workspace 录入 Requirement 正文（spec.md:28「MUST NOT 写入旧的档案或经历结构」、:32「旧的档案文件不变」）的「旧档案」措辞在链路删除后失去所指，D6 未提 | design.md:49；.viberigor/specs/workspace-ai/spec.md:36,42-44；.viberigor/specs/core-workspace/spec.md:28,32 | D6 两行改为「Requirement 正文与场景一并改写/统一措辞」 |
+| S4 | 建议解决 | D5 移除锁定可顺带复用 test_legacy_cleanup.py 既有的「旧模块不可导入」机制，把 `app.modules.point_library.migration` 与 `app.modules.data_entry.tagging_service` 加入 `test_legacy_module_is_not_importable` 参数表，锁定更完整（现设计只提 404+路由表机制） | design.md:37；backend/tests/test_legacy_cleanup.py:76-90 | 阶段 3 写 legacy-cleanup delta 时补充该场景 |
+| S5 | 建议解决 | D4 指出 `scopes/backend.md:24` 滞后（属实），但同类滞后不止一处：`project.md:43` 仍是「/api 默认要求管理令牌」的单门口径，同样滞后于 AuthGate 会话双层门。记 issues.md 时应一条覆盖两处，避免只修一处认知 | design.md:30；.viberigor/rules/scopes/backend.md:24；.viberigor/rules/project.md:43；backend/app/security.py:136-171；backend/app/routes/__init__.py:38-44 | issues.md 条目同时点名 scopes/backend.md:24 与 project.md:43 |
+| S6 | 建议解决 | proposal.md:20 称删除 tagging_service.py 是因为「`get_profile_tags` 仅服务旧经历」——实际类里**没有** `get_profile_tags`，只有 `extract_tags_from_experience` 与 `aggregate_user_skills`（tagging_service.py:15,36）。「文件无调用方、可整删」的结论经核实成立（全仓仅 data_entry/__init__.py:9,14 导出引用），但依据写错，阶段 3 会照抄 | proposal.md:20,69；backend/app/modules/data_entry/tagging_service.py:11-44 | 阶段 3 修正方法名表述；「核实无调用方后再删」的顺序保留 |
+| C1 | 可以不管 | 删除动态 CRUD 后 experience.py 仅剩 1 个路由、data_entry/__init__.py 单独 include，挂载结构理论上可简化（并入 data_entry_router）。设计已明确否决挪路由组、保留文件维持模块组织——维持现状合理，不建议本次顺手改 | backend/app/routes/data_entry/__init__.py:13-14；design.md:11 | 不动 |
+| C2 | 可以不管 | API.md 本就没有 `POST /api/points/{user_id}/migrate` 端点条目（全文档 grep 无 /migrate 节），D7「/migrate 条目删除」实际落空；侧面说明该端点此前就漏记了文档 | backend/API.md（grep migrate 仅 9.5/9.6 标签迁移与 :145 提及）；design.md:56 | 无需动作 |
+| C3 | 可以不管 | types/index.ts:248 注释「不含 experiences/created_at/updated_at」在删类型时顺带更新即可，无需单列 | frontend/src/types/index.ts:248 | 随 D2 顺带处理 |
+| C4 | 可以不管 | 存量隐患（非本次引入）：`point_library/service.py:534` 使用 `Dict` 但 typing 只导入 List/Optional/Tuple（:11）。局部变量注解运行时不求值（PEP 526），不报错，相关用例（test_tag_migration.py:157-169）现行通过。按规则「没坏的东西不重构」，本次不动 | backend/app/modules/point_library/service.py:11,534 | 可记 issues.md 备查，不在本变更处理 |
 
-7. `source_experience_id`「写回时消失」仅在项目被重写时成立（`update_project` 经 `Project(**stored)` 重建），纯点写入不重写 projects dict；行为无害，D3 措辞已改准确。
-8. D3 的 pop 只在首次写路径收敛（只读不落盘），符合「不迁移存量」原则。
+## 核实通过的主张清单
 
-## 已核实通过
+以下 design.md 关键主张已逐条对照代码核实，无需重复怀疑：
 
-路由挂载链（A）、Pydantic extra=ignore 与唯一组装点（B）、点库加载/保存方式与 pop 兼容性（C）、前端与后端消费方占用面（D）、AuthGate 401/404 口径（E）、测试引用面（F，除问题 3）、规格映射主体（G，除问题 2/6）、无未列出的旧链路引用（H）。
+- **D1 路由现状与改造可行性**：experience.py 当前为 `/structure`（:16-19）+ 动态 CRUD 三路由（:22-43），`/structure` 先注册；挂载经 `routes/__init__.py:44`（data_entry_router，dependencies=_session）与 `data_entry/__init__.py:14`（prefix=/experience）；`structure_experience` 只依赖 llm_gateway/clean_experience_draft/`line_key`（experience_service.py:228-243），**不依赖任何被删方法**；`ExperienceStructureRequest/Response` 独立存在于 models/experience_structure.py；workspace-ai spec 确以该路径为契约（spec.md:36）。
+- **D2 模型与组装点**：models/base.py:12（ExperienceType）、:20（StarExperience）、:67（Experience）、:85（UserProfile.experiences）均存在；`ExperienceType` 全仓无其他引用；`StarExperience` 仅被 Experience/旧链路引用；get_profile 组装 experiences 属实（profile_service.py:54-62,85）；**`_save_user_data` 确为原地合并固定键而非整体替换（database.py:90-114），D2 的 pop 方案成立**；Pydantic v2（requirements.txt:8，`>=2.5.0,<3.0.0`）extra 默认忽略属实；前端 `experiences` 消费面确仅 library-overview.tsx:39（空档案判定）与 :161（统计行）；前端 Experience/StarExperience 仅 types/index.ts:213-237 内部引用，无其他文件 import。
+- **D3 点库痕迹**：models/point.py:47（source_experience_id）、:162-165（MigrationResult）；service.py:62（`migrated_experience_ids` 默认键）、:118,126（create_project/_add_project 参数）；migration.py:102 是唯一传参调用方；`update_project` 经 `Project(**{**stored,...})` 重建（service.py:145）旧键随之消失的论证属实；点写入路径不重写 projects dict 的论证属实。
+- **D4 鉴权口径**：AuthGate 默认拒绝、在路由与请求体解析之前（security.py:136-171，main.py:77）；无凭据 → InvalidSession 401，带有效会话过门后路由不存在 → 404；与 legacy-cleanup spec 的既有口径（spec.md:9）一致；scopes/backend.md:24 确为 AdminTokenGate 单门旧口径（滞后属实）。
+- **D5 测试清单**：test_point_migration.py 存在且全文件围绕迁移（:179-243）；`test_experience_add_list_delete`（test_characterization.py:80-98）、`test_migration_normalizes_tags_and_records_pending`（test_tag_library_writes.py:126）真实存在；`test_structure_api_hint_before_migration`（test_resume_structure.py:358-365）现状确为先建旧经历再断言 `POINT_LIBRARY_EMPTY`；迁移断言与 `experiences==[]` 断言位置核实（test_resume_profile.py:123,228；test_characterization.py:74,15）；机械清理清单的 fixture 行号全部核实（test_gap_fill.py:594,861；test_resume_selection.py:775；test_resume_snapshot.py:443；test_known_issue_fixes.py:174,189,204；test_resume_profile.py:60,93,104,113,134,236,248；test_resume_structure.py:278；test_tag_library_writes.py:42）；test_legacy_cleanup.py 的 LEGACY_REQUESTS/LEGACY_ROUTE_PATHS 机制存在（:15-73）。
+- **D6 规格映射**：六份 spec 的迁移/旧经历措辞与映射逐一核对成立——experience-point-library「从旧经历迁移」Requirement 及 6 场景（spec.md:188-223）；core-workspace（:38-43）；resume-library（:51 总览旧经历数量、:78/86/90 档案保存措辞、:105-113 录入迁移卡片+场景）；user-profile（:10 删除用户措辞、:41/:45 读取档案 experiences、:53「如迁移」引用）；workspace-ai（:36-44 路由顺序与旧档案措辞、:59/:63）；resume-structure「还没迁移」（:105-107）；legacy-cleanup 扩展点成立（:8-17 既有 404 Requirement）。另核实：frontend-api-errors spec 无迁移相关错误码场景；experience-point-library spec **未**枚举点历史 action 含 `migrate`（D6 的 grep 提示有效但结果为无需处理）；tag-vocabulary 的「迁移」全部是标签迁移，与旧经历无关，「不动」正确；resume-editor:43「旧快照无需迁移」是快照格式迁移，不受影响。
+- **D7 文档**：API.md:115/118 的 `/api/profile/{user_id}/experiences` 路径与实际路由不符（实际为 `/api/experience/{user_id}`）；:92（示例）、:145（「先调用迁移接口」）、:711（待归位清单含「旧经历迁移」）、:817-819（旧经历模型段）均存在；项目说明文档.md:30（功能表行）、:103（存储说明）、:149-150（接口列表）均存在。
+- **占用面**：全仓 grep 确认旧经历链路后端引用点与设计一致（routes/point_library.py、routes/data_entry/experience.py、database.py、profile_service.py、experience_service.py、tagging_service.py:40、models、point_library service/migration）；**draft-review（AI 草稿审阅）、resume_snapshot/freeze.py、resume_structure/service.py 均不读旧档案 experiences**——resume_structure 的 `_experience_entries`（service.py:85）输入是点库 projects/points；gap_fill、resume_export、resume_selection 中的 "experience" 均为 ExperiencePoint/模块键名。
+- **契约影响表**：api-client 仅引用 `/api/experience/structure`（:179）与 `/api/points/.../migrate`（:250-251），无 CRUD experience 方法；`POST /api/experience/{user_id}` 确仅测试 fixture 使用（test_characterization.py:84、test_resume_structure.py:360、test_point_migration.py）。
