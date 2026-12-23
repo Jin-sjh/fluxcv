@@ -26,11 +26,11 @@
 
 ## 3 保存整体失败重试入口
 
-- [ ] 3.1 `use-resume-import.ts` 新增 `commitFailed` 状态（`doCommit` catch 置 true；`doCommit` 开头与成功/部分失败分支置 false），对外返回对象只增字段
+- [x] 3.1 `use-resume-import.ts` 新增 `commitFailed` 状态（`doCommit` catch 置 true；`doCommit` 开头与成功/部分失败分支置 false），对外返回对象只增字段
   - Files: `frontend/src/app/workspace/use-resume-import.ts`
   - Steps: 加 `const [commitFailed, setCommitFailed] = useState(false)`；`doCommit` 开头 `setCommitFailed(false)`，catch 里 `setCommitFailed(true)`，成功分支与部分失败分支 `setCommitFailed(false)`；返回对象追加 `commitFailed`；不改 `buildCommitRequest`、`retryCommit`、`commit` 语义
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 均 0 错误；`page.tsx` 无需改动（整对象消费，编译通过即兼容）
-- [ ] 3.2 面板在 `commitFailed` 时于错误提示旁渲染「重试保存」按钮，点击调用 `state.commit()`
+- [x] 3.2 面板在 `commitFailed` 时于错误提示旁渲染「重试保存」按钮，点击调用 `state.commit()`
   - Files: `frontend/src/app/workspace/resume-import-panel.tsx`
   - Depends on: 3.1
   - Steps: 在 `state.error` 提示块内，当 `state.commitFailed` 为 true 时追加「重试保存」按钮（`variant="outline" size="sm"`，样式对齐「重试保存剩余项」），`onClick` 调 `state.commit()`，`disabled={busy}`；渲染条件只绑 `commitFailed`，不解析 `error` 文案；部分失败路径（`commitResult.failed_items`）不出现此按钮

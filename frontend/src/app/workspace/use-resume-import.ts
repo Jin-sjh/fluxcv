@@ -116,6 +116,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [commitFailed, setCommitFailed] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState<ResumeSnapshot | null>(null);
   const [extraction, setExtraction] = useState<ImportExtraction | null>(null);
   const [projectRows, setProjectRows] = useState<EditableProjectRow[]>([]);
@@ -337,6 +338,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     async (pendingOnly: boolean) => {
       if (!userId || !savedSnapshot || committing) return;
       setCommitting(true);
+      setCommitFailed(false);
       setError(null);
       setMessage(null);
       try {
@@ -365,6 +367,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
           setMessage(`部分保存完成，${result.failed_items.length} 项失败，可重试保存剩余项`);
         }
       } catch (err) {
+        setCommitFailed(true);
         setError(errorMessage(err));
       } finally {
         setCommitting(false);
@@ -386,6 +389,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     saving,
     extracting,
     committing,
+    commitFailed,
     savedSnapshot,
     extraction,
     projectRows,

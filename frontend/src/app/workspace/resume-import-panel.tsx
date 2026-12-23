@@ -245,7 +245,19 @@ export function ResumeImportPanel({
 
           {state.error && (
             <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {state.error}
+              <div>{state.error}</div>
+              {state.commitFailed && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => void state.commit()}
+                  disabled={busy}
+                >
+                  重试保存
+                </Button>
+              )}
             </div>
           )}
           {state.aiError && (
