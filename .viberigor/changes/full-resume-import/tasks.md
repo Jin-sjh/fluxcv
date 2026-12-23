@@ -11,7 +11,7 @@
 
 ## 1. 后端：文件提取与原文保存快照（CP1）
 
-- [ ] 1.1 文件解析依赖与文本提取接口
+- [x] 1.1 文件解析依赖与文本提取接口
   - Files: `backend/requirements.txt`、`backend/app/models/resume_import.py`（新）、`backend/app/modules/resume_import/__init__.py`（新）、`backend/app/modules/resume_import/text_extraction.py`（新）、`backend/app/exceptions.py`、`backend/app/routes/resume_import.py`（新）、`backend/app/routes/__init__.py`、`backend/tests/test_resume_import_extraction.py`（新）
   - Steps:
     - `requirements.txt` 增加 `pypdf>=7.4.2,<8.0.0` 并在 `backend/venv` 安装，确认可导入；按安装包实际文档核对加密页与 `extract_text` 返回 `None` 的处理。

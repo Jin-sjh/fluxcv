@@ -239,3 +239,16 @@ class LogoUploadException(FluxCVException):
     ):
         super().__init__(message=message, code=code, details=details, status_code=status_code)
 
+
+class ResumeImportException(FluxCVException):
+    """Raised when a resume import operation fails; carries its own HTTP status code"""
+
+    def __init__(
+        self,
+        message: str,
+        code: str,
+        status_code: int = 400,
+        details: Optional[Dict[str, Any]] = None
+    ):
+        super().__init__(message=message, code=code, details=details, status_code=status_code)
+

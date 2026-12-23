@@ -28,5 +28,8 @@ aiohttp>=3.9.1
 python-dotenv>=1.0.0
 numpy>=1.24.0
 
+# File parsing (resume import)
+pypdf>=7.4.2,<8.0.0
+
 # Optional: Browser automation for PDF generation
 playwright>=1.40.0
