@@ -266,12 +266,12 @@ export default function Home() {
               </div>
               <h3 className="text-xl font-semibold mb-2">AI 增强与导出</h3>
               <p className="text-slate-600 mb-4">
-                配置服务端模型后启用导入抽取、JD 匹配、缺口追问与草稿审阅，并导出 Markdown 或纯文本
+                配置服务端模型后启用完整简历导入、JD 匹配、缺口追问与草稿审阅，并导出 Markdown 或纯文本
               </p>
               <ul className="text-sm text-slate-500 space-y-2">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
-                  导入抽取与草稿审阅
+                  完整简历导入与草稿审阅
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-500" />
@@ -385,7 +385,7 @@ export default function Home() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-blue-600 mt-1">•</span>
-                  手动录入项目与经历点，或用 AI 导入抽取
+                  手动录入项目与经历点，或用 AI 完整简历导入
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-blue-600 mt-1">•</span>

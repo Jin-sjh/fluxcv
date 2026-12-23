@@ -293,7 +293,7 @@ export function ImportPanel({ userId, onRefreshLibrary }: ImportPanelProps) {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold">导入抽取</h3>
+        <h3 className="text-base font-semibold">单条经历导入</h3>
         <p className="text-sm text-muted-foreground">
           粘贴一段经历原文，抽取项目信息与多条点草稿，预览编辑后以草稿状态保存到点库。
         </p>

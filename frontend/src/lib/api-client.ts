@@ -8,6 +8,12 @@ import type {
   GapAnswerResponse,
   GapQuestionsRequest,
   GapQuestionsResponse,
+  ImportCommitRequest,
+  ImportCommitResult,
+  ImportExtraction,
+  ImportExtractRequest,
+  ImportSourceRequest,
+  ImportTextExtraction,
   LogoUploadResponse,
   ModelConfigData,
   ModelConfigRequest,
@@ -385,4 +391,35 @@ export const apiClient = {
     if (!res.ok) throw await toAPIError(res, "business", "/api/uploads/logos");
     return (await res.json()) as LogoUploadResponse;
   },
+
+  extractImportFile: async (userId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const path = `/api/import/${encodeURIComponent(userId)}/extract`;
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      body: form,
+      headers: sessionHeaders(),
+    });
+    if (!res.ok) throw await toAPIError(res, "business", path);
+    return (await res.json()) as ImportTextExtraction;
+  },
+
+  saveImportSource: (userId: string, data: ImportSourceRequest) =>
+    request<ResumeSnapshot>(`/api/import/${encodeURIComponent(userId)}/source`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  extractImportExperience: (userId: string, data: ImportExtractRequest) =>
+    request<ImportExtraction>(`/api/import/${encodeURIComponent(userId)}/extract-experience`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  commitImport: (userId: string, data: ImportCommitRequest) =>
+    request<ImportCommitResult>(`/api/import/${encodeURIComponent(userId)}/commit`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 };

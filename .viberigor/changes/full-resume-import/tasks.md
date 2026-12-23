@@ -91,26 +91,26 @@
 
 ## 3. 前端：共享导入界面与两个入口（CP3）
 
-- [ ] 3.1 API 客户端与类型
+- [x] 3.1 API 客户端与类型
   - Files: `frontend/src/lib/api-client.ts`、`frontend/src/types/index.ts`
   - Steps: 在 `types/index.ts` 按 design D7 补齐类型：`ImportTextExtraction`、`ImportSourceRequest`、`ImportExtractRequest`、`ImportExtraction`、`ImportProjectCandidate`、`ImportPointCandidate`、`MatchInfo` 与候选/原因、`PointDuplicate`、`SuggestedUpdate`（`old`/`new`/`expected_version`）、`ImportCommitRequest` 与决策类型、`ImportCommitResult`（`created_projects`/`created_points`/`skipped_points`/`updated_points`/`failed_items`）。在 `api-client.ts` 新增 `extractImportFile(userId, file)`（raw `fetch` + `FormData`，只带 `sessionHeaders()`，仿 `uploadLogo`）、`saveImportSource(userId, data)`、`extractImportExperience(userId, data)`、`commitImport(userId, data)`（业务面，复用 `request<>`，路径 `/api/import/{user_id}/...`）。
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` 通过后还原 `frontend/dist` 并确认 `git status --short -- frontend/dist` 为空
   - No test needed: 纯契约封装、无 UI 消费方；端点行为由 1.x/2.x 后端测试覆盖，消费行为由 3.2–3.4 与 4.1 浏览器走查覆盖
   - Depends on: 2.6
 
-- [ ] 3.2 共享导入状态 hook 与输入/保存界面
+- [x] 3.2 共享导入状态 hook 与输入/保存界面
   - Files: `frontend/src/app/workspace/use-resume-import.ts`（新）、`frontend/src/app/workspace/resume-import-panel.tsx`（新）
   - Steps: 实现 `useResumeImport(userId, { aiAvailable, onSnapshotCreated })`：读一次 `getProfile(userId)` 取 `default_scenario`（档案 404/无值时为 `null`，不复用 `defaultScenario` 的静默回退），状态含文本、标题、场景、文件名、保存/抽取加载态、已保存快照、抽取预览、建议更新勾选、commit 结果与 `client_key→project_id` 映射、错误；动作含上传提取（`extractImportFile` 成功后回填文本与 `filename`）、保存原文（本地校验文本非空 ≤100000、标题 ≤100 本地提示、无默认场景时场景必选并提示「请选择简历场景」、标题缺省为去扩展名文件名或「导入的简历」、提交显式 `scenario`）、有 AI 时保存后调用抽取、抽取失败保留快照并可「重新抽取」、确认保存与重试剩余项，`aiAvailable=false` 时不发 `extract-experience` 请求。`ResumeImportPanel` 接受共享状态/动作渲染：模式标签「完整简历导入」（默认）与「单条经历导入」（渲染既有 `import-panel.tsx`，不改其逻辑）；文本域占位、文件选择（accept `.md,.txt,.pdf,.docx`，前端即时校验大小/扩展名，最终以后端为准）、标题输入、场景 Select（三项 `SCENARIO_LABELS`，有默认预选且可改，无默认初始未选）、字数计数、保存按钮（无 AI「保存原文为快照」/有 AI「保存原文并抽取经历」，保存中禁用）、无 AI 提示条、成功后的快照标题与打开编辑器/去创建快照入口、抽取失败的中文错误与重新抽取。
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` 通过后还原 `frontend/dist` 并确认无 diff（前端无自动化测试框架，行为由 4.1 浏览器走查验证）
   - Depends on: 3.1
 
-- [ ] 3.3 抽取预览、去重标注、建议更新与确认保存
+- [x] 3.3 抽取预览、去重标注、建议更新与确认保存
   - Files: `frontend/src/app/workspace/resume-import-panel.tsx`
   - Steps: 实现预览区：项目卡片可编辑（名称/组织/角色/时间/类型 Select 复用 `EXPERIENCE_TYPE_OPTIONS`），显示匹配 Badge「已存在 / 可能重复」与候选项目及原因；每个项目可选「跳过 / 并入已有项目（选候选）/ 新建」（命中默认跳过，未命中默认新建）；每条点显示重复 Badge 与「跳过 / 导入」选择（命中默认跳过，未命中默认导入）；「建议更新」区列出旧值与新值、默认不勾选的「确认更新」复选框；抽取结果无经历项时显示「未识别到经历类段落」；「确认保存」调用 `commitImport`，结果区展示已创建/已跳过/已更新/失败项及中文消息；部分失败保留未完成项与 `client_key→project_id` 映射，按钮变「重试保存剩余项」；全部成功清空预览但保留已保存快照信息与输入，调用 `onRefreshLibrary` 并提示「已保存 N 条草稿点，可在点库或 AI 草稿审阅中确认」；提交中禁用防止重复；错误用中文，不显示上游原文/密钥/`[object Object]`。
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` 通过后还原 `frontend/dist` 并确认无 diff（行为由 4.1 浏览器走查验证）
   - Depends on: 3.2
 
-- [ ] 3.4 信息库摘要条入口、AI 增强入口改名与共享状态接入
+- [x] 3.4 信息库摘要条入口、AI 增强入口改名与共享状态接入
   - Files: `frontend/src/app/workspace/library-panel.tsx`、`frontend/src/app/workspace/ai-panel.tsx`、`frontend/src/app/workspace/page.tsx`
   - Steps: `page.tsx` 调用一次 `useResumeImport`（传入 `aiAvailable`、`onSnapshotCreated` 刷新快照列表）并把同一份状态/动作传给 `LibraryPanel` 与 `AiPanel`；`library-panel.tsx` 摘要条在「新建项目」旁新增常驻「导入简历」按钮（`FileUp` 图标，不依赖 `aiAvailable`），点击在摘要条下方内联展开 `ResumeImportPanel`（不改写地址栏 `tab`、不切 tab）；`ai-panel.tsx` 的 `SECTIONS.import` 标签改为「完整简历导入」并渲染同一个共享面板（`aiAvailable` 恒为 true 的入口）；`page.tsx` 无 AI 时 `effectiveTab` 仍把 `ai` 落到信息库面板且不渲染 AI 入口，`?tab=` 既有语义不变；接线 `onGoSnapshot` 与 `onRefreshLibrary`；grep 确认前端界面不再出现旧入口标签「导入抽取」。
   - Verify: `cd frontend && npx tsc --noEmit`；`cd frontend && npm run lint`；`cd frontend && npm run build` 通过后还原 `frontend/dist` 并确认无 diff；`git grep -n "导入抽取" -- frontend/src` 无界面标签残留（仅单条模式说明如需保留需注明）；停下请用户确认 **CP3** 后进入 CP4

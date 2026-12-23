@@ -467,3 +467,168 @@ export interface PointRollback {
   actor?: Actor;
   expected_version?: number;
 }
+
+// ============================================
+// 完整简历导入（对照 backend/app/models/resume_import.py）
+// ============================================
+
+export interface ImportTextExtraction {
+  text: string;
+  filename: string;
+}
+
+export interface ImportSourceRequest {
+  text: string;
+  title?: string | null;
+  scenario?: ScenarioKey | null;
+}
+
+export interface ImportExtractRequest {
+  text: string;
+}
+
+export type ImportProjectMatchKind = "new" | "possible_duplicate" | "existing";
+
+export interface ImportProjectMatchCandidate {
+  project_id: string;
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  kind: ImportProjectMatchKind;
+  reasons: string[];
+}
+
+export interface ImportProjectMatch {
+  kind: ImportProjectMatchKind;
+  candidates: ImportProjectMatchCandidate[];
+}
+
+export type ImportPointDuplicateKind = "none" | "possible_duplicate" | "existing";
+
+export interface ImportPointDuplicate {
+  kind: ImportPointDuplicateKind;
+  existing_point_id?: string | null;
+  existing_project_id?: string | null;
+  existing_line?: string | null;
+}
+
+export interface ImportPointCandidate {
+  client_key: string;
+  line: string;
+  tags: string[];
+  metric?: string | null;
+  duplicate: ImportPointDuplicate;
+}
+
+export interface ImportProjectCandidate {
+  client_key: string;
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  type: ProjectType;
+  match: ImportProjectMatch;
+  points: ImportPointCandidate[];
+}
+
+export interface SuggestedUpdateOld {
+  line: string;
+  tags: string[];
+  metric?: string | null;
+}
+
+export interface SuggestedUpdateNew {
+  line?: string | null;
+  tags?: string[] | null;
+  metric?: string | null;
+}
+
+export interface SuggestedUpdate {
+  point_id: string;
+  project_id: string;
+  project_name: string;
+  old: SuggestedUpdateOld;
+  new: SuggestedUpdateNew;
+  expected_version: number;
+}
+
+export interface ImportExtraction {
+  projects: ImportProjectCandidate[];
+  suggested_updates: SuggestedUpdate[];
+}
+
+export interface ImportCommitProjectInfo {
+  name: string;
+  organization?: string;
+  role?: string;
+  time?: string;
+  type?: ProjectType;
+}
+
+export interface ImportCommitPointDecision {
+  client_key: string;
+  action: "skip" | "import";
+  line: string;
+  tags: string[];
+  metric?: string | null;
+}
+
+export interface ImportProjectDecision {
+  client_key: string;
+  action: "skip" | "new" | "merge";
+  existing_project_id?: string | null;
+  project?: ImportCommitProjectInfo | null;
+  points: ImportCommitPointDecision[];
+}
+
+export interface ImportUpdateDecision {
+  point_id: string;
+  expected_version: number;
+  confirm: boolean;
+  line?: string | null;
+  tags?: string[] | null;
+  metric?: string | null;
+}
+
+export interface ImportCommitRequest {
+  resume_id: string;
+  projects?: ImportProjectDecision[];
+  updates?: ImportUpdateDecision[];
+}
+
+export interface ImportCreatedProject {
+  client_key: string;
+  project_id: string;
+  reused_existing: boolean;
+}
+
+export interface ImportSkippedPoint {
+  client_key?: string | null;
+  project_id: string;
+  line: string;
+  reason: string;
+}
+
+export type ImportFailedReason =
+  | "conflict"
+  | "ineligible"
+  | "not_found"
+  | "invalid_input"
+  | "write_failed";
+
+export interface ImportFailedItem {
+  client_key?: string | null;
+  point_id?: string | null;
+  reason: ImportFailedReason;
+  message: string;
+}
+
+export interface ImportCommitResult {
+  resume_id: string;
+  created_projects: ImportCreatedProject[];
+  created_points: ExperiencePoint[];
+  skipped_points: ImportSkippedPoint[];
+  updated_points: ExperiencePoint[];
+  failed_items: ImportFailedItem[];
+}

@@ -1,0 +1,497 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
+import { SCENARIO_LABELS } from "@/lib/resume-meta";
+import type { ProjectType, ScenarioKey } from "@/types";
+import { ImportPanel } from "./import-panel";
+import {
+  IMPORT_SOURCE_MAX_CHARS,
+  IMPORT_TITLE_MAX_CHARS,
+  type EditableProjectRow,
+  type ResumeImportState,
+} from "./use-resume-import";
+
+interface ResumeImportPanelProps {
+  userId: string;
+  state: ResumeImportState;
+  aiAvailable: boolean;
+  onRefreshLibrary: () => Promise<void> | void;
+  onGoSnapshot: () => void;
+}
+
+const SCENARIO_KEYS: ScenarioKey[] = ["internship", "campus_recruit", "social_recruit"];
+
+const MATCH_LABELS: Record<string, string> = {
+  existing: "已存在",
+  possible_duplicate: "可能重复",
+  new: "新建",
+};
+
+const DUPLICATE_LABELS: Record<string, string> = {
+  existing: "已存在",
+  possible_duplicate: "可能重复",
+  none: "",
+};
+
+const REASON_LABELS: Record<string, string> = {
+  same_name: "名称相同",
+  similar_name: "名称相似",
+  same_org_role_time: "组织/角色/时间相同",
+};
+
+function updateRow(state: ResumeImportState, clientKey: string, patch: Partial<EditableProjectRow>) {
+  state.setProjectRows((prev) =>
+    prev.map((row) => (row.client_key === clientKey ? { ...row, ...patch } : row))
+  );
+}
+
+function updatePoint(
+  state: ResumeImportState,
+  projectKey: string,
+  pointKey: string,
+  patch: { line?: string; tags?: string; metric?: string; decision?: "skip" | "import" }
+) {
+  state.setProjectRows((prev) =>
+    prev.map((row) =>
+      row.client_key === projectKey
+        ? {
+            ...row,
+            points: row.points.map((pt) =>
+              pt.client_key === pointKey ? { ...pt, ...patch } : pt
+            ),
+          }
+        : row
+    )
+  );
+}
+
+export function ResumeImportPanel({
+  userId,
+  state,
+  aiAvailable,
+  onRefreshLibrary,
+  onGoSnapshot,
+}: ResumeImportPanelProps) {
+  const [mode, setMode] = useState<"full" | "single">("full");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const busy = state.saving || state.extracting || state.committing;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant={mode === "full" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setMode("full")}
+          aria-pressed={mode === "full"}
+        >
+          完整简历导入
+        </Button>
+        <Button
+          type="button"
+          variant={mode === "single" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setMode("single")}
+          aria-pressed={mode === "single"}
+        >
+          单条经历导入
+        </Button>
+      </div>
+
+      {mode === "single" ? (
+        <ImportPanel userId={userId} onRefreshLibrary={onRefreshLibrary} />
+      ) : (
+        <div className="space-y-4 rounded-md border p-3">
+          <div>
+            <h3 className="text-base font-semibold">完整简历导入</h3>
+            <p className="text-sm text-muted-foreground">
+              粘贴简历原文，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Textarea
+              value={state.text}
+              onChange={(e) => state.setText(e.target.value)}
+              placeholder="粘贴简历原文，或上传 .md/.txt/.pdf/.docx，最大 5 MB"
+              rows={6}
+              disabled={busy}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".md,.txt,.pdf,.docx"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void state.uploadFile(file);
+                  e.target.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
+              >
+                选择文件
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {state.text.length}/{IMPORT_SOURCE_MAX_CHARS}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-sm font-medium" htmlFor="import-title">
+                快照标题
+              </label>
+              <Input
+                id="import-title"
+                value={state.title}
+                onChange={(e) => state.setTitle(e.target.value)}
+                placeholder="默认取文件名或「导入的简历」"
+                disabled={busy}
+              />
+              {state.title.trim().length > IMPORT_TITLE_MAX_CHARS && (
+                <p className="text-xs text-red-700">标题不能超过 {IMPORT_TITLE_MAX_CHARS} 字</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium" htmlFor="import-scenario">
+                简历场景
+              </label>
+              <Select
+                value={state.scenario}
+                onValueChange={(value) => state.setScenario(value as ScenarioKey)}
+                disabled={busy}
+              >
+                <SelectTrigger id="import-scenario">
+                  <SelectValue placeholder="请选择简历场景" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SCENARIO_KEYS.map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {SCENARIO_LABELS[key]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {state.defaultScenario && (
+                <p className="text-xs text-muted-foreground">
+                  档案默认场景：{SCENARIO_LABELS[state.defaultScenario]}（可改选）
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={() => void state.saveSource()} disabled={busy}>
+              {state.saving
+                ? "保存中…"
+                : aiAvailable
+                  ? "保存原文并抽取经历"
+                  : "保存原文为快照"}
+            </Button>
+            {state.savedSnapshot && (
+              <Button type="button" variant="outline" size="sm" onClick={onGoSnapshot}>
+                打开简历编辑器
+              </Button>
+            )}
+          </div>
+
+          {!aiAvailable && (
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              AI 抽取需要配置模型（FLUXCV_API_KEY）；不依赖 AI 也可直接保存原文快照。
+            </div>
+          )}
+
+          {state.savedSnapshot && (
+            <div className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">
+              原文已保存为草稿快照「{state.savedSnapshot.title}」，可在简历编辑器查看/编辑/导出。
+            </div>
+          )}
+
+          {state.error && (
+            <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {state.error}
+            </div>
+          )}
+          {state.aiError && (
+            <div className="space-y-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <span>抽取失败：{state.aiError}（原文快照已保存）</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void state.retryExtract()}
+                disabled={busy}
+              >
+                重新抽取
+              </Button>
+            </div>
+          )}
+          {state.message && (
+            <div className="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">
+              {state.message}
+            </div>
+          )}
+
+          {state.extracting && <p className="text-sm text-muted-foreground">正在抽取经历…</p>}
+
+          {state.extraction && (
+            <div className="space-y-4">
+              {state.extraction.projects.length === 0 && state.extraction.suggested_updates.length === 0 ? (
+                <p className="text-sm text-muted-foreground">未识别到经历类段落</p>
+              ) : (
+                <>
+                  {state.projectRows.map((row) => (
+                    <div key={row.client_key} className="space-y-3 rounded-md border p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-medium">项目</span>
+                        {row.match.kind !== "new" && (
+                          <Badge variant="secondary">
+                            {MATCH_LABELS[row.match.kind] ?? row.match.kind}
+                          </Badge>
+                        )}
+                      </div>
+                      {row.match.candidates.length > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                          {row.match.candidates.map((c) => (
+                            <div key={c.project_id}>
+                              候选：{c.name}
+                              {c.reasons.length > 0 &&
+                                `（${c.reasons.map((r) => REASON_LABELS[r] ?? r).join("、")}）`}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Input
+                          value={row.name}
+                          onChange={(e) => updateRow(state, row.client_key, { name: e.target.value })}
+                          placeholder="项目名称"
+                          disabled={busy}
+                        />
+                        <Input
+                          value={row.organization}
+                          onChange={(e) => updateRow(state, row.client_key, { organization: e.target.value })}
+                          placeholder="组织/公司"
+                          disabled={busy}
+                        />
+                        <Input
+                          value={row.role}
+                          onChange={(e) => updateRow(state, row.client_key, { role: e.target.value })}
+                          placeholder="角色"
+                          disabled={busy}
+                        />
+                        <Input
+                          value={row.time}
+                          onChange={(e) => updateRow(state, row.client_key, { time: e.target.value })}
+                          placeholder="时间"
+                          disabled={busy}
+                        />
+                      </div>
+                      <Select
+                        value={row.type}
+                        onValueChange={(value) =>
+                          updateRow(state, row.client_key, { type: value as ProjectType })
+                        }
+                        disabled={busy}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {EXPERIENCE_TYPE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Select
+                        value={row.decision}
+                        onValueChange={(value) =>
+                          updateRow(state, row.client_key, {
+                            decision: value as EditableProjectRow["decision"],
+                          })
+                        }
+                        disabled={busy}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="skip">跳过</SelectItem>
+                          <SelectItem value="new">新建</SelectItem>
+                          <SelectItem value="merge">并入已有项目</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {row.decision === "merge" && (
+                        <Select
+                          value={row.existingProjectId}
+                          onValueChange={(value) =>
+                            updateRow(state, row.client_key, { existingProjectId: value })
+                          }
+                          disabled={busy}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择目标项目" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {row.match.candidates.map((c) => (
+                              <SelectItem key={c.project_id} value={c.project_id}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+
+                      <div className="space-y-2">
+                        {row.points.map((pt) => (
+                          <div key={pt.client_key} className="space-y-1 rounded border p-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs text-muted-foreground">经历点</span>
+                              <div className="flex items-center gap-2">
+                                {pt.duplicate.kind !== "none" && (
+                                  <Badge variant="secondary">
+                                    {DUPLICATE_LABELS[pt.duplicate.kind]}
+                                  </Badge>
+                                )}
+                                <Select
+                                  value={pt.decision}
+                                  onValueChange={(value) =>
+                                    updatePoint(state, row.client_key, pt.client_key, {
+                                      decision: value as "skip" | "import",
+                                    })
+                                  }
+                                  disabled={busy}
+                                >
+                                  <SelectTrigger className="w-24">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="skip">跳过</SelectItem>
+                                    <SelectItem value="import">导入</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <Textarea
+                              value={pt.line}
+                              onChange={(e) =>
+                                updatePoint(state, row.client_key, pt.client_key, { line: e.target.value })
+                              }
+                              rows={2}
+                              disabled={busy}
+                            />
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <Input
+                                value={pt.tags}
+                                onChange={(e) =>
+                                  updatePoint(state, row.client_key, pt.client_key, { tags: e.target.value })
+                                }
+                                placeholder="标签，逗号分隔"
+                                disabled={busy}
+                              />
+                              <Input
+                                value={pt.metric}
+                                onChange={(e) =>
+                                  updatePoint(state, row.client_key, pt.client_key, { metric: e.target.value })
+                                }
+                                placeholder="量化结果（可选）"
+                                disabled={busy}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  {state.extraction.suggested_updates.length > 0 && (
+                    <div className="space-y-2 rounded-md border p-3">
+                      <span className="text-sm font-medium">建议更新</span>
+                      {state.extraction.suggested_updates.map((upd) => (
+                        <div key={upd.point_id} className="space-y-1 rounded border p-2 text-sm">
+                          <div className="flex items-center gap-2">
+                            <input
+                              id={`upd-${upd.point_id}`}
+                              type="checkbox"
+                              checked={state.updateConfirms[upd.point_id] === true}
+                              onChange={(e) =>
+                                state.setUpdateConfirms((prev) => ({
+                                  ...prev,
+                                  [upd.point_id]: e.target.checked,
+                                }))
+                              }
+                              disabled={busy}
+                            />
+                            <label htmlFor={`upd-${upd.point_id}`}>确认更新（{upd.project_name}）</label>
+                          </div>
+                          <p className="text-xs text-muted-foreground">原：{upd.old.line}</p>
+                          <p className="text-xs text-green-800">
+                            新：{upd.new.line ?? upd.old.line}
+                            {upd.new.tags != null && `；标签：${upd.new.tags.join(", ")}`}
+                            {upd.new.metric !== undefined && `；量化：${upd.new.metric ?? "清空"}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={() => void state.commit()}
+                    disabled={busy || !state.savedSnapshot}
+                  >
+                    {state.committing ? "保存中…" : "确认保存"}
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
+          {state.commitResult && state.commitResult.failed_items.length > 0 && (
+            <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+              <div>失败项：</div>
+              {state.commitResult.failed_items.map((item, idx) => (
+                <div key={`${item.client_key ?? item.point_id ?? idx}`} className="text-xs text-amber-900">
+                  {item.message}（{item.reason}）
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void state.retryCommit()}
+                disabled={busy}
+              >
+                重试保存剩余项
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

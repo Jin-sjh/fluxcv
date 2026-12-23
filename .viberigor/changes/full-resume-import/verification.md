@@ -112,3 +112,12 @@
 - 文档同步：`backend/API.md` 新增第 10 节（4 端点、5 MB 与支持类型、会话与归属校验、错误码、无公开文件访问地址、已知限制）；`README.md`「导入抽取」相关描述改为「完整简历导入」并说明单条经历导入保留
 - 导入相关测试合并：134 passed (43.34s)
 - 全量后端测试：`cd backend && ./venv/Scripts/python -m pytest -q tests` → 1476 passed, 1 skipped (267.43s)；此前 120s/180s 超时系全量耗时约 4.5 分钟所致，非测试挂起
+
+### 3.1–3.4 前端：API 客户端、共享 hook、导入界面与两入口
+
+- 验证命令：`cd frontend && npx tsc --noEmit`、`npm run lint`、`npm run build`，均通过（退出码 0，eslint 无警告/错误）；构建后按规则还原 `frontend/dist` 且 `git status --short -- frontend/dist` 为空
+- 3.1：`types/index.ts` 补齐 D7 契约类型；`api-client.ts` 新增 `extractImportFile`（raw fetch + FormData，仅 `sessionHeaders()`）、`saveImportSource`、`extractImportExperience`、`commitImport`
+- 3.2：`use-resume-import.ts` 共享 hook（读一次 `getProfile` 取 `default_scenario`，401/404 时初始未选；文本/标题/场景/文件名状态；上传提取、保存原文、有 AI 时保存后抽取、抽取失败保留快照并可重新抽取；`aiAvailable=false` 不发 `extract-experience`）；`resume-import-panel.tsx` 模式标签「完整简历导入」（默认）与「单条经历导入」（渲染既有 `import-panel.tsx`）
+- 3.3：预览区项目卡片可编辑、匹配 Badge 与候选/原因、跳过/并入/新建选择、点重复 Badge 与跳过/导入、建议更新旧/新值与默认不勾选的确认复选框、确认保存与结果区、部分失败保留未完成项与 `client_key→project_id` 映射及「重试保存剩余项」、成功提示与刷新点库
+- 3.4：`page.tsx` 一次 `useResumeImport` 共享状态传给 `LibraryPanel` 与 `AiPanel`；`library-panel.tsx` 摘要条「新建项目」旁常驻「导入简历」（`FileUp`），内联展开不改 URL；`ai-panel.tsx` 标签「导入抽取」→「完整简历导入」并渲染共享面板；`git grep -n "导入抽取" -- frontend/src` 无残留
+- 行为验收由 4.1 隔离浏览器走查覆盖（前端无自动化测试框架）

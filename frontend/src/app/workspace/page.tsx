@@ -33,6 +33,7 @@ import { LibraryPanel, type LibraryAnchor } from "./library-panel";
 import { isSelectablePoint } from "./library-shared";
 import { ResumeEditor } from "./resume-editor";
 import { SnapshotPanel } from "./snapshot-panel";
+import { useResumeImport } from "./use-resume-import";
 import type { BringInResult } from "./jd-match-panel";
 
 type TabKey = "overview" | "profile" | "entry" | "ai" | "select" | "snapshot" | "export";
@@ -344,6 +345,16 @@ function WorkspaceContent() {
   );
   const selection = buildSelection(selectedPoints);
 
+  const importState = useResumeImport(userId, {
+    aiAvailable,
+    onSnapshotCreated: () => {
+      if (userId) void refreshSnapshots(userId);
+    },
+    onRefreshLibrary: () => {
+      if (userId) return refreshLibrary(userId);
+    },
+  });
+
   const bringInRecommendedPoints = async (pointIds: string[]): Promise<BringInResult> => {
     if (!userId) return { availableCount: 0, excludedCount: pointIds.length };
     const uniqueIds = Array.from(new Set(pointIds));
@@ -498,6 +509,7 @@ function WorkspaceContent() {
                     onGoSnapshot={() => selectTab("snapshot")}
                     anchor={anchorFor(effectiveTab)}
                     anchorNonce={anchorNonce}
+                    importState={importState}
                   />
                 ) : (
                   <Card>
@@ -526,13 +538,15 @@ function WorkspaceContent() {
                     onBringInRecommendedPoints={bringInRecommendedPoints}
                     section={aiSection}
                     onSectionChange={setAiSection}
+                    importState={importState}
+                    onGoSnapshot={() => selectTab("snapshot")}
                   />
                 ) : (
                   <Card>
                     <CardHeader>
                       <CardTitle>AI 增强</CardTitle>
                       <CardDescription>
-                        JD 匹配选点、缺口追问补点、导入抽取与 AI 草稿审阅。
+                        JD 匹配选点、缺口追问补点、完整简历导入与 AI 草稿审阅。
                       </CardDescription>
                     </CardHeader>
                     <CardContent>

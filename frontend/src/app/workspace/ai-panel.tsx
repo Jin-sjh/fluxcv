@@ -5,15 +5,16 @@ import { Button } from "@/components/ui/button";
 import type { ExperiencePoint, Project } from "@/types";
 import { DraftReviewPanel } from "./draft-review-panel";
 import { GapFillPanel, type GapPrefill } from "./gap-fill-panel";
-import { ImportPanel } from "./import-panel";
 import { JdMatchPanel, type BringInResult } from "./jd-match-panel";
+import { ResumeImportPanel } from "./resume-import-panel";
+import type { ResumeImportState } from "./use-resume-import";
 
 export type AiSection = "jd" | "gap" | "import" | "draft";
 
 const SECTIONS: ReadonlyArray<{ value: AiSection; label: string }> = [
   { value: "jd", label: "JD 匹配选点" },
   { value: "gap", label: "缺口追问补点" },
-  { value: "import", label: "导入抽取" },
+  { value: "import", label: "完整简历导入" },
   { value: "draft", label: "AI 草稿审阅" },
 ];
 
@@ -28,6 +29,8 @@ interface AiPanelProps {
   onBringInRecommendedPoints: (pointIds: string[]) => Promise<BringInResult>;
   section: AiSection;
   onSectionChange: (section: AiSection) => void;
+  importState: ResumeImportState;
+  onGoSnapshot: () => void;
 }
 
 export function AiPanel({
@@ -41,6 +44,8 @@ export function AiPanel({
   onBringInRecommendedPoints,
   section,
   onSectionChange,
+  importState,
+  onGoSnapshot,
 }: AiPanelProps) {
   const [gapPrefill, setGapPrefill] = useState<GapPrefill | null>(null);
   const nextNonce = useRef(1);
@@ -94,7 +99,13 @@ export function AiPanel({
       )}
 
       {section === "import" && (
-        <ImportPanel userId={userId} onRefreshLibrary={onRefreshLibrary} />
+        <ResumeImportPanel
+          userId={userId}
+          state={importState}
+          aiAvailable
+          onRefreshLibrary={onRefreshLibrary}
+          onGoSnapshot={onGoSnapshot}
+        />
       )}
 
       {section === "draft" && (

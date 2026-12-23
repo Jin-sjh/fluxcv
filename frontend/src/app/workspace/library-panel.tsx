@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,6 +27,8 @@ import { PointHistoryDialog } from "./point-history";
 import { PointRow } from "./point-row";
 import { ProfileSection } from "./profile-section";
 import { ProjectCard } from "./project-card";
+import { ResumeImportPanel } from "./resume-import-panel";
+import type { ResumeImportState } from "./use-resume-import";
 
 export type LibraryAnchor = "overview" | "profile" | "points" | null;
 
@@ -56,6 +58,7 @@ interface LibraryPanelProps {
   onGoSnapshot: () => void;
   anchor: LibraryAnchor;
   anchorNonce: number;
+  importState: ResumeImportState;
 }
 
 export function LibraryPanel({
@@ -84,12 +87,14 @@ export function LibraryPanel({
   onGoSnapshot,
   anchor,
   anchorNonce,
+  importState,
 }: LibraryPanelProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [expandedProjectIds, setExpandedProjectIds] = useState<string[]>([]);
   const [historyPointId, setHistoryPointId] = useState<string | null>(null);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [projectForm, setProjectForm] = useState({
     name: "",
     organization: "",
@@ -196,17 +201,41 @@ export function LibraryPanel({
               <span>已选 {selectedCount}</span>
             </p>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setShowNewProject((value) => !value)}
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            新建项目
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setShowNewProject((value) => !value)}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              新建项目
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setShowImport((value) => !value)}
+              aria-expanded={showImport}
+            >
+              <FileUp className="h-4 w-4" aria-hidden />
+              导入简历
+            </Button>
+          </div>
         </div>
+        {showImport && (
+          <div className="mt-3 border-t pt-3">
+            <ResumeImportPanel
+              userId={userId}
+              state={importState}
+              aiAvailable={aiAvailable}
+              onRefreshLibrary={onLibraryChange}
+              onGoSnapshot={onGoSnapshot}
+            />
+          </div>
+        )}
         {aiAvailable && pendingCount > 0 && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
             <span>还有 {pendingCount} 个经历点待确认</span>

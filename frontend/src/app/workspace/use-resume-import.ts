@@ -1,0 +1,399 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { apiClient } from "@/lib/api-client";
+import type {
+  ExperiencePoint,
+  ImportCommitRequest,
+  ImportCommitResult,
+  ImportExtraction,
+  ImportPointCandidate,
+  ImportProjectCandidate,
+  ImportProjectDecision,
+  ImportUpdateDecision,
+  ProjectType,
+  ResumeSnapshot,
+  ScenarioKey,
+} from "@/types";
+import { aiErrorMessage } from "./ai-errors";
+import { errorMessage } from "./errors";
+
+export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMPORT_SOURCE_MAX_CHARS = 100000;
+export const IMPORT_TITLE_MAX_CHARS = 100;
+export const SUPPORTED_IMPORT_EXTENSIONS = [".md", ".txt", ".pdf", ".docx"];
+
+export interface EditablePointRow {
+  client_key: string;
+  line: string;
+  tags: string;
+  metric: string;
+  decision: "skip" | "import";
+  duplicate: ImportPointCandidate["duplicate"];
+}
+
+export interface EditableProjectRow {
+  client_key: string;
+  name: string;
+  organization: string;
+  role: string;
+  time: string;
+  type: ProjectType;
+  match: ImportProjectCandidate["match"];
+  decision: "skip" | "new" | "merge";
+  existingProjectId: string;
+  points: EditablePointRow[];
+}
+
+function parseTags(raw: string): string[] {
+  const seen: string[] = [];
+  for (const part of raw.split(/[,，]/)) {
+    const tag = part.trim();
+    if (tag && !seen.includes(tag)) seen.push(tag);
+  }
+  return seen;
+}
+
+function decisionFromExtraction(extraction: ImportExtraction): EditableProjectRow[] {
+  return extraction.projects.map((project) => {
+    const hasMatch = project.match.kind !== "new" && project.match.candidates.length > 0;
+    return {
+      client_key: project.client_key,
+      name: project.name,
+      organization: project.organization,
+      role: project.role,
+      time: project.time,
+      type: project.type,
+      match: project.match,
+      decision: hasMatch ? "skip" : "new",
+      existingProjectId: hasMatch ? project.match.candidates[0].project_id : "",
+      points: project.points.map((point) => ({
+        client_key: point.client_key,
+        line: point.line,
+        tags: point.tags.join(", "),
+        metric: point.metric ?? "",
+        decision: point.duplicate.kind === "none" ? "import" : "skip",
+        duplicate: point.duplicate,
+      })),
+    };
+  });
+}
+
+export function defaultTitleFromFilename(filename: string): string {
+  const base = filename.split(/[\\/]/).pop() ?? "";
+  const withoutExt = base.replace(/\.[^.]+$/, "");
+  return withoutExt.trim() || "导入的简历";
+}
+
+export function validateImportFile(file: File): string | null {
+  const lower = file.name.toLowerCase();
+  if (!SUPPORTED_IMPORT_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+    return "仅支持 .md、.txt、.pdf、.docx 文件";
+  }
+  if (file.size > IMPORT_FILE_MAX_BYTES) {
+    return "文件不能超过 5 MB";
+  }
+  if (file.size === 0) {
+    return "文件不能为空";
+  }
+  return null;
+}
+
+export interface UseResumeImportOptions {
+  aiAvailable: boolean;
+  onSnapshotCreated?: (snapshot: ResumeSnapshot) => void | Promise<void>;
+  onRefreshLibrary?: () => Promise<void> | void;
+}
+
+export function useResumeImport(userId: string | null, options: UseResumeImportOptions) {
+  const { aiAvailable, onSnapshotCreated, onRefreshLibrary } = options;
+
+  const [text, setText] = useState("");
+  const [title, setTitle] = useState("");
+  const [filename, setFilename] = useState("");
+  const [scenario, setScenario] = useState<ScenarioKey | "">("");
+  const [defaultScenario, setDefaultScenario] = useState<ScenarioKey | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<ResumeSnapshot | null>(null);
+  const [extraction, setExtraction] = useState<ImportExtraction | null>(null);
+  const [projectRows, setProjectRows] = useState<EditableProjectRow[]>([]);
+  const [updateConfirms, setUpdateConfirms] = useState<Record<string, boolean>>({});
+  const [commitResult, setCommitResult] = useState<ImportCommitResult | null>(null);
+  const [clientKeyToProjectId, setClientKeyToProjectId] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setDefaultScenario(null);
+    setScenario("");
+    if (!userId) return;
+    void (async () => {
+      try {
+        const profile = await apiClient.getProfile(userId);
+        if (active && profile.default_scenario) {
+          setDefaultScenario(profile.default_scenario);
+          setScenario(profile.default_scenario);
+        }
+      } catch {
+        // 档案 404 或无默认值时保持未选，由用户在界面显式选择
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const uploadFile = useCallback(
+    async (file: File) => {
+      if (!userId) return;
+      const problem = validateImportFile(file);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      setError(null);
+      setMessage(null);
+      try {
+        const result = await apiClient.extractImportFile(userId, file);
+        setText(result.text);
+        setFilename(result.filename);
+        setTitle(defaultTitleFromFilename(result.filename));
+      } catch (err) {
+        setError(errorMessage(err));
+      }
+    },
+    [userId]
+  );
+
+  const runExtract = useCallback(
+    async (sourceText: string) => {
+      if (!userId) return;
+      setExtracting(true);
+      setAiError(null);
+      setExtraction(null);
+      setProjectRows([]);
+      setCommitResult(null);
+      try {
+        const result = await apiClient.extractImportExperience(userId, { text: sourceText });
+        setExtraction(result);
+        setProjectRows(decisionFromExtraction(result));
+      } catch (err) {
+        setAiError(aiErrorMessage(err));
+      } finally {
+        setExtracting(false);
+      }
+    },
+    [userId]
+  );
+
+  const validateBeforeSave = useCallback((): string | null => {
+    if (!text.trim()) return "请填写或上传简历原文";
+    if (text.length > IMPORT_SOURCE_MAX_CHARS) return `简历原文不能超过 ${IMPORT_SOURCE_MAX_CHARS} 字`;
+    if (title.trim().length > IMPORT_TITLE_MAX_CHARS) return `标题不能超过 ${IMPORT_TITLE_MAX_CHARS} 字`;
+    if (!scenario) return "请选择简历场景";
+    return null;
+  }, [text, title, scenario]);
+
+  const saveSource = useCallback(async () => {
+    if (!userId || saving) return;
+    const problem = validateBeforeSave();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setAiError(null);
+    setMessage(null);
+    try {
+      const snapshot = await apiClient.saveImportSource(userId, {
+        text,
+        title: title.trim() || undefined,
+        scenario: scenario as ScenarioKey,
+      });
+      setSavedSnapshot(snapshot);
+      await onSnapshotCreated?.(snapshot);
+      if (aiAvailable) {
+        await runExtract(text);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }, [userId, saving, validateBeforeSave, text, title, scenario, onSnapshotCreated, aiAvailable, runExtract]);
+
+  const buildCommitRequest = useCallback(
+    (resumeId: string, pendingOnly: boolean): ImportCommitRequest => {
+      const failedProjectKeys = new Set<string>();
+      const failedPointKeys = new Set<string>();
+      const failedPointIds = new Set<string>();
+      if (pendingOnly && commitResult) {
+        for (const item of commitResult.failed_items) {
+          if (item.client_key) {
+            if (item.point_id) failedPointKeys.add(item.client_key);
+            else failedProjectKeys.add(item.client_key);
+          }
+          if (item.point_id) failedPointIds.add(item.point_id);
+        }
+      }
+      const projects: ImportProjectDecision[] = [];
+      for (const row of projectRows) {
+        const resolvedId = clientKeyToProjectId[row.client_key];
+        if (pendingOnly) {
+          const projectFailed = failedProjectKeys.has(row.client_key);
+          const pendingPoints = row.points.filter((p) => failedPointKeys.has(p.client_key));
+          if (!projectFailed && pendingPoints.length === 0) continue;
+          const existingId = resolvedId || row.existingProjectId;
+          const action: ImportProjectDecision["action"] = existingId ? "merge" : "new";
+          projects.push({
+            client_key: row.client_key,
+            action,
+            existing_project_id: action === "merge" ? existingId : undefined,
+            project:
+              action === "new"
+                ? {
+                    name: row.name,
+                    organization: row.organization,
+                    role: row.role,
+                    time: row.time,
+                    type: row.type,
+                  }
+                : undefined,
+            points: row.points
+              .filter((p) => projectFailed ? p.decision === "import" : failedPointKeys.has(p.client_key))
+              .map((p) => ({
+                client_key: p.client_key,
+                action: "import" as const,
+                line: p.line,
+                tags: parseTags(p.tags),
+                metric: p.metric.trim() || null,
+              })),
+          });
+          continue;
+        }
+        if (row.decision === "skip") continue;
+        projects.push({
+          client_key: row.client_key,
+          action: row.decision,
+          existing_project_id: row.decision === "merge" ? row.existingProjectId : undefined,
+          project:
+            row.decision === "new"
+              ? {
+                  name: row.name,
+                  organization: row.organization,
+                  role: row.role,
+                  time: row.time,
+                  type: row.type,
+                }
+              : undefined,
+          points: row.points
+            .filter((p) => p.decision === "import")
+            .map((p) => ({
+              client_key: p.client_key,
+              action: "import" as const,
+              line: p.line,
+              tags: parseTags(p.tags),
+              metric: p.metric.trim() || null,
+            })),
+        });
+      }
+      const updates: ImportUpdateDecision[] = [];
+      if (extraction) {
+        for (const upd of extraction.suggested_updates) {
+          if (!updateConfirms[upd.point_id]) continue;
+          if (pendingOnly && !failedPointIds.has(upd.point_id)) continue;
+          updates.push({
+            point_id: upd.point_id,
+            expected_version: upd.expected_version,
+            confirm: true,
+            line: upd.new.line ?? null,
+            tags: upd.new.tags ?? null,
+            metric: upd.new.metric ?? null,
+          });
+        }
+      }
+      return { resume_id: resumeId, projects, updates };
+    },
+    [projectRows, clientKeyToProjectId, extraction, updateConfirms, commitResult]
+  );
+
+  const doCommit = useCallback(
+    async (pendingOnly: boolean) => {
+      if (!userId || !savedSnapshot || committing) return;
+      setCommitting(true);
+      setError(null);
+      setMessage(null);
+      try {
+        const payload = buildCommitRequest(savedSnapshot.id, pendingOnly);
+        const result = await apiClient.commitImport(userId, payload);
+        setCommitResult(result);
+        const nextMap = { ...clientKeyToProjectId };
+        for (const cp of result.created_projects) {
+          if (cp.reused_existing || nextMap[cp.client_key] === undefined) {
+            nextMap[cp.client_key] = cp.project_id;
+          }
+        }
+        setClientKeyToProjectId(nextMap);
+        await onRefreshLibrary?.();
+        const createdCount = result.created_points.length + result.updated_points.length;
+        if (result.failed_items.length === 0) {
+          setExtraction(null);
+          setProjectRows([]);
+          setUpdateConfirms({});
+          setCommitResult(null);
+          setClientKeyToProjectId({});
+          setMessage(`已保存 ${createdCount} 条草稿点，可在点库或 AI 草稿审阅中确认`);
+        } else {
+          setMessage(`部分保存完成，${result.failed_items.length} 项失败，可重试保存剩余项`);
+        }
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setCommitting(false);
+      }
+    },
+    [userId, savedSnapshot, committing, buildCommitRequest, clientKeyToProjectId, onRefreshLibrary]
+  );
+
+  return {
+    text,
+    setText,
+    title,
+    setTitle,
+    filename,
+    setFilename,
+    scenario,
+    setScenario,
+    defaultScenario,
+    saving,
+    extracting,
+    committing,
+    savedSnapshot,
+    extraction,
+    projectRows,
+    setProjectRows,
+    updateConfirms,
+    setUpdateConfirms,
+    commitResult,
+    clientKeyToProjectId,
+    error,
+    aiError,
+    message,
+    setError,
+    setAiError,
+    setMessage,
+    uploadFile,
+    saveSource,
+    retryExtract: () => runExtract(text),
+    commit: () => doCommit(false),
+    retryCommit: () => doCommit(true),
+  };
+}
+
+export type ResumeImportState = ReturnType<typeof useResumeImport>;
+export type { ExperiencePoint };
