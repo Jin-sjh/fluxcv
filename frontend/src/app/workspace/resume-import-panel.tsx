@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +86,20 @@ export function ResumeImportPanel({
 }: ResumeImportPanelProps) {
   const [mode, setMode] = useState<"full" | "single">("full");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [extractElapsed, setExtractElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!state.extracting) {
+      setExtractElapsed(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setExtractElapsed(0);
+    const timer = setInterval(() => {
+      setExtractElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [state.extracting]);
 
   const busy = state.saving || state.extracting || state.committing;
 
@@ -254,7 +268,16 @@ export function ResumeImportPanel({
             </div>
           )}
 
-          {state.extracting && <p className="text-sm text-muted-foreground">正在抽取经历…</p>}
+          {state.saving && !state.extracting && (
+            <p className="text-sm text-muted-foreground" role="status">
+              正在保存原文…
+            </p>
+          )}
+          {state.extracting && (
+            <p className="text-sm text-muted-foreground" role="status">
+              AI 正在抽取经历… 已耗时 {extractElapsed} 秒（通常需要几十秒到几分钟）
+            </p>
+          )}
 
           {state.extraction && (
             <div className="space-y-4">
