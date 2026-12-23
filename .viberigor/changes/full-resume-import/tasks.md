@@ -42,7 +42,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_cleaning.py tests/test_resume_import_matching.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 1.2
 
-- [ ] 2.2 注册 `resume_import` 用途并实现经历抽取接口
+- [x] 2.2 注册 `resume_import` 用途并实现经历抽取接口
   - Files: `backend/app/services/llm_purposes.py`、`backend/tests/test_llm_purposes.py`、`backend/app/modules/resume_import/prompts.py`（新）、`backend/app/modules/resume_import/service.py`、`backend/app/models/resume_import.py`、`backend/app/routes/resume_import.py`、`backend/tests/test_resume_import_extract.py`（新）
   - Steps:
     - 先更新 `tests/test_llm_purposes.py`：`ALL` 五项→六项增补 `"resume_import"`，并在默认值断言中加 `resume_import == ("instructor", 120, 3, 0.2)`；同一提交在 `llm_purposes._DEFAULTS` 新增 `"resume_import": ("instructor", 120, 3, 0.2)`（不绕过、不删既有断言）。

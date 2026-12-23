@@ -17,10 +17,12 @@ from fastapi.routing import APIRoute
 from app.exceptions import ResumeImportException
 from app.models.resume_import import (
     IMPORT_FILE_MAX_BYTES,
+    ImportExtractRequest,
+    ImportExtraction,
     ImportSourceRequest,
     ImportTextExtraction,
 )
-from app.modules.resume_import.service import save_source
+from app.modules.resume_import.service import extract_experience, save_source
 from app.modules.resume_import.text_extraction import extract_text
 from app.security import ensure_own_identity, require_current_user
 from app.utils import get_logger
@@ -99,3 +101,17 @@ async def import_source(
     """保存简历原文为草稿快照。"""
     ensure_own_identity(user_id, identity)
     return await save_source(user_id, request)
+
+
+# --- task 2.2: extract-experience ---------------------------------------------
+
+
+@router.post("/import/{user_id}/extract-experience", response_model=ImportExtraction)
+async def import_extract_experience(
+    user_id: str,
+    request: ImportExtractRequest,
+    identity: dict = Depends(require_current_user),
+):
+    """只读抽取经历类段落，返回候选与去重标注。"""
+    ensure_own_identity(user_id, identity)
+    return await extract_experience(user_id, request)

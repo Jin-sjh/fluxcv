@@ -41,3 +41,20 @@
   - 匹配：norm（去空白标点 casefold）、SequenceMatcher 相似度；项目 same_name/same_org_role_time→existing、similar_name≥0.75→possible_duplicate、候选按相似度降序≤3；点 existing（含归档）/possible_duplicate≥0.85/本次导入内重复
   - 建议更新资格：目标存在于快照、source=ai、非 locked/archived、至少一字段清洗后不同、new 仅变化字段、expected_version
 - 1.1–2.1 合并：67 passed (15.07s)
+
+### 2.2 注册 resume_import 用途并实现经历抽取接口
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_extract.py tests/test_llm_purposes.py`
+- 结果：29 passed (9.06s)
+- 测试覆盖：
+  - 合法文本返回项目/点候选、去重标注与建议更新；只抽经历类段落
+  - 抽取前后 `markup`/`modules`、点库文件、`GET /api/profile/{user_id}` 不变
+  - 伪造 `DATA_BEGIN`/`DATA_END` 边界标记经清洗不出现在送模数据块外
+  - `TEXT_TOO_LONG`（>30000 字）422 中文含「仍可保存快照」且不调模型
+  - 空白/非法结构 422 `INVALID_IMPORT_INPUT` 且不调模型
+  - 模型空经历段返回 200 空列表
+  - 503 `LLM_NOT_CONFIGURED`；502 `LLM_FAILED` `details.reason`（timeout/upstream_error/invalid_output）
+  - 错误与日志不含密钥、上游原文、模型名、输入原文
+  - 401/403
+  - `test_llm_purposes.py` 更新为六项用途并断言 `resume_import == ("instructor", 120, 3, 0.2)`
+- 1.1–2.2 + 用途测试合并：96 passed (22.00s)；LLM 相关回归 100 passed
