@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：执行段 45（完整简历导入，L3），进行中——阶段 4 完成、阶段 5 证据齐备，CP1–CP3 已确认，CP4 走查全绿待确认（任务 1.1–4.1 全部完成）
 - 分支：main；最近提交 `b984475`（S45 任务 2.6）
-- 当前阶段与步骤：执行段 45 阶段 4/5 收尾（S45-4 全部 13 项任务完成，CP4 浏览器走查全绿，待用户确认后进入阶段 6 归档）
+- 当前阶段与步骤：执行段 45 阶段 6 完成（规格已同步并提交 ce80ffd，待用户确认后进入阶段 7 归档）
 - 当前需求及其目录：`.viberigor/changes/full-resume-import/`
 - 本任务起点提交与最近一次提交：S45 起点 `8798340`；最近 `456a137`
 - 阻塞与所需输入：无阻断。前后端服务可能在跑（后端 8000、前端 3000）；`backend/data/accounts.json` 与 `resumes/`、日志等为运行时数据不入库；另有未跟踪的 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md`（S44 遗留，未入库）
@@ -1559,3 +1559,4 @@
 - `2026-12-23` `S45-2` 门禁通过：用户确认方案并要求提交，本地提交 `ed55910 docs(workflow): 阶段2 完整简历导入方案与执行段45评审登记`（仅 `design.md` 与 `workflow-state.md`；提交信息检查 `78d2c3c..ed55910` 退出码 0）。进入阶段 3（S45-3）。
 - `2026-12-23` `S45-3`：核对阶段 2 门禁与最近提交（`93c212a` 为阶段 2 登记回填，工作区无业务代码改动）；读提案、设计、6 份正式规格原文（core-workspace、resume-library、workspace-ai、experience-point-library、llm-management）与历史任务/规格增量写法。写出 `specs/resume-import/spec.md`（新增能力：入口与共用界面、输入与文本提取、文件校验、原文逐字保存、标题与场景、无 AI 保存、经历抽取只读、输入校验与输出清洗、抽取失败分类、去重标注与逐项选择、建议更新、确认保存与写入点库、单条模式保留、鉴权与错误口径共 14 条需求）与 5 份 MODIFIED delta：core-workspace 改 `无 Key 时工作区可用` 的「导入抽取」文案（正式规格里该词只在此条，提案写的 `工作区入口相互独立` 无此文案，按实际位置改、行为不变）；resume-library 摘要条常驻「导入简历」入口与 2 个场景；workspace-ai 入口改名、接口归属与单条模式表述；experience-point-library 导入点 `draft`+`ai`/历史与去重条款；llm-management 用途清单 5→6 与 `resume_import` 默认值场景。写 `tasks.md` 4 组 13 任务（CP1 1.2、CP2 2.6、CP3 3.4、CP4 4.1）。自查脚本：需求 SHALL/MUST、场景 WHEN/GIVEN+THEN、MODIFIED 与原块差异仅预期行、新能力 Purpose 长度均通过（唯一 >500 为正式规格原本 534 字的 `导入抽取接口契约`，MODIFIED 需整块复制）。vr-task-breakdown 覆盖对照：AC1–AC13 与 6 份 delta 全部场景对到任务，设计 Impact 文件全部落入 Files。停在阶段 3 门禁等待用户确认。
 - 2026-12-23 S45-4（续）：任务 4.1 隔离环境端到端浏览器走查完成。两轮 QA（Stage 1 无 AI / Stage 2 有 AI，stub LLM 8101）全绿：P1–P14 全部通过，控制台错误仅 P14 故意触发的 502；QA 发现前端重试分类 bug（点级失败 client_key 无 point_id 被误归 failedProjectKeys，重试请求体为空），已在 use-resume-import.ts 修复并复验（P13e 重试成功、P9a draft+ai=3）。门禁：前端 tsc/lint/build 通过并还原 frontend/dist；后端定向回归 134+87 passed。verification.md 已写入 QA 记录与 AC1–AC13 结论；tasks.md 勾选 4.1。待用户确认 CP4 后进入阶段 6。
+- 2026-12-23 S45-6：vr-spec-sync 完成。范围 6 能力：resume-import 新建正式规格（14 条需求，Purpose 取自 delta 原文）；core-workspace（无 Key 可用场景更名）、resume-library（摘要条常驻导入入口+2 场景）、workspace-ai（AI 入口/接口契约/单条预览三处归属与更名）、experience-point-library（导入点规则+3 场景）、llm-management（resume_import 用途+默认值场景）全部合并。自检：6 份规格无变更标题、SHALL/MUST 与 WHEN/THEN 齐全、无同名需求、未点名内容与顺序未动，全部判已同步；无阻塞、无退役、无 TBD。提交 ce80ffd。门禁：交付范围（13 任务）/正式规格/tasks.md 三者一致。待用户确认后进入阶段 7 归档。
