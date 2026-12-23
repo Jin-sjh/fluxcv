@@ -233,10 +233,18 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       const failedPointKeys = new Set<string>();
       const failedPointIds = new Set<string>();
       if (pendingOnly && commitResult) {
+        // 后端点级失败只带 client_key（如 "p0-pt2"）；项目级失败的 client_key 是
+        // 项目行的 client_key。用「是否命中某行的点」区分，避免误归为项目失败。
+        const pointClientKeys = new Set(
+          projectRows.flatMap((row) => row.points.map((p) => p.client_key))
+        );
         for (const item of commitResult.failed_items) {
           if (item.client_key) {
-            if (item.point_id) failedPointKeys.add(item.client_key);
-            else failedProjectKeys.add(item.client_key);
+            if (item.point_id || pointClientKeys.has(item.client_key)) {
+              failedPointKeys.add(item.client_key);
+            } else {
+              failedProjectKeys.add(item.client_key);
+            }
           }
           if (item.point_id) failedPointIds.add(item.point_id);
         }

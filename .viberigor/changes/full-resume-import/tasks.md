@@ -118,7 +118,7 @@
 
 ## 4. 集成检查（CP4）
 
-- [ ] 4.1 隔离环境端到端浏览器走查
+- [x] 4.1 隔离环境端到端浏览器走查
   - Files: 临时脚本置于 `%TEMP%`（不入库）、`.viberigor/changes/full-resume-import/verification.md`（记录证据）
   - Steps:
     - 参考归档 `knowledge.md` 避坑（隔离 `DATA_DIR`、临时 `qa.env`、临时 `NEXT_PUBLIC_API_URL` 构建产物、停常驻 dev 服务独占端口、Playwright `channel="msedge"`、断言与 fixture 解耦、破坏性操作放最后）：准备两个用户档案（一个有 `default_scenario=campus_recruit`、一个无默认场景）与含同名/相似名项目、重复描述与归档点的点库种子；启动隔离后端 8100 与不共享真实数据的本地 OpenAI 兼容桩（可返回正常/坏输出/含测试密钥与上游原文的错误）。
