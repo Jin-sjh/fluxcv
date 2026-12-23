@@ -1,6 +1,8 @@
 # 测试基线
 
-记录日期：2026-12-22（归档 unified-library-panel 后更新）　基于提交：`8bfd0a7`　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
+记录日期：2026-12-23（归档 full-resume-import 后更新）　基于提交：`b0785a0`
+
+本次更新（执行段 45 归档 full-resume-import）：后端全量 1476 passed、1 skipped（305.68s）；新增导入相关测试 134 项；前端构建/lint/tsc 在阶段 4/5 实测通过；browser QA 两轮记录于归档 verification.md。　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
 
 本次以提交 `8bfd0a7` 为准（相对上次基线 `0e4aed3`，执行段 44 交付了「简历信息库整合折叠面板」：抽屉内「总览/档案/录入/手动选点」四 tab 合并为单一折叠面板（摘要条、档案区、项目卡、归档区、已选粘性条），点行新增就地编辑/状态机操作/版本历史与回滚，归档区提供恢复与二次确认彻底删除，项目提供编辑与空项目删除，`?tab=` 四键降级为区段锚点（URL 同步收窄为一级入口与收起）。**纯前端交付**：后端零改动（`14ca91c..HEAD` 无 backend 文件），API 契约不变；行为变化仅在 UI 结构与地址栏 `tab` 语义。前端检查采用审查修复提交 `4d118c5` 上的 lint/tsc/build 与隔离浏览器 QA 46 项，证据出处为归档 `2026-12-22-unified-library-panel/verification.md`；后端检查沿用 `30cd832` 后的 1355 passed、1 skipped（执行段 44 阶段 5 复跑持平）。上一次基线交付的旧经历链路移除（`0e4aed3`）与用户登录体系（`cd3430c`）仍成立，见对应归档 `verification.md`。
 
@@ -15,7 +17,7 @@
 | 前端 Lint | `cd frontend && npm run lint` | 通过，退出码 0、0 错误、0 警告（2026-12-22，提交 `4d118c5`） | `✔ No ESLint warnings or errors`；会在 `frontend/dist/cache/eslint/` 留下缓存，按前端目录规则用 `git clean -fd -- frontend/dist` 清理 |
 | 依赖安全审计 | `cd frontend && npm audit --omit=dev --registry=https://registry.npmjs.org` | 未通过，退出码 1，5 个漏洞（1 critical、3 high、1 moderate）（2026-12-20 运行结果；本次无依赖改动，未重跑） | 涉及 `next`（≤16.3.0-preview.10，critical，多条 RCE/SSRF/XSS/DoS 通告）、`postcss`（high）、`postcss-selector-parser`（moderate）、`source-map-js`（high）；`npm audit fix --force` 会升级到 `next@16.5.3`（破坏性变更）；默认镜像 `registry.npmmirror.com` 不支持 audit 端点（`[NOT_IMPLEMENTED]`），须指定官方 registry；后端未做依赖审计（没有安装 pip-audit） |
 | 后端 Lint 与类型检查 | 不适用 | — | 项目没有配置 |
-| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过，1355 passed、1 skipped（2026-12-22，提交 `30cd832`，任务 5 实跑，217.36s） | 覆盖特征测试、点库、模型配置、管理令牌、认证（注册/登录/登出/改密）、JWT 令牌服务、会话门双层网关、演示账号、AI 状态探测、工作区 AI、resume、LLM 网关与用量、Logo 上传与公开读取、学校标签纯文本导出；执行段 42 移除旧经历链路后删除 `test_point_migration.py` 与若干旧经历/迁移用例（较基线 1375+1 减少 20 项），`test_legacy_cleanup.py` 增补 migrate 405、experience CRUD 404 与 `point_library.migration`/`data_entry.tagging_service` 导入锁定；全部使用临时 `DATA_DIR` 与 `FLUXCV_ENV_FILE`，不读写真实 `backend/.env` 与 `backend/data/`；1 skipped 为 Windows 不适用的 POSIX 文件权限位用例 |
+| 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过：1476 passed、1 skipped（2026-12-23，归档 full-resume-import 实测，305.68s） | 全量含新增完整简历导入测试 10 个文件（extraction/source/cleaning/matching/extract/commit/updates/flow/point_library_import/llm_purposes，共 134 项）；全量耗时约 5 分钟，此前 120s/180s 超时为时长所致非挂起；测试全部使用临时 `DATA_DIR` 与 `FLUXCV_ENV_FILE`，不写真实 `backend/.env` 或 `backend/data/`；1 skipped 为 Windows 下跳过的 POSIX 文件权限位用例 |
 | 集成测试 | 不适用 | — | 没有前后端联调自动化测试；接口级流程测试见 `tests/test_auth_api.py`、`tests/test_session_gate.py`、`tests/test_demo_account.py`、`tests/test_experience_structure.py`、`tests/test_resume_source_api.py`、`tests/test_llm_config_routes.py` 等；隔离环境浏览器 QA 记录在归档变更的 `verification.md` |
 | 端到端测试 | 不适用 | — | 没有自动化 E2E；浏览器验证靠隔离 `DATA_DIR` 副本、本地隔离后端与前端静态导出/开发服务人工执行（执行段 34 学校标签与 Logo、执行段 35 参考案例弹窗、执行段 39 简历管理页 69 项检查、执行段 40 简历信息库 86 项检查、执行段 41 登录/注册/会话门/改密/登出 6 路径走查与阶段 5 定向走查 11 断言、执行段 44 信息库整合面板 46 项走查含网络层 PATCH/DELETE 断言，证据见对应执行段记录与归档 `verification.md`） |
 | 提交信息检查 | `bash tools/check-commit-msg.sh --range <任务起点>..HEAD` | 通过（2026-12-22，执行段 44 范围 `14ca91c..HEAD` 按 `tools/check-commit-msg.sh` 全部符合；各提交经本地 `commit-msg` hook 放行；`core.hooksPath=tools/git-hooks` 已启用） | 本环境无 POSIX sh，用 Git 自带 bash.exe 跑同一脚本；项目没有 CI |
