@@ -5,14 +5,15 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 45（完整简历导入，L3），已完成并归档——任务 1.1–4.1 全部完成，规格已同步，目录已归档
+- 活跃执行段：执行段 46（前端性能调研，无代码改动）已关闭；此前执行段 45（完整简历导入，L3）已完成并归档
 - 分支：main；最近提交 `b984475`（S45 任务 2.6）
-- 当前阶段与步骤：执行段 45 全部完成：阶段 7 已归档到 .viberigor/changes/archive/2026-12-23-full-resume-import/，执行段关闭
-- 当前需求及其目录：`.viberigor/changes/full-resume-import/`
-- 本任务起点提交与最近一次提交：S45 起点 `8798340`；最近 `456a137`
-- 阻塞与所需输入：无阻断。前后端服务可能在跑（后端 8000、前端 3000）；`backend/data/accounts.json` 与 `resumes/`、日志等为运行时数据不入库；另有未跟踪的 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md`（S44 遗留，未入库）
-- 下一动作：停下请用户确认 CP3 后进入 CP4（任务 4.1 隔离环境端到端浏览器走查）
-- 最后更新时间：2026-12-23
+- 当前阶段与步骤：执行段 46 关闭（诊断完成，用户确认生产构建体感「很好」，不做代码优化）；新任务从阶段 1 开始
+- 当前需求及其目录：无活跃变更目录
+- 本任务起点提交与最近一次提交：S46 无代码改动，未产生提交
+- 阻塞与所需输入：无阻断。**注意**：`frontend/dist` 当前是执行段 46 的生产构建产物（未提交，按前端目录规则不入库）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再次运行 `npm run dev` 会改写 `frontend/dist`，按规矩还原
+- 待用户拍板的改进建议（未立项）：①简历导入成功后面板跳转目标（点库还是 AI 草稿审阅）；②工作区抽屉面板改模态框的范围；③tab 层级/信息组织方式
+- 下一动作：等用户下一条指令（改进建议立项或新任务）
+- 最后更新时间：2026-12-24
 
 ## 安装结果
 
@@ -1561,3 +1562,36 @@
 - 2026-12-23 S45-4（续）：任务 4.1 隔离环境端到端浏览器走查完成。两轮 QA（Stage 1 无 AI / Stage 2 有 AI，stub LLM 8101）全绿：P1–P14 全部通过，控制台错误仅 P14 故意触发的 502；QA 发现前端重试分类 bug（点级失败 client_key 无 point_id 被误归 failedProjectKeys，重试请求体为空），已在 use-resume-import.ts 修复并复验（P13e 重试成功、P9a draft+ai=3）。门禁：前端 tsc/lint/build 通过并还原 frontend/dist；后端定向回归 134+87 passed。verification.md 已写入 QA 记录与 AC1–AC13 结论；tasks.md 勾选 4.1。待用户确认 CP4 后进入阶段 6。
 - 2026-12-23 S45-6：vr-spec-sync 完成。范围 6 能力：resume-import 新建正式规格（14 条需求，Purpose 取自 delta 原文）；core-workspace（无 Key 可用场景更名）、resume-library（摘要条常驻导入入口+2 场景）、workspace-ai（AI 入口/接口契约/单条预览三处归属与更名）、experience-point-library（导入点规则+3 场景）、llm-management（resume_import 用途+默认值场景）全部合并。自检：6 份规格无变更标题、SHALL/MUST 与 WHEN/THEN 齐全、无同名需求、未点名内容与顺序未动，全部判已同步；无阻塞、无退役、无 TBD。提交 ce80ffd。门禁：交付范围（13 任务）/正式规格/tasks.md 三者一致。待用户确认后进入阶段 7 归档。
 - 2026-12-23 S45-7：vr-spec-archive 归档。核对：目录文件齐全（proposal/tasks/design/verification/specs 6 delta/knowledge.md，modules=[backend/resume_import, backend/point_library, backend/experience, frontend/workspace, frontend/api-client, specs]，tags 含完整简历导入/文件解析/去重标注/部分失败重试/隔离QA/stub-LLM 等）；tasks 13/13 全勾无警告；目标 2026-12-23-full-resume-import 原不存在；正式规格状态逐能力比对全部已一致（发现并修正一处阶段 6 偏差：workspace-ai「导入预览编辑与保存」场景 WHEN 被同步时改写超出 delta，已还原为 delta 原文并提交 b0785a0）；git mv 至 .viberigor/changes/archive/2026-12-23-full-resume-import/，原位置已不存在。基线更新：后端全量 1476 passed、1 skipped（305.68s），baseline.md 日期与表格行已更新。执行段 45 关闭。
+
+## 执行段 46
+
+- 类型：性能调研与诊断（无代码改动）
+- 目标与范围：前端「打开应用卡、切换慢」的根因定位与处置；用户主诉聚焦「打开应用时卡」
+- 关联需求或任务编号、需求目录：无（调研段，不建变更目录）
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-23
+- 结束时间：2026-12-24
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S46-1 | 调研定位 | 代码走读 + 基准实测，把「慢」拆成可量化项并找证据 | vr-performance | 已完成 | ①parse/serialize 基准 200 次：解析中位 0.09ms、序列化 0.05ms（排除前端解析）；②dev 日志实锤编译等待：`/` 14.6s（编译 13.6s/825 模块）、`/login` 2.7s、`/resumes` 3.8s、`/workspace` 4s+，编译后 229ms；③后端接口热态 20–60ms（scenarios 62ms、health 4ms、ai/status 8ms），冷首调 848ms，非瓶颈；④生产构建实测：workspace First Load 199KB、全站 JS 1.1MB（此前量到的 4.5MB workspace chunk 是 dev 产物污染 dist 的假象）；⑤打开工作区请求链约 8–10 个、大部分并行，编辑器渲染只被两轮串行往返挡（本地约百 ms 级） | S46-2 |
+| S46-2 | 验证根因 | 生产构建 + 静态服务，用户实机对比体感 | vr-verify-done | 已完成 | 停 3000 dev → 按前端目录规则还原 dist 到 HEAD → `npm run build`（退出码 0，9/9 静态页）→ 临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，干净 URL 回退）先落 3100 被后端 CORS 白名单（3000–3005）挡掉（用户「这里进不去」），改到 3000 后登录会话复用；用户实测「现在好很多了」→「很好」 | S46-3 |
+| S46-3 | 收尾 | 确认是否需要代码级优化；更新执行记录 | 主执行者直接做 | 已完成 | 用户确认打开与编辑手感均可接受，`React.memo` 优化不立项；未改任何业务代码、无提交；`frontend/dist` 为生产构建产物按规则不提交 | 执行段 46 关闭 |
+
+### 事件历史
+
+- `2026-12-23` `S46-1`：用户反馈「整个前端页面比较卡顿、切换操作慢」，要求调研性能。走读 `resume-editor.tsx`、`resume-form-editor.tsx`（874 行）、`resume-preview.tsx`（631 行）、`workspace/page.tsx`：全项目 `React.memo`/`useMemo` 仅零星 3 处，击键热路径 `handleDocChange` 每次按键整树重渲；抽屉 `drawerMounted` 打开后常驻。先量化排除：parse/serialize 基准 0.09/0.05ms。用户补充主诉是「打开应用的时候比较卡」，转向首屏加载链。
+- `2026-12-23` `S46-1`：读 `useModelConfig`、`api-client`、`workspace/page.tsx` 挂载效果、`resume-meta.defaultScenario`，梳理打开工作区请求链（点库 3 个 + 快照列表 ×2 + 档案 ×2 + ai/status + scenarios ×3 + 快照 + 原文，dev 下 StrictMode 双挂载导致重复，见后端日志）。后端热态 20–60ms 排除接口瓶颈。`GET /serviceWorker.js 404` 轮询查无代码来源（src 与 public 均无注册），判定为浏览器端探测，无害。
+- `2026-12-23` `S46-1`：量 dist 发现 workspace chunk 4.5MB、main-app 5.9MB，初判「生产 bundle 偏大」；chunk 内含 radix select/dialog/tabs、lucide、lodash。向用户汇报并给出手段表（memo/抽屉卸载/deferred/生产构建/点库增量），请用户拍板目标值。
+- `2026-12-24` `S46-2`：用户确认。停 3000 dev（PID 21124）；`git restore` + `git clean` 还原 dist 到 HEAD（清理 dev 残留：hot-update、react-refresh、dev 目录产物）；`npm run build` 成功——**修正误判**：workspace First Load 仅 199KB、全站 JS 1.1MB，4.5MB 是 dev 产物。临时静态服务起在 3100 验证 200。
+- `2026-12-24` `S46-2`：用户截图反馈 3100「这里进不去」（停在注册页）。查 `backend/app/config.py` CORS 默认白名单仅 3000–3005 与 127.0.0.1:3000，3100 被浏览器拦。静态服务改到 3000（dev 已停，端口空出），3000 的登录会话免重登。
+- `2026-12-24` `S46-2`：用户实测「现在好很多了」，追问做了什么优化——如实说明**没有改任何代码**，差异全部来自 dev→生产构建（实时编译 3–14s 消失、JS 压缩切分、生产 React 运行时），并更正 bundle 误判。
+- `2026-12-24` `S46-3`：用户确认编辑手感「很好」，`React.memo` 优化不立项。残留现场：3000 跑临时静态服务、8000 后端在跑、`frontend/dist` 为未提交的生产构建产物（按前端目录规则不入库，再跑 `npm run dev` 会再次改写）。未跟踪运行时数据（`backend/data/accounts.json`、`resumes/`、各日志）维持不入库。
+
+### 本次交付
+
+- 已交付范围与证据：性能主诉（打开卡）根因=dev 模式实时编译（dev 日志实锤 3–14s/页），处置=日常用生产构建（用户实测确认）；无代码改动、无提交。
+- 剩余事项：①`frontend/dist` 当前是生产构建产物，若要恢复 dev 工作流，跑 `npm run dev` 前/后按前端目录规则还原；②改进建议清单仍开放（导入成功后面板跳转目标、抽屉面板改模态框范围、tab 层级组织），等用户拍板后分别立项；③后端日志每 30s 一条 `GET /v1/models 401` 来源未定位（当前 src 无引用，疑似旧标签页/旧 dist 轮询），无害，留观。
+- 下次从哪里开始：新任务从阶段 1 开始。
