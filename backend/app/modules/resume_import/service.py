@@ -10,15 +10,27 @@ from typing import Dict, List, Optional
 
 from app.exceptions import ResumeImportException
 from app.models.base import ScenarioKey
+from app.models.point import ProjectCreate
 from app.models.resume_import import (
     IMPORT_EXTRACT_MAX_CHARS,
-    ImportExtractRequest,
+    IMPORT_LINE_MAX_CHARS,
+    IMPORT_METRIC_MAX_CHARS,
+    IMPORT_POINTS_PER_PROJECT_MAX,
+    IMPORT_PROJECTS_MAX,
+    IMPORT_TAGS_MAX,
+    IMPORT_TAG_MAX_CHARS,
+    ImportCommitRequest,
+    ImportCommitResult,
+    ImportCreatedProject,
     ImportExtraction,
+    ImportExtractRequest,
+    ImportFailedItem,
     ImportPointCandidate,
     ImportPointDuplicate,
     ImportProjectCandidate,
     ImportProjectMatch,
     ImportProjectMatchCandidate,
+    ImportSkippedPoint,
     ImportSourceRequest,
     LLMResumeImport,
     SuggestedUpdate,
@@ -26,7 +38,7 @@ from app.models.resume_import import (
     SuggestedUpdateOld,
 )
 from app.models.resume_snapshot import ResumeCreateRequest, ResumeSnapshot
-from app.modules.point_library.service import PointLibraryService
+from app.modules.point_library.service import PointLibraryService, line_key
 from app.modules.resume_import import cleaning, matching, prompts
 from app.modules.resume_snapshot import service as snapshot_service
 from app.services import llm_gateway, llm_redact
@@ -163,3 +175,153 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
         ))
 
     return ImportExtraction(projects=candidates, suggested_updates=suggested)
+
+
+def _resume_exists(user_id: str, resume_id: str) -> bool:
+    try:
+        snapshot_service.get(user_id, resume_id)
+        return True
+    except Exception:
+        return False
+
+
+def _validate_point_item(item) -> Optional[str]:
+    """Return an invalid_input reason or None if the point decision is valid."""
+    line = cleaning.clean_line(item.line)
+    if line is None:
+        return "点内容不能为空或超过 2000 字"
+    tags = cleaning.clean_tags(item.tags)
+    if len(item.tags) > IMPORT_TAGS_MAX or any(len(cleaning.clean_text(t)) > IMPORT_TAG_MAX_CHARS for t in item.tags):
+        return "标签格式无效"
+    if item.metric is not None and len(cleaning.clean_text(item.metric)) > IMPORT_METRIC_MAX_CHARS:
+        return "量化结果格式无效"
+    return None
+
+
+def _project_equal(a: dict, b: dict) -> bool:
+    """Strict equality on normalized name/organization/role/time for retry reuse."""
+    return all(
+        matching.norm(a.get(k, "")) == matching.norm(b.get(k, ""))
+        for k in ("name", "organization", "role", "time")
+    )
+
+
+async def commit(user_id: str, request: ImportCommitRequest) -> ImportCommitResult:
+    """用户确认写入点库：新建、并入、跳过与重试对账。"""
+    if not _resume_exists(user_id, request.resume_id):
+        raise ResumeImportException(
+            message="简历快照不存在",
+            code="RESUME_NOT_FOUND",
+            status_code=404,
+        )
+
+    svc = PointLibraryService()
+    projects, _ = svc.snapshot(user_id)
+    project_by_id = {p.id: p for p in projects}
+
+    result = ImportCommitResult(resume_id=request.resume_id)
+    new_project_count = 0
+
+    def process_project(decision, target_project_id: str):
+        """Process a merge or new project's points into target_project_id."""
+        import_items = [p for p in decision.points if p.action == "import"]
+        if len(import_items) > IMPORT_POINTS_PER_PROJECT_MAX:
+            result.failed_items.append(ImportFailedItem(
+                client_key=decision.client_key, reason="invalid_input",
+                message="单项目导入点数超过上限",
+            ))
+            return
+        valid_items = []
+        for pt in import_items:
+            err = _validate_point_item(pt)
+            if err is not None:
+                result.failed_items.append(ImportFailedItem(
+                    client_key=pt.client_key, reason="invalid_input", message=err,
+                ))
+            else:
+                valid_items.append({
+                    "line": cleaning.clean_line(pt.line),
+                    "tags": cleaning.clean_tags(pt.tags),
+                    "metric": cleaning.clean_metric(pt.metric),
+                })
+        if not valid_items:
+            return
+        created, skipped = svc.add_import_points(user_id, target_project_id, valid_items)
+        result.created_points.extend(created)
+        for line in skipped:
+            result.skipped_points.append(ImportSkippedPoint(
+                client_key=decision.client_key, project_id=target_project_id,
+                line=line, reason="duplicate",
+            ))
+
+    # D6: merge items first, then new projects
+    for decision in request.projects:
+        if decision.action == "skip":
+            continue
+        if decision.action == "merge":
+            pid = decision.existing_project_id
+            if not pid:
+                result.failed_items.append(ImportFailedItem(
+                    client_key=decision.client_key, reason="invalid_input",
+                    message="并入已有项目缺少项目 ID",
+                ))
+                continue
+            if pid not in project_by_id:
+                result.failed_items.append(ImportFailedItem(
+                    client_key=decision.client_key, reason="not_found",
+                    message="目标项目不存在",
+                ))
+                continue
+            try:
+                process_project(decision, pid)
+            except Exception:
+                result.failed_items.append(ImportFailedItem(
+                    client_key=decision.client_key, reason="write_failed",
+                    message="写入失败",
+                ))
+            continue
+
+        # action == "new"
+        info = decision.project
+        if info is None or not cleaning.clean_text(info.name):
+            result.failed_items.append(ImportFailedItem(
+                client_key=decision.client_key, reason="invalid_input",
+                message="项目名称不能为空",
+            ))
+            continue
+        if new_project_count >= IMPORT_PROJECTS_MAX:
+            result.failed_items.append(ImportFailedItem(
+                client_key=decision.client_key, reason="invalid_input",
+                message="新建项目数超过上限",
+            ))
+            continue
+        clean_info = {
+            "name": cleaning.clean_text(info.name),
+            "organization": cleaning.clean_text(info.organization),
+            "role": cleaning.clean_text(info.role),
+            "time": cleaning.clean_text(info.time),
+        }
+        reused = next((p for p in project_by_id.values() if _project_equal(p.model_dump(), clean_info)), None)
+        try:
+            if reused is not None:
+                project_id = reused.id
+                reused_existing = True
+            else:
+                created_project = svc.create_project(user_id, ProjectCreate(**clean_info, type=info.type))
+                project_id = created_project.id
+                reused_existing = False
+                project_by_id[project_id] = created_project
+            new_project_count += 1
+            result.created_projects.append(ImportCreatedProject(
+                client_key=decision.client_key, project_id=project_id,
+                reused_existing=reused_existing,
+            ))
+            process_project(decision, project_id)
+        except Exception:
+            result.failed_items.append(ImportFailedItem(
+                client_key=decision.client_key, reason="write_failed",
+                message="写入失败",
+            ))
+
+    # Updates branch filled in task 2.5
+    return result

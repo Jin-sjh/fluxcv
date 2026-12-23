@@ -17,12 +17,14 @@ from fastapi.routing import APIRoute
 from app.exceptions import ResumeImportException
 from app.models.resume_import import (
     IMPORT_FILE_MAX_BYTES,
+    ImportCommitRequest,
+    ImportCommitResult,
     ImportExtractRequest,
     ImportExtraction,
     ImportSourceRequest,
     ImportTextExtraction,
 )
-from app.modules.resume_import.service import extract_experience, save_source
+from app.modules.resume_import.service import commit, extract_experience, save_source
 from app.modules.resume_import.text_extraction import extract_text
 from app.security import ensure_own_identity, require_current_user
 from app.utils import get_logger
@@ -115,3 +117,17 @@ async def import_extract_experience(
     """只读抽取经历类段落，返回候选与去重标注。"""
     ensure_own_identity(user_id, identity)
     return await extract_experience(user_id, request)
+
+
+# --- task 2.4: commit ---------------------------------------------------------
+
+
+@router.post("/import/{user_id}/commit", response_model=ImportCommitResult)
+async def import_commit(
+    user_id: str,
+    request: ImportCommitRequest,
+    identity: dict = Depends(require_current_user),
+):
+    """用户确认写入点库。"""
+    ensure_own_identity(user_id, identity)
+    return await commit(user_id, request)

@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.base import ScenarioKey
-from app.models.point import ProjectType
+from app.models.point import ExperiencePoint, ProjectType
 
 # --- constants (design D7) -------------------------------------------------
 
@@ -160,3 +160,99 @@ class ImportExtraction(BaseModel):
 
     projects: List[ImportProjectCandidate] = Field(default_factory=list)
     suggested_updates: List[SuggestedUpdate] = Field(default_factory=list)
+
+
+# --- commit request models (task 2.4) ----------------------------------------
+
+
+class ImportCommitProjectInfo(BaseModel):
+    """Project fields for a 'new' decision."""
+
+    model_config = {"extra": "forbid"}
+
+    name: str
+    organization: str = ""
+    role: str = ""
+    time: str = ""
+    type: ProjectType = "other"
+
+
+class ImportCommitPointDecision(BaseModel):
+    """A single point decision inside a project decision."""
+
+    model_config = {"extra": "forbid"}
+
+    client_key: str
+    action: Literal["skip", "import"]
+    line: str
+    tags: List[str] = Field(default_factory=list)
+    metric: Optional[str] = None
+
+
+class ImportProjectDecision(BaseModel):
+    """Project-level decision in commit."""
+
+    model_config = {"extra": "forbid"}
+
+    client_key: str
+    action: Literal["skip", "new", "merge"]
+    existing_project_id: Optional[str] = None
+    project: Optional[ImportCommitProjectInfo] = None
+    points: List[ImportCommitPointDecision] = Field(default_factory=list)
+
+
+class ImportUpdateDecision(BaseModel):
+    """Suggested-update decision in commit (task 2.5 fills write logic)."""
+
+    model_config = {"extra": "forbid"}
+
+    point_id: str
+    expected_version: int
+    confirm: bool
+    line: Optional[str] = None
+    tags: Optional[List[str]] = None
+    metric: Optional[str] = None
+
+
+class ImportCommitRequest(BaseModel):
+    """Request for POST /api/import/{user_id}/commit"""
+
+    model_config = {"extra": "forbid"}
+
+    resume_id: str
+    projects: List[ImportProjectDecision] = Field(default_factory=list)
+    updates: List[ImportUpdateDecision] = Field(default_factory=list)
+
+
+# --- commit response models (task 2.4) ---------------------------------------
+
+
+class ImportCreatedProject(BaseModel):
+    client_key: str
+    project_id: str
+    reused_existing: bool = False
+
+
+class ImportSkippedPoint(BaseModel):
+    client_key: Optional[str] = None
+    project_id: str
+    line: str
+    reason: str
+
+
+class ImportFailedItem(BaseModel):
+    client_key: Optional[str] = None
+    point_id: Optional[str] = None
+    reason: Literal["conflict", "ineligible", "not_found", "invalid_input", "write_failed"]
+    message: str
+
+
+class ImportCommitResult(BaseModel):
+    """Response for POST /api/import/{user_id}/commit"""
+
+    resume_id: str
+    created_projects: List[ImportCreatedProject] = Field(default_factory=list)
+    created_points: List[ExperiencePoint] = Field(default_factory=list)
+    skipped_points: List[ImportSkippedPoint] = Field(default_factory=list)
+    updated_points: List[ExperiencePoint] = Field(default_factory=list)
+    failed_items: List[ImportFailedItem] = Field(default_factory=list)

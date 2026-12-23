@@ -61,7 +61,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_point_library_import.py tests/test_point_library.py tests/test_point_api.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 1.2
 
-- [ ] 2.4 确认保存接口 `commit`：新建、并入、跳过与重试对账
+- [x] 2.4 确认保存接口 `commit`：新建、并入、跳过与重试对账
   - Files: `backend/app/models/resume_import.py`、`backend/app/modules/resume_import/service.py`、`backend/app/routes/resume_import.py`、`backend/tests/test_resume_import_commit.py`（新）
   - Steps:
     - 先写 `test_resume_import_commit.py` 并确认失败：`POST /api/import/{user_id}/commit` 请求结构非法（`action` 不在枚举、`type` 非六种、字段缺失/多余、类型错误）返回 422 `INVALID_IMPORT_INPUT` 固定中文、不回显输入值且整个 `commit` 不执行；`resume_id` 不存在或非本人返回 404 `RESUME_NOT_FOUND` 且不写点库；`projects` 与 `updates` 均空返回 200 空结果；新建项目与点（`client_key`→`project_id`、`created_points` 为 `draft`+`ai` v1、历史 `actor=human`/`action=import`、可通过 `GET /api/points?status=draft` 在点库与草稿审阅看到）；并入项只向所选已有项目加点、不新建项目、已有项目字段不变；跳过项不写入；重复描述（含归档或同提交重复）进入 `skipped_points`；逐项非法（名称空白、描述空或超 2000、标签超限、量化超 100、超过项目/点数上限、并入缺少 `existing_project_id`、并入目标不存在或非本人）进入 `failed_items`（`invalid_input`/`not_found`）且其他项照常；部分失败保留已成功项与 `client_key` 映射；重试提交名称/组织/角色/时间归一全等的同一项目复用现有项目（`reused_existing=true`）不重复建；401/403。

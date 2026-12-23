@@ -71,3 +71,19 @@
   - 项目不存在返回 404 `PROJECT_NOT_FOUND`
   - 空项/全跳过不写盘
 - 现有 `point_library` 与 `point_api` 测试不变
+
+### 2.4 确认保存接口 commit：新建、并入、跳过与重试对账
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_commit.py`
+- 结果：17 passed (8.27s)
+- 测试覆盖：
+  - 请求结构非法（`action`/`type` 枚举、字段缺失/多余、类型错误）→ 422 `INVALID_IMPORT_INPUT` 固定中文、不回显输入值、整体不执行
+  - `resume_id` 不存在/非本人 → 404 `RESUME_NOT_FOUND`
+  - `projects` 与 `updates` 均空 → 200 空结果
+  - 新建项目与点（`client_key`→`project_id`、`draft`+`ai` v1、历史 `actor=human`/`action=import`、草稿可见）
+  - 并入项只向所选已有项目加点、不新建项目、已有项目字段不变
+  - 跳过项不写入；重复描述（含同提交重复）进入 `skipped_points`
+  - 逐项非法（名称空白、点内容空/超长、标签超限、量化超长、并入缺 ID/目标不存在/非本人）进入 `failed_items` 且其他项照常
+  - 重试提交名称/组织/角色/时间归一全等的同一项目复用现有项目（`reused_existing=true`）不重复建
+  - 401/403
+- 导入相关测试合并：121 passed (40.76s)
