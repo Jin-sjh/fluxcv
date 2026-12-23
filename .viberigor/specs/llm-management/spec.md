@@ -17,11 +17,15 @@
 - **THEN** 同步返回字符串，不改变网关的同步接口
 
 ### Requirement: 用途配置
-每次调用 SHALL 指定一个用途（`resume_selection`、`gap_fill`、`point_tagging`、`experience_structuring`、`connection_test`）。每个用途的模型、超时、最多尝试次数、默认温度来自用途表，并可由环境变量覆盖。结构化输出的默认模型是 `INSTRUCTOR_MODEL`，纯文本和连接测试的默认模型是 `DEFAULT_MODEL`。已退役的 `jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor`、`optimization` MUST NOT 出现在用途表中。未知用途 MUST 报错且不调用模型。
+每次调用 SHALL 指定一个用途（`resume_selection`、`gap_fill`、`point_tagging`、`experience_structuring`、`resume_import`、`connection_test`）。每个用途的模型、超时、最多尝试次数、默认温度来自用途表，并可由环境变量覆盖。结构化输出的默认模型是 `INSTRUCTOR_MODEL`，纯文本和连接测试的默认模型是 `DEFAULT_MODEL`。已退役的 `jd_analysis`、`gap_star`、`semantic_match`、`resume_tailor`、`optimization` MUST NOT 出现在用途表中。未知用途 MUST 报错且不调用模型。
 
 #### Scenario: 默认值与现有行为一致
 - **WHEN** 不设置任何覆盖
 - **THEN** `resume_selection` 的超时为 45 秒、最多 2 次尝试；`connection_test` 的超时为 30 秒、最多 1 次尝试；`connection_test` 的温度为 0
+
+#### Scenario: 导入用途默认值
+- **WHEN** 不设置任何覆盖
+- **THEN** `resume_import` 使用结构化输出默认模型 `INSTRUCTOR_MODEL`，超时为 120 秒、最多 3 次尝试、温度为 0.2
 
 #### Scenario: 环境变量覆盖
 - **WHEN** 设置某用途的超时环境变量为 60
