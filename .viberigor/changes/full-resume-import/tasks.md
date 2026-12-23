@@ -21,7 +21,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_extraction.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 无
 
-- [ ] 1.2 原文存快照接口与路由级结构校验
+- [x] 1.2 原文存快照接口与路由级结构校验
   - Files: `backend/app/models/resume_import.py`、`backend/app/modules/resume_import/__init__.py`、`backend/app/modules/resume_import/service.py`（新）、`backend/app/routes/resume_import.py`、`backend/tests/test_resume_import_source.py`（新）
   - Steps:
     - 先写 `test_resume_import_source.py` 并确认失败：`POST /api/import/{user_id}/source` 新建 `draft` 快照且 `markup` 与提交文本逐字一致（保留首尾空白与混合换行，不 trim、不转换行），`GET /api/resumes/{uid}/{id}/source` 与 `GET .../export?format=markup` 逐字返回；标题缺省取传入 title（前端按文件名去扩展名或「导入的简历」）且去空白后 >100 字返回 422 中文不建快照；显式 `scenario` 合法值生效，未传时按档案默认场景，档案无默认且未传返回 400 `SCENARIO_REQUIRED`，非法 `scenario`（及非法结构字段）经路由级转换返回 422 `INVALID_IMPORT_INPUT` 固定中文且不回显输入值；文本空/超 100000 字返回 422 中文；所有失败前后 `DATA_DIR` 文件列表与内容不变；401/403。

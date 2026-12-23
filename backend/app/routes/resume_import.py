@@ -2,23 +2,61 @@
 Resume import routes.
 
 POST /api/import/{user_id}/extract - file text extraction (task 1.1)
-Additional endpoints (source, extract-experience, commit) added in later tasks.
+POST /api/import/{user_id}/source - save source text as draft snapshot (task 1.2)
+Additional endpoints (extract-experience, commit) added in later tasks.
 """
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
+from fastapi.routing import APIRoute
 
 from app.exceptions import ResumeImportException
-from app.models.resume_import import IMPORT_FILE_MAX_BYTES, ImportTextExtraction
+from app.models.resume_import import (
+    IMPORT_FILE_MAX_BYTES,
+    ImportSourceRequest,
+    ImportTextExtraction,
+)
+from app.modules.resume_import.service import save_source
 from app.modules.resume_import.text_extraction import extract_text
 from app.security import ensure_own_identity, require_current_user
 from app.utils import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+# --- route-level validation error handling (task 1.2, G1) --------------------
+
+_IMPORT_VALIDATION_ERROR = "请求参数无效，请检查输入内容"
+
+
+class _ImportRoute(APIRoute):
+    """Map import request validation errors to fixed text without echoing input."""
+
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def handler(request: Request):
+            try:
+                return await original(request)
+            except RequestValidationError:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "status": "error",
+                        "code": "INVALID_IMPORT_INPUT",
+                        "message": _IMPORT_VALIDATION_ERROR,
+                    },
+                )
+
+        return handler
+
+
+router = APIRouter(route_class=_ImportRoute)
+
+# --- task 1.1: extract --------------------------------------------------------
 
 
 @router.post("/import/{user_id}/extract", response_model=ImportTextExtraction)
@@ -47,3 +85,17 @@ async def import_extract(
         user_id, safe_name, len(data),
     )
     return ImportTextExtraction(text=text, filename=safe_name)
+
+
+# --- task 1.2: source ---------------------------------------------------------
+
+
+@router.post("/import/{user_id}/source", response_model=None)
+async def import_source(
+    user_id: str,
+    request: ImportSourceRequest,
+    identity: dict = Depends(require_current_user),
+):
+    """保存简历原文为草稿快照。"""
+    ensure_own_identity(user_id, identity)
+    return await save_source(user_id, request)

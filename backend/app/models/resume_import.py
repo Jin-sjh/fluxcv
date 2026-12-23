@@ -4,7 +4,7 @@ Resume Import models and constants.
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.base import ScenarioKey
 
@@ -34,3 +34,23 @@ class ImportTextExtraction(BaseModel):
 
     text: str = Field(..., description="提取出的纯文本")
     filename: str = Field(..., description="文件名（仅 basename）")
+
+
+# --- request models (task 1.2) ----------------------------------------------
+
+
+class ImportSourceRequest(BaseModel):
+    """Request for POST /api/import/{user_id}/source"""
+
+    model_config = {"extra": "forbid"}
+
+    text: str = Field(..., min_length=1, max_length=IMPORT_SOURCE_MAX_CHARS, description="简历原文")
+    title: Optional[str] = Field(None, max_length=IMPORT_TITLE_MAX_CHARS, description="快照标题")
+    scenario: Optional[ScenarioKey] = Field(None, description="场景")
+
+    @field_validator("text")
+    @classmethod
+    def _text_not_whitespace(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("简历内容不能为空")
+        return v
