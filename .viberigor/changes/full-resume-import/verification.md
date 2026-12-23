@@ -58,3 +58,16 @@
   - 401/403
   - `test_llm_purposes.py` 更新为六项用途并断言 `resume_import == ("instructor", 120, 3, 0.2)`
 - 1.1–2.2 + 用途测试合并：96 passed (22.00s)；LLM 相关回归 100 passed
+
+### 2.3 点库导入写入方法 add_import_points
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_point_library_import.py tests/test_point_library.py tests/test_point_api.py`
+- 结果：95 passed (14.38s)；定向 8 passed
+- 测试覆盖：
+  - 新建点 `status=draft`、`source=ai`、`version=1`、`updated_by=human`，历史 `actor=human`/`action=import`
+  - tags 走 `_normalize` 并记录待归位标签
+  - 按 `(project_id, line_key)` 对全部状态（含归档）去重、同批次内去重
+  - 不改动已有项目与点（内容、来源、状态、版本不变）
+  - 项目不存在返回 404 `PROJECT_NOT_FOUND`
+  - 空项/全跳过不写盘
+- 现有 `point_library` 与 `point_api` 测试不变

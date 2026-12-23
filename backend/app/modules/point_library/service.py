@@ -263,6 +263,53 @@ class PointLibraryService:
             self._save(user_id, data)
         return created, skipped
 
+    def add_import_points(
+        self, user_id: str, project_id: str, items: List[dict]
+    ) -> Tuple[List[ExperiencePoint], List[str]]:
+        """Add user-confirmed import points as draft+ai in one read and one write.
+
+        Each point: status='draft', source='ai', version=1, updated_by='human',
+        history actor='human' with action='import'. Tags go through _normalize and
+        pending tags are recorded. Deduplicates by (project_id, line_key) against
+        every status (archived included) and within the batch. Existing points are
+        never touched.
+        """
+        if not items:
+            return [], []
+        data = self._load(user_id)
+        self._require_project(data, project_id)
+        seen = {(p["project_id"], line_key(p["line"])) for p in data["points"].values()}
+        created: List[ExperiencePoint] = []
+        skipped: List[str] = []
+        for item in items:
+            line = item["line"]
+            key = (project_id, line_key(line))
+            if key in seen:
+                skipped.append(line)
+                continue
+            seen.add(key)
+            now = _now()
+            kept, pending = self._normalize(data, item.get("tags") or [])
+            point = ExperiencePoint(
+                id=_new_id(),
+                project_id=project_id,
+                line=line,
+                tags=kept,
+                metric=item.get("metric"),
+                status="draft",
+                source="ai",
+                version=1,
+                updated_by="human",
+                created_at=now,
+                updated_at=now,
+            )
+            self._record(data, point, "human", "import")
+            set_point_pending(data, point.id, pending)
+            created.append(point)
+        if created:
+            self._save(user_id, data)
+        return created, skipped
+
     def _check_version(self, point: ExperiencePoint, expected_version: Optional[int]) -> None:
         if expected_version is not None and expected_version != point.version:
             raise PointLibraryException(

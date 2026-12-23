@@ -52,7 +52,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_extract.py tests/test_llm_purposes.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 2.1
 
-- [ ] 2.3 点库导入写入方法 `add_import_points`
+- [x] 2.3 点库导入写入方法 `add_import_points`
   - Files: `backend/app/modules/point_library/service.py`、`backend/tests/test_point_library_import.py`（新）
   - Steps:
     - 先写 `test_point_library_import.py` 并确认失败：新建点 `status=draft`、`source=ai`、`version=1`、`updated_by=human`，历史记录 `actor=human`、`action=import`；tags 走既有 `_normalize` 并记录待归位标签；按 `(project_id, line_key)` 对全部状态（含归档）去重并返回跳过行，同一输入内重复也跳过；不改动任何已有项目与点（内容、来源、状态、版本不变）；项目不存在返回 404 `PROJECT_NOT_FOUND`；写入同步无 `await`、原子落盘；现有 `point_library` 与 `point_api` 测试不变。
