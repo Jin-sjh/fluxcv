@@ -1,0 +1,326 @@
+# Spec Delta
+
+## Purpose
+
+完整简历导入把用户已有写好的简历文本或文件原文逐字保存为草稿快照，并在可用时只把经历类段落抽取为点库项目与草稿点，经确定性去重标注与逐项确认后写入点库；未配置可用 LLM 时仍可保存原文。
+
+## ADDED Requirements
+
+### Requirement: 导入入口与共用界面
+完整简历导入 SHALL 由信息库面板摘要条常驻的「导入简历」按钮与 AI 可用时的「AI 增强 → 完整简历导入」入口共同打开同一套界面。两个入口 MUST 共享同一份未提交的输入、抽取预览与选择状态，切换入口或折叠再展开时 MUST 保留。界面 SHALL 提供「完整简历导入」（默认）与「单条经历导入」两个模式；入口可见性 MUST 遵循 `workspace-ai` 的 AI 可用性规则。
+
+#### Scenario: 无 AI 时仍可打开导入界面
+- **WHEN** `llm_available=false` 且用户打开信息库面板
+- **THEN** 摘要条显示「导入简历」按钮并可展开导入界面，不显示「AI 增强」标签或 AI 报错
+
+#### Scenario: 两个入口共用界面与状态
+- **GIVEN** `llm_available=true`
+- **WHEN** 用户在信息库面板的导入界面输入文本并得到抽取预览，再切到「AI 增强 → 完整简历导入」
+- **THEN** 显示同一份输入、预览与确认选择，反之亦然
+
+#### Scenario: 切换模式保留状态
+- **WHEN** 用户在「完整简历导入」输入文本后切到「单条经历导入」再切回
+- **THEN** 之前输入的文本与预览状态仍在
+
+### Requirement: 输入方式与文本提取
+完整简历导入 SHALL 支持粘贴文本、上传 `.md`/`.txt` 与上传 `.pdf`/`.docx`。文件上传 SHALL 调用 `POST /api/import/{user_id}/extract` 由后端提取纯文本并回填可编辑文本域，之后与粘贴文本走同一保存与抽取流程。提取接口 MUST 只返回去路径的 `filename` 与提取文本，MUST NOT 创建快照、写入点库、调用 LLM 或持久保存原始文件。
+
+#### Scenario: 粘贴文本与文件走同一流程
+- **WHEN** 用户粘贴文本并保存
+- **THEN** 与上传文件提取后再保存走相同的保存与抽取流程
+
+#### Scenario: 上传 Markdown 或文本文件
+- **WHEN** 上传合法 UTF-8 或 GB18030 编码的 `.md`/`.txt` 文件
+- **THEN** 返回文件名与全文，文本域回填，快照与点库不变
+
+#### Scenario: 上传 PDF 或 DOCX
+- **WHEN** 上传可解析且含文本层的 `.pdf` 或 `.docx` 文件
+- **THEN** 返回提取文本（DOCX 段落与表格按文档顺序），回填文本域，服务端不保存原始文件
+
+#### Scenario: 提取不落库不调模型
+- **WHEN** 调用 `extract` 成功
+- **THEN** 不创建快照、不写入点库、不调用 LLM，`DATA_DIR` 无新增文件
+
+#### Scenario: 无 AI 时提取仍可用
+- **WHEN** `llm_available=false` 时用户上传文件
+- **THEN** 仍返回提取文本，提取不依赖 AI
+
+### Requirement: 文件校验与错误
+上传文件 SHALL 在提取前校验类型、大小与内容：仅接受 `.md`/`.txt`/`.pdf`/`.docx`（按扩展名与魔数或结构判定，不信任 Content-Type），大小 MUST ≤ 5 MB，空文件、扩展名与实际内容不符、损坏或加密文件、无文本层文件 MUST 拒绝并返回对应固定中文错误码。任何失败 MUST NOT 创建快照、写入点库或生成文件公开访问路径，错误消息 MUST NOT 暴露文件内容或解析库异常原文。
+
+#### Scenario: 超过大小上限
+- **WHEN** 上传 5 MB + 1 字节的文件
+- **THEN** 返回 413 `IMPORT_FILE_TOO_LARGE` 中文消息，快照与点库不变
+
+#### Scenario: 不支持的类型
+- **WHEN** 上传 `.doc` 或 `.jpg` 文件
+- **THEN** 返回 422 `UNSUPPORTED_FILE_TYPE`，中文消息列出支持类型
+
+#### Scenario: 空文件
+- **WHEN** 上传 0 字节文件
+- **THEN** 返回 422 `EMPTY_FILE`，不创建快照
+
+#### Scenario: 伪造扩展名或损坏加密文件
+- **WHEN** 上传扩展名 `.pdf` 但内容不以 `%PDF-` 开头，或上传损坏、加密的 `.pdf`/`.docx`（非 zip 或缺 `word/document.xml`）
+- **THEN** 返回 422 `PARSE_FAILED`，消息不含解析库异常原文
+
+#### Scenario: DOCX 压缩包超限
+- **WHEN** DOCX 条目数超过 2000 或解压总大小超过 50 MB
+- **THEN** 返回 422 `PARSE_FAILED`，不创建快照
+
+#### Scenario: 文本编码无法识别
+- **WHEN** `.txt` 既不能按 `utf-8-sig` 也不能按 `gb18030` 解码
+- **THEN** 返回 422 `PARSE_FAILED`，不创建快照
+
+#### Scenario: 无文本层
+- **WHEN** 上传无文本层的扫描 PDF 或空白文档
+- **THEN** 返回 422 `NO_TEXT_EXTRACTED`，中文提示含不支持扫描件说明，不创建快照
+
+#### Scenario: 失败无残留
+- **WHEN** 任一校验或解析失败
+- **THEN** 不创建快照、不写入点库、不生成文件公开访问地址
+
+### Requirement: 原文逐字保存为草稿快照
+保存原文 SHALL 调用 `POST /api/import/{user_id}/source` 新建一份 `draft` 状态快照并把提交文本逐字写入 `markup`（不裁剪首尾空白、不转换换行，仅以去首尾空白判空与校验长度 ≤100000）。之后 `GET /api/resumes/{user_id}/{resume_id}/source` 与 `GET .../export?format=markup` SHALL 逐字返回该原文，快照可在简历编辑器打开与导出。AI 抽取 MUST NOT 改写 `markup`；保存前所有校验 MUST 先完成，失败时 MUST NOT 创建快照或写入点库。
+
+#### Scenario: 逐字保存与逐字返回
+- **WHEN** 保存含首尾空白与混合换行的文本
+- **THEN** 返回 201 新 `draft` 快照，`GET source` 与 `export?format=markup` 与提交文本逐字一致
+
+#### Scenario: AI 抽取不改写原文
+- **WHEN** 对导入快照执行 `extract-experience`（成功或失败）
+- **THEN** 快照的 `markup` 与 `modules` 不变，点库不变
+
+#### Scenario: 编辑器与导出可用
+- **WHEN** 用户在简历编辑器打开导入快照并导出 Markdown
+- **THEN** 可查看原文，导出内容与 `markup` 一致
+
+#### Scenario: 保存失败不留快照
+- **WHEN** `source` 请求文本为空、超过 100000 字、标题超长或场景非法
+- **THEN** 返回对应 4xx 中文错误，快照列表与 `DATA_DIR` 不变
+
+#### Scenario: 既有同步行为（已知限制）
+- **WHEN** 用户对导入快照执行同步
+- **THEN** `markup` 按既有快照同步规则被清空，这是本次未改的已知限制
+
+### Requirement: 导入快照的标题与场景
+新快照标题 SHALL 取请求的 `title`（前端默认取文件名去扩展名或「导入的简历」），去掉首尾空白后 MUST ≤100 字，超长 MUST 返回 422 中文提示且不建快照，空串视为未传。场景 SHALL 沿用快照规则：请求可显式传 `scenario`（`internship`/`campus_recruit`/`social_recruit`），非法值 MUST 返回 422 `INVALID_IMPORT_INPUT` 固定中文「简历场景无效」且不回显输入；未传时按档案默认场景解析，仍缺失 MUST 返回 400 `SCENARIO_REQUIRED`。前端在档案无默认场景时 MUST 要求用户显式选择后才能提交。
+
+#### Scenario: 默认标题取文件名
+- **WHEN** 上传 `resume.pdf` 且未填写标题
+- **THEN** 新快照标题为 `resume`；无文件名时标题为「导入的简历」
+
+#### Scenario: 标题超长
+- **WHEN** `title` 去首尾空白后超过 100 字
+- **THEN** 返回 422 中文提示，不创建快照
+
+#### Scenario: 显式选择场景
+- **WHEN** 档案默认场景为 `campus_recruit` 且用户改选 `internship`
+- **THEN** 请求显式传 `scenario=internship`，新快照场景为 `internship`
+
+#### Scenario: 无默认场景必须选择
+- **WHEN** 档案无 `default_scenario` 或档案不存在且用户未选择场景
+- **THEN** 前端阻止提交并提示「请选择简历场景」，不发送请求；选择后提交成功
+
+#### Scenario: 未传场景按档案默认
+- **WHEN** 请求未传 `scenario` 且档案有默认场景
+- **THEN** 新快照场景为档案默认场景
+
+#### Scenario: 无默认且未传
+- **WHEN** 请求未传 `scenario` 且档案无默认场景
+- **THEN** 返回 400 `SCENARIO_REQUIRED`
+
+#### Scenario: 非法场景
+- **WHEN** 请求 `scenario` 为不在允许集合的值
+- **THEN** 返回 422 `INVALID_IMPORT_INPUT` 与固定中文消息，消息不包含输入值，不创建快照
+
+### Requirement: 无 AI 时保存原文
+当 `GET /api/ai/status` 的 `llm_available` 为 `false` 时，完整简历导入 MUST 仍能完成原文存快照；抽取区域 SHALL 显示需配置模型的提示（如「AI 抽取需要配置模型（FLUXCV_API_KEY）」），前端 MUST NOT 发送 LLM 抽取请求，点库 MUST NOT 因导入新增记录，界面 MUST NOT 出现无法理解的错误。
+
+#### Scenario: 无 AI 保存原文
+- **WHEN** `llm_available=false` 时用户提交完整简历原文保存
+- **THEN** 创建 `draft` 快照且 `markup` 逐字一致，显示已保存提示与打开编辑器入口
+
+#### Scenario: 无 AI 提示与不写点库
+- **WHEN** `llm_available=false` 时用户查看抽取区域并保存
+- **THEN** 抽取区域显示配置模型提示，不发送 `extract-experience` 请求，点库不变
+
+### Requirement: 经历抽取只读
+AI 可用时 `POST /api/import/{user_id}/extract-experience` SHALL 读取本人点库快照与输入文本，经 `resume_import` 用途的大模型只把经历类段落抽取为项目候选（名称、组织、角色、时间、类型）与点候选（描述、标签、量化结果），提示 MUST 禁止编造；基本信息、教育、技能 MUST NOT 被抽取为点，也不得回写档案。抽取 MUST 只读：不修改快照、不写点库、不修改档案。
+
+#### Scenario: 抽取经历为候选
+- **WHEN** 提交含经历、基本信息、教育与技能的合法文本
+- **THEN** 返回项目与点候选；快照、点库与档案在抽取前后不变
+
+#### Scenario: 只抽经历不回写档案
+- **WHEN** 抽取前后读取 `GET /api/profile/{user_id}`
+- **THEN** 返回内容完全一致，基本信息、教育与技能未成为点
+
+#### Scenario: 无经历段返回空
+- **WHEN** 文本不含经历类段落且模型返回空结果
+- **THEN** 返回 200 且 `projects` 为空；界面提示「未识别到经历类段落」
+
+#### Scenario: 伪造边界标记被清洗
+- **WHEN** 输入文本含伪造的数据块边界标记
+- **THEN** 这些标记在送模消息数据块中被清除，不能闭合或逃出数据块
+
+### Requirement: 抽取输入校验与输出清洗
+抽取请求文本去首尾空白后 MUST 非空且 ≤30000 字，超出 MUST 返回 422 `TEXT_TOO_LONG` 中文提示且原文仍可保存；空或结构非法返回 422 `INVALID_IMPORT_INPUT`。模型输出 MUST 经服务端清洗：项目名空则丢弃、非法类型回退 `other`；点描述折叠后非空且 ≤2000 字，标签去空去重、单标签 ≤20 字且最多 5 个，量化结果空或 >100 字为 `null`，同描述去重；最多 20 个项目、每项目最多 20 条点；清洗后无有效经历返回空列表，仅模型输出无法解析时判无效。
+
+#### Scenario: 输入超长
+- **WHEN** 文本去首尾空白后超过 30000 字
+- **THEN** 返回 422 `TEXT_TOO_LONG`，中文提示含仍可保存快照，不调用模型
+
+#### Scenario: 输入为空
+- **WHEN** 文本为空白
+- **THEN** 返回 422 `INVALID_IMPORT_INPUT`，不调用模型
+
+#### Scenario: 输出清洗
+- **WHEN** 模型返回混合类型字段、非法类型、空描述、重复描述、超长标签、超长量化与超限数量
+- **THEN** 非法类型回退 `other`、空描述丢弃、重复描述去重、标签与长度受限、量化空或超长为 `null`、项目与点数量受限
+
+#### Scenario: 输出无法解析
+- **WHEN** 模型输出非对象或无法解析
+- **THEN** 返回 502 `LLM_FAILED` 且 `details.reason` 为 `invalid_output`
+
+### Requirement: 抽取失败与错误分类
+抽取接口的失败分类 SHALL 与既有导入抽取一致：当前 provider 需要密钥且未配置 MUST 返回 503 `LLM_NOT_CONFIGURED`；超时、上游错误或输出无效 MUST 返回 502 `LLM_FAILED`，`details` 只含对应 `reason`（`timeout`/`upstream_error`/`invalid_output`）。响应体、错误详情与界面 MUST NOT 包含上游原文、密钥、模型名或 `[object Object]`；抽取失败时已保存的原文快照 SHALL 保留，界面显示中文错误与「重新抽取」，重试只重新调用抽取接口，不新建快照。
+
+#### Scenario: 未配置返回 503
+- **WHEN** provider 需要密钥且未配置时调用 `extract-experience`
+- **THEN** 返回 503 `LLM_NOT_CONFIGURED`，不写入点库
+
+#### Scenario: 上游失败分类
+- **WHEN** 抽取发生超时、上游错误或输出无效
+- **THEN** 返回 502，`details.reason` 为对应值之一，不含上游原文、密钥或模型名
+
+#### Scenario: 失败保留快照并可重试
+- **WHEN** 原文已保存为快照后抽取失败
+- **THEN** 界面保留快照结果并显示中文错误与「重新抽取」；点击重新抽取只发 `extract-experience` 请求，不新建快照
+
+### Requirement: 去重标注与逐项选择
+抽取响应 SHALL 由服务端确定性算法标注每个候选项目与候选点的重复情况：项目名称归一后相同，或组织、角色、时间（至少组织非空）归一后全等，标为 `existing`；名称相似度 ≥0.75 标为 `possible_duplicate`；返回最多 3 个候选及原因。点按目标项目内已有描述（含归档点）归一后相同或相似度 ≥0.85 分别标为 `existing`/`possible_duplicate`，本次导入内重复描述同样标注。每个项目可选「跳过 / 并入已有项目 / 新建」，每个点可选「跳过 / 导入」；命中重复时默认「跳过」，未命中默认「新建」或「导入」；系统 MUST NOT 自动合并或覆盖已有数据。
+
+#### Scenario: 同名或同组织角色时间标为已存在
+- **WHEN** 候选项目名称归一后与现有项目相同，或组织、角色、时间全部相同且组织非空
+- **THEN** `match.kind` 为 `existing`，`reasons` 含 `same_name` 或 `same_org_role_time`，`candidates` 含对应 `project_id`
+
+#### Scenario: 名称相近标为可能重复
+- **WHEN** 候选名称与现有项目相似度 ≥0.75 且非相同
+- **THEN** `match.kind` 为 `possible_duplicate`，`reasons` 含 `similar_name`，候选按相似度降序最多 3 个
+
+#### Scenario: 点重复标注
+- **WHEN** 目标项目内已有归一后相同的描述（含归档）或相似度 ≥0.85 的描述
+- **THEN** 分别标为 `existing`/`possible_duplicate` 并附 `existing_point_id`；本次导入内重复描述同样标注
+
+#### Scenario: 默认不自动合并覆盖
+- **WHEN** 预览加载含命中项
+- **THEN** 命中项目或点默认选择「跳过」，未命中默认「新建」或「导入」，确认保存前点库不变
+
+### Requirement: 建议更新
+抽取接口 SHALL 可返回「建议更新」列表，每项含目标点、项目、旧值（`line`/`tags`/`metric`）、提议新值（仅变化字段）与 `expected_version`。服务端 MUST 只保留目标点在当前点库存在、来源为 `ai`、状态不是 `locked`/`archived` 且至少一个字段清洗后确实不同的项，其他一律丢弃。预览 SHALL 逐项显示旧值与新值并提供默认不勾选的「确认更新」；未勾选项 MUST NOT 写入，确认写入 MUST 带 `expected_version`，版本冲突或不再符合资格时该项失败并返回原因，MUST NOT 覆盖已有数据。
+
+#### Scenario: 展示旧值与新值
+- **WHEN** 模型对符合资格的 `ai` 点提议修改且新值不同
+- **THEN** `suggested_updates` 含 `old`/`new`/`expected_version`，界面列出旧值与新值且「确认更新」默认不勾选
+
+#### Scenario: 丢弃不符合资格的提议
+- **WHEN** 提议目标为 `human` 来源、`locked`/`archived` 状态、不存在或新值与旧值清洗后无差异
+- **THEN** 不出现在 `suggested_updates`
+
+#### Scenario: 未确认不写入
+- **WHEN** 用户未勾选任何建议更新并确认保存
+- **THEN** 这些点的内容、来源与版本不变
+
+#### Scenario: 确认更新写入
+- **WHEN** 用户勾选一项且点版本未变
+- **THEN** 写入新值、版本 +1、记录版本历史，来源由 `ai` 变为 `ai_edited_by_human`
+
+#### Scenario: 冲突或不再符合资格
+- **WHEN** 保存时该点版本已变、被锁定/归档或来源已变
+- **THEN** 该项进入 `failed_items`（`conflict` 或 `ineligible`）且不写入，前端刷新点库获取最新内容
+
+### Requirement: 确认保存与写入点库
+`POST /api/import/{user_id}/commit` SHALL 是完整简历导入唯一写入点库的入口，只处理用户明确确认的项：新建项创建项目与导入点，并入项只向所选已有项目加点，跳过项 MUST NOT 写入；导入点 MUST 为 `status=draft`、`source=ai`、版本 1，历史记录操作者为 `human`、动作为 `import`。保存 MUST NOT 修改已有项目字段或其他点。每项独立处理，部分失败 SHALL 返回 200 与逐项结果，重试 MUST 只补未完成项且不重复建项目或点。
+
+#### Scenario: 新建项目并保存点
+- **WHEN** 用户确认新建项目与点
+- **THEN** 返回 `created_projects`（含 `client_key`→`project_id`）与 `created_points`，点为 `draft`+`ai` 版本 1，历史 `actor=human`、`action=import`，点库与 AI 草稿审阅可见
+
+#### Scenario: 并入只往已有项目加点
+- **WHEN** 用户把点并入所选已有项目
+- **THEN** 不新建项目，点属于该已有项目，已有项目字段不变
+
+#### Scenario: 跳过项不写入
+- **WHEN** 用户跳过项目或点
+- **THEN** 点库不新增对应项目或点
+
+#### Scenario: 重复点跳过
+- **WHEN** 目标项目已有相同归一化描述的任意状态点，或同一提交内描述重复
+- **THEN** 该点进入 `skipped_points`，不新建重复点
+
+#### Scenario: 部分失败与重试对账
+- **WHEN** 一次提交中部分项失败（如并入目标不存在或非本人）
+- **THEN** 其他项成功，`failed_items` 含原因与中文消息；前端保留 `client_key`→`project_id` 映射与已成功项，重试只提交未完成项
+
+#### Scenario: 重试复用已建项目
+- **WHEN** 新建项目已创建但响应丢失，重试提交名称、组织、角色、时间归一后全等的同一项目
+- **THEN** 复用现有项目（`reused_existing=true`），不重复创建项目
+
+#### Scenario: 逐项非法进入失败项
+- **WHEN** 请求结构合法但某项名称空白、描述空或超 2000、标签超限、量化超 100、超过项目或点数上限、并入缺少 `existing_project_id`
+- **THEN** 该项进入 `failed_items` 原因 `invalid_input`，其他项照常处理
+
+#### Scenario: 请求结构非法整体拒绝
+- **WHEN** 请求体 `action` 不在枚举、`type` 不是六种、字段缺失或多余、字段类型错误
+- **THEN** 返回 422 `INVALID_IMPORT_INPUT` 固定中文，不回显输入值，整个 `commit` 不执行
+
+#### Scenario: 空提交无操作
+- **WHEN** `projects` 与 `updates` 均为空
+- **THEN** 返回 200 空结果且不写任何文件
+
+#### Scenario: resume_id 非本人或不存在
+- **WHEN** `resume_id` 不存在或不属于当前用户
+- **THEN** 返回 404 `RESUME_NOT_FOUND` 且不写入点库
+
+### Requirement: 单条经历导入模式保留
+完整简历导入界面的「单条经历导入」模式 SHALL 渲染既有导入抽取界面，MUST 保持 `POST /api/experience/structure` 的请求校验、清洗、503/502 分类与「导入预览编辑与保存」的预览编辑、放弃、部分保存锁定、按描述重试对账与成功提示行为不变；该模式产生的点仍为 `status=draft`、`source=human`。入口归属改为「完整简历导入 → 单条经历导入」，旧文案「导入抽取」不再作为入口标签。
+
+#### Scenario: 单条模式仍调用原接口
+- **WHEN** 用户切到「单条经历导入」并粘贴一段经历
+- **THEN** 调用 `POST /api/experience/structure`，返回一个项目与不超过 10 条点草稿
+
+#### Scenario: 预览与保存行为不变
+- **WHEN** 用户在单条模式编辑或增删点、放弃预览、部分保存失败后重试
+- **THEN** 行为与 `workspace-ai`「导入预览编辑与保存」的场景一致，未点击保存前不写库
+
+#### Scenario: 请求校验不变
+- **WHEN** `raw_input` 为空、超过 10000 字或含多余字段
+- **THEN** 返回 422 且不调用模型
+
+### Requirement: 鉴权与错误口径
+新增接口 `extract`、`source`、`extract-experience`、`commit` MUST 要求有效登录会话且只能操作本人资源：未登录返回 401，路径 `user_id` 与会话身份不一致返回 403 `ACCESS_DENIED` 且不读写对方数据，本人的资源不存在返回 404。请求结构校验失败 SHALL 由路由级转换返回 422 `INVALID_IMPORT_INPUT` 与固定中文消息，MUST NOT 回显输入值。所有错误消息 MUST 为中文，LLM 错误只透出 `details.reason`，MUST NOT 包含上游原文、密钥或模型名；日志只记录用户 id、文件名 basename、大小与错误类别，不记录原文或提取文本。
+
+#### Scenario: 未登录被拒绝
+- **WHEN** 未登录调用任一导入接口
+- **THEN** 返回 401，不读写任何文件
+
+#### Scenario: 跨用户被拒绝
+- **WHEN** 已登录用户以他人的 `user_id` 调用任一导入接口
+- **THEN** 返回 403 `ACCESS_DENIED`，不读写对方快照与点库
+
+#### Scenario: 静态路由段正确命中
+- **WHEN** 调用 `POST /api/import/{uid}/extract`
+- **THEN** 命中提取接口，不会把 `extract` 当作 `user_id` 访问点库
+
+#### Scenario: 结构校验中文且不回显
+- **WHEN** 请求含非法 `scenario`、非法 `action`、多余字段或类型错误
+- **THEN** 返回 422 `INVALID_IMPORT_INPUT` 固定中文消息，消息不包含提交的输入值
+
+#### Scenario: 错误不泄露上游与密钥
+- **WHEN** 抽取或提交因上游错误失败
+- **THEN** 响应与日志不包含密钥、上游原文、模型名或文件内容，`details` 只含 `reason`
+
+#### Scenario: 日志不记原文
+- **WHEN** 导入请求成功或失败
+- **THEN** 日志只含 `user_id`、文件名 basename、大小与错误类别，不含原文与提取文本
