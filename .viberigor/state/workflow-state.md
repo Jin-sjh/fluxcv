@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 45（完整简历导入，L3），进行中——阶段 1 产物已写，待用户确认提案
-- 分支：main；最近提交 `8798340`（S44 关闭记录）
-- 当前阶段与步骤：执行段 45 阶段 1（S45-1 需求与分级）进行中：澄清已完成、`change.yaml` 与 `proposal.md` 已写，等用户确认范围与验收后提交
+- 活跃执行段：执行段 45（完整简历导入，L3），进行中——阶段 1 已确认并提交（`78d2c3c`），阶段 2 `design.md` 已写完并通过 L3 工程评审，等待用户确认方案
+- 分支：main；最近提交 `78d2c3c`（S45 阶段 1 提案与执行段登记）
+- 当前阶段与步骤：执行段 45 阶段 2（S45-2 方案）已完成：`design.md`（D1–D11 + 兼容/回归/回退/检查点 CP1–CP4）已写并过 L3 工程评审（2 轮，无未解决必须解决），停在阶段 2 门禁等用户确认方案
 - 当前需求及其目录：`.viberigor/changes/full-resume-import/`
-- 本任务起点提交与最近一次提交：S45 起点 `8798340`；无新提交
+- 本任务起点提交与最近一次提交：S45 起点 `8798340`；最近 `78d2c3c`
 - 阻塞与所需输入：无。前后端服务可能在跑（后端 8000、前端 3000）；`frontend/dist` 残留、`backend/data/accounts.json` 与 `resumes/`、日志等为运行时数据不入库；另有未跟踪的 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md`（S44 遗留，未入库）
-- 下一动作：等用户确认阶段 1 提案；确认后本地提交 `change.yaml`、`proposal.md` 并进入阶段 2
+- 下一动作：等用户确认方案；确认后本地提交 `design.md` 与执行记录并进入阶段 3（S45-3 规格与任务）
 - 最后更新时间：2026-12-23
 
 ## 安装结果
@@ -1541,8 +1541,8 @@
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S45-1 | 1 需求与分级 | 澄清需求（8 问 + 1 补充问，全部用户确认）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 进行中 | 澄清结论清单获用户认可（「认可，写提案」）；`change.yaml`（created 2026-12-23）、`proposal.md`（13 条验收；新增能力 `resume-import`，修改能力 `core-workspace`、`resume-library`、`workspace-ai`） | 等用户确认提案后提交，进入阶段 2 |
-| S45-2 | 2 方案 | 读归档经验与规则，核实依赖缺口（无 PDF/DOCX 解析库），写 `design.md`（L3 做工程评审）；用户确认方案 | vr-clarify、vr-spec-propose | 待开始 | | |
+| S45-1 | 1 需求与分级 | 澄清需求（8 问 + 1 补充问，全部用户确认）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论清单获用户认可（「认可，写提案」）；`change.yaml`（created 2026-12-23）、`proposal.md`（13 条验收；新增能力 `resume-import`，修改能力 `core-workspace`、`resume-library`、`workspace-ai`）；用户「确认提案」，本地提交 `78d2c3c` | 已进入阶段 2（S45-2） |
+| S45-2 | 2 方案 | 读归档经验与规则，核实依赖缺口（无 PDF/DOCX 解析库），写 `design.md`（L3 做工程评审）；用户确认方案 | vr-clarify、vr-spec-propose、vr-critique | 已完成 | `.viberigor/changes/full-resume-import/design.md`（D1–D11：文件解析与依赖、接口划分与流程顺序、LLM 抽取与清洗、确定性去重匹配、点库写入 `add_import_points` 与草稿审阅、前后端结构与状态、单条经历导入保留、前端验证方式、Compatibility/Regression/Rollback/Checkpoints CP1–CP4）；工程评审（对象 design.md，评审者：全新上下文子 agent `a058ca40164c050ca`，2 轮）：首轮 3 必须解决（A1 场景回退 `defaultScenario` 违背 AC4；C1 非法场景 pydantic 422 未定义转译；E1 `test_llm_purposes.py` 写死五个用途）+6 建议解决（A2、B1、C2、D1、D2、E2）+3 可以不管（C3、F1、F2），必须解决与建议解决全部修复，C3 已改措辞，F1 加实现可选注记，F2 不采纳；复查通过（首轮 12 条均判定已解决，F2 不采纳合理），复查新增 0 必须解决+1 建议解决（G1：FastAPI 结构校验 422 默认英文 `detail` 无 `code`，与 D10/CP2 中文 `INVALID_IMPORT_INPUT` 矛盾——已采纳修复：路由级 `_ImportRoute` 转固定中文、不回显输入、不改全局处理器，D3/D7/D10/CP1/CP2 措辞对齐）+1 可以不管（G2 引用行号，已顺手改为 `:158-159`）；未解决：无 | 等待用户确认方案；确认后本地提交 `design.md` 与执行记录并进入阶段 3 |
 | S45-3 | 3 规格与任务 | 写规格 delta（resume-import 新增 + 3 份修改）与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 待开始 | | |
 | S45-4 | 4 开发 | 按 `tasks.md` 逐任务执行（L3 设检查点），每任务验证登记 | vr-implement | 待开始 | | |
 | S45-5 | 5 回归与审查 | 规格一致性、代码审查、回归、QA 复跑、验收取证 | vr-spec-verify、vr-code-review、vr-verify-done | 待开始 | | |
@@ -1552,4 +1552,7 @@
 ### 事件历史
 
 - `2026-12-23` `S45-0`：用户提出 AI 增强需要重构（点级人机共创、完整简历导入对照最初 PRD 未实现），选择先做「完整简历导入」。核对：`POST /api/experience/structure` 仅单条经历粘贴（≤10000 字 → 一个项目 + ≤10 条点草稿、不写库）；快照 `PUT source` 只草稿快照改 `markup` 不改 `modules`；`backend/requirements.txt` 无 PDF/DOCX 解析库；AI 入口受 `llm_available` 控制（`page.tsx:371,440`）；信息库摘要条有「新建项目」无导入入口。起点 `8798340`，开执行段 45，暂定 L3。
-- `2026-12-23` `S45-1`：vr-clarify 逐项澄清（8 问 + 补充问，用户确认）：①落点=原文逐字存 `markup`、经历另抽为草稿点并去重合并；②输入=粘贴 + `.md`/`.txt` + `.pdf`/`.docx`（先提纯文本）；③去重=预览标「已存在/可能重复」，逐项跳过/并入/新建，不自动覆盖，有增量则「建议更新」逐项确认；④原文始终逐字存 `markup`，协议转换另行存放；⑤原文存快照不依赖 AI，点抽取依赖可用 LLM；⑥只抽经历类段落，信息/教育/技能留快照不回写档案；⑦升级「导入抽取」为「完整简历导入」，单条经历导入保留；⑧无 AI 入口=信息库面板摘要条顶部常驻「导入简历」按钮，AI 可用时 AI 增强入口改名共用界面。已核实既有行为保留清单（导入接口契约、快照/原文/导出、AI 入口可见性、点保护与状态机、会话归属、logo 上传）。用户「认可，写提案」；写 `change.yaml`、`proposal.md`。
+- `2026-12-23` `S45-1`：vr-clarify 逐项澄清（8 问 + 补充问，用户确认）：①落点=原文逐字存 `markup`、经历另抽为草稿点并去重合并；②输入=粘贴 + `.md`/`.txt` + `.pdf`/`.docx`（先提纯文本）；③去重=预览标「已存在/可能重复」，逐项跳过/并入/新建，不自动覆盖，有增量则「建议更新」逐项确认；④原文始终逐字存 `markup`，协议转换另行存放；⑤原文存快照不依赖 AI，点抽取依赖可用 LLM；⑥只抽经历类段落，信息/教育/技能留快照不回写档案；⑦升级「导入抽取」为「完整简历导入」，单条经历导入保留；⑧无 AI 入口=信息库面板摘要条顶部常驻「导入简历」按钮，AI 可用时 AI 增强入口改名共用界面。已核实既有行为保留清单（导入接口契约、快照/原文/导出、AI 入口可见性、点保护与状态机、会话归属、logo 上传）。用户「认可，写提案」；写 `change.yaml`、`proposal.md`。用户「确认提案」，本地提交 `78d2c3c docs(workflow): 阶段1 完整简历导入提案与执行段45登记`。
+- `2026-12-23` `S45-2`：进入阶段 2。读 `engineering.md`、`project.md`、`backend.md`、`frontend.md`、`git-workflow.md`；读归档 `knowledge.md`（workspace-ai、resume-library、unified-library-panel、user-auth、llm-provider-abstraction）；核实后端无 PDF/DOCX 解析库；写 `design.md`（D1–D11 + 兼容/回归/回退/检查点 CP1–CP4）。
+- `2026-12-23` `S45-2` 工程评审第 1 轮（评审者：全新上下文子 agent `a058ca40164c050ca`）：分诊 3 必须解决（A1 场景缺失时沿用 `defaultScenario` 静默回退，违背 AC4；C1 非法 `scenario` 由 pydantic 拒绝但未定义 422 响应体，接口契约不完整且与 D10 矛盾；E1 `backend/tests/test_llm_purposes.py` 写死五个用途，新增 `resume_import` 会打破既有测试而未纳入设计）+6 建议解决（A2 场景选择前端显式提交与后端默认解析的口径；B1 `sync` 清空 `markup` 的已知限制未写入规格；C2 逐项非法与结构非法边界；D1 建议更新资格与 `expected_version`；D2 重试幂等与 `client_key` 对账；E2 `llm-management` 规格 delta 漏记用途数 5→6）+3 可以不管（C3 措辞、F1 私有 helper 复用、F2 并发写路径细节）。必须解决与建议解决全部修订进 `design.md`，C3 改措辞，F1 加注记「可复用私有 helper」，F2 不采纳（依据：点库既有方法均为同步 RMW 路由层 `async def` 串行，`add_import_points` 同样同步无 await，不引入新并发面）。
+- `2026-12-23` `S45-2` 工程评审第 2 轮复查（同一评审者 `a058ca40164c050ca`）：首轮 12 条均判定已解决，F2 不采纳合理；新发现 G1（建议解决：`main.py` 无全局 `RequestValidationError` 处理器，结构校验失败默认 422 英文 `detail` 无 `code`，与 D10/CP2 所述 422 `INVALID_IMPORT_INPUT` 中文不符；建议仿 `routes/config.py` 的 `_ConfigRoute` 在路由级转译）与 G2（可以不管：`experience_service.py:159` 引用行号差一）。两处均已修复：D3 路由加 `route_class=_ImportRoute` 并新增转译规格（固定中文字段映射、未命中回退「请求参数无效」、不回显输入值、不复用 `HTTP_ERROR` code、不改全局处理器），D7 ImportSourceRequest / C2 边界 / D10 / CP1 / CP2 措辞对齐，G2 改为 `:158-159`。无剩余必须解决、无阻塞待补 → 阶段 2 评审通过，停在阶段 2 门禁等用户确认方案。
