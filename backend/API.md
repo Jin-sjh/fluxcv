@@ -717,6 +717,54 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | `STALE_PLAN` | 409 | 迁移指纹与当前数据不一致 |
 | `BACKUP_FAILED` | 500 | 迁移前备份失败 |
 
+## 10. 完整简历导入
+
+支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时把经历类段落抽取为项目/点候选并给出确定性去重标注与「建议更新」，用户逐项确认后写入点库。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
+
+错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。
+
+### 10.1 提取文件文本
+
+#### POST /api/import/{user_id}/extract
+
+上传简历文件并提取纯文本，不创建快照、不写点库、不调用 LLM。支持 `.md`/`.txt`（先 `utf-8-sig` 后 `gb18030`）、`.pdf`（`pypdf` 逐页提取）、`.docx`（标准库解析 `word/document.xml`）；校验顺序为扩展名 → 大小（读 5 MB+1 字节）→ 空文件 → 魔数/结构 → 提取 → 无文本层。不支持扫描 PDF OCR、加密 PDF、`.doc`/图片。
+
+请求：`multipart/form-data`，字段 `file`。
+
+**响应 200**: `{"filename": "resume.pdf", "text": "..."}`（`filename` 仅返回去路径后的 basename）。
+
+### 10.2 保存原文为快照
+
+#### POST /api/import/{user_id}/source
+
+把文本逐字保存为新草稿快照的 `markup`（不 trim、不转换换行），仅用 `strip()` 判空/长度校验；`markup` 与 `GET /api/resumes/{user_id}/{resume_id}/source`、`GET .../export?format=markup` 逐字一致。标题缺省时由后端生成默认标题（前端按文件名去扩展名或「导入的简历」传入）；`scenario` 未传时沿用档案默认场景，档案无默认且未传返回 400 `SCENARIO_REQUIRED`。
+
+请求：`{"text": "...", "title": "...", "scenario": "internship|campus_recruit|social_recruit"}`（`title`、`scenario` 可选；`text` 非空且 ≤ 100000 字；`title` 去空白后 ≤ 100 字；`extra` 字段禁止）。
+
+**响应 200**: `ResumeSnapshot`（新建 `draft`，`markup` 已写入）。
+
+### 10.3 抽取经历候选（只读）
+
+#### POST /api/import/{user_id}/extract-experience
+
+只抽取经历类段落（实习/工作/项目/校园/科研/志愿），忽略基本信息/教育/技能，不编造；返回项目/点候选、与现有点库的确定性去重标注与「建议更新」。只读：抽取前后快照、点库与档案均不变。文本去首尾空白 > 30000 字返回 422 `TEXT_TOO_LONG`；空白返回 422 `INVALID_IMPORT_INPUT`，均不调用模型。
+
+请求：`{"text": "..."}`。
+
+**响应 200**: `{"projects": [ImportProjectCandidate...], "suggested_updates": [SuggestedUpdate...]}`；`ImportProjectCandidate` 含 `client_key`/项目字段/`match`（`kind` 为 `new`/`possible_duplicate`/`existing`，附 `candidates` 与 `reasons`）/`points`（每条含 `duplicate`：`none`/`possible_duplicate`/`existing` 与 `existing_point_id`）；`SuggestedUpdate` 含 `point_id`/`project_id`/`project_name`/`old`/`new`（仅变化字段）/`expected_version`。未识别到经历段返回 `{"projects": [], "suggested_updates": []}`。
+
+### 10.4 确认保存
+
+#### POST /api/import/{user_id}/commit
+
+唯一写点库的入口，只写用户明确确认的项。请求结构非法（`action`/`type` 枚举、字段缺失/多余、类型错误）返回 422 `INVALID_IMPORT_INPUT` 且整体不执行；逐项业务不合法进入 `failed_items`，不阻塞其它项；整体返回 200。新建项目/点产生 `status=draft`、`source=ai`、`version=1`、`updated_by=human`、历史 `actor=human`/`action=import` 的点，重复描述（含归档点与同提交重复）进入 `skipped_points`；重试时按名称/组织/角色/时间归一全等复用已建项目（`reused_existing=true`），不重复建。建议更新仅 `confirm=true` 且通过资格与版本校验时写入，复用 `update_point`（`actor=human`），版本冲突为 `conflict`、目标不可更新为 `ineligible`。不自动重放。
+
+请求：`{"resume_id": "...", "projects": [ImportProjectDecision...], "updates": [ImportUpdateDecision...]}`（`projects`/`updates` 可省略或空）；`ImportProjectDecision` 含 `client_key`、`action`（`skip`/`new`/`merge`）、可选 `existing_project_id`、`project`（`name`/`organization`/`role`/`time`/`type`）、`points`（每条含 `client_key`、`action`（`skip`/`import`）、`line`/`tags`/`metric`）；`ImportUpdateDecision` 含 `point_id`、`expected_version`、`confirm`、`line?`/`tags?`/`metric?`。
+
+**响应 200**: `{"resume_id": "...", "created_projects": [{client_key, project_id, reused_existing}], "created_points": [ExperiencePoint], "skipped_points": [{client_key?, project_id, line, reason}], "updated_points": [ExperiencePoint], "failed_items": [{client_key?, point_id?, reason, message}]}`（`reason` 为 `conflict`/`ineligible`/`not_found`/`invalid_input`/`write_failed`）。
+
+已知限制：对导入快照执行 `sync` 会清空逐字原文（`markup = None`），当前前端无触发该操作的路径。
+
 ## 环境变量配置
 
 创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）；同名进程环境变量优先于 `.env`：

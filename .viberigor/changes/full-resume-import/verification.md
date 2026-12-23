@@ -100,3 +100,15 @@
   - 与新建/并入项混合时各项独立、部分失败不影响其它项
   - `updates` 结构非法 → 422 `INVALID_IMPORT_INPUT` 且整体不执行
 - 2.4 + 2.5 合并：27 passed (12.89s)
+
+### 2.6 后端端到端走查与文档同步
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_flow.py`
+- 结果：3 passed (2.24s)
+- 测试覆盖：
+  - `.md` 上传 `extract` → `source` → `extract-experience` → `commit`（新建 2 点）→ 断言 `GET source` 与 `export?format=markup` 逐字一致、抽取未改 `markup`、`GET /api/profile/{user_id}` 不变、`GET /api/points?status=draft` 可见 `draft`+`ai` 点、重复提交跳过不重复
+  - 失败路径（不支持类型/解析失败）不留快照与点
+  - 回归确认既有同步会清空导入快照 `markup`（已知限制，不改 `sync`）
+- 文档同步：`backend/API.md` 新增第 10 节（4 端点、5 MB 与支持类型、会话与归属校验、错误码、无公开文件访问地址、已知限制）；`README.md`「导入抽取」相关描述改为「完整简历导入」并说明单条经历导入保留
+- 导入相关测试合并：134 passed (43.34s)
+- 全量后端测试：`cd backend && ./venv/Scripts/python -m pytest -q tests` → 1476 passed, 1 skipped (267.43s)；此前 120s/180s 超时系全量耗时约 4.5 分钟所致，非测试挂起

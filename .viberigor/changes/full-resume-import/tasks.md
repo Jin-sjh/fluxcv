@@ -79,7 +79,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_updates.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 2.4
 
-- [ ] 2.6 后端端到端走查与文档同步
+- [x] 2.6 后端端到端走查与文档同步
   - Files: `backend/tests/test_resume_import_flow.py`（新）、`backend/API.md`、`README.md`
   - Steps:
     - 新增临时 `DATA_DIR` 上的流程集成测试（桩 LLM；撤掉 1.2/2.2/2.4/2.5 任一实现会失败）：`.md` 上传 `extract` → `source` → `extract-experience` → `commit`（含新建、并入、跳过、确认更新各一）→ 断言快照 `GET source` 与 `export?format=markup` 逐字一致、抽取未改 `markup`、`GET /api/profile/{user_id}` 不变、`GET /api/points?status=draft` 可见导入的 `draft`+`ai` 点、重复提交跳过不重复、`DATA_DIR` 仅产生预期文件；失败路径（不支持类型/解析失败/401/403）不留快照与点；回归确认既有同步会清空导入快照 `markup`（已知限制，不改 `sync` 行为）。
