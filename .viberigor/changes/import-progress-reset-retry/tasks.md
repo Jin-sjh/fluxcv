@@ -18,7 +18,7 @@
   - Files: `frontend/src/app/workspace/use-resume-import.ts`
   - Steps: `doCommit` 成功分支（`failed_items.length === 0`，现 L352–358）在清空预览状态的同时追加 `setText("")`、`setTitle("")`；`saveSource` 中 AI 不可用路径（现 L220–222 `aiAvailable` 为 false 的分支）保存成功并显示提示后追加 `setText("")`、`setTitle("")`；AI 可用路径与 `runExtract` 的 `aiError` 分支**不**清空（`retryExtract` 依赖 `text`）
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 均 0 错误；3000 实测：AI 可用「确认保存」全部成功后原文/标题输入框为空、成功提示与「打开简历编辑器」按钮可见且面板未切换 tab；无 AI 保存成功后输入框为空、快照提示与编辑器按钮可见；AI 抽取失败后原文保留且「重新抽取」可用
-- [ ] 2.2 「打开简历编辑器」按钮在重置后仍可点且跳转正确
+- [x] 2.2 「打开简历编辑器」按钮在重置后仍可点且跳转正确
   - Files: 无代码改动（走查取证）
   - Depends on: 2.1
   - Steps: 重置后点击「打开简历编辑器」，确认跳到本次导入的草稿快照；返回导入面板后状态正常（不残留半清空状态）
