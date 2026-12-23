@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无——执行段 44（简历信息库整合折叠面板，L2）已于 2026-12-22 交付并归档关闭
-- 分支：main；本地与远端同步于 `a60ee96`（用户同意后 `git push origin main`：`14ca91c..a60ee96`，执行段 44 全部提交已进 `origin/main`，`git fetch` 核对一致）
-- 当前阶段与步骤：执行段 44 阶段 1–7 全部完成。阶段 5：双审查 2C/8W 全修、QA 复跑 46/46；阶段 6：3 份规格 delta 合并进 `.viberigor/specs/` 自检通过、I-021 修复回写（`3972031`）；阶段 7：写 `knowledge.md`、需求目录 `git mv` 归档至 `archive/2026-12-22-unified-library-panel/`（9 文件）、`baseline.md` 基于 `8bfd0a7` 更新
-- 当前需求及其目录：无活跃需求（最近：`.viberigor/changes/archive/2026-12-22-unified-library-panel/`，已归档且正式规格已同步）
-- 本任务起点提交与最近一次提交：S44 起点 `14ca91c`；阶段 1 `cf5a91c`；阶段 2 `c0b1e0e`；阶段 3 `2d109f5`；任务链 `14feb9d`→`54fa2d6`；审查修复 `4d118c5`；delta 补场景 `429b0c7`；阶段 6 `3972031`；阶段 7 归档 `8bfd0a7`；阶段 7 收尾提交待回填
-- 阻塞与所需输入：无。前后端服务在跑（后端 8000、前端 3000 均为热加载最新代码，可直接体验新面板）；`frontend/dist` 随 dev 运行有残留、`backend/data/accounts.json` 与 `resumes/` 为运行时数据——均不入库，推送前按前端目录规则还原 dist
-- 下一动作：等用户提出下一个任务；3000/8000 服务保持运行中（预览新面板），`frontend/dist` 残留待停止服务时按前端目录规则还原
-- 最后更新时间：2026-12-22
+- 活跃执行段：执行段 45（完整简历导入，L3），进行中——阶段 1 产物已写，待用户确认提案
+- 分支：main；最近提交 `8798340`（S44 关闭记录）
+- 当前阶段与步骤：执行段 45 阶段 1（S45-1 需求与分级）进行中：澄清已完成、`change.yaml` 与 `proposal.md` 已写，等用户确认范围与验收后提交
+- 当前需求及其目录：`.viberigor/changes/full-resume-import/`
+- 本任务起点提交与最近一次提交：S45 起点 `8798340`；无新提交
+- 阻塞与所需输入：无。前后端服务可能在跑（后端 8000、前端 3000）；`frontend/dist` 残留、`backend/data/accounts.json` 与 `resumes/`、日志等为运行时数据不入库；另有未跟踪的 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md`（S44 遗留，未入库）
+- 下一动作：等用户确认阶段 1 提案；确认后本地提交 `change.yaml`、`proposal.md` 并进入阶段 2
+- 最后更新时间：2026-12-23
 
 ## 安装结果
 
@@ -1526,3 +1526,30 @@
 - `2026-12-22` `S44-5`：规格一致性与代码审查双子 agent 全新上下文执行（两路独立报出 Dialog 陈旧版本 CRITICAL，修复为面板按 id 派生 live point + Dialog key 重置；point-row `baseVersionRef` 防陈旧编辑静默覆盖）。8 项 WARNING 全修、4 项 SUGGESTION 注明不改，提交 `4d118c5`；修复后 QA 复跑 46/46、tsc/lint/build 0、提交信息检查 0。用户经 vr-clarify 逐问裁决：规格外 4 项按 A 处理（3 处补场景 `429b0c7`、档案清提示不入规格）；I-021 阶段 6 顺手修复、I-022 留待、均不提交 GitHub。阶段 5 关闭。
 - `2026-12-22` `S44-6`：vr-spec-sync 合并 3 份 delta 进 `.viberigor/specs/`：resume-library 整文件重写（RENAMED 生效：信息库总览→信息库摘要条；MODIFIED 4 块整块替换；ADDED 7 块追加，12 需求 46 场景无重名）；core-workspace 替换「工作区入口相互独立」块（6 场景）并随同步核对修订 3 处过时措辞（Purpose、无 Key 需求句与场景、`?tab=ai` 回落对象，均为入口结构改名的连带，不含新行为）；workspace-ai 替换 3 个需求块与 Purpose 一词（全 spec「手动选点」引用清零）。自检：无变更标题残留、无重名、无「信息库总览」残留、场景数吻合。I-021 修复（README 删「旧经历迁移」）并回写状态，I-022 保持待处理。verification.md 交付节完成。提交 `3972031`。
 - `2026-12-22` `S44-7`：写 `knowledge.md`（Dialog 按 id 派生 live 实体 + key 重挂载、`baseVersionRef` 防陈旧编辑静默覆盖、`librarySeq` 刷新守卫、dev×build 同 `frontend/dist` 互踩 -4094 与 `next dev` 不支持 `--dist-dir`、QA 断言与 fixture 解耦/破坏性动作排最后、RENAMED 整块同步口径）；核对需求目录自足（change/proposal/design/tasks/verification/knowledge + 3 delta、任务 7/7、3 份 delta 与正式规格逐条已一致）后 `git mv` 归档至 `archive/2026-12-22-unified-library-panel/`（9 文件，原位置已空），提交 `8bfd0a7`；`baseline.md` 基于 `8bfd0a7` 更新（前端三件套改 `4d118c5`、E2E 补段 44 46 项、提交信息检查 `14ca91c..HEAD`、覆盖缺口标注段 40 旧四 tab 描述仅作历史基线并加项目编辑 PATCH 断言/I-022 两条）。执行段 44 关闭；3000 dev 仍运行、`frontend/dist` 随其再产生残留，推送前按前端目录规则还原。
+
+## 执行段 45
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：完整简历导入——把已有写好的完整简历（粘贴文本、`.md`/`.txt`、`.pdf`/`.docx`）原文逐字存为新简历草稿快照的 `markup`（不依赖 AI），已配置 LLM 时只把经历类段落抽取为点库项目 + 草稿点（`status=draft`、`source=ai`）并与已有项目/点去重，预览标注「已存在/可能重复」，逐项让用户选跳过/并入已有项目/新建，需要覆盖更新的增量以「建议更新」逐项确认，不自动覆盖；基本信息/教育/技能留在原文快照不回写档案；信息库面板摘要条常驻「导入简历」入口（无 AI 也在），AI 可用时「AI 增强 → 导入抽取」改名「完整简历导入」共用同一界面，原单条经历导入作为场景保留。不含点级人机共创重构（后续变更）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/full-resume-import/`
+- 任务等级（L0–L4）：L3（C3 跨前后端新导入模块：文件解析、原文存快照、LLM 抽取、去重合并确认写入、两个入口；R3 新增文件上传与 LLM 驱动写入用户数据，不改既有接口契约，可整体回退）
+- 任务起点提交：`8798340`
+- 开始时间：2026-12-23
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S45-1 | 1 需求与分级 | 澄清需求（8 问 + 1 补充问，全部用户确认）、定级、写 `change.yaml` 与 `proposal.md`；用户确认范围与验收 | vr-clarify、vr-spec-propose | 进行中 | 澄清结论清单获用户认可（「认可，写提案」）；`change.yaml`（created 2026-12-23）、`proposal.md`（13 条验收；新增能力 `resume-import`，修改能力 `core-workspace`、`resume-library`、`workspace-ai`） | 等用户确认提案后提交，进入阶段 2 |
+| S45-2 | 2 方案 | 读归档经验与规则，核实依赖缺口（无 PDF/DOCX 解析库），写 `design.md`（L3 做工程评审）；用户确认方案 | vr-clarify、vr-spec-propose | 待开始 | | |
+| S45-3 | 3 规格与任务 | 写规格 delta（resume-import 新增 + 3 份修改）与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 待开始 | | |
+| S45-4 | 4 开发 | 按 `tasks.md` 逐任务执行（L3 设检查点），每任务验证登记 | vr-implement | 待开始 | | |
+| S45-5 | 5 回归与审查 | 规格一致性、代码审查、回归、QA 复跑、验收取证 | vr-spec-verify、vr-code-review、vr-verify-done | 待开始 | | |
+| S45-6 | 6 交付 | 合入正式规格、写变更说明、提交 | vr-spec-sync、vr-git | 待开始 | | |
+| S45-7 | 7 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新基线、关闭执行段 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | | |
+
+### 事件历史
+
+- `2026-12-23` `S45-0`：用户提出 AI 增强需要重构（点级人机共创、完整简历导入对照最初 PRD 未实现），选择先做「完整简历导入」。核对：`POST /api/experience/structure` 仅单条经历粘贴（≤10000 字 → 一个项目 + ≤10 条点草稿、不写库）；快照 `PUT source` 只草稿快照改 `markup` 不改 `modules`；`backend/requirements.txt` 无 PDF/DOCX 解析库；AI 入口受 `llm_available` 控制（`page.tsx:371,440`）；信息库摘要条有「新建项目」无导入入口。起点 `8798340`，开执行段 45，暂定 L3。
+- `2026-12-23` `S45-1`：vr-clarify 逐项澄清（8 问 + 补充问，用户确认）：①落点=原文逐字存 `markup`、经历另抽为草稿点并去重合并；②输入=粘贴 + `.md`/`.txt` + `.pdf`/`.docx`（先提纯文本）；③去重=预览标「已存在/可能重复」，逐项跳过/并入/新建，不自动覆盖，有增量则「建议更新」逐项确认；④原文始终逐字存 `markup`，协议转换另行存放；⑤原文存快照不依赖 AI，点抽取依赖可用 LLM；⑥只抽经历类段落，信息/教育/技能留快照不回写档案；⑦升级「导入抽取」为「完整简历导入」，单条经历导入保留；⑧无 AI 入口=信息库面板摘要条顶部常驻「导入简历」按钮，AI 可用时 AI 增强入口改名共用界面。已核实既有行为保留清单（导入接口契约、快照/原文/导出、AI 入口可见性、点保护与状态机、会话归属、logo 上传）。用户「认可，写提案」；写 `change.yaml`、`proposal.md`。
