@@ -1610,7 +1610,8 @@
 |---|---|---|---|---|---|---|
 | S47-1 | 1 需求与分级 | 澄清范围/验收/保留行为，写提案并定级 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论 4 问全答（A/A/A/A：先做导入面板；成功后原地重置；阶段文字+耗时、不做进度条；整体失败加重试按钮），用户认可清单；`proposal.md` 已写（AC 6 条可检验），Modified Capability `resume-import`（3 条 ADDED）；假设 2 条（耗时为前端本地计时；单条导入不改成功路径） | S47-2 |
 | S47-2 | 2 方案 | 写设计（阶段状态派生、计时器位置、整体失败标记、重置范围），用户确认方案 | vr-spec-propose | 已完成 | `design.md` 已写：5 项决定（阶段由 saving/extracting 派生不新增 phase 状态；计时器在面板 effect 里、时间戳差值防漂移；`commitFailed` 独立布尔不混入部分失败链路；重置只在 commit 成功分支+无 AI 完成路径，aiError 不清空；不改 import-panel.tsx）；S45 坑位核对：重试分类链路不碰、QA 精确文案+请求体捕获；引用归档 knowledge.md（full-resume-import） | S47-3 |
-| S47-3 | 3 规格与任务 | 写规格变更（resume-import 3 条 ADDED）与任务清单，用户确认 | vr-spec-propose | 已完成 | `specs/resume-import/spec.md`：3 条 ADDED（保存阶段状态与已耗时 4 场景；导入成功后面板重置 3 场景；保存整体失败重试入口 2 场景），不 MODIFIED 既有需求；`tasks.md`：4 组 7 任务（1.1/1.2 阶段文案+耗时；2.1/2.2 成功重置；3.1/3.2 整体失败重试；4.1 集成回归），每任务 Files/Steps/Verify/Depends on，末组端到端 | 阶段 3 门禁：用户确认规格与任务顺序 |
+| S47-3 | 3 规格与任务 | 写规格变更（resume-import 3 条 ADDED）与任务清单，用户确认 | vr-spec-propose | 已完成 | `specs/resume-import/spec.md`：3 条 ADDED（保存阶段状态与已耗时 4 场景；导入成功后面板重置 3 场景；保存整体失败重试入口 2 场景），不 MODIFIED 既有需求；`tasks.md`：4 组 7 任务（1.1/1.2 阶段文案+耗时；2.1/2.2 成功重置；3.1/3.2 整体失败重试；4.1 集成回归），每任务 Files/Steps/Verify/Depends on，末组端到端 | S47-4 |
+| S47-4 | 4 实现 | 按 tasks.md 逐任务先失败证据→最小实现→tsc/lint/build + 浏览器走查→记录打勾→提交 | vr-implement | 已完成 | 7/7 任务打勾，5 次提交 `99de4e4`/`c5cf38d`/`ecf9d49`/`1e3b060`/`2537a04` + 4.1 待提交；`verification.md` 7 行记录；集成检查实现前失败证据（回退起点两文件后 P1a 超时）与恢复 HEAD 后 20/20 通过；每任务 tsc/lint/build 0 错误 | S47-5 |
 
 ### 事件历史
 
@@ -1618,6 +1619,7 @@
 - `2026-12-24` `S47-1`：读 `specs/resume-import/spec.md` 全文（325 行）确认三处改动均为新增行为、不触碰既有需求；建 `.viberigor/changes/import-progress-reset-retry/`（change.yaml + proposal.md），定级 L2（C2/R1）。AC1–6 均可用界面观察或 Network 面板验证。
 - `2026-12-24` `S47-2`：阶段 1 门禁用户「确认」通过。调查：`page.tsx` L348/512/541 整对象传 `importState`（字段只增不改安全）；归档 `full-resume-import/knowledge.md` 的 S45 坑（部分失败重试分类链路、QA 精确文案+请求体捕获）纳入 Design Context 与 Risks。写 `design.md`：Decisions 5 条均含被放弃选项与原因（phase 枚举、hook 内计时、error 文案判分支、全路径清空、改 import-panel）；Open Questions 无。
 - `2026-12-24` `S47-3`：阶段 2 门禁用户「确认」通过。写规格变更 `specs/resume-import/spec.md`（3 条 ADDED、共 9 场景，全部可界面/Network 验证；无 MODIFIED——三处都是新增行为）与 `tasks.md`（4 组 7 任务，任务 1.1–3.2 改两个前端文件、1.2/2.2/4.1 走查取证；每任务 Verify 含 tsc/lint/build + 3000 实测要点；4.1 依赖前三组）。
+- `2026-12-24` `S47-4`：阶段 3 门禁用户「确认」通过，进入阶段 4。7 个任务逐轮完成（每轮先失败证据→最小实现→tsc/lint/build→Playwright 走查→verification.md 登记→打勾→提交）：1.1 `99de4e4`（阶段文案+时间戳差值计时）、1.2 `c5cf38d`（两入口一致性）、2.1 `ecf9d49`（commit 成功与无 AI 完成清空原文/标题）、2.2 `1e3b060`（编辑器跳转）、3.1+3.2 `2537a04`（`commitFailed` 状态 +「重试保存」按钮）。4.1 集成检查按 vr-implement 用 `git checkout 0e5cfb1 -- <两文件>` 回退证明实现前失败（P1a 超时），恢复 HEAD 后 `TOTAL=20 PASS=20 FAIL=0`。QA 脚本在 `%TEMP%\opencode\s47-qa\`（未入库）。
 
 ### 本次交付
 
