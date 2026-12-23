@@ -6,7 +6,7 @@
   - Files: `frontend/src/app/workspace/resume-import-panel.tsx`
   - Steps: 渲染层由既有 `state.saving`/`state.extracting` 派生阶段（`saving && !extracting` →「正在保存原文…」；`extracting` →「AI 正在抽取经历… 已耗时 N 秒（通常需要几十秒到几分钟）」）；加 `useEffect` 监听 `state.extracting`：变 true 时记录 `Date.now()` 起始值并起 1s 间隔，用「now 与起始值差值」更新本地秒数 state（不累加），变 false 与组件卸载时清理 interval；不新增依赖，不引入进度条组件；不引入新状态到 `use-resume-import.ts`
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 均 0 错误；3000 端口生产构建实测：AI 可用流程先见「正在保存原文…」后见抽取阶段文案且耗时递增、抽取结束后停止；无 AI 流程保存后不出现抽取阶段文案；界面无进度条
-- [ ] 1.2 回归确认两入口阶段行为一致（信息库摘要条「导入简历」与 AI 增强「完整简历导入」打开同一面板，阶段文案表现相同）
+- [x] 1.2 回归确认两入口阶段行为一致（信息库摘要条「导入简历」与 AI 增强「完整简历导入」打开同一面板，阶段文案表现相同）
   - Files: 无代码改动（走查取证）
   - Depends on: 1.1
   - Steps: 在两个入口分别触发保存流程，核对阶段文案与耗时显示一致；切换入口/折叠再展开后状态仍保留（既有共用状态机制不回归）
