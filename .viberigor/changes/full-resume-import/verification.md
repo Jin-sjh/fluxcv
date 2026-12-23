@@ -31,3 +31,13 @@
   - 失败前后 DATA_DIR 文件列表不变
   - 401 未登录 / 403 跨用户
 - 1.1 + 1.2 合并：35 passed (16.64s)
+
+### 2.1 抽取清洗与去重匹配纯函数
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_cleaning.py tests/test_resume_import_matching.py`
+- 结果：32 passed (0.23s)
+- 测试覆盖：
+  - 清洗：控制字符/空白折叠、project name 空丢弃、非法 type 回退 other、tags 去空去重/单标签≤20/最多5、metric 空或>100→null、按 line 去重、20 项目/每项目 20 点上限、宽松顶层 null/非列表
+  - 匹配：norm（去空白标点 casefold）、SequenceMatcher 相似度；项目 same_name/same_org_role_time→existing、similar_name≥0.75→possible_duplicate、候选按相似度降序≤3；点 existing（含归档）/possible_duplicate≥0.85/本次导入内重复
+  - 建议更新资格：目标存在于快照、source=ai、非 locked/archived、至少一字段清洗后不同、new 仅变化字段、expected_version
+- 1.1–2.1 合并：67 passed (15.07s)

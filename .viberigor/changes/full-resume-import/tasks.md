@@ -33,7 +33,7 @@
 
 ## 2. 后端：经历抽取、去重与确认写入（CP2）
 
-- [ ] 2.1 抽取清洗与去重匹配纯函数
+- [x] 2.1 抽取清洗与去重匹配纯函数
   - Files: `backend/app/modules/resume_import/cleaning.py`（新）、`backend/app/modules/resume_import/matching.py`（新）、`backend/tests/test_resume_import_cleaning.py`（新）、`backend/tests/test_resume_import_matching.py`（新）
   - Steps:
     - 先写纯函数测试并确认失败。清洗：宽松顶层承接（`null` 当空）、项目名空丢弃、非法类型回退 `other`、字段折叠/控制字符清理、点 `line` 非空折叠后 ≤2000、tags 去空去重单标签 ≤20 最多 5、`metric` 空或 >100 为 `null`、按描述去重、最多 20 项目/每项目 20 点、清洗后可为空列表。
