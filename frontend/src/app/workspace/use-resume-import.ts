@@ -153,9 +153,11 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       if (!userId) return;
       const problem = validateImportFile(file);
       if (problem) {
+        setCommitFailed(false);
         setError(problem);
         return;
       }
+      setCommitFailed(false);
       setError(null);
       setMessage(null);
       try {
@@ -203,10 +205,12 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     if (!userId || saving) return;
     const problem = validateBeforeSave();
     if (problem) {
+      setCommitFailed(false);
       setError(problem);
       return;
     }
     setSaving(true);
+    setCommitFailed(false);
     setError(null);
     setAiError(null);
     setMessage(null);
@@ -364,9 +368,11 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
           setTitle("");
           setMessage(`已保存 ${createdCount} 条草稿点，可在点库或 AI 草稿审阅中确认`);
         } else {
+          setCommitFailed(false);
           setMessage(`部分保存完成，${result.failed_items.length} 项失败，可重试保存剩余项`);
         }
       } catch (err) {
+        setCommitResult(null);
         setCommitFailed(true);
         setError(errorMessage(err));
       } finally {

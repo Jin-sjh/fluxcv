@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 47（导入面板进度提示与重置/重试，L2 feature），阶段 1 完成（澄清 + 提案）
-- 分支：main；最近提交 `0e5cfb1`（S46 执行记录）
-- 当前阶段与步骤：S47-1–3 完成（澄清、提案、设计均已确认，规格变更 + tasks.md 已写）；阶段 3 门禁待用户确认，之后进入阶段 4 实施
+- 活跃执行段：执行段 47（导入面板进度提示与重置/重试，L2），阶段 4 完成；S47 起点 `0e5cfb1`，最近提交 `2dd1924`
+- 分支：main；最近提交 `2dd1924`（S47 任务 4.1 集成回归）
+- 当前阶段与步骤：S47-1–4 完成（全部 7 任务打勾、verification.md 7 行、每任务一次提交）；阶段 5 完成前验证（规格一致性检查 + 代码审查 + 回归/QA）待执行
 - 当前需求及其目录：`.viberigor/changes/import-progress-reset-retry/`
-- 本任务起点提交与最近一次提交：S47 起点 `0e5cfb1`；无代码提交- 阻塞与所需输入：无阻断。`frontend/dist` 是执行段 46 的生产构建产物（未提交，按前端目录规则不入库）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再跑 `npm run dev` 会改写 `frontend/dist`，按规矩还原
+- 本任务起点提交与最近一次提交：S47 起点 `0e5cfb1`；最近 `2dd1924`- 阻塞与所需输入：无阻断。`frontend/dist` 是执行段 46 的生产构建产物（未提交，按前端目录规则不入库）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再跑 `npm run dev` 会改写 `frontend/dist`，按规矩还原
 - 待用户拍板的改进建议（未立项）：②工作区抽屉面板改模态框的范围；③tab 层级/信息组织方式（建议 ① 已立为执行段 47）
 - 下一动作：阶段 1 门禁——用户确认 proposal.md 的范围与验收条件后写 design.md
 - 最后更新时间：2026-12-24
@@ -1620,10 +1620,15 @@
 - `2026-12-24` `S47-2`：阶段 1 门禁用户「确认」通过。调查：`page.tsx` L348/512/541 整对象传 `importState`（字段只增不改安全）；归档 `full-resume-import/knowledge.md` 的 S45 坑（部分失败重试分类链路、QA 精确文案+请求体捕获）纳入 Design Context 与 Risks。写 `design.md`：Decisions 5 条均含被放弃选项与原因（phase 枚举、hook 内计时、error 文案判分支、全路径清空、改 import-panel）；Open Questions 无。
 - `2026-12-24` `S47-3`：阶段 2 门禁用户「确认」通过。写规格变更 `specs/resume-import/spec.md`（3 条 ADDED、共 9 场景，全部可界面/Network 验证；无 MODIFIED——三处都是新增行为）与 `tasks.md`（4 组 7 任务，任务 1.1–3.2 改两个前端文件、1.2/2.2/4.1 走查取证；每任务 Verify 含 tsc/lint/build + 3000 实测要点；4.1 依赖前三组）。
 - `2026-12-24` `S47-4`：阶段 3 门禁用户「确认」通过，进入阶段 4。7 个任务逐轮完成（每轮先失败证据→最小实现→tsc/lint/build→Playwright 走查→verification.md 登记→打勾→提交）：1.1 `99de4e4`（阶段文案+时间戳差值计时）、1.2 `c5cf38d`（两入口一致性）、2.1 `ecf9d49`（commit 成功与无 AI 完成清空原文/标题）、2.2 `1e3b060`（编辑器跳转）、3.1+3.2 `2537a04`（`commitFailed` 状态 +「重试保存」按钮）。4.1 集成检查按 vr-implement 用 `git checkout 0e5cfb1 -- <两文件>` 回退证明实现前失败（P1a 超时），恢复 HEAD 后 `TOTAL=20 PASS=20 FAIL=0`。QA 脚本在 `%TEMP%\opencode\s47-qa\`（未入库）。
+- `2026-12-24` `S47-5`：阶段 5 完成前验证。双子 agent 全新上下文并行：规格一致性 CRITICAL 0/WARNING 0/SUGGESTION 3（9 场景全有实现）；代码审查 CRITICAL 0/WARNING 3/SUGGESTION 1。核实后修复 W1（`saveSource`/`uploadFile` 校验失败与开始清 `commitFailed`）与 W3（catch 清 `commitResult`、部分失败分支显式 `setCommitFailed(false)`，两重试入口互斥），回归 `test_review_fixes.py` 6/6、`test_task_4_1.py` 20/20，tsc/lint/build 0 错。W2（抽取中切换入口/折叠使耗时归零）未改：计时器按 design.md 决定 2 在面板组件内，彻底修需把起始时间移入 hook 扩大对外字段，留作待用户裁决的已知限制。
 
 ### 本次交付
 
-（阶段 1 门禁通过前为空）
+### 本次交付
+
+- 已交付范围与证据：完整简历导入面板 3 项改动（阶段状态+已耗时、成功后清空原文与标题、整体失败重试入口），7/7 任务打勾，集成回归 20/20 + 审查修复回归 6/6，tsc/lint/build 0 错误，规格一致性 0 阻塞、代码审查 W1/W3 已修。
+- 剩余事项：① W2 已知限制（抽取中切换入口/折叠使耗时归零）待用户裁决是否扩大范围修复；② 阶段 6 需同步规格变更进 `.viberigor/specs/resume-import/spec.md`；③ 改进建议 ②③（模态框范围、tab 层级）仍未立项。
+
 
 ### 下次从哪里开始
 
