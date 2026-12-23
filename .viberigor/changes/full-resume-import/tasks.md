@@ -70,7 +70,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_commit.py`；`cd backend && ./venv/Scripts/python -m pytest -q tests`
   - Depends on: 2.3
 
-- [ ] 2.5 确认保存接口 `commit`：建议更新写入与冲突/资格校验
+- [x] 2.5 确认保存接口 `commit`：建议更新写入与冲突/资格校验
   - Files: `backend/app/models/resume_import.py`（如需）、`backend/app/modules/resume_import/service.py`、`backend/app/routes/resume_import.py`、`backend/tests/test_resume_import_updates.py`（新）
   - Steps:
     - 先写 `test_resume_import_updates.py` 并确认失败：`confirm=false` 的建议更新不写入；`confirm=true` 且版本未变时复用 `PointLibraryService.update_point`（actor `human`）只写变化字段并带 `expected_version`，点版本 +1、记录版本历史、来源 `ai`→`ai_edited_by_human`、`metric: null` 清空生效，`updated_points` 返回更新后的 `ExperiencePoint`；保存时点版本已变返回 `failed_items` 原因 `conflict` 不写入；目标点不存在、来源已变人工、被锁定或归档返回 `failed_items` 原因 `ineligible` 不写入；与新建/并入项混合时各项独立、部分失败不影响其它项；`updates` 结构非法返回 422 `INVALID_IMPORT_INPUT` 且整体不执行；不自动重放。

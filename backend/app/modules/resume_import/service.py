@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 
 from app.exceptions import ResumeImportException
 from app.models.base import ScenarioKey
-from app.models.point import ProjectCreate
+from app.models.point import PointCreate, PointUpdate, ProjectCreate
 from app.models.resume_import import (
     IMPORT_EXTRACT_MAX_CHARS,
     IMPORT_LINE_MAX_CHARS,
@@ -323,5 +323,40 @@ async def commit(user_id: str, request: ImportCommitRequest) -> ImportCommitResu
                 message="写入失败",
             ))
 
-    # Updates branch filled in task 2.5
+    # Updates branch: re-check eligibility and expected_version before writing
+    _, current_points = svc.snapshot(user_id)
+    point_by_id = {p.id: p for p in current_points}
+    for upd in request.updates:
+        if not upd.confirm:
+            continue
+        pt = point_by_id.get(upd.point_id)
+        if pt is None or pt.source != "ai" or pt.status not in {"draft", "suggested", "confirmed"}:
+            result.failed_items.append(ImportFailedItem(
+                point_id=upd.point_id, reason="ineligible",
+                message="目标点不存在或不可更新",
+            ))
+            continue
+        if pt.version != upd.expected_version:
+            result.failed_items.append(ImportFailedItem(
+                point_id=upd.point_id, reason="conflict",
+                message="点版本已变化，请刷新后重试",
+            ))
+            continue
+        payload = {}
+        for field in ("line", "tags", "metric"):
+            if getattr(upd, field) is not None or field == "metric":
+                payload[field] = getattr(upd, field)
+        try:
+            updated = svc.update_point(
+                user_id, upd.point_id,
+                PointUpdate(actor="human", expected_version=upd.expected_version, **payload),
+            )
+            result.updated_points.append(updated)
+            point_by_id[updated.id] = updated
+        except Exception:
+            result.failed_items.append(ImportFailedItem(
+                point_id=upd.point_id, reason="write_failed",
+                message="写入失败",
+            ))
+
     return result

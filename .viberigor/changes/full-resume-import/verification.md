@@ -87,3 +87,16 @@
   - 重试提交名称/组织/角色/时间归一全等的同一项目复用现有项目（`reused_existing=true`）不重复建
   - 401/403
 - 导入相关测试合并：121 passed (40.76s)
+
+### 2.5 commit 建议更新写入与冲突/资格校验
+
+- 测试命令：`cd backend && ./venv/Scripts/python -m pytest -q tests/test_resume_import_updates.py`
+- 结果：10 passed (4.87s)
+- 测试覆盖：
+  - `confirm=false` 不写入
+  - `confirm=true` 且版本未变时复用 `update_point`（actor `human`），只写变化字段并带 `expected_version`，version+1、版本历史、来源 `ai`→`ai_edited_by_human`、`metric: null` 清空生效，`updated_points` 返回更新后的 `ExperiencePoint`
+  - 版本已变 → `failed_items` 原因 `conflict` 不写入
+  - 目标点不存在/来源变人工/被锁定/归档 → `failed_items` 原因 `ineligible` 不写入
+  - 与新建/并入项混合时各项独立、部分失败不影响其它项
+  - `updates` 结构非法 → 422 `INVALID_IMPORT_INPUT` 且整体不执行
+- 2.4 + 2.5 合并：27 passed (12.89s)
