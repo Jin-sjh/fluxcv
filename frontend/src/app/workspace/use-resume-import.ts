@@ -219,6 +219,9 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       await onSnapshotCreated?.(snapshot);
       if (aiAvailable) {
         await runExtract(text);
+      } else {
+        setText("");
+        setTitle("");
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -355,6 +358,8 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
           setUpdateConfirms({});
           setCommitResult(null);
           setClientKeyToProjectId({});
+          setText("");
+          setTitle("");
           setMessage(`已保存 ${createdCount} 条草稿点，可在点库或 AI 草稿审阅中确认`);
         } else {
           setMessage(`部分保存完成，${result.failed_items.length} 项失败，可重试保存剩余项`);
