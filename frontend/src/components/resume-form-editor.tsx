@@ -43,48 +43,6 @@ import {
   sortSchoolTags,
 } from "@/lib/school-tags";
 
-const EXPERIENCE_KEYS = [
-  "internship_experience",
-  "work_experience",
-  "project_experience",
-  "campus_experience",
-  "research_experience",
-  "other_experience",
-];
-
-function preferredEntryKeys(sectionKey: string): string[] {
-  if (sectionKey === "education") return ["school", "major", "degree", "time"];
-  if (EXPERIENCE_KEYS.includes(sectionKey)) {
-    return ["organization", "project", "role", "time"];
-  }
-  return [];
-}
-
-function nextBasicKey(fields: BasicField[]): string {
-  let index = 1;
-  while (fields.some((field) => field.key === `extra_${index}`)) index += 1;
-  return `extra_${index}`;
-}
-
-function nextEntryFieldKey(entryFields: EntryField[], sectionKey: string): string {
-  const preferred = preferredEntryKeys(sectionKey);
-  for (const key of preferred) {
-    if (!entryFields.some((field) => field.key === key)) return key;
-  }
-  let index = 1;
-  while (entryFields.some((field) => field.key === `field_${index}`)) index += 1;
-  return `field_${index}`;
-}
-
-function newEntry(sectionKey: string): ResumeEntry {
-  const preferred = preferredEntryKeys(sectionKey);
-  const fields =
-    preferred.length > 0
-      ? preferred.map((key) => ({ key, value: "" }))
-      : [{ key: "title", value: "" }];
-  return { fields, blocks: [] };
-}
-
 interface SemanticFieldSpec {
   key: string;
   label: string;
@@ -118,28 +76,72 @@ function entryFieldTemplate(sectionKey: string): ReadonlyArray<SemanticFieldSpec
   return SEMANTIC_TEMPLATES[sectionKey] ?? null;
 }
 
+/** 与预览 `values.set()` 口径一致：同 key 多值取最后一个。 */
+function lastFieldValue(fields: EntryField[], key: string): string {
+  for (let index = fields.length - 1; index >= 0; index -= 1) {
+    if (fields[index].key === key) return fields[index].value;
+  }
+  return "";
+}
+
+function preferredEntryKeys(sectionKey: string): string[] {
+  return entryFieldTemplate(sectionKey)?.map((spec) => spec.key) ?? [];
+}
+
+function nextBasicKey(fields: BasicField[]): string {
+  let index = 1;
+  while (fields.some((field) => field.key === `extra_${index}`)) index += 1;
+  return `extra_${index}`;
+}
+
+function nextEntryFieldKey(entryFields: EntryField[], sectionKey: string): string {
+  const preferred = preferredEntryKeys(sectionKey);
+  for (const key of preferred) {
+    if (!entryFields.some((field) => field.key === key)) return key;
+  }
+  let index = 1;
+  while (entryFields.some((field) => field.key === `field_${index}`)) index += 1;
+  return `field_${index}`;
+}
+
+function newEntry(sectionKey: string): ResumeEntry {
+  const preferred = preferredEntryKeys(sectionKey);
+  const fields =
+    preferred.length > 0
+      ? preferred.map((key) => ({ key, value: "" }))
+      : [{ key: "title", value: "" }];
+  return { fields, blocks: [] };
+}
+
 function entrySummary(
   entry: ResumeEntry,
   template: ReadonlyArray<SemanticFieldSpec> | null
 ): string | null {
   if (!template) return null;
   const parts = template
-    .map(({ key }) => entry.fields.find((field) => field.key === key)?.value.trim() ?? "")
+    .map(({ key }) => lastFieldValue(entry.fields, key).trim())
     .filter(Boolean);
   return parts.join(" · ") || null;
 }
 
+/** 模板字段按模板顺序取末值，重复模板 key 的其余项与模板外字段一并保留，避免编辑即丢字段。 */
 function splitEntryFields(
   entry: ResumeEntry,
   template: ReadonlyArray<SemanticFieldSpec>
 ): { templateFields: EntryField[]; extraFields: EntryField[] } {
   const keys = new Set(template.map((spec) => spec.key));
+  const seen = new Set<string>();
+  const extraFields: EntryField[] = [];
+  for (const field of entry.fields) {
+    if (!keys.has(field.key) || seen.has(field.key)) {
+      extraFields.push(field);
+    } else {
+      seen.add(field.key);
+    }
+  }
   return {
-    templateFields: template.map(({ key }) => ({
-      key,
-      value: entry.fields.find((field) => field.key === key)?.value ?? "",
-    })),
-    extraFields: entry.fields.filter((field) => !keys.has(field.key)),
+    templateFields: template.map(({ key }) => ({ key, value: lastFieldValue(entry.fields, key) })),
+    extraFields,
   };
 }
 
@@ -157,12 +159,12 @@ function withTemplateFieldValue(
 ): ResumeEntry {
   const { extraFields } = splitEntryFields(entry, template);
   const templateFields: EntryField[] = template
-    .map(({ key: fieldKey }) => {
-      const current = entry.fields.find((field) => field.key === fieldKey)?.value ?? "";
-      return { key: fieldKey, value: fieldKey === key ? value : current };
-    })
+    .map(({ key: fieldKey }) => ({
+      key: fieldKey,
+      value: fieldKey === key ? value : lastFieldValue(entry.fields, fieldKey),
+    }))
     .filter((field) => field.value.trim() !== "");
-  return { ...entry, fields: [...templateFields, ...extraFields] };
+  return { ...entry, fields: [...templateFields, ...extraFields.map((field) => ({ ...field }))] };
 }
 
 function withExtraFields(
@@ -170,10 +172,23 @@ function withExtraFields(
   template: ReadonlyArray<SemanticFieldSpec>,
   extraFields: EntryField[]
 ): ResumeEntry {
+  const templateKeys = new Set(template.map((spec) => spec.key));
+  const usedKeys = new Set<string>(templateKeys);
+  const safeExtraFields: EntryField[] = [];
+  for (const field of extraFields) {
+    if (!templateKeys.has(field.key) && !usedKeys.has(field.key)) {
+      safeExtraFields.push(field);
+      usedKeys.add(field.key);
+    } else {
+      const safeKey = nextExtraFieldKey([...safeExtraFields, ...extraFields]);
+      safeExtraFields.push({ ...field, key: safeKey });
+      usedKeys.add(safeKey);
+    }
+  }
   const { templateFields } = splitEntryFields(entry, template);
   return {
     ...entry,
-    fields: [...templateFields.filter((field) => field.value.trim() !== ""), ...extraFields],
+    fields: [...templateFields.filter((field) => field.value.trim() !== ""), ...safeExtraFields],
   };
 }
 
@@ -798,11 +813,14 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                 </div>
                 {section.entries.map((entry, entryIndex) => {
                   const template = entryFieldTemplate(section.key);
-                  const hasSchool = entry.fields.some((field) => field.key === "school");
-                  const hasOrganization = entry.fields.some(
-                    (field) => field.key === "organization"
-                  );
-                  const hasProject = entry.fields.some((field) => field.key === "project");
+                  const templateKeys = new Set(template?.map((spec) => spec.key) ?? []);
+                  const hasSchool =
+                    templateKeys.has("school") || entry.fields.some((field) => field.key === "school");
+                  const hasOrganization =
+                    templateKeys.has("organization") ||
+                    entry.fields.some((field) => field.key === "organization");
+                  const hasProject =
+                    templateKeys.has("project") || entry.fields.some((field) => field.key === "project");
                   const logoKind: "school" | "organization" | "project" | null = hasSchool
                     ? "school"
                     : hasOrganization
@@ -900,7 +918,7 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                         </div>
                         <details className="rounded-md border border-slate-200 bg-white px-2 py-1.5">
                           <summary className="cursor-pointer text-xs text-slate-500">
-                            其他字段 ({splitEntryFields(entry, template).extraFields.length})
+                            其他字段 ({splitEntryFields(entry, template).extraFields.filter((field) => field.value.trim() !== "").length})
                           </summary>
                           <div className="mt-2 space-y-1.5">
                             {splitEntryFields(entry, template).extraFields.map((field, extraIndex) => (
