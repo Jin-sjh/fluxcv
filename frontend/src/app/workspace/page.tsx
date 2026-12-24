@@ -496,7 +496,7 @@ function WorkspaceContent() {
                     event.preventDefault();
                   }
                 }}
-                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[960px] max-h-[90vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl"
+                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[1280px] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl"
               >
                 <div className="mb-3 flex items-center justify-between">
                   <DialogTitle className="text-base font-semibold text-slate-900">

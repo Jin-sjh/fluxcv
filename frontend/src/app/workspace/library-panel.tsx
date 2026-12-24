@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileUp, Plus } from "lucide-react";
+import { FileUp, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -95,6 +95,8 @@ export function LibraryPanel({
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<ProjectType | "all">("all");
+  const [keyword, setKeyword] = useState("");
   const [projectForm, setProjectForm] = useState({
     name: "",
     organization: "",
@@ -144,6 +146,25 @@ export function LibraryPanel({
   const selectedCount = points.filter(
     (point) => selectedPointIds.includes(point.id) && isSelectablePoint(point)
   ).length;
+
+  const typeCounts = projects.reduce<Record<string, number>>((counts, project) => {
+    const type = project.type ?? "other";
+    counts[type] = (counts[type] ?? 0) + 1;
+    return counts;
+  }, {});
+  const normalizedKeyword = keyword.trim().toLowerCase();
+  const filteredProjects = projects.filter((project) => {
+    if (typeFilter !== "all" && (project.type ?? "other") !== typeFilter) return false;
+    if (!normalizedKeyword) return true;
+    return [project.name, project.organization, project.role]
+      .filter(Boolean)
+      .some((value) => value.toLowerCase().includes(normalizedKeyword));
+  });
+  const hasActiveFilter = typeFilter !== "all" || keyword.trim() !== "";
+  const clearFilters = () => {
+    setTypeFilter("all");
+    setKeyword("");
+  };
 
   const toggleProject = (projectId: string) => {
     setExpandedProjectIds((prev) =>
@@ -364,6 +385,63 @@ export function LibraryPanel({
 
       <div ref={projectsSectionRef} className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-900">项目点库</h3>
+        {projects.length > 0 && (
+          <div className="space-y-2 rounded-md border border-slate-200 bg-white px-3 py-2">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="按项目类型筛选">
+              <button
+                type="button"
+                aria-pressed={typeFilter === "all"}
+                onClick={() => setTypeFilter("all")}
+                className={
+                  typeFilter === "all"
+                    ? "rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white"
+                    : "rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                }
+              >
+                全部 {projects.length}
+              </button>
+              {EXPERIENCE_TYPE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={typeFilter === option.value}
+                  onClick={() => setTypeFilter(option.value)}
+                  className={
+                    typeFilter === option.value
+                      ? "rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white"
+                      : "rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                  }
+                >
+                  {option.label} {typeCounts[option.value] ?? 0}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden />
+                <Input
+                  value={keyword}
+                  onChange={(event) => setKeyword(event.target.value)}
+                  placeholder="搜索项目名、组织或角色"
+                  aria-label="按项目名、组织或角色搜索"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              {hasActiveFilter && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="h-8 gap-1 text-xs text-slate-600"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                  清除筛选
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {libraryError && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             <span>{libraryError}</span>
@@ -392,9 +470,16 @@ export function LibraryPanel({
               新建项目
             </Button>
           </div>
+        ) : filteredProjects.length === 0 && projects.length > 0 && points.length > 0 ? (
+          <div className="rounded-md border border-dashed border-slate-300 p-6 text-center">
+            <p className="text-sm text-slate-600">当前筛选条件下没有项目</p>
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={clearFilters}>
+              清除筛选
+            </Button>
+          </div>
         ) : (
           <>
-            {projects.map((project) => (
+            {filteredProjects.map((project) => (
               <ProjectCard
                 key={project.id}
                 userId={userId}
