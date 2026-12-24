@@ -21,7 +21,7 @@
 
 ## 2 深链、锚点与状态保留（CP2）
 
-- [ ] 2.1 七值 `?tab=` 与 `?resume_id=` 并存及锚点滚动三类路径验证
+- [x] 2.1 七值 `?tab=` 与 `?resume_id=` 并存及锚点滚动三类路径验证
   - Files: `frontend/src/app/workspace/page.tsx`
   - Depends on: 1.2
   - Steps: 保持 `TAB_KEYS` 七值与 `anchorFor`；在 `tabParam` effect 与 `selectTab` 中统一处理 `anchorNonce`（保证常驻 `LibraryPanel` 在 `hidden` 期间 URL 变化、从 `snapshot/export` 切回信息库、首次直接深链三类路径下，面板可见后 `library-panel.tsx:112-121` 的 `scrollIntoView` 均能触发）；`?resume_id=` 与 `?tab=` 并存时先定位简历再展开模态框；不改 `?tab=` 集合与 `history.replaceState`。先写 Playwright 断言（七值逐一直达、三类锚点滚动路径、`?resume_id=` 联合）再实现

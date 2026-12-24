@@ -438,7 +438,15 @@ function WorkspaceContent() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => (modalOpen ? closeModal() : selectTab(activeTab))}
+                onClick={() => {
+                  if (modalOpen) {
+                    closeModal();
+                  } else if (isTabKey(tabParam)) {
+                    selectTab(tabParam);
+                  } else {
+                    selectTab(activeTab);
+                  }
+                }}
                 aria-expanded={modalOpen}
                 className="h-8 gap-1.5"
               >
