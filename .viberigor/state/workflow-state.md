@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 49 已归档关闭）；当前基于提交 `00314b6`（S49 规格同步；工作区另有并行会话的未提交改动）
-- 分支：main；最近提交 `00314b6`（S49 阶段 6 正式规格同步）
-- 当前阶段与步骤：S49-1 至 S49-7 全部完成，需求目录已归档到 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/`；阶段 7 归档与基线更新待提交
-- 当前需求及其目录：无活跃需求；最近归档 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/`
-- 本任务起点提交与最近一次提交：S49 起点 `99c1865`；最近提交 `00314b6`
-- 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；3000 临时静态服务已停，后端 8000 在跑；工作区无运行产物混入本次变更
+- 活跃执行段：无（执行段 51 已关闭归档）；当前基于提交 `81e1dd6` 之后的工作区状态更新提交（工作区另有并行会话的未提交改动）
+- 分支：main；最近提交 `81e1dd6`（归档 plain-text-to-resume-source）
+- 当前阶段与步骤：S51 已完成（阶段 1–7 全部完成，已归档）
+- 当前需求及其目录：无活跃需求（`.viberigor/changes/archive/2026-12-24-plain-text-to-resume-source/` 已归档关闭）
+- 本任务起点提交与最近一次提交：S51 起点 `24f537b`；最近提交 `81e1dd6`
+- 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；隔离 QA 服务 8129/8130 已停，后端 8000 在跑；工作区无 S51 运行产物混入提交；推送/PR/合并/发布未做（用户未授权）
 - 待用户拍板的改进建议（未立项）：无（建议 ① 已交付，②③ 已立为执行段 48 并交付）
 - 下一动作：无待办；用户已同意推送，`main` 已推至 `origin/main`（`ff23f76`），PR/合并/发布未做（未获同意）
 - 最后更新时间：2026-12-24
@@ -1702,3 +1702,39 @@
 - 提交：`99c1865`（模态框 + 筛选）、`678e3cc`（PDF + JD 诊断）、`bb6d763`（规格同步）、`d1d25ba`（交付表）、`fdb01cb`（归档 + knowledge）、`f8c396b`（baseline）、`deaf303`（审查修复）
 - 阶段 5 独立代码审查：0 CRITICAL、4 WARNING/SUGGESTION 已全数修复并复核（QA 47/47 + 取消打印回归，tsc/lint/build 0 错）；PR/合并/发布均未做（用户未要求）
 - `2026-12-24` 推送：用户明确同意「推送，所有内容都合并到 main」后 `git push origin main`（`8137dfb..fb9fd0d`，含执行段 49/50 共 13 个提交），`git fetch origin` 核对本地 HEAD 与 `origin/main` 一致（`fb9fd0d`）；提交信息检查 9/9 合规；未开 PR、未做额外合并或发布（已在 main 上，用户未要求发布）。
+
+## 执行段 51
+
+- 类型：功能（纯文本简历在编辑模式自动转换为源码格式呈现，L2）
+- 目标与范围：保持导入逐字保存契约；编辑模式加载非源码格式 `markup` 时在前端内存转换为源码格式（不自动保存），保存时才写回 `markup`
+- 关联需求或任务编号、需求目录：`.viberigor/changes/archive/2026-12-24-plain-text-to-resume-source/`（已归档关闭）
+- 任务等级（L0–L4）：L2（C2：一个前端纯函数模块与 `resume-editor.tsx` 加载分支；R1：不改接口、不改数据、不改鉴权）
+- 开始时间：2026-12-24
+- 结束时间：2026-12-24
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S51-1 | 1 需求与分级 | 逐项澄清范围/验收/保留行为，写提案并定级 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论 2 问全答（A/A）；`change.yaml`、`proposal.md`（6 条 AC，Modified `resume-editor`）；已核实 `resume-editor.tsx:204-212`、`resume-source.ts:206-296`、`resume-import/spec.md:83`、`render.py:12-15` 与纯文本简历样本 | 用户确认提案后进阶段 2 |
+| S51-2 | 2 设计 | 写 `design.md`：8 条决策、兼容性、回退、风险 | vr-spec-propose | 已完成 | `design.md`（纯函数内存转换、不自动保存、NFKC、错位基本信息、中文标题映射、抬头拆字段、`· ` 要点、PDF 折行合并） | 进入阶段 3 |
+| S51-3 | 3 规格与任务 | 写增量规格与任务清单 | vr-spec-propose | 已完成 | `specs/resume-editor/spec.md`（ADDED 1 需求 4 场景）；`tasks.md`（3 个任务） | 用户确认后进阶段 4 |
+| S51-4 | 4 实现 | 按任务实现转换器、加载分支与测试 | vr-implement | 已完成 | `957cf04`（5 文件 +648/-4）；`node --experimental-strip-types` 6/6，`tsc`/`lint`/`build` 0 错 | 进入阶段 5 |
+| S51-5 | 5 回归与审查 | 规格一致性、六类验证、QA、审查 | vr-spec-verify、vr-code-review、vr-browser-qa | 已完成 | 规格一致性 0 问题；隔离 Playwright 34/34 通过（0 pageerror/console）；`verification.md` 已登记验收 6/6 与审查（无 CRITICAL/WARNING） | 进入阶段 6 |
+| S51-6 | 6 同步规格与交付 | 同步正式规格、写交付说明 | vr-spec-sync | 已完成 | `.viberigor/specs/resume-editor/spec.md` 新增「非源码格式简历的加载转换」（15 需求 67 场景，与 delta 逐字一致）；`4a1085d`；交付说明见 `verification.md` | 进入阶段 7 |
+| S51-7 | 7 归档 | 写 `knowledge.md`、归档变更目录、更新基线、提交 | vr-spec-archive | 已完成 | `81e1dd6`（归档 + knowledge）；基线、执行记录、工作区状态更新提交；未推送（用户未授权） | 结束 |
+
+### 事件历史
+
+- `2026-12-24` `S51-1`：用户截图指出编辑模式显示「还没有基本信息项」+ 一行行简介段落。核对：该简历（`backend/data/resumes/user_1798036151206_c5n1pm.json`）的 `markup` 为纯文本（2434 字符、69 行、无 `::`/`@[`、`modules=[]`），`parseResumeSource` 把全部行压进 `doc.summary`，编辑保存会把结构不可逆压平。vr-clarify 2 问：①保持导入逐字保存契约并只改编辑模式（A）；②编辑模式加载时内存自动转换且不自动保存（A）。用户确认 A 并补充「将原本的内容调整为源码的格式」。写 `change.yaml` 与 `proposal.md`（L2）。
+- `2026-12-24` `S51-2`–`S51-4`：用户要求一口气跑完、遇到选择取推荐项。写 `design.md`、`specs/resume-editor/spec.md` 与 `tasks.md`（3 个任务）；实现 `frontend/src/lib/plain-text-to-source.ts`（494 行）、`plain-text-to-source.test.ts`（6 组断言）、`resume-source.ts` 导出 `escapeDirective`/`escapeLine`、`resume-editor.tsx` 加载分支与 `tsconfig.json` 的 `allowImportingTsExtensions`。`node --experimental-strip-types` 6/6 通过，`tsc`/`lint`/`build` 0 错。提交 `957cf04`。
+- `2026-12-24` `S51-5`：隔离环境真实后端 8129 + 静态服务 8130 + Playwright 走查，34/34 断言通过（覆盖提案 6 条验收条件、真实 `PUT`/`GET`/`export` payload、0 pageerror/console warning/error）；规格一致性 0 问题；独立子代理审查因模型账号不可用未能运行，由主执行者对照规格逐项复核并记入 `verification.md`「审查」（3 条 SUGGESTION 已核实不改，无 CRITICAL/WARNING）；`proposal.md`/`design.md` 同步 `resume-source.ts` 与 `tsconfig.json` 改动。
+- `2026-12-24` `S51-6`：正式规格 `.viberigor/specs/resume-editor/spec.md` 同步「非源码格式简历的加载转换」，提交 `4a1085d`。
+- `2026-12-24` `S51-7`：写 `knowledge.md`，需求目录归档至 `.viberigor/changes/archive/2026-12-24-plain-text-to-resume-source/`（`81e1dd6`）；更新基线 `.viberigor/artifacts/project/context/baseline.md`、执行记录与工作区状态。执行段 51 关闭；推送/PR/合并/发布未做（用户未授权）。
+
+## 收尾说明
+
+- 提交：`957cf04`（转换器 + 编辑器加载分支）、`4a1085d`（正式规格同步 + 验证/审查/交付记录）、`81e1dd6`（归档 + knowledge）、基线/执行记录/状态更新提交。
+- 关键证据：纯函数测试 6/6；隔离 Playwright 34/34、0 pageerror/console；`tsc`/`lint`/`build` 0 错；提交信息检查 `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 24f537b..HEAD` 退出码 0。
+- 未推送、未开 PR、未合并、未发布。
+

@@ -1,6 +1,6 @@
 # 测试基线
 
-记录日期：2026-12-24（归档 resume-form-semantic-fields 后更新）　基于提交：`00314b6`
+记录日期：2026-12-24（归档 plain-text-to-resume-source 后更新）　基于提交：`81e1dd6`
 
 本次更新（执行段 49 归档 resume-form-semantic-fields）：**纯前端交付**——后端零改动（`99c1865..00314b6` 本任务仅改 `frontend/src/components/resume-form-editor.tsx` 与 `.viberigor/specs/resume-editor/spec.md`），组件 props/handle 与源码语法、数据模型均不变；编辑模式按模块类型渲染语义字段表单：`education` 显示「学校／专业／学历／时间」、六类经历模块显示「组织／项目／角色／时间」，固定全显示、缺失为空、空值不写回源码、按模板顺序写回，模板字段裸 key 不再暴露；条目抬头按非空模板字段「 · 」拼接（全空回退「教育经历条目 N／经历条目 N」）；模板外字段（`logo`/`tags`/`city`/自定义 key）收进默认折叠「其他字段」且可增删改，学校标签与 Logo 控件保留；非模板模块、只读快照、快捷插入、参考案例、样式工具栏与 A4 预览不变。前端 `npx tsc --noEmit`、`npm run lint`、`npm run build` 在 `67895d3` 实测 0 错；Playwright（msedge headless，隔离后端 8129 + 静态服务 8130）主路径 27/27、边界路径 12/12、审查修复专项 11/11 断言通过（0 pageerror、0 console warning/error），`frontend/dist` 已还原 0 行改动；提交信息检查 `tools/check-commit-msg.sh --range 99c1865..HEAD` 通过；审查修复提交 `5e6f317` 已纳入归档 `verification.md`。证据见归档 `2026-12-24-resume-form-semantic-fields/verification.md`。后端 `pytest -q tests` 沿用 `fdb01cb` 的 1476 passed、1 skipped。　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
 
@@ -11,6 +11,8 @@
 ## 检查结果
 
 项目没有的检查写“不适用”，有但没能运行的写明原因。
+
+本次更新（执行段 51 归档 plain-text-to-resume-source）：**纯前端交付**——后端零改动（`24f537b..81e1dd6` 后端无改动），API/数据/鉴权契约不变；编辑页加载非源码格式 `markup` 时于前端内存调用新纯函数 `convertPlainTextToResumeSource` 转为简历源码（NFKC 归一、去 NUL/控制字符、错位基本信息置顶、中文模块标题映射 `::模块`、教育/经历抬头拆语义字段、`· ` 等要点转 `- `、PDF 折行合并），编辑模式以既有语义模板呈现结构化字段，未点保存前不发 `PUT`、后端原文逐字不变，点保存才写回转换后源码；源码简历与空简历原样加载；`resume-source.ts` 仅导出 `escapeDirective`/`escapeLine`，`tsconfig.json` 增加 `allowImportingTsExtensions`。纯函数测试 6/6、隔离 Playwright QA 34/34 断言通过（0 pageerror、0 console warning/error，含真实 `PUT`/`GET`/`export?format=markup` payload），`tsc`/`lint`/`build` 0 错，`frontend/dist` 已还原 0 行改动；提交信息检查 `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 24f537b..HEAD` 退出码 0；证据见归档 `2026-12-24-plain-text-to-resume-source/verification.md`。后端 `pytest -q tests` 沿用 `fdb01cb` 的 1476 passed、1 skipped。
 
 | 类别 | 命令 | 结果 | 备注 |
 |---|---|---|---|

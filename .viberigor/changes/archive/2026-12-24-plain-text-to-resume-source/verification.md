@@ -35,7 +35,7 @@
 | 前端 Lint | `cd frontend && npm run lint` | 退出码 0、`✔ No ESLint warnings or errors` |
 | 前端构建 | `cd frontend && npm run build` | 退出码 0、9 页静态导出成功；QA 用临时构建，工作区 `frontend/dist` 已按目录规则还原 0 行改动 |
 | 后端回归 | 后端零改动；`pytest -q tests` 沿用基线 `1476 passed、1 skipped` | 无新增失败 |
-| 提交信息检查 | `sh tools/check-commit-msg.sh --range 24f537b..HEAD` | 待本地提交后登记 |
+| 提交信息检查 | `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 24f537b..HEAD` | 通过，退出码 0（本机 PowerShell 无 `sh`，用 Git 自带 sh 跑同一脚本） |
 | CI | 项目无 `.github/workflows` | 不适用 |
 
 QA（真实浏览器、真实后端契约）：见下方「QA」一节，34/34 断言通过、0 pageerror、0 console warning/error。
