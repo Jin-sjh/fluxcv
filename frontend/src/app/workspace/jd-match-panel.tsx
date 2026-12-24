@@ -193,35 +193,118 @@ export function JdMatchPanel({
         </div>
       )}
 
-      {result && (
+      {result && (() => {
+        const uncoveredIds = new Set(result.uncovered_requirements.map((req) => req.id));
+        const coveredRequirements = result.jd_requirements.filter((req) => !uncoveredIds.has(req.id));
+        const recommendedPointIds = collectRecommendedPointIds(result);
+        const coverageRate = result.jd_requirements.length > 0
+          ? Math.round((coveredRequirements.length / result.jd_requirements.length) * 100)
+          : 0;
+        const pointRequirementText = new Map<string, string[]>();
+        for (const group of result.modules) {
+          for (const entry of group.projects) {
+            for (const point of entry.points) {
+              for (const rid of point.matched_requirements) {
+                const list = pointRequirementText.get(rid) ?? [];
+                if (!list.includes(point.line)) list.push(point.line);
+                pointRequirementText.set(rid, list);
+              }
+            }
+          }
+        }
+
+        return (
         <div className="space-y-4 rounded-md border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">匹配结果</span>
-              <Badge variant="secondary">场景：{SCENARIO_LABELS[result.scenario] ?? result.scenario}</Badge>
+          <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-slate-900">JD 诊断概览</span>
+                <Badge variant="secondary">场景：{SCENARIO_LABELS[result.scenario] ?? result.scenario}</Badge>
+              </div>
+              <Button type="button" size="sm" onClick={handleBringIn} disabled={bringingIn}>
+                {bringingIn ? "带入中…" : "一键带入选点"}
+              </Button>
             </div>
-            <Button type="button" size="sm" onClick={handleBringIn} disabled={bringingIn}>
-              {bringingIn ? "带入中…" : "带入选点"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="text-emerald-700">已覆盖 {coveredRequirements.length}</span>
+              <span className="text-red-700">未覆盖 {result.uncovered_requirements.length}</span>
+              <span className="text-slate-700">推荐点 {recommendedPointIds.length}</span>
+              <span className="text-xs text-muted-foreground">
+                覆盖率 {coverageRate}%（{coveredRequirements.length}/{result.jd_requirements.length}）
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-red-100">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${coverageRate}%` }}
+              />
+            </div>
           </div>
 
-          <div>
-            <h4 className="text-sm font-medium">JD 要求</h4>
+          <div className="space-y-3">
+            <h4 className="text-sm font-medium">要求诊断</h4>
             {result.jd_requirements.length === 0 ? (
               <p className="text-sm text-muted-foreground">未拆解出明确要求。</p>
             ) : (
-              <ul className="mt-1 space-y-1 text-sm">
-                {result.jd_requirements.map((req) => (
-                  <li key={req.id}>
-                    <span className="text-muted-foreground">{req.id}</span> {req.text}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="space-y-1.5 rounded-md border border-emerald-200 bg-emerald-50/60 p-2.5">
+                  <p className="text-xs font-medium text-emerald-800">
+                    已覆盖要求（{coveredRequirements.length}）
+                  </p>
+                  {coveredRequirements.length === 0 ? (
+                    <p className="text-xs text-emerald-800/80">暂未覆盖任何要求。</p>
+                  ) : (
+                    <ul className="space-y-1.5 text-sm">
+                      {coveredRequirements.map((req) => (
+                        <li key={req.id} className="text-slate-800">
+                          <span className="mr-1 text-xs text-emerald-700">{req.id}</span>
+                          {req.text}
+                          {(pointRequirementText.get(req.id)?.length ?? 0) > 0 && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              覆盖点：{pointRequirementText.get(req.id)?.join("；")}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="space-y-1.5 rounded-md border border-red-200 bg-red-50/60 p-2.5">
+                  <p className="text-xs font-medium text-red-800">
+                    未覆盖要求（{result.uncovered_requirements.length}）
+                  </p>
+                  {result.uncovered_requirements.length === 0 ? (
+                    <p className="text-xs text-red-800/80">所有要求均有推荐点覆盖。</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {result.uncovered_requirements.map((req) => (
+                        <li
+                          key={req.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-white p-2 text-sm"
+                        >
+                          <span>
+                            <span className="mr-1 text-xs text-red-700">{req.id}</span>
+                            {req.text}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onUseRequirementForGap(req.text, matchedJd)}
+                          >
+                            用此要求补点
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
             )}
           </div>
 
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">推荐项目与点</h4>
+            <h4 className="text-sm font-medium">推荐建议卡</h4>
             {result.modules.every((group) => group.projects.length === 0) ? (
               <p className="text-sm text-muted-foreground">没有推荐的项目与点。</p>
             ) : (
@@ -229,7 +312,7 @@ export function JdMatchPanel({
                 <div key={group.key} className="space-y-2">
                   <div className="text-sm font-medium">{group.title}</div>
                   {group.projects.map((entry) => (
-                    <div key={entry.project.id} className="space-y-2 rounded-md border p-2">
+                    <div key={entry.project.id} className="space-y-2 rounded-md border bg-white p-2.5">
                       <div>
                         <div className="text-sm font-medium">
                           {entry.project.name}
@@ -245,7 +328,7 @@ export function JdMatchPanel({
                       </div>
                       <ul className="space-y-2">
                         {entry.points.map((point) => (
-                          <li key={point.id} className="rounded border p-2 text-sm">
+                          <li key={point.id} className="rounded border border-slate-200 bg-slate-50/50 p-2 text-sm">
                             <div>{point.line}</div>
                             <div className="mt-1 flex flex-wrap items-center gap-1">
                               {point.tags.map((tag) => (
@@ -256,6 +339,11 @@ export function JdMatchPanel({
                               {point.metric && (
                                 <Badge variant="secondary">量化：{point.metric}</Badge>
                               )}
+                              {point.matched_requirements.map((rid) => (
+                                <Badge key={rid} variant="secondary" className="bg-emerald-50 text-emerald-700">
+                                  命中 {rid}
+                                </Badge>
+                              ))}
                             </div>
                             {point.reason && (
                               <p className="mt-1 text-xs text-muted-foreground">理由：{point.reason}</p>
@@ -272,34 +360,6 @@ export function JdMatchPanel({
                   ))}
                 </div>
               ))
-            )}
-          </div>
-
-          <div>
-            <h4 className="text-sm font-medium">未覆盖要求</h4>
-            {result.uncovered_requirements.length === 0 ? (
-              <p className="text-sm text-muted-foreground">所有要求均有推荐点覆盖。</p>
-            ) : (
-              <ul className="mt-1 space-y-2">
-                {result.uncovered_requirements.map((req) => (
-                  <li
-                    key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm"
-                  >
-                    <span>
-                      <span className="text-muted-foreground">{req.id}</span> {req.text}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onUseRequirementForGap(req.text, matchedJd)}
-                    >
-                      用此要求补点
-                    </Button>
-                  </li>
-                ))}
-              </ul>
             )}
           </div>
 
@@ -325,7 +385,8 @@ export function JdMatchPanel({
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ExperiencePoint, Project } from "@/types";
 import { DraftReviewPanel } from "./draft-review-panel";
 import { GapFillPanel, type GapPrefill } from "./gap-fill-panel";
@@ -65,40 +65,38 @@ export function AiPanel({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+    <Tabs
+      value={section}
+      onValueChange={(value) => onSectionChange(value as AiSection)}
+      activationMode="manual"
+      className="space-y-4"
+    >
+      <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
         {SECTIONS.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant={section === option.value ? "default" : "outline"}
-            size="sm"
-            onClick={() => onSectionChange(option.value)}
-            aria-pressed={section === option.value}
-          >
+          <TabsTrigger key={option.value} value={option.value} className="gap-2">
             {option.label}
-          </Button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {section === "jd" && (
+      <TabsContent value="jd" forceMount hidden={section !== "jd"}>
         <JdMatchPanel
           userId={userId}
           onBringInRecommendedPoints={handleBringInRecommendedPoints}
           onUseRequirementForGap={handleUseRequirementForGap}
         />
-      )}
+      </TabsContent>
 
-      {section === "gap" && (
+      <TabsContent value="gap" forceMount hidden={section !== "gap"}>
         <GapFillPanel
           userId={userId}
           projects={projects}
           onRefreshLibrary={onRefreshLibrary}
           prefill={gapPrefill}
         />
-      )}
+      </TabsContent>
 
-      {section === "import" && (
+      <TabsContent value="import" forceMount hidden={section !== "import"}>
         <ResumeImportPanel
           userId={userId}
           state={importState}
@@ -106,9 +104,9 @@ export function AiPanel({
           onRefreshLibrary={onRefreshLibrary}
           onGoSnapshot={onGoSnapshot}
         />
-      )}
+      </TabsContent>
 
-      {section === "draft" && (
+      <TabsContent value="draft" forceMount hidden={section !== "draft"}>
         <DraftReviewPanel
           userId={userId}
           projects={projects}
@@ -117,7 +115,7 @@ export function AiPanel({
           libraryError={libraryError}
           onRefreshLibrary={onRefreshLibrary}
         />
-      )}
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 }

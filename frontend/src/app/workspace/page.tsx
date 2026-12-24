@@ -18,6 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { SESSION_EXPIRED_EVENT, getSession, getUser } from "@/lib/session";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
+import { DEFAULT_RESUME_STYLE, ResumePreview } from "@/components/resume-preview";
+import type { ResumeDocument } from "@/lib/resume-source";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import { ChangePasswordButton } from "@/components/change-password";
 import type {
@@ -122,6 +124,8 @@ function WorkspaceContent() {
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [anchorNonce, setAnchorNonce] = useState(0);
   const [aiSection, setAiSection] = useState<AiSection>("jd");
+  const [printDoc, setPrintDoc] = useState<ResumeDocument | null>(null);
+  const [printTitle, setPrintTitle] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
   const [archivedPoints, setArchivedPoints] = useState<ExperiencePoint[]>([]);
@@ -673,6 +677,10 @@ function WorkspaceContent() {
                           snapshotsError={snapshotsError}
                           onRetrySnapshots={() => void refreshSnapshots(userId)}
                           onGoSnapshot={() => selectTab("snapshot")}
+                          onPreparePrint={(doc, title) => {
+                            setPrintDoc(doc);
+                            setPrintTitle(title);
+                          }}
                         />
                       ) : (
                         <Card>
@@ -689,6 +697,12 @@ function WorkspaceContent() {
                   </Tabs>
               </DialogPrimitive.Content>
             </div>
+            {printDoc && (
+              <div className="fluxcv-print-root" aria-hidden>
+                <h1 className="fluxcv-print-title">{printTitle}</h1>
+                <ResumePreview document={printDoc} styleSettings={DEFAULT_RESUME_STYLE} />
+              </div>
+            )}
           </DialogPortal>
         </Dialog>
       )}

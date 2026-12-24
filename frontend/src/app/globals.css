@@ -76,3 +76,38 @@
     @apply bg-background text-foreground;
   }
 }
+
+.fluxcv-print-root {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .fluxcv-print-root,
+  .fluxcv-print-root * {
+    visibility: visible !important;
+  }
+  .fluxcv-print-root {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    display: block;
+    background: #ffffff;
+  }
+  .fluxcv-print-root [data-resume-preview="true"] {
+    margin: 0;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .fluxcv-print-title {
+    display: none !important;
+  }
+}
