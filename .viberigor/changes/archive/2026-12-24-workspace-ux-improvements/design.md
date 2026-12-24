@@ -35,7 +35,7 @@
    - `ExportFormat` 类型与后端 `format=markup|text` 契约不动；PDF 为前端打印产物，不新增 `pdf` 枚举值，不触碰后端 `422 format=pdf` 规格。
 4. **AI 诊断工作台（D4）**：
    - `ai-panel.tsx` 四子入口换 `<Tabs value={section} onValueChange={(v) => onSectionChange(v as AiSection)} activationMode="manual">` + `<TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">` + `<TabsContent forceMount hidden={section !== option.value}>`（显式写死 `hidden`，沿用 S48 经验）。标签文本不变，仅「JD 匹配选点」在诊断页标题处写为「JD 诊断 / 匹配选点」，不改变任何既有按钮文案断言关键字（如「匹配选点」「带入选点」「用此要求补点」）。
-   - `jd-match-panel.tsx` 在 `result` 存在时：先渲染诊断概览卡（覆盖率进度条 + `已覆盖 X / 全部 N`、`未覆盖 M`、`推荐点 K` + `一键带入选点`），再渲染三色要求分组（绿色「已覆盖要求」：从 `jd_requirements` 中剔除 `uncovered_requirements` 的 id，并列出命中它的推荐点摘要；红色「未覆盖要求」：保留原 `用此要求补点` 按钮），之后保留原「推荐项目与点」区块但用紧凑建议卡样式（保留 `point.line`、`reason`、`matched_requirements`、标签/量化徽标与项目理由原文），最后保留提示码中文映射与警告。
+   - `jd-match-panel.tsx` 在 `result` 存在时：先渲染诊断概览卡（覆盖率进度条 + `已覆盖 X / 全部 N`、`未覆盖 M`、`推荐点 K` + `带入选点`），再渲染三色要求分组（绿色「已覆盖要求」：从 `jd_requirements` 中剔除 `uncovered_requirements` 的 id，并列出命中它的推荐点摘要；红色「未覆盖要求」：保留原 `用此要求补点` 按钮），之后保留原「推荐项目与点」区块但用紧凑建议卡样式（保留 `point.line`、`reason`、`matched_requirements`、标签/量化徽标与项目理由原文），最后保留提示码中文映射与警告。
    - `covered = jd_requirements.filter(r => !uncoveredIds.has(r.id))` 完全由后端响应派生，不新增接口、不调用 LLM、不改变 `hints`/`warnings` 映射。
    - `onGoDraftReview` 仍调用 `setAiSection("draft")` + `selectTab("ai")`；`aiSection` 默认值仍 `"jd"`，仅视觉上默认落点从四平铺按钮变成诊断工作台标签。
 

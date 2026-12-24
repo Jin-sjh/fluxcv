@@ -95,17 +95,23 @@
     visibility: visible !important;
   }
   .fluxcv-print-root {
-    position: fixed;
-    inset: 0;
-    z-index: 2147483647;
+    position: static;
     display: block;
+    z-index: 2147483647;
     background: #ffffff;
   }
   .fluxcv-print-root [data-resume-preview="true"] {
+    width: 100%;
+    min-height: auto;
     margin: 0;
     box-shadow: none;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .fluxcv-print-root [data-resume-preview="true"] section,
+  .fluxcv-print-root [data-resume-preview="true"] section > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   .fluxcv-print-title {
     display: none !important;

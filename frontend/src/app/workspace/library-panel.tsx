@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
-import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
+import { EXPERIENCE_TYPE_OPTIONS, normalizeExperienceType } from "@/lib/experience-type";
 import type {
   ExperiencePoint,
   Project,
@@ -148,13 +148,13 @@ export function LibraryPanel({
   ).length;
 
   const typeCounts = projects.reduce<Record<string, number>>((counts, project) => {
-    const type = project.type ?? "other";
+    const type = normalizeExperienceType(project.type);
     counts[type] = (counts[type] ?? 0) + 1;
     return counts;
   }, {});
   const normalizedKeyword = keyword.trim().toLowerCase();
   const filteredProjects = projects.filter((project) => {
-    if (typeFilter !== "all" && (project.type ?? "other") !== typeFilter) return false;
+    if (typeFilter !== "all" && normalizeExperienceType(project.type) !== typeFilter) return false;
     if (!normalizedKeyword) return true;
     return [project.name, project.organization, project.role]
       .filter(Boolean)
@@ -470,7 +470,7 @@ export function LibraryPanel({
               新建项目
             </Button>
           </div>
-        ) : filteredProjects.length === 0 && projects.length > 0 && points.length > 0 ? (
+        ) : filteredProjects.length === 0 && projects.length > 0 ? (
           <div className="rounded-md border border-dashed border-slate-300 p-6 text-center">
             <p className="text-sm text-slate-600">当前筛选条件下没有项目</p>
             <Button type="button" variant="outline" size="sm" className="mt-2" onClick={clearFilters}>

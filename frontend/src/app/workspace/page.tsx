@@ -698,7 +698,7 @@ function WorkspaceContent() {
               </DialogPrimitive.Content>
             </div>
             {printDoc && (
-              <div className="fluxcv-print-root" aria-hidden>
+              <div className="fluxcv-print-root" aria-hidden={!printDoc}>
                 <h1 className="fluxcv-print-title">{printTitle}</h1>
                 <ResumePreview document={printDoc} styleSettings={DEFAULT_RESUME_STYLE} />
               </div>

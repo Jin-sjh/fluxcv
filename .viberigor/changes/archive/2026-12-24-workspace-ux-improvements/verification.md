@@ -29,8 +29,8 @@
 
 ### 任务 3.2 JD 匹配结果增加诊断概览与要求三色分组
 - 命令：`cd frontend && npx tsc --noEmit`、`npm run lint`
-- 结果：退出码 0，0 错误、0 警告；`jd-match-panel.tsx` 增加「JD 诊断概览」（场景/已覆盖/未覆盖/推荐点/覆盖率/一键带入选点）、绿色已覆盖要求 + 覆盖点、红色未覆盖要求 + 「用此要求补点」、紧凑建议卡保留理由与命中要求。
-- 浏览器（Playwright 打桩 `POST /api/resume-selection`）：概览 `已覆盖 2 / 未覆盖 1 / 推荐点 1 / 覆盖率 67%（2/3）`、三色分组与建议卡全部断言通过，一键带入选点与补点预填跳转正常。
+- 结果：退出码 0，0 错误、0 警告；`jd-match-panel.tsx` 增加「JD 诊断概览」（场景/已覆盖/未覆盖/推荐点/覆盖率/带入选点）、绿色已覆盖要求 + 覆盖点、红色未覆盖要求 + 「用此要求补点」、紧凑建议卡保留理由与命中要求。
+- 浏览器（Playwright 打桩 `POST /api/resume-selection`）：概览 `已覆盖 2 / 未覆盖 1 / 推荐点 1 / 覆盖率 67%（2/3）`、三色分组与建议卡全部断言通过，带入选点与补点预填跳转正常。
 
 ### 任务 1.3 / 3.3 CP1 + CP2 集成走查
 - 命令：Playwright `qa_all.py`（隔离静态 3123 + 隔离后端 8123 + 数据副本 `ux-qa/data`）；`npm run build` 后按前端规则还原 `frontend/dist`。
@@ -50,7 +50,18 @@
 
 ## 审查
 
-- 待独立代码审查结果回填。
+独立代码审查（针对 `99c1865`、`678e3cc`）：0 CRITICAL，4 WARNING/SUGGESTION；已逐条处置：
+
+| 级别 | 问题 | 处置 |
+|---|---|---|
+| WARNING | `page.tsx:701` 打印根 `aria-hidden` 裸写恒为 true；`@media print` 用 `visibility:hidden` + `position:fixed` 可能多出空白页或裁切多页内容；缺 `break-inside: avoid` | `aria-hidden={!printDoc}`；打印根改 `position: static`，预览改 `width:100%; min-height:auto`，并对 `section` 与 `section > div` 加 `break-inside: avoid`；重跑 QA 47/47 且 PDF 3 页 A4 |
+| WARNING | `library-panel.tsx:473` 空态条件多余 `points.length > 0`，项目存在但无点时不显示「清除筛选」 | 去掉该条件，与规格「项目总数 > 0 且筛选结果 0」一致 |
+| WARNING | `jd-match-panel.tsx:225` 按钮文案「一键带入选点」改变既有「带入选点」断言关键字，与 `design.md:37`、`proposal.md:50` 不一致 | 改回「带入选点」，QA A9 同步按该关键字断言 |
+| SUGGESTION | `export-panel.tsx:70-86` `document.title` 仅依赖 `afterprint` 恢复；`pendingPrint` 常驻 | 增加 5s `setTimeout` 兜底恢复并在 cleanup 清除定时器；取消打印回归通过 |
+| SUGGESTION | `library-panel.tsx:150-159` 类型计数/过滤未用 `normalizeExperienceType`，旧中文标签不计入六类 | 改用 `normalizeExperienceType(project.type)`，兼容旧数据 |
+| SUGGESTION | 审查时 delta 规格集中在一份文件、验证阶段 5–7 为占位 | 已在 `bb6d763` / `d1d25ba` / `fdb01cb` 拆分为三份规格并完成交付表与归档 |
+
+复核命令：`cd frontend && npx tsc --noEmit`、`npm run lint`、`npm run build`（还原 `frontend/dist`）；隔离 QA `qa_all.py` 47/47、`qa_cancel_print.py` 标题恢复通过。
 
 ## QA
 
@@ -66,7 +77,7 @@
 4. ✅ 摘要条统计、已选数、归档区、展开状态与 `?tab=` 不受影响；空结果显示空态与「清除筛选」；收起再展开状态保留。
 5. ✅ 「导出 PDF (.pdf)」请求 `format=markup`、渲染 A4 简历并触发 `window.print()`；打印媒体下仅打印根可见，含中文且无界面按钮/遮罩；取消打印不改页面状态。
 6. ✅ `.md`/`.txt` 导出文件名回归正常；无新增 npm 依赖与后端改动；tsc/lint/build 全通过且 `frontend/dist` 已还原。
-7. ✅ AI 增强默认「JD 诊断」而非空草稿审阅；概览 `已覆盖 2 / 未覆盖 1 / 推荐点 1 / 覆盖率 67%`、要求状态分组与建议卡完整；一键带入选点、用此要求补点、四子入口与「去确认」跳转可用，接口未改。
+7. ✅ AI 增强默认「JD 诊断」而非空草稿审阅；概览 `已覆盖 2 / 未覆盖 1 / 推荐点 1 / 覆盖率 67%`、要求状态分组与建议卡完整；「带入选点」（未改既有文案）、「用此要求补点」、四子入口与「去确认」跳转可用，接口未改。
 
 ## 交付
 

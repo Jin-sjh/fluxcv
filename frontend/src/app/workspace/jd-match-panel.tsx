@@ -222,7 +222,7 @@ export function JdMatchPanel({
                 <Badge variant="secondary">场景：{SCENARIO_LABELS[result.scenario] ?? result.scenario}</Badge>
               </div>
               <Button type="button" size="sm" onClick={handleBringIn} disabled={bringingIn}>
-                {bringingIn ? "带入中…" : "一键带入选点"}
+                {bringingIn ? "带入中…" : "带入选点"}
               </Button>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-sm">

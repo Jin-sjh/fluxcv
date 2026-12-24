@@ -78,8 +78,10 @@ export function ExportPanel({
       document.title = previousTitle;
     };
     window.addEventListener("afterprint", restoreTitle, { once: true });
+    const fallback = window.setTimeout(restoreTitle, 5000);
     return () => {
       window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
       window.removeEventListener("afterprint", restoreTitle);
       document.title = previousTitle;
     };

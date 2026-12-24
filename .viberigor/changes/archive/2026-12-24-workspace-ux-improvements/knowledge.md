@@ -15,7 +15,7 @@ problem_type: 其他
 - **模态框放大**：`page.tsx` 中 `DialogPrimitive.Content` 尺寸从 `max-w-[960px] max-h-[90vh]` 改为 `max-w-[1280px] max-h-[94vh]`，不动 `forceMount + modal={false}` + 自绘遮罩、`aria-describedby={undefined}`、遮罩位移阈值与 Esc 层栈。
 - **点库筛选**：`library-panel.tsx` 增 `typeFilter`/`keyword` 两个纯前端状态，类型标签复用 `EXPERIENCE_TYPE_OPTIONS` 并以 `projects` 计数；关键词匹配 `name`/`organization`/`role`（`toLowerCase().includes(trim().toLowerCase())`），与类型 AND，只替换 `filteredProjects.map` 数据源，摘要条/归档区/兜底列表/展开态/`?tab=` 与常驻挂载状态均不受影响；空结果空态带「清除筛选」。
 - **浏览器打印 PDF**：复用 `GET /api/resumes/{user_id}/{resume_id}/export?format=markup` 与 `parseResumeSource` + `ResumePreview` + `DEFAULT_RESUME_STYLE`，在 `page.tsx` 挂载 `.fluxcv-print-root`；`globals.css` 用 `@page { size: A4; margin: 0; }` 与 `@media print` 隐藏非打印根（含遮罩与按钮）。`export-panel.tsx` 每份快照增加「导出 PDF (.pdf)」按钮，临时把 `document.title` 设为 `${safeFilename(...)}.pdf` 供浏览器另存默认文件名，`requestAnimationFrame` 里 `window.print()`，`afterprint` 与 effect cleanup 恢复标题。零新增依赖、零后端改动，`format=pdf` 仍 422。
-- **JD 诊断工作台**：`ai-panel.tsx` 四子入口换 Radix `<Tabs activationMode="manual">` 并 `forceMount hidden` 写死（沿用 S48 经验），默认 `jd`；`jd-match-panel.tsx` 由 `jd_requirements - uncovered_requirements` 派生「已覆盖」，输出概览（场景/已覆盖/未覆盖/推荐点/覆盖率进度条/一键带入选点）、绿色已覆盖要求（附覆盖点原文）与红色未覆盖要求（保留「用此要求补点」），推荐建议卡保留理由、命中要求编号与标签/量化徽标；全部接口与写入行为不变。
+- **JD 诊断工作台**：`ai-panel.tsx` 四子入口换 Radix `<Tabs activationMode="manual">` 并 `forceMount hidden` 写死（沿用 S48 经验），默认 `jd`；`jd-match-panel.tsx` 由 `jd_requirements - uncovered_requirements` 派生「已覆盖」，输出概览（场景/已覆盖/未覆盖/推荐点/覆盖率进度条/带入选点）、绿色已覆盖要求（附覆盖点原文）与红色未覆盖要求（保留「用此要求补点」），推荐建议卡保留理由、命中要求编号与标签/量化徽标；全部接口与写入行为不变。
 
 ## 验证证据
 
