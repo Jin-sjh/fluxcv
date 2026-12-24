@@ -1699,6 +1699,6 @@
 - 目标与范围：模态框放大 `1280px / 94vh`；项目点库类型标签计数 + 关键词 AND 筛选；导出面板浏览器打印另存 PDF（复用 `format=markup`）；AI 增强默认 JD 诊断工作台（概览 + 要求状态分组 + 紧凑建议卡，四原子能力不变）
 - 需求目录：`.viberigor/changes/archive/2026-12-24-workspace-ux-improvements/`（已归档关闭）
 - 关键证据：8/8 任务完成；隔离 Playwright QA 47/47 通过、0 pageerror/console warning/error、`page.pdf()` 3 页 A4；`tsc`/`lint`/`build` 0 错（`frontend/dist` 已还原）；后端 `pytest -q tests` 1476 passed、1 skipped；正式规格三份已同步（`bb6d763`）
-- 提交：`99c1865`（模态框 + 筛选）、`678e3cc`（PDF + JD 诊断）、`bb6d763`（规格同步）、`d1d25ba`（交付表）、`fdb01cb`（归档 + knowledge）、`f8c396b`（baseline）
+- 提交：`99c1865`（模态框 + 筛选）、`678e3cc`（PDF + JD 诊断）、`bb6d763`（规格同步）、`d1d25ba`（交付表）、`fdb01cb`（归档 + knowledge）、`f8c396b`（baseline）、`deaf303`（审查修复）
 - 阶段 5 独立代码审查：0 CRITICAL、4 WARNING/SUGGESTION 已全数修复并复核（QA 47/47 + 取消打印回归，tsc/lint/build 0 错）；PR/合并/发布均未做（用户未要求）
 
