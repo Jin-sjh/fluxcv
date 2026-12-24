@@ -2,7 +2,7 @@
 
 ## Context
 
-- 现行编辑模式 `frontend/src/components/resume-form-editor.tsx` 将 `ResumeDocument` 的 `entry.fields` 原样渲染为 `[key 输入][value 输入]`，条目抬头固定「条目 N」；`.viberigor/specs/resume-editor/spec.md:106` 正是这么要求的。本次要改的是需求本身，不是实现偏差。
+- 99c1865 的编辑模式 `frontend/src/components/resume-form-editor.tsx` 将 `ResumeDocument` 的 `entry.fields` 原样渲染为 `[key 输入][value 输入]`，条目抬头固定「条目 N」；`99c1865:.viberigor/specs/resume-editor/spec.md:106` 只要求「模块内条目（字段可增删改、条目可增删）」与双向同步，并未规定这种行级摊平。本次要改的是需求与实现，不是修实现偏差。
 - 已有雏形：`preferredEntryKeys`（`resume-form-editor.tsx:55-61`）已按 `education` 与六类经历模块给出默认字段顺序；`SchoolTagsEditor`（`:195-281`）与 `EntryLogoControl`（`:283-362`）已实现标签与 Logo 控件；`FIELD_LABELS`（`resume-source.ts:82-93`）提供常见 key 的中文名。
 - 归档经验 `.viberigor/changes/archive/2026-12-17-resume-editor/knowledge.md`：表单追加模块要滚动到新元素，快捷插入按钮要 `onMouseDown` 保留选区；预览用 React 文本节点渲染，不引入 HTML 注入。本次不新增快捷插入交互，保持 `appendQuickModule` 现有的 `scrollToLastRef` 逻辑不动。
 - 无前端单测框架（`frontend/package.json` 无 vitest/jest），验证用 `npx tsc --noEmit`、`npm run lint`、`npm run build` 与浏览器端实际交互走查。
@@ -29,7 +29,7 @@
 
 ### D1 语义模板与固定字段顺序
 
-新增 `ENTRY_FIELD_TEMPLATES: Record<string, ReadonlyArray<{ key: string; label: string }>>`：
+实现 `SEMANTIC_TEMPLATES: Record<string, ReadonlyArray<SemanticFieldSpec>>`（`preferredEntryKeys` 由它派生）：
 
 - `education`: `school` 学校、`major` 专业、`degree` 学历、`time` 时间
 - `internship_experience` / `work_experience` / `project_experience` / `campus_experience` / `research_experience` / `other_experience`: `organization` 组织、`project` 项目、`role` 角色、`time` 时间
@@ -38,15 +38,15 @@
 
 ### D2 条目抬头摘要
 
-`entrySummary(entry, sectionKey)`：对模板字段按模板顺序取非空值以「 · 」拼接；全空时回退 `教育经历条目 N` 或 `经历条目 N`（按 `sectionKey === "education"` 区分）。非模板模块仍显示「条目 N」。放弃带预览浅色底条样式：编辑区与预览保持视觉区分，不引入额外样式耦合。
+`entrySummary(entry, template)`：对模板字段按模板顺序取非空末值（`lastFieldValue`，与预览 `values.set()` 取末值口径一致）以「 · 」拼接；全空时回退 `教育经历条目 N` 或 `经历条目 N`（按 `sectionKey === "education"` 区分）。非模板模块仍显示「条目 N」。放弃带预览浅色底条样式：编辑区与预览保持视觉区分，不引入额外样式耦合。
 
 ### D3 模板外字段折叠区
 
-模板字段之外的 `entry.fields` 归入「其他字段」，`<details>` 默认折叠（非模板模块不套用此区）。展开后沿用现有 `[key 输入][value 输入][删除]` 与「添加字段」按钮；「添加字段」在模板模块中生成不与模板字段和现有字段冲突的 `field_N` key。放弃只读展示：那会收窄 `.viberigor/specs/resume-editor/spec.md:106` 的「字段可增删改」现有能力。
+模板字段之外的 `entry.fields`（含同 key 重复项的其余条目）归入「其他字段」，`<details>` 默认折叠并显示非空额外字段数量（如「其他字段 (2)」），非模板模块不套用此区。展开后沿用现有 `[key 输入][value 输入][删除]` 与「添加字段」按钮；「添加字段」在模板模块中生成不与模板字段和现有字段冲突的 `field_N` key，`withExtraFields` 对改写成模板 key 或重复 key 的输入自动避让为 `field_N`，避免编辑模板字段时丢字段。放弃只读展示：那会收窄 `.viberigor/specs/resume-editor/spec.md:106` 的「字段可增删改」现有能力。
 
 ### D4 保留控件与只读语义
 
-`SchoolTagsEditor`、`EntryLogoControl`、`BlocksEditor` 与「删除条目」保持在语义条目内，位置与行为不变；`readOnly` 一路透传。语义字段输入框的 `aria-label` 用中文标签（如「学校」「组织」），非模板模块保留 `字段 key` / `字段值` / `删除字段` / `添加字段` 的现有可访问名称，避免破坏既有浏览器回归断言。
+`SchoolTagsEditor`、`EntryLogoControl`、`BlocksEditor` 与「删除条目」保持在语义条目内，位置与行为不变；`hasSchool`/`logoKind` 同时认模板字段集中的 key，确保新建空条目在编辑其他字段后学校标签与 Logo 控件不闪退；`readOnly` 一路透传。语义字段输入框的 `aria-label` 用中文标签（如「学校」「组织」），非模板模块保留 `字段 key` / `字段值` / `删除字段` / `添加字段` 的现有可访问名称，避免破坏既有浏览器回归断言。
 
 ## Compatibility
 

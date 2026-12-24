@@ -4,7 +4,7 @@
 
 - [x] 1.1 新增语义模板定义与字段分组/摘要/回写纯函数
   - Files: `frontend/src/components/resume-form-editor.tsx`
-  - Steps: 定义 `ENTRY_FIELD_TEMPLATES`（education 与六类经历模块）、`entrySummary`、`splitEntryFields` 与 `applyTemplateField`；保持 `ResumeFormEditorProps` / `ResumeFormEditorHandle` 不变
+  - Steps: 定义 `SEMANTIC_TEMPLATES`（education 与六类经历模块）、`lastFieldValue`、`entrySummary`、`splitEntryFields`、`withTemplateFieldValue` 与 `withExtraFields`；`preferredEntryKeys` 由模板派生；保持 `ResumeFormEditorProps` / `ResumeFormEditorHandle` 不变
   - Verify: `cd frontend && npx tsc --noEmit` 与 `npm run lint` 均 0 错误 0 警告；纯函数经浏览器走查中语义字段与源码往返验证
 
 ## 2. 语义条目渲染与交互
