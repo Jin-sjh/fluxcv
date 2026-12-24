@@ -140,11 +140,11 @@ function safeKey(raw: string, fallback: string): string {
   return KEY_RE.test(cleaned) ? cleaned : fallback;
 }
 
-function escapeDirective(text: string): string {
+export function escapeDirective(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-function escapeLine(text: string): string {
+export function escapeLine(text: string): string {
   if (text.startsWith("@[") || text.startsWith("::") || text.startsWith("# ") || text.startsWith("- ") || text.startsWith("\\")) {
     return `\\${text}`;
   }

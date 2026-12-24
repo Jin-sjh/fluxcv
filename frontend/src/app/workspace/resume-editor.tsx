@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
+import { convertPlainTextToResumeSource } from "@/lib/plain-text-to-source";
 import { REFERENCE_RESUME_SOURCE } from "@/lib/reference-resume";
 import {
   QUICK_MODULES,
@@ -206,10 +207,13 @@ export function ResumeEditor({
           apiClient.getResumeSource(uid, resumeId),
         ]);
         if (!active) return;
+        // 后端 `source` 接口按契约逐字返回原 markup；纯文本简历只在编辑页内存中转换为源码格式，
+        // 保存时由 handleSave 写回转换后的源码，不自动保存。
+        const editorSource = convertPlainTextToResumeSource(source.content);
         setSnapshot(snap);
-        setSourceText(source.content);
+        setSourceText(editorSource);
         setSavedContent(source.content);
-        setDoc(parseResumeSource(source.content));
+        setDoc(parseResumeSource(editorSource));
       } catch (error) {
         if (active) setLoadError(errorMessage(error));
       } finally {
