@@ -13,7 +13,7 @@
   - Steps: 删除顶部两按钮（`page.tsx:450-475`）与底部 `LEGACY_TABS`（`page.tsx:558-627`），改为一个 `<Tabs value={navTab} onValueChange={selectTab} activationMode="manual">`，`TabsList` 为「简历信息库」`overview`、「AI 增强」`ai`（仅 `aiAvailable`）、「快照」`snapshot`、「导出」`export`（窄屏 `grid w-full grid-cols-2 sm:inline-flex`）；`navTab` 由 `effectiveTab`（`page.tsx:382`）派生，`profile/entry/select` 映射到 `overview`；四个面板分别放进 `<TabsContent forceMount hidden={navTab !== value}>`，显式写死四处的 `hidden`；默认选中「简历信息库」。先写 Playwright 断言（四入口单一层级、逐入口仅一个面板可见、切换同步 `tab`）再实现
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过；实测单层四入口、无第二层导航，点击每个入口只显示对应面板且地址栏 `tab` 同步；`?tab=profile/entry/select` 下「简历信息库」高亮；375/768/1280 三档 `TabsList` 不溢出
 
-- [ ] 1.3 「功能」按钮开/关与防「关了又开」，统一关闭路径
+- [x] 1.3 「功能」按钮开/关与防「关了又开」，统一关闭路径
   - Files: `frontend/src/app/workspace/page.tsx`
   - Depends on: 1.1
   - Steps: 给 `DialogPrimitive.Content` 的 `onPointerDownOutside` 与 `onInteractOutside` 增加对「功能」按钮 ref 的豁免（`event.preventDefault()`）；按钮 `onClick` 改为 `if (modalOpen) closeModal(); else selectTab(activeTab);`，`aria-expanded={modalOpen}`；核验「功能」按钮与 Esc/遮罩/关闭 X 四类关闭路径都经 `closeModal` 且不会重新打开。先写 Playwright 断言再实现
