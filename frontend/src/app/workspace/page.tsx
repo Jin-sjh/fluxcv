@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   Download,
   FileText,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { SESSION_EXPIRED_EVENT, getSession, getUser } from "@/lib/session";
@@ -53,6 +55,10 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
   "snapshot",
   "export",
 ];
+
+function pageHasNestedDialog(): boolean {
+  return typeof document !== "undefined" && document.querySelectorAll('[role="dialog"]').length > 1;
+}
 
 function isTabKey(value: string | null): value is TabKey {
   return value !== null && (TAB_KEYS as ReadonlyArray<string>).includes(value);
@@ -113,8 +119,9 @@ function WorkspaceContent() {
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolveToken, setResolveToken] = useState(0);
   const [editorDirty, setEditorDirty] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMounted, setModalMounted] = useState(false);
+  const functionButtonRef = useRef<HTMLButtonElement>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [anchorNonce, setAnchorNonce] = useState(0);
   const [aiSection, setAiSection] = useState<AiSection>("jd");
@@ -266,10 +273,13 @@ function WorkspaceContent() {
   useEffect(() => {
     if (isTabKey(tabParam)) {
       setActiveTab(tabParam);
-      setDrawerMounted(true);
-      setDrawerOpen(true);
+      setModalMounted(true);
+      setModalOpen(true);
+      if (isLibraryTab(tabParam)) {
+        setAnchorNonce((nonce) => nonce + 1);
+      }
     } else {
-      setDrawerOpen(false);
+      setModalOpen(false);
     }
   }, [tabParam]);
 
@@ -287,8 +297,8 @@ function WorkspaceContent() {
         setProfileSaveMessage(null);
       }
       setActiveTab(value);
-      setDrawerMounted(true);
-      setDrawerOpen(true);
+      setModalMounted(true);
+      setModalOpen(true);
       if (isLibraryTab(value)) {
         setAnchorNonce((nonce) => nonce + 1);
       }
@@ -331,8 +341,8 @@ function WorkspaceContent() {
     [userId]
   );
 
-  const closeDrawer = useCallback(() => {
-    setDrawerOpen(false);
+  const closeModal = useCallback(() => {
+    setModalOpen(false);
     writeUrl((params) => params.delete("tab"));
   }, [writeUrl]);
 
@@ -415,11 +425,12 @@ function WorkspaceContent() {
               <LogoutButton />
               <ChangePasswordButton />
               <Button
+                ref={functionButtonRef}
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => (drawerOpen ? closeDrawer() : selectTab(activeTab))}
-                aria-expanded={drawerOpen}
+                onClick={() => (modalOpen ? closeModal() : selectTab(activeTab))}
+                aria-expanded={modalOpen}
                 className="h-8 gap-1.5"
               >
                 <PanelRight className="h-4 w-4" aria-hidden />
@@ -430,21 +441,61 @@ function WorkspaceContent() {
         />
       )}
 
-      {drawerMounted && (
-        <div className={drawerOpen ? "fixed inset-0 z-40 flex justify-end" : "hidden"}>
-          <div className="fixed inset-0 bg-slate-900/30" onClick={closeDrawer} aria-hidden />
-          <aside
-            role="dialog"
-            aria-label="工作区功能"
-            className="relative z-10 flex h-full w-full max-w-[640px] flex-col overflow-y-auto bg-slate-50 p-4 shadow-xl"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">工作区功能</h2>
-              <Button type="button" variant="ghost" size="sm" onClick={closeDrawer} className="gap-1">
-                <X className="h-4 w-4" aria-hidden />
-                收起
-              </Button>
-            </div>
+      {modalMounted && (
+        <Dialog
+          modal={false}
+          open={modalOpen}
+          onOpenChange={(open) => {
+            if (!open) closeModal();
+          }}
+        >
+          <DialogPortal forceMount>
+            <div className={modalOpen ? "fixed inset-0 z-40" : "hidden"}>
+              <div
+                className="fixed inset-0 bg-slate-900/30"
+                onPointerDown={closeModal}
+                aria-hidden
+              />
+              <DialogPrimitive.Content
+                forceMount
+                aria-label="工作区功能"
+                onEscapeKeyDown={(event) => {
+                  if (pageHasNestedDialog()) event.preventDefault();
+                }}
+                onPointerDownOutside={(event) => {
+                  if (functionButtonRef.current?.contains(event.target as Node)) {
+                    event.preventDefault();
+                  }
+                }}
+                onInteractOutside={(event) => {
+                  if (functionButtonRef.current?.contains(event.target as Node)) {
+                    event.preventDefault();
+                  }
+                }}
+                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[960px] max-h-[90vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <DialogTitle className="text-base font-semibold text-slate-900">
+                    工作区功能
+                  </DialogTitle>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={closeModal}
+                      className="gap-1"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                      收起
+                    </Button>
+                    <DialogClose asChild>
+                      <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="关闭">
+                        <X className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </DialogClose>
+                  </div>
+                </div>
 
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -626,8 +677,10 @@ function WorkspaceContent() {
                 </Tabs>
               </div>
             </div>
-          </aside>
-        </div>
+              </DialogPrimitive.Content>
+            </div>
+          </DialogPortal>
+        </Dialog>
       )}
     </>
   );
