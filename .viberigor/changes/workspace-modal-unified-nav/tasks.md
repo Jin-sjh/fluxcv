@@ -42,7 +42,7 @@
 
 ## 4 集成回归与构建验证
 
-- [ ] 4.1 浏览器集成回归（内嵌弹窗、S47 导入三行为、既有跳转与三档宽度）
+- [x] 4.1 浏览器集成回归（内嵌弹窗、S47 导入三行为、既有跳转与三档宽度）
   - Files: `C:\Users\ThinkPad\AppData\Local\Temp\opencode\s48-qa\*.py`（QA 脚本，非仓库产物）
   - Depends on: 1.3、2.2
   - Steps: 基于 S47 QA 脚本模式，在 3000 生产静态服务上用 Playwright 走查：模态框内嵌的点版本历史 Dialog、公司 logo 选择 Dialog 可正常开关；`onGoSnapshot`/`onGoSelect`/`onGoDraftReview`、编辑器「导出 .md」、快照「前往简历管理」跳转正常；信息库摘要条「导入简历」与 AI 增强「完整简历导入」共享 `importState`，S47 阶段提示+已耗时、成功重置、整体失败重试三行为不回归；375/768/1280 三档宽度模态框与关闭按钮可用、控制台无异常；关闭态主区可交互/可滚动/可读屏访问
