@@ -56,10 +56,6 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
   "export",
 ];
 
-function pageHasNestedDialog(): boolean {
-  return typeof document !== "undefined" && document.querySelectorAll('[role="dialog"]').length > 1;
-}
-
 function isTabKey(value: string | null): value is TabKey {
   return value !== null && (TAB_KEYS as ReadonlyArray<string>).includes(value);
 }
@@ -122,6 +118,7 @@ function WorkspaceContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const functionButtonRef = useRef<HTMLButtonElement>(null);
+  const overlayPointerStart = useRef<{ x: number; y: number } | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [anchorNonce, setAnchorNonce] = useState(0);
   const [aiSection, setAiSection] = useState<AiSection>("jd");
@@ -342,8 +339,10 @@ function WorkspaceContent() {
   );
 
   const closeModal = useCallback(() => {
-    setModalOpen(false);
-    writeUrl((params) => params.delete("tab"));
+    setModalOpen((open) => {
+      if (open) writeUrl((params) => params.delete("tab"));
+      return false;
+    });
   }, [writeUrl]);
 
   const handleDirtyChange = useCallback((dirty: boolean) => {
@@ -470,15 +469,23 @@ function WorkspaceContent() {
             <div className={modalOpen ? "fixed inset-0 z-40" : "hidden"}>
               <div
                 className="fixed inset-0 bg-slate-900/30"
-                onPointerDown={closeModal}
+                onClick={(event) => {
+                  const start = overlayPointerStart.current;
+                  if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5) {
+                    closeModal();
+                  }
+                  overlayPointerStart.current = null;
+                }}
+                onPointerDown={(event) => {
+                  overlayPointerStart.current = { x: event.clientX, y: event.clientY };
+                  event.stopPropagation();
+                }}
                 aria-hidden
               />
               <DialogPrimitive.Content
                 forceMount
                 aria-label="工作区功能"
-                onEscapeKeyDown={(event) => {
-                  if (pageHasNestedDialog()) event.preventDefault();
-                }}
+                aria-describedby={undefined}
                 onPointerDownOutside={(event) => {
                   if (functionButtonRef.current?.contains(event.target as Node)) {
                     event.preventDefault();
