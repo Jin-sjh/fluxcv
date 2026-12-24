@@ -1701,4 +1701,4 @@
 - 关键证据：8/8 任务完成；隔离 Playwright QA 47/47 通过、0 pageerror/console warning/error、`page.pdf()` 3 页 A4；`tsc`/`lint`/`build` 0 错（`frontend/dist` 已还原）；后端 `pytest -q tests` 1476 passed、1 skipped；正式规格三份已同步（`bb6d763`）
 - 提交：`99c1865`（模态框 + 筛选）、`678e3cc`（PDF + JD 诊断）、`bb6d763`（规格同步）、`d1d25ba`（交付表）、`fdb01cb`（归档 + knowledge）、`f8c396b`（baseline）、`deaf303`（审查修复）
 - 阶段 5 独立代码审查：0 CRITICAL、4 WARNING/SUGGESTION 已全数修复并复核（QA 47/47 + 取消打印回归，tsc/lint/build 0 错）；PR/合并/发布均未做（用户未要求）
-
+- `2026-12-24` 推送：用户明确同意「推送，所有内容都合并到 main」后 `git push origin main`（`8137dfb..fb9fd0d`，含执行段 49/50 共 13 个提交），`git fetch origin` 核对本地 HEAD 与 `origin/main` 一致（`fb9fd0d`）；提交信息检查 9/9 合规；未开 PR、未做额外合并或发布（已在 main 上，用户未要求发布）。
