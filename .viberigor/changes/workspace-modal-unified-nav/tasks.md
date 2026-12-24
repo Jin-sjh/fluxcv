@@ -7,7 +7,7 @@
   - Steps: 把 `page.tsx:433-631` 的 `<aside role="dialog">` 抽屉替换为 `<Dialog modal={false} open={modalOpen} onOpenChange={(open) => { if (!open) closeModal(); }}>` + `<DialogPortal forceMount>` + 自绘遮罩 `<div className="fixed inset-0 z-40 bg-slate-900/30" onClick={closeModal} aria-hidden />` + `DialogPrimitive.Content forceMount`（`max-w-[960px] max-h-[90vh] overflow-y-auto`，居中，小屏自适应全宽）；保留 `DialogTitle`「工作区功能」、关闭 X（`DialogClose`）与原「收起」按钮；用 `modalMounted` 首次打开后常驻、关闭只 `hidden`；定义 `closeModal`（置 `modalOpen=false`、删 `?tab=`，不卸载子树）；`tabParam` effect 消失分支与 Esc/遮罩/关闭 X 统一走 `closeModal`；不修改共享 `ui/dialog.tsx`。先写 Playwright 断言脚本（居中尺寸、遮罩可见、常驻 DOM、四类关闭路径与 `tab` 清理）再实现
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 均 0 错误；3000 生产构建实测：居中 960px 上限/90vh 滚动、遮罩可见、Esc/遮罩/关闭 X/`tab` 消失均关闭模态框并删 `?tab=`、关闭态编辑器主区可交互/可滚动/无 `aria-hidden` 残留、DOM 常驻未卸载
 
-- [ ] 1.2 单层四入口统一 `Tabs`，四个 `TabsContent` 常驻挂载 + 显式 `hidden`
+- [x] 1.2 单层四入口统一 `Tabs`，四个 `TabsContent` 常驻挂载 + 显式 `hidden`
   - Files: `frontend/src/app/workspace/page.tsx`
   - Depends on: 1.1
   - Steps: 删除顶部两按钮（`page.tsx:450-475`）与底部 `LEGACY_TABS`（`page.tsx:558-627`），改为一个 `<Tabs value={navTab} onValueChange={selectTab} activationMode="manual">`，`TabsList` 为「简历信息库」`overview`、「AI 增强」`ai`（仅 `aiAvailable`）、「快照」`snapshot`、「导出」`export`（窄屏 `grid w-full grid-cols-2 sm:inline-flex`）；`navTab` 由 `effectiveTab`（`page.tsx:382`）派生，`profile/entry/select` 映射到 `overview`；四个面板分别放进 `<TabsContent forceMount hidden={navTab !== value}>`，显式写死四处的 `hidden`；默认选中「简历信息库」。先写 Playwright 断言（四入口单一层级、逐入口仅一个面板可见、切换同步 `tab`）再实现

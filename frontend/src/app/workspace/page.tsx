@@ -390,6 +390,15 @@ function WorkspaceContent() {
   };
 
   const effectiveTab: TabKey = activeTab === "ai" && !aiAvailable ? "overview" : activeTab;
+  const navTab: "overview" | "ai" | "snapshot" | "export" =
+    effectiveTab === "profile" ||
+    effectiveTab === "entry" ||
+    effectiveTab === "select" ||
+    effectiveTab === "overview"
+      ? "overview"
+      : effectiveTab === "ai"
+        ? "ai"
+        : effectiveTab;
 
   return (
     <>
@@ -497,186 +506,172 @@ function WorkspaceContent() {
                   </div>
                 </div>
 
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {aiAvailable && (
-                  <Button
-                    type="button"
-                    variant={effectiveTab === "ai" ? "default" : "outline"}
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => selectTab("ai")}
-                    aria-pressed={effectiveTab === "ai"}
+                  <Tabs
+                    value={navTab}
+                    onValueChange={selectTab}
+                    activationMode="manual"
+                    className="space-y-4"
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden />
-                    AI 增强
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant={isLibraryTab(effectiveTab) ? "default" : "outline"}
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => selectTab("overview")}
-                  aria-pressed={isLibraryTab(effectiveTab)}
-                >
-                  <LayoutDashboard className="h-4 w-4" aria-hidden />
-                  简历信息库
-                </Button>
-              </div>
-
-              {isLibraryTab(effectiveTab) &&
-                (userId ? (
-                  <LibraryPanel
-                    userId={userId}
-                    profile={profile}
-                    profileLoading={profileLoading}
-                    profileError={profileError}
-                    profileRevision={profileRevision}
-                    profileSaving={profileSaving}
-                    profileSaveError={profileSaveError}
-                    profileSaveMessage={profileSaveMessage}
-                    onRetryProfile={() => {
-                      if (userId) void refreshProfile(userId);
-                    }}
-                    onSaveProfile={handleSaveProfile}
-                    projects={projects}
-                    points={points}
-                    archivedPoints={archivedPoints}
-                    libraryLoading={libraryLoading}
-                    libraryError={libraryError}
-                    onRetryLibrary={() => {
-                      if (userId) void refreshLibrary(userId);
-                    }}
-                    onLibraryChange={() => refreshLibrary(userId)}
-                    aiAvailable={aiAvailable}
-                    onGoDraftReview={() => {
-                      setAiSection("draft");
-                      selectTab("ai");
-                    }}
-                    selectedPointIds={selectedPointIds}
-                    onCheckedChange={handleCheckedChange}
-                    onPruneSelected={pruneSelected}
-                    onGoSnapshot={() => selectTab("snapshot")}
-                    anchor={anchorFor(effectiveTab)}
-                    anchorNonce={anchorNonce}
-                    importState={importState}
-                  />
-                ) : (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>简历信息库</CardTitle>
-                      <CardDescription>
-                        档案与项目点库在同一面板折叠管理，勾选经历点后即可创建快照。
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-slate-600">正在准备工作区…</p>
-                    </CardContent>
-                  </Card>
-                ))}
-
-              {effectiveTab === "ai" &&
-                (userId ? (
-                  <AiPanel
-                    userId={userId}
-                    projects={projects}
-                    points={points}
-                    libraryLoading={libraryLoading}
-                    libraryError={libraryError}
-                    onRefreshLibrary={() => refreshLibrary(userId)}
-                    onSelectTab={selectTab}
-                    onBringInRecommendedPoints={bringInRecommendedPoints}
-                    section={aiSection}
-                    onSectionChange={setAiSection}
-                    importState={importState}
-                    onGoSnapshot={() => selectTab("snapshot")}
-                  />
-                ) : (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>AI 增强</CardTitle>
-                      <CardDescription>
-                        JD 匹配选点、缺口追问补点、完整简历导入与 AI 草稿审阅。
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-slate-600">正在准备工作区…</p>
-                    </CardContent>
-                  </Card>
-                ))}
-
-              <div className="border-t border-slate-200 pt-4">
-                <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
-                  <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
-                    {LEGACY_TABS.map((tab) => {
-                      const Icon = tab.icon;
-                      return (
-                        <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
-                          <Icon className="w-4 h-4" />
-                          {tab.label}
+                    <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+                      <TabsTrigger value="overview" className="gap-2">
+                        <LayoutDashboard className="h-4 w-4" aria-hidden />
+                        简历信息库
+                      </TabsTrigger>
+                      {aiAvailable && (
+                        <TabsTrigger value="ai" className="gap-2">
+                          <Sparkles className="h-4 w-4" aria-hidden />
+                          AI 增强
                         </TabsTrigger>
-                      );
-                    })}
-                  </TabsList>
+                      )}
+                      {LEGACY_TABS.map((tab) => {
+                        const Icon = tab.icon;
+                        return (
+                          <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                            <Icon className="h-4 w-4" aria-hidden />
+                            {tab.label}
+                          </TabsTrigger>
+                        );
+                      })}
+                    </TabsList>
 
-                  <TabsContent value="snapshot">
-                    {userId ? (
-                      <SnapshotPanel
-                        userId={userId}
-                        selection={selection}
-                        selectedPoints={selectedPoints}
-                        snapshots={snapshots}
-                        onRefreshSnapshots={() => refreshSnapshots(userId)}
-                        onGoSelect={() => selectTab("select")}
-                        onBeforeManage={() => {
-                          if (
-                            editorDirty &&
-                            !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
-                          ) {
-                            return false;
-                          }
-                          return true;
-                        }}
-                      />
-                    ) : (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>快照</CardTitle>
-                          <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-sm text-slate-600">正在准备工作区…</p>
-                        </CardContent>
-                      </Card>
-                    )}
-                  </TabsContent>
+                    <TabsContent value="overview" forceMount hidden={navTab !== "overview"}>
+                      {userId ? (
+                        <LibraryPanel
+                          userId={userId}
+                          profile={profile}
+                          profileLoading={profileLoading}
+                          profileError={profileError}
+                          profileRevision={profileRevision}
+                          profileSaving={profileSaving}
+                          profileSaveError={profileSaveError}
+                          profileSaveMessage={profileSaveMessage}
+                          onRetryProfile={() => {
+                            if (userId) void refreshProfile(userId);
+                          }}
+                          onSaveProfile={handleSaveProfile}
+                          projects={projects}
+                          points={points}
+                          archivedPoints={archivedPoints}
+                          libraryLoading={libraryLoading}
+                          libraryError={libraryError}
+                          onRetryLibrary={() => {
+                            if (userId) void refreshLibrary(userId);
+                          }}
+                          onLibraryChange={() => refreshLibrary(userId)}
+                          aiAvailable={aiAvailable}
+                          onGoDraftReview={() => {
+                            setAiSection("draft");
+                            selectTab("ai");
+                          }}
+                          selectedPointIds={selectedPointIds}
+                          onCheckedChange={handleCheckedChange}
+                          onPruneSelected={pruneSelected}
+                          onGoSnapshot={() => selectTab("snapshot")}
+                          anchor={anchorFor(effectiveTab)}
+                          anchorNonce={anchorNonce}
+                          importState={importState}
+                        />
+                      ) : (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle>简历信息库</CardTitle>
+                            <CardDescription>
+                              档案与项目点库在同一面板折叠管理，勾选经历点后即可创建快照。
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </TabsContent>
 
-                  <TabsContent value="export">
-                    {userId ? (
-                      <ExportPanel
-                        userId={userId}
-                        snapshots={snapshots}
-                        snapshotsLoading={snapshotsLoading}
-                        snapshotsError={snapshotsError}
-                        onRetrySnapshots={() => void refreshSnapshots(userId)}
-                        onGoSnapshot={() => selectTab("snapshot")}
-                      />
-                    ) : (
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>导出</CardTitle>
-                          <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                          <p className="text-sm text-slate-600">正在准备工作区…</p>
-                        </CardContent>
-                      </Card>
-                    )}
-                  </TabsContent>
-                </Tabs>
-              </div>
-            </div>
+                    <TabsContent value="ai" forceMount hidden={navTab !== "ai"}>
+                      {userId ? (
+                        <AiPanel
+                          userId={userId}
+                          projects={projects}
+                          points={points}
+                          libraryLoading={libraryLoading}
+                          libraryError={libraryError}
+                          onRefreshLibrary={() => refreshLibrary(userId)}
+                          onSelectTab={selectTab}
+                          onBringInRecommendedPoints={bringInRecommendedPoints}
+                          section={aiSection}
+                          onSectionChange={setAiSection}
+                          importState={importState}
+                          onGoSnapshot={() => selectTab("snapshot")}
+                        />
+                      ) : (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle>AI 增强</CardTitle>
+                            <CardDescription>
+                              JD 匹配选点、缺口追问补点、完整简历导入与 AI 草稿审阅。
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="snapshot" forceMount hidden={navTab !== "snapshot"}>
+                      {userId ? (
+                        <SnapshotPanel
+                          userId={userId}
+                          selection={selection}
+                          selectedPoints={selectedPoints}
+                          snapshots={snapshots}
+                          onRefreshSnapshots={() => refreshSnapshots(userId)}
+                          onGoSelect={() => selectTab("select")}
+                          onBeforeManage={() => {
+                            if (
+                              editorDirty &&
+                              !window.confirm("当前简历有未保存的修改，离开后会丢失。确定前往简历管理吗？")
+                            ) {
+                              return false;
+                            }
+                            return true;
+                          }}
+                        />
+                      ) : (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle>快照</CardTitle>
+                            <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="export" forceMount hidden={navTab !== "export"}>
+                      {userId ? (
+                        <ExportPanel
+                          userId={userId}
+                          snapshots={snapshots}
+                          snapshotsLoading={snapshotsLoading}
+                          snapshotsError={snapshotsError}
+                          onRetrySnapshots={() => void refreshSnapshots(userId)}
+                          onGoSnapshot={() => selectTab("snapshot")}
+                        />
+                      ) : (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle>导出</CardTitle>
+                            <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </TabsContent>
+                  </Tabs>
               </DialogPrimitive.Content>
             </div>
           </DialogPortal>
