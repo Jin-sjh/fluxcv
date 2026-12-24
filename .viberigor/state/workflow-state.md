@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 48（工作区抽屉改模态框 + 单层四入口导航，L3），阶段 5、6 已完成，等用户确认阶段小结后进入阶段 7；S48 起点 `587ae58`
-- 分支：main；最近提交 `7da37a6`（S48 阶段 5 代码审查警告修复与回归取证）
-- 当前阶段与步骤：S48-1、S48-2、S48-3、S48-4、S48-5、S48-6 已完成（任务 1.1–4.2 全部打勾，CP1/CP2 用户已确认，恢复点 `f775443`）；等用户确认阶段 5 小结后进入阶段 7（沉淀与归档）
-- 当前需求及其目录：`.viberigor/changes/workspace-modal-unified-nav/`（已建）
-- 本任务起点提交与最近一次提交：S48 起点 `587ae58`；最近提交 `7da37a6`
-- 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再跑 `npm run build` 前需停止静态服务或重建后还原
+- 活跃执行段：无（执行段 48 已归档关闭）；当前基于提交 `971ab3e`（S48 阶段 5、6 登记）
+- 分支：main；最近提交 `971ab3e`（S48 阶段 5、6 登记）
+- 当前阶段与步骤：S48-1 至 S48-7 全部完成，需求目录已归档到 `.viberigor/changes/archive/2026-12-24-workspace-modal-unified-nav/`；待提交阶段 7 归档与基线更新
+- 当前需求及其目录：无活跃需求；最近归档 `.viberigor/changes/archive/2026-12-24-workspace-modal-unified-nav/`
+- 本任务起点提交与最近一次提交：S48 起点 `587ae58`；最近提交 `971ab3e`
+- 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；3000 端口临时静态服务与后端 8000 在跑；最终交付前需停静态服务并再次核对 `git status`
 - 待用户拍板的改进建议（未立项）：无（建议 ① 已交付，②③ 已立为执行段 48）
-- 下一动作：阶段 7——写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录并提交；推送/PR/合并/发布需用户当次明确同意，未获同意记为「未做」
+- 下一动作：提交阶段 7 的 `knowledge.md`、归档与基线更新；停掉临时静态服务并核对工作区无运行产物；下一个任务回到阶段 1
 - 最后更新时间：2026-12-24
 
 ## 安装结果
@@ -1652,6 +1652,7 @@
 | S48-4 | 4 开发 | 按 `tasks.md` 逐个执行，CP1（1.3 后）、CP2（2.2 后）停下确认 | vr-implement | 已完成 | 任务 1.1–4.2 全部打勾，`verification.md` 八项通过记录；CP1 用户确认（`2383ff0`）、CP2 用户确认（`f775443`）；任务 3.1 文档措辞 `4a0e903`、4.1 集成回归 48/48 `72b03a7`、4.2 构建与 `dist` 还原 `a6d7d2d` | 进入阶段 5 |
 | S48-5 | 5 验证 | 规格一致性、代码审查、验收逐条取证，结果记入 `verification.md` | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性 0 CRITICAL / 0 WARNING / 2 SUGGESTION（旧 `/api/config` 措辞、`LEGACY_TABS` 命名残留）；代码审查 0 CRITICAL / 5 WARNING / 3 SUGGESTION，W1–W5 与 S1 均已修并补 34/34 断言回归，S2/S3 不处理；累计 169/169 断言通过、`pageerror` 与 console warning/error 均 0；提交 `3468941`、`7da37a6` | 阶段 6 |
 | S48-6 | 6 交付 | 同步正式规格与交付表，征求推送/PR 同意 | vr-spec-sync | 已完成 | `871a48e` 合并 `resume-library`、`core-workspace`、`workspace-ai` 三份正式规格并同步 `resume-editor` 两处措辞，全库 `.viberigor/specs/`「抽屉」0 命中；`1778799` 登记交付表；PR/合并/发布未做（用户未要求） | 阶段 7 |
+| S48-7 | 7 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新基线 | vr-spec-archive | 已完成 | `knowledge.md` 已写（modules/tags 齐全）；归档前核对目录齐全、8/8 任务完成、三份能力 5 条修改需求与正式规格逐字一致（已同步）、目标不存在；`git mv` 到 `.viberigor/changes/archive/2026-12-24-workspace-modal-unified-nav/`；`baseline.md` 已更新前端检查与覆盖缺口 | 执行段 48 关闭 |
 
 ### 事件历史
 
@@ -1663,3 +1664,4 @@
 - `2026-12-24` `S48-4` 收尾：用户确认 CP2；任务 3.1 提交 `4a0e903`（两份用户文档「抽屉」措辞全清，URL 与功能清单不变）；任务 4.1 提交 `72b03a7`（48/48 集成回归：S47 导入三行为 16/16、内嵌弹窗与三档宽度 27/27、面板跳转 5/5）；任务 4.2 提交 `a6d7d2d`（`tsc`/`lint`/`build` 0 错误，还原 `frontend/dist`）。阶段 4 全部任务完成，进入阶段 5 验证。
 - `2026-12-24` `S48-5`：规格一致性 0 CRITICAL / 0 WARNING / 2 SUGGESTION，补 `test_stage5_uncertain.py` 11/11 消除 3 条未核实场景（`3468941`）。代码审查子 agent 返回 0 CRITICAL / 5 WARNING / 3 SUGGESTION，逐条核实后修复 W3（补 `aria-describedby={undefined}` 消除 Radix 控制台 warning）、W4（遮罩改 `onClick` + ≤5px 位移判定并 `onPointerDown` 阻止冒泡）、W5（删全局 `[role=dialog]` 计数启发式，交给 Radix 层栈最上层判定）、S1（`closeModal` 加守卫防关闭态重复 `replaceState`），并补 W1/W2 取证；`test_review_fixes.py` 34/34 且全量 48/48 + 87/87 + 11/11 复跑通过，累计 169/169 断言、无 `pageerror` 与 console warning/error（`7da37a6`）。
 - `2026-12-24` `S48-6`：正式规格同步 `resume-library`、`core-workspace`、`workspace-ai` 三份合并与 `resume-editor` 两处措辞（`871a48e`），`verification.md` 交付表登记（`1778799`）；PR/合并/发布未做（用户未要求）。
+- `2026-12-24` `S48-7`：写 `knowledge.md`（Radix `forceMount + modal={false}` 取舍、`aria-describedby={undefined}`、遮罩 `onClick` 位移阈值、层栈 Esc、焦点已知限制与 QA 断言细节）；归档前逐能力比对 5 条修改需求与正式规格逐字一致（已同步），8/8 任务完成、目录齐全，目标 `archive/2026-12-24-workspace-modal-unified-nav` 原不存在；`git mv` 归档并更新 `baseline.md`（前端 tsc/lint/build 基于 `7da37a6`、QA 169/169、后端沿用 1476 passed）。执行段 48 关闭；推送/PR/合并/发布均未做（用户未要求）。

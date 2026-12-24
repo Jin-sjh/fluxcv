@@ -1,8 +1,8 @@
 # 测试基线
 
-记录日期：2026-12-23（归档 full-resume-import 后更新）　基于提交：`b0785a0`
+记录日期：2026-12-24（归档 workspace-modal-unified-nav 后更新）　基于提交：`7da37a6`
 
-本次更新（执行段 45 归档 full-resume-import）：后端全量 1476 passed、1 skipped（305.68s）；新增导入相关测试 134 项；前端构建/lint/tsc 在阶段 4/5 实测通过；browser QA 两轮记录于归档 verification.md。　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
+本次更新（执行段 48 归档 workspace-modal-unified-nav）：**纯前端交付**——后端零改动（`587ae58..7da37a6` 无 backend 文件），API 契约不变；工作区右侧贴边抽屉改为居中模态框（`max-w-[960px] max-h-[90vh]`，内容区滚动），顶部两按钮 + 底部两 tab 的两层导航合并为单层四入口「简历信息库 / AI 增强 / 快照 / 导出」统一 Tabs；首次打开后常驻挂载、关闭只隐藏，Esc / 遮罩 / 关闭 X / 功能按钮 / URL `?tab=` 消失均可关闭，重开回到上次一级入口且保留面板中间状态；`?tab=` 七值、`?resume_id=` 并存、锚点滚动、AI 显隐、导入共享状态与内嵌弹窗均保持原行为。前端 tsc/lint/build 在审查修复提交 `7da37a6` 上实测 0 错；Playwright 浏览器 QA 累计 169/169 断言通过（含阶段 5 审查修复回归 34/34，控制台 warning/error 与 `pageerror` 均 0），证据见归档 `2026-12-24-workspace-modal-unified-nav/verification.md`；后端检查沿用 `b0785a0` 后的 1476 passed、1 skipped（305.68s）。　环境：Windows 11 Pro；Python 3.12.8（`backend/venv`）；Node 22.23.3；npm 10.9.9；Next.js 14.2.35
 
 本次以提交 `8bfd0a7` 为准（相对上次基线 `0e4aed3`，执行段 44 交付了「简历信息库整合折叠面板」：抽屉内「总览/档案/录入/手动选点」四 tab 合并为单一折叠面板（摘要条、档案区、项目卡、归档区、已选粘性条），点行新增就地编辑/状态机操作/版本历史与回滚，归档区提供恢复与二次确认彻底删除，项目提供编辑与空项目删除，`?tab=` 四键降级为区段锚点（URL 同步收窄为一级入口与收起）。**纯前端交付**：后端零改动（`14ca91c..HEAD` 无 backend 文件），API 契约不变；行为变化仅在 UI 结构与地址栏 `tab` 语义。前端检查采用审查修复提交 `4d118c5` 上的 lint/tsc/build 与隔离浏览器 QA 46 项，证据出处为归档 `2026-12-22-unified-library-panel/verification.md`；后端检查沿用 `30cd832` 后的 1355 passed、1 skipped（执行段 44 阶段 5 复跑持平）。上一次基线交付的旧经历链路移除（`0e4aed3`）与用户登录体系（`cd3430c`）仍成立，见对应归档 `verification.md`。
 
@@ -12,15 +12,15 @@
 
 | 类别 | 命令 | 结果 | 备注 |
 |---|---|---|---|
-| 前端构建 | `cd frontend && npm run build` | 通过，退出码 0（2026-12-22，提交 `4d118c5`，阶段 4/5 实跑） | 9 页静态导出（`/`、`/_not-found`、`/login`、`/register`、`/resumes`、`/workspace`）；构建会把 `frontend/dist` 换成静态导出，复测后须执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist` 还原；**构建期间不可有 `next dev` 同时运行**（dev 与 build 同写 `frontend/dist` 会 `UNKNOWN -4094` 互踩、页面 500，见归档 `2026-12-22-unified-library-panel/knowledge.md`）；`next dev` 不支持 `--dist-dir`，隔离 QA 须停常驻 dev 独占端口 |
-| 前端类型检查 | `cd frontend && npx tsc --noEmit` | 通过，退出码 0、0 错误（2026-12-22，提交 `4d118c5`） | tsconfig 会把 `.next/types` 与 `dist/types` 纳入检查：删除路由后要清掉残留的生成类型再跑 |
-| 前端 Lint | `cd frontend && npm run lint` | 通过，退出码 0、0 错误、0 警告（2026-12-22，提交 `4d118c5`） | `✔ No ESLint warnings or errors`；会在 `frontend/dist/cache/eslint/` 留下缓存，按前端目录规则用 `git clean -fd -- frontend/dist` 清理 |
+| 前端构建 | `cd frontend && npm run build` | 通过，退出码 0（2026-12-24，提交 `7da37a6`，阶段 4/5/7 实跑） | 9 页静态导出（`/`、`/_not-found`、`/login`、`/register`、`/resumes`、`/workspace`）；构建会把 `frontend/dist` 换成静态导出，复测后须执行 `git restore --source=HEAD --worktree -- frontend/dist && git clean -fd -- frontend/dist` 还原；**构建期间不可有 `next dev` 同时运行**（dev 与 build 同写 `frontend/dist` 会 `UNKNOWN -4094` 互踩、页面 500，见归档 `2026-12-22-unified-library-panel/knowledge.md`）；`next dev` 不支持 `--dist-dir`，隔离 QA 须停常驻 dev 独占端口；3000 静态服务在读 `frontend/dist` 时重建/清理会导致 `ENOENT: 404.html`，先停服务再还原 dist |
+| 前端类型检查 | `cd frontend && npx tsc --noEmit` | 通过，退出码 0、0 错误（2026-12-24，提交 `7da37a6`） | tsconfig 会把 `.next/types` 与 `dist/types` 纳入检查：删除路由后要清掉残留的生成类型再跑 |
+| 前端 Lint | `cd frontend && npm run lint` | 通过，退出码 0、0 错误、0 警告（2026-12-24，提交 `7da37a6`） | `✔ No ESLint warnings or errors`；会在 `frontend/dist/cache/eslint/` 留下缓存，按前端目录规则用 `git clean -fd -- frontend/dist` 清理 |
 | 依赖安全审计 | `cd frontend && npm audit --omit=dev --registry=https://registry.npmjs.org` | 未通过，退出码 1，5 个漏洞（1 critical、3 high、1 moderate）（2026-12-20 运行结果；本次无依赖改动，未重跑） | 涉及 `next`（≤16.3.0-preview.10，critical，多条 RCE/SSRF/XSS/DoS 通告）、`postcss`（high）、`postcss-selector-parser`（moderate）、`source-map-js`（high）；`npm audit fix --force` 会升级到 `next@16.5.3`（破坏性变更）；默认镜像 `registry.npmmirror.com` 不支持 audit 端点（`[NOT_IMPLEMENTED]`），须指定官方 registry；后端未做依赖审计（没有安装 pip-audit） |
 | 后端 Lint 与类型检查 | 不适用 | — | 项目没有配置 |
 | 后端单元与接口测试 | `cd backend && ./venv/Scripts/python -m pytest -q tests` | 通过：1476 passed、1 skipped（2026-12-23，归档 full-resume-import 实测，305.68s） | 全量含新增完整简历导入测试 10 个文件（extraction/source/cleaning/matching/extract/commit/updates/flow/point_library_import/llm_purposes，共 134 项）；全量耗时约 5 分钟，此前 120s/180s 超时为时长所致非挂起；测试全部使用临时 `DATA_DIR` 与 `FLUXCV_ENV_FILE`，不写真实 `backend/.env` 或 `backend/data/`；1 skipped 为 Windows 下跳过的 POSIX 文件权限位用例 |
 | 集成测试 | 不适用 | — | 没有前后端联调自动化测试；接口级流程测试见 `tests/test_auth_api.py`、`tests/test_session_gate.py`、`tests/test_demo_account.py`、`tests/test_experience_structure.py`、`tests/test_resume_source_api.py`、`tests/test_llm_config_routes.py` 等；隔离环境浏览器 QA 记录在归档变更的 `verification.md` |
 | 端到端测试 | 不适用 | — | 没有自动化 E2E；浏览器验证靠隔离 `DATA_DIR` 副本、本地隔离后端与前端静态导出/开发服务人工执行（执行段 34 学校标签与 Logo、执行段 35 参考案例弹窗、执行段 39 简历管理页 69 项检查、执行段 40 简历信息库 86 项检查、执行段 41 登录/注册/会话门/改密/登出 6 路径走查与阶段 5 定向走查 11 断言、执行段 44 信息库整合面板 46 项走查含网络层 PATCH/DELETE 断言，证据见对应执行段记录与归档 `verification.md`） |
-| 提交信息检查 | `bash tools/check-commit-msg.sh --range <任务起点>..HEAD` | 通过（2026-12-22，执行段 44 范围 `14ca91c..HEAD` 按 `tools/check-commit-msg.sh` 全部符合；各提交经本地 `commit-msg` hook 放行；`core.hooksPath=tools/git-hooks` 已启用） | 本环境无 POSIX sh，用 Git 自带 bash.exe 跑同一脚本；项目没有 CI |
+| 提交信息检查 | `bash tools/check-commit-msg.sh --range <任务起点>..HEAD` | 通过（2026-12-24，执行段 48 范围 `587ae58..HEAD` 按 `tools/check-commit-msg.sh` 全部符合；各提交经本地 `commit-msg` hook 放行；`core.hooksPath=tools/git-hooks` 已启用） | 本环境无 POSIX sh，用 `D:\Git\bin\sh.exe` 跑同一脚本；项目没有 CI |
 | CI | 不适用 | — | 项目没有配置 CI（无 `.github/workflows`） |
 
 ### 特征测试（`backend/tests/`）
@@ -70,8 +70,8 @@
 - 浏览器 QA 依赖临时环境与本地隔离后端，未自动纳入 CI；跨浏览器、无障碍专项与真实上游 LLM 质量未覆盖。
 - 认证体系未覆盖（归档 `2026-12-22-user-auth/verification.md`「未覆盖的范围」）：性能与并发基准（登录/会话校验吞吐）、多 worker 部署形态（`accounts.json` 并发写无锁，W-R1 已裁决不立项）、7 天 TTL 的真实时间等待（用时间注入模拟）、浏览器兼容矩阵（仅 Chromium/Edge 实测）、运维面四端点的浏览器走查（配置页令牌流程与改版前行为一致，回归由 `test_admin_auth`/`test_llm_config_routes` 全量覆盖）。
 - `/resumes` 管理页（列表、新建、重命名、投递、淘汰、复制、删除、空列表、加载失败重试、无令牌弹窗、窄屏）与编辑页/抽屉入口、抽屉快照标签、导出标签经执行段 39 隔离环境浏览器 QA 69 项检查覆盖（见归档 `2026-12-20-resume-management/verification.md`），未纳入 CI。
-- `/workspace` 的信息库与选点：执行段 44 已把抽屉内「总览/档案/录入/手动选点」四 tab 合并为单一折叠面板（摘要条、档案区、项目卡、归档区、已选粘性条），并补齐点/项目的前端管理（就地编辑、状态机、版本历史与回滚、彻底删除、项目编辑/空项目删除），`?tab=` 四键降级为区段锚点。当前结构由执行段 44 隔离环境 Playwright QA 46 项断言覆盖（见归档 `2026-12-22-unified-library-panel/verification.md`）。执行段 40 的「简历信息库 86 项」QA 与 `core-workspace`/`resume-library` 里针对旧「四子 tab + 手动选点独立入口」的描述已被执行段 44 取代，仅作历史基线，复现旧断言前先确认口径。整体 `/workspace` 编辑页主体、快照/导出保留入口、AI 抽屉的既有覆盖仍在：执行段 40 隔离环境 Playwright QA 86 项检查覆盖默认抽屉、顶部一级标签与 `?tab=` 7 键、档案表单保存成功/失败/保存中、快照冻结、收起展开状态保留、375px、AI 可用/不可用与「去确认」跳转（见归档 `2026-12-21-resume-library/verification.md`）；执行段 42 移除旧经历链路后，录入页不再有「旧档案迁移」卡片、总览不再有「旧经历」行，另用隔离 QA 20 项复验（见归档 `2026-12-22-remove-legacy-experience-chain/verification.md`）。未覆盖：真实上游 LLM 四子功能网络交互（含导入抽取成功预览路径——隔离环境 LLM 端点不可用，由 `test_experience_structure.py` 覆盖契约）、项目编辑的 PATCH 请求体字段级浏览器断言（与点编辑同构实现，仅代码走查确认）、保存/清除管理令牌的实时切换与配置探测失败、无障碍工具扫描/读屏实测、Chromium 外的浏览器与真实移动设备；均未纳入 CI。执行段 34/35 已补做学校标签与 Logo 选择上传、参考案例弹窗与只读快照载入禁用的浏览器实测。
-- 窄屏溢出：375px 视口下编辑器头部工具条（`shrink-0`）导致整页横向溢出约 48px（信息库抽屉自身无溢出），记为 I-022，历史遗留未修。
+- `/workspace` 的信息库与选点：执行段 44 已把抽屉内「总览/档案/录入/手动选点」四 tab 合并为单一折叠面板（摘要条、档案区、项目卡、归档区、已选粘性条），并补齐点/项目的前端管理（就地编辑、状态机、版本历史与回滚、彻底删除、项目编辑/空项目删除），`?tab=` 四键降级为区段锚点；执行段 48 进一步把右侧抽屉改为居中模态框、两层导航合并为单层四入口（简历信息库 / AI 增强 / 快照 / 导出），常驻挂载、关闭只隐藏，当前结构由执行段 48 隔离环境 Playwright QA 169 项断言覆盖（见归档 `2026-12-24-workspace-modal-unified-nav/verification.md`）。执行段 40 的「简历信息库 86 项」QA 与 `core-workspace`/`resume-library` 里针对旧「四子 tab + 手动选点独立入口」的描述已被执行段 44 取代，执行段 44 的「抽屉/两层导航」断言已被执行段 48 取代，仅作历史基线，复现旧断言前先确认口径。整体 `/workspace` 编辑页主体、快照/导出入口、AI 增强的既有覆盖仍在：执行段 40 隔离环境 Playwright QA 86 项检查覆盖默认抽屉、顶部一级标签与 `?tab=` 7 键、档案表单保存成功/失败/保存中、快照冻结、收起展开状态保留、375px、AI 可用/不可用与「去确认」跳转（见归档 `2026-12-21-resume-library/verification.md`）；执行段 42 移除旧经历链路后，录入页不再有「旧档案迁移」卡片、总览不再有「旧经历」行，另用隔离 QA 20 项复验（见归档 `2026-12-22-remove-legacy-experience-chain/verification.md`）。未覆盖：真实上游 LLM 四子功能网络交互（含导入抽取成功预览路径——隔离环境 LLM 端点不可用，由 `test_experience_structure.py` 覆盖契约）、项目编辑的 PATCH 请求体字段级浏览器断言（与点编辑同构实现，仅代码走查确认）、保存/清除管理令牌的实时切换与配置探测失败、打开态焦点陷阱与自动聚焦/关闭回焦（执行段 48 用户裁决 A 已知限制）、无障碍工具扫描/读屏实测、Chromium 外的浏览器与真实移动设备；均未纳入 CI。执行段 34/35 已补做学校标签与 Logo 选择上传、参考案例弹窗与只读快照载入禁用的浏览器实测。
+- 窄屏溢出：375px 视口下编辑器头部工具条（`shrink-0`）导致整页横向溢出约 48px（信息库模态框自身无溢出），记为 I-022，历史遗留未修。
 - 前后端契约（路径、字段）没有自动校验；前端类型与后端模型靠人工同步。
 - 依赖审计未纳入例行检查（2026-12-20 手工执行一次，见上表）；后端无 pip-audit。
 - 性能没有可重复基准；仅 `frontend build` 记录静态页体积。
