@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 48 已归档关闭）；当前基于提交 `150a85d`（S48 阶段 7 归档与基线更新）
-- 分支：main；最近提交 `150a85d`（S48 阶段 7 归档与基线更新）
-- 当前阶段与步骤：S48-1 至 S48-7 全部完成，需求目录已归档到 `.viberigor/changes/archive/2026-12-24-workspace-modal-unified-nav/`；阶段 7 归档与基线更新已提交
-- 当前需求及其目录：无活跃需求；最近归档 `.viberigor/changes/archive/2026-12-24-workspace-modal-unified-nav/`
-- 本任务起点提交与最近一次提交：S48 起点 `587ae58`；最近提交 `150a85d`
+- 活跃执行段：无（执行段 49 已归档关闭）；当前基于提交 `00314b6`（S49 规格同步；工作区另有并行会话的未提交改动）
+- 分支：main；最近提交 `00314b6`（S49 阶段 6 正式规格同步）
+- 当前阶段与步骤：S49-1 至 S49-7 全部完成，需求目录已归档到 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/`；阶段 7 归档与基线更新待提交
+- 当前需求及其目录：无活跃需求；最近归档 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/`
+- 本任务起点提交与最近一次提交：S49 起点 `99c1865`；最近提交 `00314b6`
 - 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；3000 临时静态服务已停，后端 8000 在跑；工作区无运行产物混入本次变更
 - 待用户拍板的改进建议（未立项）：无（建议 ① 已交付，②③ 已立为执行段 48 并交付）
 - 下一动作：无待办；用户已同意推送，`main` 已推至 `origin/main`（`ff23f76`），PR/合并/发布未做（未获同意）
@@ -1666,3 +1666,39 @@
 - `2026-12-24` `S48-6`：正式规格同步 `resume-library`、`core-workspace`、`workspace-ai` 三份合并与 `resume-editor` 两处措辞（`871a48e`），`verification.md` 交付表登记（`1778799`）；PR/合并/发布未做（用户未要求）。
 - `2026-12-24` `S48-7`：写 `knowledge.md`（Radix `forceMount + modal={false}` 取舍、`aria-describedby={undefined}`、遮罩 `onClick` 位移阈值、层栈 Esc、焦点已知限制与 QA 断言细节）；归档前逐能力比对 5 条修改需求与正式规格逐字一致（已同步），8/8 任务完成、目录齐全，目标 `archive/2026-12-24-workspace-modal-unified-nav` 原不存在；`git mv` 归档并更新 `baseline.md`（前端 tsc/lint/build 基于 `7da37a6`、QA 169/169、后端沿用 1476 passed）。执行段 48 关闭；PR/合并/发布均未做（用户未要求）。
 - `2026-12-24` 推送：用户明确同意后 `git push origin main`（`8798340..ff23f76`，含执行段 45/46/47/48 共 46 个提交），`git fetch origin` 核对本地 HEAD 与 `origin/main` 一致；未开 PR、未合并、未发布（用户未要求）。
+
+## 执行段 49
+
+- 类型：功能（简历编辑页「编辑模式」按模块语义组织表单，L2）
+- 目标与范围：把编辑模式从「源码行级 `[key][value]` 平铺」改为按模块类型组织的语义表单（教育经历 + 六类经历模块），不改源码语法、解析/序列化、后端与数据模型
+- 关联需求或任务编号、需求目录：待阶段 1 命题后建立（本段起点 `99c1865`）
+- 任务等级（L0–L4）：L2（C2：仅前端编辑表单组件与 `resume-editor` 规格；R1：不改接口、不改数据、不改鉴权）
+- 开始时间：2026-12-24
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S49-1 | 1 需求与分级 | 逐项澄清范围/验收/保留行为 | vr-clarify | 已完成 | 澄清结论 6 问全答（A/推荐/可以/A/推荐/可以）；结论清单见下方事件历史，用户同意一口气完成、选择全按推荐 | S49-2 |
+| S49-2 | 2 方案 | 按前端规则与归档经验写 `design.md` | vr-spec-propose | 已完成 | `design.md`（D1 语义模板与固定顺序、D2 摘要抬头、D3 其他字段折叠、D4 控件与只读语义；回归与回退） | S49-3 |
+| S49-3 | 3 规格与任务 | 写规格 delta 与 `tasks.md` | vr-spec-propose | 已完成 | `specs/resume-editor/spec.md` MODIFIED「表单与源码双向同步」含 8 场景；`tasks.md` 3 组 4 任务；`verification.md` 建立 | S49-4 |
+| S49-4 | 4 逐个任务实现 | 语义模板纯函数、中文标签渲染、折叠区与构建走查 | vr-implement / vr-browser-qa | 已完成 | `67895d3`；`tsc`/`lint`/`build` 通过；Playwright 39/39 断言通过（主路径 27/27 + 边界 12/12），`frontend/dist` 0 行改动 | S49-5 |
+| S49-5 | 5 回归与审查 | 规格一致性、六类验证、只读代码审查、QA | vr-spec-verify / vr-code-review / vr-browser-qa | 已完成 | `verification.md` 补齐规格一致性、回归、审查与 AC1–AC5 证据；Playwright 39/39 断言通过；提交信息检查通过 | S49-6 |
+| S49-6 | 6 交付 | 同步正式规格与提交 | vr-spec-sync / vr-git | 已完成 | `00314b6` 同步 `.viberigor/specs/resume-editor/spec.md`；`67895d3` 实现提交；推送/PR/合并/发布未做（未获授权） | S49-7 |
+| S49-7 | 7 沉淀与归档 | `knowledge.md`、归档、基线更新与执行段关闭 | vr-spec-archive / vr-test-baseline | 已完成 | 归档至 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/`；`baseline.md` 已更新 | 无 |
+
+### 事件历史
+
+- `2026-12-24` `S49-1`～`S49-3`：用户指出编辑模式「把每行内容变成了一个编辑框，并不是按照项目结构等构建的」。对照 `.viberigor/specs/resume-editor/spec.md:106` 与 `frontend/src/components/resume-form-editor.tsx:779-828` 确认是现行规格的实现，属改规格需求而非修 bug。澄清结论 6 问全答：① 范围 A——按模块类型做语义表单，不打通项目点库；② 模板仅覆盖 `education` + 六类经历模块，其余模块通用编辑；③ 模板外字段默认折叠、仍可增删改；④ 条目抬头改可读摘要、不带预览底条样式；⑤ 模板字段全显示，空值不写入源码；⑥ 需保留现有行为 5 条全确认。用户随后指示「一口气完成这个项目，所有需要选择的地方默认按照推荐来」，因此阶段 1–3 按推荐口径直接落盘：`.viberigor/changes/resume-form-semantic-fields/` 下 `change.yaml`、`proposal.md`（L2，5 条 AC）、`design.md`（D1–D4）、`specs/resume-editor/spec.md`（MODIFIED 1 条需求含 8 场景）、`tasks.md`（3 组 4 任务）、`verification.md`；阶段 4 起动手写代码。
+- `2026-12-24` `S49-4`～`S49-7`：实现 `frontend/src/components/resume-form-editor.tsx` 语义模板（`SEMANTIC_TEMPLATES`、`entrySummary`、`splitEntryFields`、`withTemplateFieldValue`、`withExtraFields`），提交 `67895d3`；`npx tsc --noEmit`、`npm run lint`、`npm run build` 通过；Playwright（msedge headless，隔离后端 8129 + 静态服务 8130，设置 `NEXT_PUBLIC_API_URL` 构建）主路径 27/27 + 边界 12/12 断言通过、0 页面异常，`frontend/dist` 按规则还原 0 行改动、临时服务停止并清理隔离数据；`tools/check-commit-msg.sh --range 99c1865..HEAD` 通过；阶段 6 同步正式规格（提交 `00314b6`）；阶段 7 写 `knowledge.md`、归档到 `.viberigor/changes/archive/2026-12-24-resume-form-semantic-fields/` 并更新 `baseline.md`。推送、PR、合并、发布未做（用户未逐项授权）。
+
+## 执行段 50（并行会话：工作区三项体验改进 + AI 增强 JD 诊断工作台）
+
+- 类型：功能（前端展示与交互改进，L2；起点 `8137dfb`）
+- 目标与范围：模态框放大 `1280px / 94vh`；项目点库类型标签计数 + 关键词 AND 筛选；导出面板浏览器打印另存 PDF（复用 `format=markup`）；AI 增强默认 JD 诊断工作台（概览 + 要求状态分组 + 紧凑建议卡，四原子能力不变）
+- 需求目录：`.viberigor/changes/archive/2026-12-24-workspace-ux-improvements/`（已归档关闭）
+- 关键证据：8/8 任务完成；隔离 Playwright QA 47/47 通过、0 pageerror/console warning/error、`page.pdf()` 3 页 A4；`tsc`/`lint`/`build` 0 错（`frontend/dist` 已还原）；后端 `pytest -q tests` 1476 passed、1 skipped；正式规格三份已同步（`bb6d763`）
+- 提交：`99c1865`（模态框 + 筛选）、`678e3cc`（PDF + JD 诊断）、`bb6d763`（规格同步）、`d1d25ba`（交付表）、`fdb01cb`（归档 + knowledge）、`f8c396b`（baseline）
+- 阶段 5 独立代码审查：待回填；PR/合并/发布均未做（用户未要求）
+
