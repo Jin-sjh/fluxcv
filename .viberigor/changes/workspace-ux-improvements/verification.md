@@ -38,23 +38,35 @@
 
 ## 规格一致性
 
-（阶段 5 记录）
+- 逐条比对 `tasks.md` 8/8 任务、7 条验收条件与 `specs/{resume-library,resume-export,workspace-ai}/spec.md` delta：模态框 `1280px / 94vh`、类型标签计数与 AND 关键词过滤、`format=markup` 打印另存 PDF、AI 诊断概览与三色分组、四子入口 Tabs 均已实现。
+- 保留行为逐项核对：摘要条统计/已选/归档/展开态/`?tab=`、`.md`/`.txt` 请求与文件名、AI 四能力接口与写入、后端 `format=pdf` 422 均不变；无新增 npm 依赖、无后端改动。
 
 ## 回归验证
 
-（阶段 5 记录）
+- `cd frontend && npx tsc --noEmit`：退出码 0；`npm run lint`：`✔ No ESLint warnings or errors`。
+- `cd frontend && npm run build`：成功（`/workspace` 60.3 kB），构建后按前端规则 `git clean -fd -- frontend/dist` + `git restore --source=HEAD --staged --worktree -- frontend/dist` 还原 0 行改动。
+- `cd backend && ./venv/Scripts/python -m pytest -q tests`：1476 passed, 1 skipped。
+- `git log --format='%h %s' 8137dfb..HEAD`：`99c1865`、`678e3cc`，提交信息符合约定格式（`sh`/`bash` 本机不可用，未运行 `tools/check-commit-msg.sh`）。
 
 ## 审查
 
-（阶段 5 记录）
+- 待独立代码审查结果回填。
 
 ## QA
 
-（阶段 4/5 浏览器走查记录）
+- 隔离环境：静态副本 3123（前端 `NEXT_PUBLIC_API_URL=http://127.0.0.1:3123` 同源代理）+ 后端副本 8123（`FLUXCV_ENV_FILE`/`DATA_DIR` 指向 `ux-qa` 副本，`backend/data` 与 `.env` 无改动）。
+- Playwright `qa_all.py`：47/47 通过，0 pageerror、0 console warning/error；另 `qa_cancel_print.py` 验证取消打印恢复 `document.title`、导出 tab 与 PDF 按钮可用；`page.pdf()` 输出 29639 字节 3 页 A4 PDF。
+- 注：375 视口下编辑页顶栏（登出/修改密码/功能/保存/导出 .md）存在既有横向溢出，与本变更无关；模态框自身三档视口均无横向溢出。
 
 ## 验收条件
 
-（逐条取证）
+1. ✅ 模态框 `max-w-[1280px] max-h-[94vh]`，1280/768/375 三档视口自适应无溢出、内容可滚动；关闭/重开与深链行为保持。
+2. ✅ 类型标签 `全部 6 / 实习 3 / 项目 2 / 兼职 0 / 社团 1 / 科研 0 / 其他 0`，选「实习」仅显示 3 个实习项目。
+3. ✅ 关键词匹配项目名/组织/角色（大小写不敏感），与类型 AND，清除筛选恢复全部 6 个。
+4. ✅ 摘要条统计、已选数、归档区、展开状态与 `?tab=` 不受影响；空结果显示空态与「清除筛选」；收起再展开状态保留。
+5. ✅ 「导出 PDF (.pdf)」请求 `format=markup`、渲染 A4 简历并触发 `window.print()`；打印媒体下仅打印根可见，含中文且无界面按钮/遮罩；取消打印不改页面状态。
+6. ✅ `.md`/`.txt` 导出文件名回归正常；无新增 npm 依赖与后端改动；tsc/lint/build 全通过且 `frontend/dist` 已还原。
+7. ✅ AI 增强默认「JD 诊断」而非空草稿审阅；概览 `已覆盖 2 / 未覆盖 1 / 推荐点 1 / 覆盖率 67%`、要求状态分组与建议卡完整；一键带入选点、用此要求补点、四子入口与「去确认」跳转可用，接口未改。
 
 ## 交付
 
