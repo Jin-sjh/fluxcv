@@ -85,6 +85,98 @@ function newEntry(sectionKey: string): ResumeEntry {
   return { fields, blocks: [] };
 }
 
+interface SemanticFieldSpec {
+  key: string;
+  label: string;
+}
+
+const EDUCATION_FIELDS: ReadonlyArray<SemanticFieldSpec> = [
+  { key: "school", label: "学校" },
+  { key: "major", label: "专业" },
+  { key: "degree", label: "学历" },
+  { key: "time", label: "时间" },
+];
+
+const EXPERIENCE_FIELDS: ReadonlyArray<SemanticFieldSpec> = [
+  { key: "organization", label: "组织" },
+  { key: "project", label: "项目" },
+  { key: "role", label: "角色" },
+  { key: "time", label: "时间" },
+];
+
+const SEMANTIC_TEMPLATES: Record<string, ReadonlyArray<SemanticFieldSpec>> = {
+  education: EDUCATION_FIELDS,
+  internship_experience: EXPERIENCE_FIELDS,
+  work_experience: EXPERIENCE_FIELDS,
+  project_experience: EXPERIENCE_FIELDS,
+  campus_experience: EXPERIENCE_FIELDS,
+  research_experience: EXPERIENCE_FIELDS,
+  other_experience: EXPERIENCE_FIELDS,
+};
+
+function entryFieldTemplate(sectionKey: string): ReadonlyArray<SemanticFieldSpec> | null {
+  return SEMANTIC_TEMPLATES[sectionKey] ?? null;
+}
+
+function entrySummary(
+  entry: ResumeEntry,
+  template: ReadonlyArray<SemanticFieldSpec> | null
+): string | null {
+  if (!template) return null;
+  const parts = template
+    .map(({ key }) => entry.fields.find((field) => field.key === key)?.value.trim() ?? "")
+    .filter(Boolean);
+  return parts.join(" · ") || null;
+}
+
+function splitEntryFields(
+  entry: ResumeEntry,
+  template: ReadonlyArray<SemanticFieldSpec>
+): { templateFields: EntryField[]; extraFields: EntryField[] } {
+  const keys = new Set(template.map((spec) => spec.key));
+  return {
+    templateFields: template.map(({ key }) => ({
+      key,
+      value: entry.fields.find((field) => field.key === key)?.value ?? "",
+    })),
+    extraFields: entry.fields.filter((field) => !keys.has(field.key)),
+  };
+}
+
+function nextExtraFieldKey(fields: EntryField[]): string {
+  let index = 1;
+  while (fields.some((field) => field.key === `field_${index}`)) index += 1;
+  return `field_${index}`;
+}
+
+function withTemplateFieldValue(
+  entry: ResumeEntry,
+  template: ReadonlyArray<SemanticFieldSpec>,
+  key: string,
+  value: string
+): ResumeEntry {
+  const { extraFields } = splitEntryFields(entry, template);
+  const templateFields: EntryField[] = template
+    .map(({ key: fieldKey }) => {
+      const current = entry.fields.find((field) => field.key === fieldKey)?.value ?? "";
+      return { key: fieldKey, value: fieldKey === key ? value : current };
+    })
+    .filter((field) => field.value.trim() !== "");
+  return { ...entry, fields: [...templateFields, ...extraFields] };
+}
+
+function withExtraFields(
+  entry: ResumeEntry,
+  template: ReadonlyArray<SemanticFieldSpec>,
+  extraFields: EntryField[]
+): ResumeEntry {
+  const { templateFields } = splitEntryFields(entry, template);
+  return {
+    ...entry,
+    fields: [...templateFields.filter((field) => field.value.trim() !== ""), ...extraFields],
+  };
+}
+
 interface BlocksEditorProps {
   blocks: ResumeBlock[];
   onChange: (blocks: ResumeBlock[]) => void;
@@ -705,6 +797,7 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                   </Button>
                 </div>
                 {section.entries.map((entry, entryIndex) => {
+                  const template = entryFieldTemplate(section.key);
                   const hasSchool = entry.fields.some((field) => field.key === "school");
                   const hasOrganization = entry.fields.some(
                     (field) => field.key === "organization"
@@ -717,6 +810,7 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                       : hasProject
                         ? "project"
                         : null;
+                  const summary = entrySummary(entry, template);
                   return (
                   <div
                     key={entryIndex}
@@ -724,7 +818,12 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-600">
-                        条目 {entryIndex + 1}
+                        {summary ??
+                          (section.key === "education"
+                            ? `教育经历条目 ${entryIndex + 1}`
+                            : template
+                              ? `经历条目 ${entryIndex + 1}`
+                              : `条目 ${entryIndex + 1}`)}
                       </span>
                       <Button
                         type="button"
@@ -775,77 +874,191 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                       </div>
                     )}
 
-                    <div className="space-y-1.5">
-                      {entry.fields.map((field, fieldIndex) => (
-                        <div key={fieldIndex} className="flex flex-wrap items-start gap-1.5">
-                          <Input
-                            value={field.key}
-                            onChange={(event) =>
-                              updateEntry(sectionIndex, entryIndex, (current) => ({
-                                ...current,
-                                fields: current.fields.map((item, i) =>
-                                  i === fieldIndex ? { ...item, key: event.target.value } : item
-                                ),
-                              }))
-                            }
-                            disabled={readOnly}
-                            aria-label="字段 key"
-                            placeholder="key"
-                            className="h-8 w-28 font-mono text-xs"
-                          />
-                          <Input
-                            value={field.value}
-                            onChange={(event) =>
-                              updateEntry(sectionIndex, entryIndex, (current) => ({
-                                ...current,
-                                fields: current.fields.map((item, i) =>
-                                  i === fieldIndex ? { ...item, value: event.target.value } : item
-                                ),
-                              }))
-                            }
-                            disabled={readOnly}
-                            aria-label="字段值"
-                            placeholder={FIELD_LABELS[field.key] ?? "值"}
-                            className="h-8 min-w-[140px] flex-1 text-xs"
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={readOnly}
-                            aria-label="删除字段"
-                            onClick={() =>
-                              updateEntry(sectionIndex, entryIndex, (current) => ({
-                                ...current,
-                                fields: current.fields.filter((_, i) => i !== fieldIndex),
-                              }))
-                            }
-                            className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                    {template ? (
+                      <div className="space-y-1.5">
+                        <div className="grid gap-1.5 sm:grid-cols-2">
+                          {template.map(({ key, label }) => {
+                            const value = entry.fields.find((field) => field.key === key)?.value ?? "";
+                            return (
+                              <label key={key} className="flex items-center gap-1.5">
+                                <span className="w-9 shrink-0 text-xs text-slate-500">{label}</span>
+                                <Input
+                                  value={value}
+                                  onChange={(event) =>
+                                    updateEntry(sectionIndex, entryIndex, (current) =>
+                                      withTemplateFieldValue(current, template, key, event.target.value)
+                                    )
+                                  }
+                                  disabled={readOnly}
+                                  aria-label={label}
+                                  placeholder={label}
+                                  className="h-8 min-w-0 flex-1 text-xs"
+                                />
+                              </label>
+                            );
+                          })}
                         </div>
-                      ))}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={readOnly}
-                        onClick={() =>
-                          updateEntry(sectionIndex, entryIndex, (current) => ({
-                            ...current,
-                            fields: [
-                              ...current.fields,
-                              { key: nextEntryFieldKey(current.fields, section.key), value: "" },
-                            ],
-                          }))
-                        }
-                        className="h-7 gap-1 px-2 text-xs"
-                      >
-                        <Plus className="h-3 w-3" aria-hidden />
-                        添加字段
-                      </Button>
-                    </div>
+                        <details className="rounded-md border border-slate-200 bg-white px-2 py-1.5">
+                          <summary className="cursor-pointer text-xs text-slate-500">
+                            其他字段 ({splitEntryFields(entry, template).extraFields.length})
+                          </summary>
+                          <div className="mt-2 space-y-1.5">
+                            {splitEntryFields(entry, template).extraFields.map((field, extraIndex) => (
+                                <div key={extraIndex} className="flex flex-wrap items-start gap-1.5">
+                                  <Input
+                                    value={field.key}
+                                    onChange={(event) =>
+                                      updateEntry(sectionIndex, entryIndex, (current) =>
+                                        withExtraFields(
+                                          current,
+                                          template,
+                                          splitEntryFields(current, template).extraFields.map((item, i) =>
+                                            i === extraIndex ? { ...item, key: event.target.value } : item
+                                          )
+                                        )
+                                      )
+                                    }
+                                    disabled={readOnly}
+                                    aria-label="字段 key"
+                                    placeholder="key"
+                                    className="h-8 w-28 font-mono text-xs"
+                                  />
+                                  <Input
+                                    value={field.value}
+                                    onChange={(event) =>
+                                      updateEntry(sectionIndex, entryIndex, (current) =>
+                                        withExtraFields(
+                                          current,
+                                          template,
+                                          splitEntryFields(current, template).extraFields.map((item, i) =>
+                                            i === extraIndex ? { ...item, value: event.target.value } : item
+                                          )
+                                        )
+                                      )
+                                    }
+                                    disabled={readOnly}
+                                    aria-label="字段值"
+                                    placeholder={FIELD_LABELS[field.key] ?? "值"}
+                                    className="h-8 min-w-[140px] flex-1 text-xs"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={readOnly}
+                                    aria-label="删除字段"
+                                    onClick={() =>
+                                      updateEntry(sectionIndex, entryIndex, (current) =>
+                                        withExtraFields(
+                                          current,
+                                          template,
+                                          splitEntryFields(current, template).extraFields.filter(
+                                            (_, i) => i !== extraIndex
+                                          )
+                                        )
+                                      )
+                                    }
+                                    className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              ))}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={readOnly}
+                              onClick={() =>
+                                updateEntry(sectionIndex, entryIndex, (current) => {
+                                  const extraFields = splitEntryFields(current, template).extraFields;
+                                  return withExtraFields(current, template, [
+                                    ...extraFields,
+                                    { key: nextExtraFieldKey(extraFields), value: "" },
+                                  ]);
+                                })
+                              }
+                              className="h-7 gap-1 px-2 text-xs"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden />
+                              添加字段
+                            </Button>
+                          </div>
+                        </details>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {entry.fields.map((field, fieldIndex) => (
+                          <div key={fieldIndex} className="flex flex-wrap items-start gap-1.5">
+                            <Input
+                              value={field.key}
+                              onChange={(event) =>
+                                updateEntry(sectionIndex, entryIndex, (current) => ({
+                                  ...current,
+                                  fields: current.fields.map((item, i) =>
+                                    i === fieldIndex ? { ...item, key: event.target.value } : item
+                                  ),
+                                }))
+                              }
+                              disabled={readOnly}
+                              aria-label="字段 key"
+                              placeholder="key"
+                              className="h-8 w-28 font-mono text-xs"
+                            />
+                            <Input
+                              value={field.value}
+                              onChange={(event) =>
+                                updateEntry(sectionIndex, entryIndex, (current) => ({
+                                  ...current,
+                                  fields: current.fields.map((item, i) =>
+                                    i === fieldIndex ? { ...item, value: event.target.value } : item
+                                  ),
+                                }))
+                              }
+                              disabled={readOnly}
+                              aria-label="字段值"
+                              placeholder={FIELD_LABELS[field.key] ?? "值"}
+                              className="h-8 min-w-[140px] flex-1 text-xs"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={readOnly}
+                              aria-label="删除字段"
+                              onClick={() =>
+                                updateEntry(sectionIndex, entryIndex, (current) => ({
+                                  ...current,
+                                  fields: current.fields.filter((_, i) => i !== fieldIndex),
+                                }))
+                              }
+                              className="h-8 w-8 shrink-0 text-slate-500 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={readOnly}
+                          onClick={() =>
+                            updateEntry(sectionIndex, entryIndex, (current) => ({
+                              ...current,
+                              fields: [
+                                ...current.fields,
+                                { key: nextEntryFieldKey(current.fields, section.key), value: "" },
+                              ],
+                            }))
+                          }
+                          className="h-7 gap-1 px-2 text-xs"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden />
+                          添加字段
+                        </Button>
+                      </div>
+                    )}
 
                     <div className="space-y-1.5">
                       <p className="text-xs text-slate-500">条目要点与段落</p>
