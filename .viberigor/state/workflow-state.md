@@ -12,7 +12,7 @@
 - 本任务起点提交与最近一次提交：S48 起点 `587ae58`；最近提交 `150a85d`
 - 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；3000 临时静态服务已停，后端 8000 在跑；工作区无运行产物混入本次变更
 - 待用户拍板的改进建议（未立项）：无（建议 ① 已交付，②③ 已立为执行段 48 并交付）
-- 下一动作：无待办；推送/PR/合并/发布需用户当次明确同意，未获同意记为「未做」；下一个任务回到阶段 1
+- 下一动作：无待办；用户已同意推送，`main` 已推至 `origin/main`（`ff23f76`），PR/合并/发布未做（未获同意）
 - 最后更新时间：2026-12-24
 
 ## 安装结果
@@ -1664,4 +1664,5 @@
 - `2026-12-24` `S48-4` 收尾：用户确认 CP2；任务 3.1 提交 `4a0e903`（两份用户文档「抽屉」措辞全清，URL 与功能清单不变）；任务 4.1 提交 `72b03a7`（48/48 集成回归：S47 导入三行为 16/16、内嵌弹窗与三档宽度 27/27、面板跳转 5/5）；任务 4.2 提交 `a6d7d2d`（`tsc`/`lint`/`build` 0 错误，还原 `frontend/dist`）。阶段 4 全部任务完成，进入阶段 5 验证。
 - `2026-12-24` `S48-5`：规格一致性 0 CRITICAL / 0 WARNING / 2 SUGGESTION，补 `test_stage5_uncertain.py` 11/11 消除 3 条未核实场景（`3468941`）。代码审查子 agent 返回 0 CRITICAL / 5 WARNING / 3 SUGGESTION，逐条核实后修复 W3（补 `aria-describedby={undefined}` 消除 Radix 控制台 warning）、W4（遮罩改 `onClick` + ≤5px 位移判定并 `onPointerDown` 阻止冒泡）、W5（删全局 `[role=dialog]` 计数启发式，交给 Radix 层栈最上层判定）、S1（`closeModal` 加守卫防关闭态重复 `replaceState`），并补 W1/W2 取证；`test_review_fixes.py` 34/34 且全量 48/48 + 87/87 + 11/11 复跑通过，累计 169/169 断言、无 `pageerror` 与 console warning/error（`7da37a6`）。
 - `2026-12-24` `S48-6`：正式规格同步 `resume-library`、`core-workspace`、`workspace-ai` 三份合并与 `resume-editor` 两处措辞（`871a48e`），`verification.md` 交付表登记（`1778799`）；PR/合并/发布未做（用户未要求）。
-- `2026-12-24` `S48-7`：写 `knowledge.md`（Radix `forceMount + modal={false}` 取舍、`aria-describedby={undefined}`、遮罩 `onClick` 位移阈值、层栈 Esc、焦点已知限制与 QA 断言细节）；归档前逐能力比对 5 条修改需求与正式规格逐字一致（已同步），8/8 任务完成、目录齐全，目标 `archive/2026-12-24-workspace-modal-unified-nav` 原不存在；`git mv` 归档并更新 `baseline.md`（前端 tsc/lint/build 基于 `7da37a6`、QA 169/169、后端沿用 1476 passed）。执行段 48 关闭；推送/PR/合并/发布均未做（用户未要求）。
+- `2026-12-24` `S48-7`：写 `knowledge.md`（Radix `forceMount + modal={false}` 取舍、`aria-describedby={undefined}`、遮罩 `onClick` 位移阈值、层栈 Esc、焦点已知限制与 QA 断言细节）；归档前逐能力比对 5 条修改需求与正式规格逐字一致（已同步），8/8 任务完成、目录齐全，目标 `archive/2026-12-24-workspace-modal-unified-nav` 原不存在；`git mv` 归档并更新 `baseline.md`（前端 tsc/lint/build 基于 `7da37a6`、QA 169/169、后端沿用 1476 passed）。执行段 48 关闭；PR/合并/发布均未做（用户未要求）。
+- `2026-12-24` 推送：用户明确同意后 `git push origin main`（`8798340..ff23f76`，含执行段 45/46/47/48 共 46 个提交），`git fetch origin` 核对本地 HEAD 与 `origin/main` 一致；未开 PR、未合并、未发布（用户未要求）。
