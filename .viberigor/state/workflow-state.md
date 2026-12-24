@@ -5,13 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 47（导入面板进度提示与重置/重试，L2），阶段 4 完成；S47 起点 `0e5cfb1`，最近提交 `2dd1924`
-- 分支：main；最近提交 `2dd1924`（S47 任务 4.1 集成回归）
-- 当前阶段与步骤：S47-1–4 完成（全部 7 任务打勾、verification.md 7 行、每任务一次提交）；阶段 5 完成前验证（规格一致性检查 + 代码审查 + 回归/QA）待执行
-- 当前需求及其目录：`.viberigor/changes/import-progress-reset-retry/`
-- 本任务起点提交与最近一次提交：S47 起点 `0e5cfb1`；最近 `2dd1924`- 阻塞与所需输入：无阻断。`frontend/dist` 是执行段 46 的生产构建产物（未提交，按前端目录规则不入库）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再跑 `npm run dev` 会改写 `frontend/dist`，按规矩还原
-- 待用户拍板的改进建议（未立项）：②工作区抽屉面板改模态框的范围；③tab 层级/信息组织方式（建议 ① 已立为执行段 47）
-- 下一动作：阶段 1 门禁——用户确认 proposal.md 的范围与验收条件后写 design.md
+- 活跃执行段：执行段 47（导入面板进度提示与重置/重试，L2），已收尾归档；S47 起点 `0e5cfb1`，最近提交（归档）待提交
+- 分支：main；最近提交 `c46db4a`（S47 阶段 6 规格同步）
+- 当前阶段与步骤：S47-1–7 全部完成（7/7 任务、阶段 5 审查修复、阶段 6 规格同步、阶段 7 归档）
+- 当前需求及其目录：已归档至 `.viberigor/changes/archive/2026-12-24-import-progress-reset-retry/`
+- 本任务起点提交与最近一次提交：S47 起点 `0e5cfb1`；最近 `c46db4a`（归档提交紧随其后）
+- 阻塞与所需输入：无阻断。`frontend/dist` 是执行段 46/47 的生产构建产物（未提交，按前端目录规则不入库）；3000 端口跑临时静态服务（`Temp/opencode/fluxcv-perf/serve.cjs`，后台），后端 8000 在跑；再跑 `npm run dev` 会改写 `frontend/dist`，按规矩还原
+- 待用户拍板的改进建议（未立项）：②工作区抽屉面板改模态框的范围；③tab 层级/信息组织方式（建议 ① 已立为执行段 47 并交付）
+- 下一动作：S47 已关闭；下一步由用户决定改进建议 ②③ 是否立项（需先拍板模态框范围与 tab 层级调整幅度）
 - 最后更新时间：2026-12-24
 
 ## 安装结果
@@ -1602,7 +1603,7 @@
 - 关联需求或任务编号、需求目录：`.viberigor/changes/import-progress-reset-retry/`
 - 任务等级（L0–L4）：L2（C2：两个前端文件的状态与展示层；R1：不写数据、回退=还原文件）
 - 开始时间：2026-12-24
-- 结束时间：
+- 结束时间：2026-12-24
 
 ### 步骤表
 
@@ -1611,7 +1612,10 @@
 | S47-1 | 1 需求与分级 | 澄清范围/验收/保留行为，写提案并定级 | vr-clarify、vr-spec-propose | 已完成 | 澄清结论 4 问全答（A/A/A/A：先做导入面板；成功后原地重置；阶段文字+耗时、不做进度条；整体失败加重试按钮），用户认可清单；`proposal.md` 已写（AC 6 条可检验），Modified Capability `resume-import`（3 条 ADDED）；假设 2 条（耗时为前端本地计时；单条导入不改成功路径） | S47-2 |
 | S47-2 | 2 方案 | 写设计（阶段状态派生、计时器位置、整体失败标记、重置范围），用户确认方案 | vr-spec-propose | 已完成 | `design.md` 已写：5 项决定（阶段由 saving/extracting 派生不新增 phase 状态；计时器在面板 effect 里、时间戳差值防漂移；`commitFailed` 独立布尔不混入部分失败链路；重置只在 commit 成功分支+无 AI 完成路径，aiError 不清空；不改 import-panel.tsx）；S45 坑位核对：重试分类链路不碰、QA 精确文案+请求体捕获；引用归档 knowledge.md（full-resume-import） | S47-3 |
 | S47-3 | 3 规格与任务 | 写规格变更（resume-import 3 条 ADDED）与任务清单，用户确认 | vr-spec-propose | 已完成 | `specs/resume-import/spec.md`：3 条 ADDED（保存阶段状态与已耗时 4 场景；导入成功后面板重置 3 场景；保存整体失败重试入口 2 场景），不 MODIFIED 既有需求；`tasks.md`：4 组 7 任务（1.1/1.2 阶段文案+耗时；2.1/2.2 成功重置；3.1/3.2 整体失败重试；4.1 集成回归），每任务 Files/Steps/Verify/Depends on，末组端到端 | S47-4 |
-| S47-4 | 4 实现 | 按 tasks.md 逐任务先失败证据→最小实现→tsc/lint/build + 浏览器走查→记录打勾→提交 | vr-implement | 已完成 | 7/7 任务打勾，5 次提交 `99de4e4`/`c5cf38d`/`ecf9d49`/`1e3b060`/`2537a04` + 4.1 待提交；`verification.md` 7 行记录；集成检查实现前失败证据（回退起点两文件后 P1a 超时）与恢复 HEAD 后 20/20 通过；每任务 tsc/lint/build 0 错误 | S47-5 |
+| S47-4 | 4 实现 | 按 tasks.md 逐任务先失败证据→最小实现→tsc/lint/build + 浏览器走查→记录打勾→提交 | vr-implement | 已完成 | 7/7 任务打勾，6 次提交 `99de4e4`/`c5cf38d`/`ecf9d49`/`1e3b060`/`2537a04`/`2dd1924`；`verification.md` 7 行记录；集成检查实现前失败证据（回退起点两文件后 P1a 超时）与恢复 HEAD 后 20/20 通过；每任务 tsc/lint/build 0 错误 | S47-5 |
+| S47-5 | 5 完成前验证 | 规格一致性检查 + 代码审查 + 修复 + 回归/QA | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性 CRITICAL 0/WARNING 0/SUGGESTION 3（9 场景全有实现）；代码审查 CRITICAL 0/WARNING 3/SUGGESTION 1，修 W1/W3 并提交 `b818743`，回归 6/6 + 20/20；W2 用户裁决 A 接受为已知限制；tsc/lint/build 0 错、提交信息格式 7/7 | S47-6 |
+| S47-6 | 6 规格同步 | 把 3 条 ADDED 合并进正式规格 `resume-import` | vr-spec-sync | 已完成 | 合并（纯追加 53 行：3 条需求 / 9 场景），自检 17 条需求无重名、78 场景、0 变更标题；提交 `c46db4a`；同步报告 0 阻塞 | S47-7 |
+| S47-7 | 7 归档 | 写 knowledge.md、核对目录/任务/正式规格并归档 | vr-spec-archive | 已完成 | `knowledge.md` 已写（modules/tags 齐全）；目录 7 文件齐全、tasks 7/7 打勾、3 条需求与正式规格逐块一致；`git mv` 至 `.viberigor/changes/archive/2026-12-24-import-progress-reset-retry/`；警告：无（W2 已知限制随 knowledge.md 归档） | 已关闭 |
 
 ### 事件历史
 
@@ -1620,16 +1624,15 @@
 - `2026-12-24` `S47-2`：阶段 1 门禁用户「确认」通过。调查：`page.tsx` L348/512/541 整对象传 `importState`（字段只增不改安全）；归档 `full-resume-import/knowledge.md` 的 S45 坑（部分失败重试分类链路、QA 精确文案+请求体捕获）纳入 Design Context 与 Risks。写 `design.md`：Decisions 5 条均含被放弃选项与原因（phase 枚举、hook 内计时、error 文案判分支、全路径清空、改 import-panel）；Open Questions 无。
 - `2026-12-24` `S47-3`：阶段 2 门禁用户「确认」通过。写规格变更 `specs/resume-import/spec.md`（3 条 ADDED、共 9 场景，全部可界面/Network 验证；无 MODIFIED——三处都是新增行为）与 `tasks.md`（4 组 7 任务，任务 1.1–3.2 改两个前端文件、1.2/2.2/4.1 走查取证；每任务 Verify 含 tsc/lint/build + 3000 实测要点；4.1 依赖前三组）。
 - `2026-12-24` `S47-4`：阶段 3 门禁用户「确认」通过，进入阶段 4。7 个任务逐轮完成（每轮先失败证据→最小实现→tsc/lint/build→Playwright 走查→verification.md 登记→打勾→提交）：1.1 `99de4e4`（阶段文案+时间戳差值计时）、1.2 `c5cf38d`（两入口一致性）、2.1 `ecf9d49`（commit 成功与无 AI 完成清空原文/标题）、2.2 `1e3b060`（编辑器跳转）、3.1+3.2 `2537a04`（`commitFailed` 状态 +「重试保存」按钮）。4.1 集成检查按 vr-implement 用 `git checkout 0e5cfb1 -- <两文件>` 回退证明实现前失败（P1a 超时），恢复 HEAD 后 `TOTAL=20 PASS=20 FAIL=0`。QA 脚本在 `%TEMP%\opencode\s47-qa\`（未入库）。
-- `2026-12-24` `S47-5`：阶段 5 完成前验证。双子 agent 全新上下文并行：规格一致性 CRITICAL 0/WARNING 0/SUGGESTION 3（9 场景全有实现）；代码审查 CRITICAL 0/WARNING 3/SUGGESTION 1。核实后修复 W1（`saveSource`/`uploadFile` 校验失败与开始清 `commitFailed`）与 W3（catch 清 `commitResult`、部分失败分支显式 `setCommitFailed(false)`，两重试入口互斥），回归 `test_review_fixes.py` 6/6、`test_task_4_1.py` 20/20，tsc/lint/build 0 错。W2（抽取中切换入口/折叠使耗时归零）未改：计时器按 design.md 决定 2 在面板组件内，彻底修需把起始时间移入 hook 扩大对外字段，留作待用户裁决的已知限制。
+- `2026-12-24` `S47-5`：阶段 5 完成前验证。双子 agent 全新上下文并行：规格一致性 CRITICAL 0/WARNING 0/SUGGESTION 3（9 场景全有实现）；代码审查 CRITICAL 0/WARNING 3/SUGGESTION 1。核实后修复 W1（`saveSource`/`uploadFile` 校验失败与开始清 `commitFailed`）与 W3（catch 清 `commitResult`、部分失败分支显式 `setCommitFailed(false)`，两重试入口互斥），提交 `b818743`；回归 `test_review_fixes.py` 6/6、`test_task_4_1.py` 20/20，tsc/lint/build 0 错。W2（抽取中切换入口/折叠使耗时归零）未改，用户裁决 A 接受为已知限制。
+- `2026-12-24` `S47-6`：阶段 6 规格同步。能力路径 `resume-import` 判定为合并（3 条 ADDED 在正式规格均无同名），纯追加 53 行至 `.viberigor/specs/resume-import/spec.md`；自检 17 条需求、78 场景、无重名、无变更标题，提交 `c46db4a`；同步报告 0 阻塞。
+- `2026-12-24` `S47-7`：阶段 7 归档。写 `knowledge.md`（modules/tags 已填，含 W1/W3 复位坑、W2 已知限制、QA 断言要点）；核对目录 7 文件齐全、tasks 7/7 打勾、3 条新增需求与正式规格逐块一致、目标名未占用；`git mv` 至 `.viberigor/changes/archive/2026-12-24-import-progress-reset-retry/`，原位置已不存在；警告：无。
 
 ### 本次交付
 
-### 本次交付
-
-- 已交付范围与证据：完整简历导入面板 3 项改动（阶段状态+已耗时、成功后清空原文与标题、整体失败重试入口），7/7 任务打勾，集成回归 20/20 + 审查修复回归 6/6，tsc/lint/build 0 错误，规格一致性 0 阻塞、代码审查 W1/W3 已修。
-- 剩余事项：① W2 已知限制（抽取中切换入口/折叠使耗时归零）待用户裁决是否扩大范围修复；② 阶段 6 需同步规格变更进 `.viberigor/specs/resume-import/spec.md`；③ 改进建议 ②③（模态框范围、tab 层级）仍未立项。
-
+- 已交付范围与证据：完整简历导入面板 3 项改动（阶段状态+已耗时、成功后清空原文与标题、整体失败重试入口），7/7 任务打勾，集成回归 20/20 + 审查修复回归 6/6，tsc/lint/build 0 错误，规格一致性 0 阻塞、代码审查 W1/W3 已修，W2 经用户裁决记为已知限制；正式规格已同步、变更已归档。
+- 剩余事项：改进建议 ②③（模态框范围、tab 层级/信息组织）仍未立项，待用户拍板后单独立项。
 
 ### 下次从哪里开始
 
-阶段 3 门禁：用户确认规格变更（3 条 ADDED）与任务顺序（tasks.md 4 组 7 任务）后，进入阶段 4 按 tasks.md 执行。
+S47 已关闭。下一步由用户决定改进建议 ②③ 是否立项；若立项，从新执行段的阶段 1 澄清开始（先拍板模态框覆盖哪些面板、tab 层级调整幅度）。
