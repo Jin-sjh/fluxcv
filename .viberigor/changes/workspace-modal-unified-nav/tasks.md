@@ -27,7 +27,7 @@
   - Steps: 保持 `TAB_KEYS` 七值与 `anchorFor`；在 `tabParam` effect 与 `selectTab` 中统一处理 `anchorNonce`（保证常驻 `LibraryPanel` 在 `hidden` 期间 URL 变化、从 `snapshot/export` 切回信息库、首次直接深链三类路径下，面板可见后 `library-panel.tsx:112-121` 的 `scrollIntoView` 均能触发）；`?resume_id=` 与 `?tab=` 并存时先定位简历再展开模态框；不改 `?tab=` 集合与 `history.replaceState`。先写 Playwright 断言（七值逐一直达、三类锚点滚动路径、`?resume_id=` 联合）再实现
   - Verify: 实测 `/workspace?tab=overview|profile|entry|ai|select|snapshot|export` 七个值全部直达对应入口/锚点，`/workspace?resume_id=...&tab=profile` 并存生效；不带 `tab` 或未知值模态框收起；三类锚点路径均滚动到位
 
-- [ ] 2.2 `aiAvailable` 显隐、`?tab=ai` 降级与面板中间状态保留
+- [x] 2.2 `aiAvailable` 显隐、`?tab=ai` 降级与面板中间状态保留
   - Files: `frontend/src/app/workspace/page.tsx`
   - Depends on: 1.2、2.1
   - Steps: 核验 `aiAvailable=false` 时只渲染三个入口、不显示 AI 报错，`?tab=ai` 时 `navTab` 由 `effectiveTab` 得 `overview`、显示信息库面板且不改写地址栏 `tab=ai`；`aiAvailable` 动态 false↔true 时入口与选中态同步；核验常驻挂载下展开项目卡、录入/就地编辑未提交内容、档案表单、勾选、AI 匹配结果、快照详情、导入原文与阶段提示在切 tab/关闭重开后均保留。先写 Playwright 断言再实现
