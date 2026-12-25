@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：53（任务：AI 增强单窗口改版——统一输入、意图确认与切换）
-- 分支：main；最近提交 `cba4d0f`（S52 归档提交）
-- 当前阶段与步骤：S53 阶段 3 规划完成，代码与单测实现中（2.x 已完成，待 3.1 QA）
-- 当前需求及其目录：`.viberigor/changes/ai-enhancement-single-window/`（AI 增强单窗口改版）
-- 本任务起点提交与最近一次提交：`cba4d0f`
-- 阻塞与所需输入：无（等用户确认阶段 1 提案）
-- 待用户拍板的改进建议（未立项）：无
-- 下一动作：阶段 1 门禁确认后提交提案，进入阶段 2 方案（写 `design.md`，L2）
+- 活跃执行段：53（任务：AI 增强单窗口改版——统一输入、意图确认与切换；已归档，执行段关闭）
+- 分支：main；最近提交 `d0a81b4`（阶段 6 规格同步）
+- 当前阶段与步骤：S53 已完成（阶段 1–7 全部完成并归档）
+- 当前需求及其目录：无活跃需求；已归档 `.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`
+- 本任务起点提交与最近一次提交：`cba4d0f`；阶段 7 归档提交见下一条
+- 阻塞与所需输入：无
+- 待用户拍板的改进建议（未立项）：无（本变更 SUGGESTION：规则词表可后续补同义词/轻量分类）
+- 下一动作：下一个任务回到阶段 1；本地提交未推送、未开 PR（用户未要求）
 - 最后更新时间：2026-12-25
 
 ## 安装结果
@@ -1777,17 +1777,34 @@
 
 - 类型：功能（AI 增强单窗口改版——统一输入、意图确认与切换）
 - 目标与范围：把「AI 增强」四个平铺 Tabs 改成单一对话式主窗口：统一输入框 + 快捷 chips、前端规则优先 + 用户点选兜底的意图判断、确认弹窗（功能名+理由+确认/改选）、确认后复用现有四个处理面板、切换冲突提示保留/覆盖、对话记录 localStorage 持久化；仅前端，不改后端与数据模型
-- 关联需求或任务编号、需求目录：`.viberigor/changes/ai-enhancement-single-window/`
-- 任务等级（L0–L4）：L2（C2 局部 + R2 仅前端，待阶段 1 门禁确认）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`（原 `.viberigor/changes/ai-enhancement-single-window/`，阶段 7 已归档）
+- 任务等级（L0–L4）：L2（C2 局部 + R2 仅前端）
 - 开始时间：2026-12-25
-- 结束时间：
+- 结束时间：2026-12-25
 
 ### 步骤表
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S53-1 | 1 需求与分级 | 对照参考图与现有 AI 增强实现，逐项澄清范围/验收/保留行为，写提案并定级，用户确认 | vr-clarify、vr-spec-propose | 进行中 | 澄清 5 问全答（混合→规则优先+用户点选、确认弹窗=功能名+理由+确认/改选、复用现有四个面板、切换冲突弹窗提示保留或覆盖、仅前端+消息持久化）；`.viberigor/changes/ai-enhancement-single-window/` 下 `change.yaml`、`proposal.md`（暂定 L2、9 条 AC、Modified `workspace-ai`） | 等用户确认提案门禁 |
+| S53-1 | 1 需求与分级 | 对照参考图与现有 AI 增强实现，逐项澄清范围/验收/保留行为，写提案并定级，用户确认 | vr-clarify、vr-spec-propose | 完成 | 澄清 5 问全答；`change.yaml`、`proposal.md`（L2、9 条 AC、Modified `workspace-ai`）；提交 `5de6011` | 阶段 2 |
+| S53-2 | 2 方案 | 写 `design.md`（D1–D10、界面状态清单、影响分析、兼容/回归/回退/风险） | vr-spec-propose | 完成 | `design.md`；提交 `3610076` | 阶段 3 |
+| S53-3 | 3 规格增量与任务 | 写 `specs/workspace-ai/spec.md` delta（2 MODIFIED + 3 ADDED）与 `tasks.md`（1.1–3.2） | vr-spec-propose | 完成 | 规格 delta、任务清单；提交 `3610076` | 阶段 4 |
+| S53-4 | 4 开发（TDD） | 纯函数与单测、弹窗、面板可选 prop、`ai-panel.tsx` 主窗口、`page.tsx` 适配；确认弹窗/冲突/规则边界修正 | vr-implement | 完成 | `ai-intent.test.ts` 13、`ai-conversation.test.ts` 11、`gap-prefill.test.ts` 4；`tsc`/`lint` 0 错；提交 `756d280`、`5263bf7`、`f738037`、`1d7210f` | 阶段 5 |
+| S53-5 | 5 回归与审查 | 规格一致性、六类验证、提交信息、代码审查与修复、隔离浏览器 QA、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 完成 | QA `qa.py` 81/81（0 pageerror）；`build` 退出码 0 且 `frontend/dist` 0 改动；提交信息 `cba4d0f..HEAD` 通过；审查 7 WARNING 已修 / 2 SUGGESTION 未处理；提交 `bc5a95c` | 阶段 6 |
+| S53-6 | 6 交付 | 同步 `workspace-ai` 正式规格并更新 `domain-model.md`；记录 PR/合并/发布为未做 | vr-spec-sync | 完成 | `.viberigor/specs/workspace-ai/spec.md`（11 条需求）；`domain-model.md`「AI 增强」；提交 `d0a81b4` | 阶段 7 |
+| S53-7 | 7 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新测试基线 `baseline.md`、关闭执行段 | vr-spec-archive、vr-test-baseline | 完成 | `knowledge.md`；`.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`；`baseline.md` 记录执行段 53；归档提交（见 `git log`） | 下一任务回阶段 1 |
 
 ### 事件历史
 
-- `2026-12-25` `S53-1`：用户确认开工「AI 增强单窗口改版」（S52 已在另一窗口完成归档）。`vr-clarify` 5 问：①意图判断「混合吧，然后其实用户也可以自己选择对应的」→ 规则优先 + 规则识别不了时让用户从快捷选项点选；②确认弹窗 = 功能名 + 理由 + 确认/改选；③确认后复用现有四个处理面板；④切换冲突弹窗提示保留或覆盖；⑤范围 = 前端改版 + 消息持久化（localStorage）。写 `change.yaml`、`proposal.md`（暂定 L2、9 条 AC、Modified `workspace-ai`），待用户确认。
+- `2026-12-25` `S53-1`：用户确认开工「AI 增强单窗口改版」（S52 已在另一窗口完成归档）。`vr-clarify` 5 问：①意图判断「混合吧，然后其实用户也可以自己选择对应的」→ 规则优先 + 规则识别不了时让用户从快捷选项点选；②确认弹窗 = 功能名 + 理由 + 确认/改选；③确认后复用现有四个处理面板；④切换冲突弹窗提示保留或覆盖；⑤范围 = 前端改版 + 消息持久化（localStorage）。写 `change.yaml`、`proposal.md`（L2、9 条 AC、Modified `workspace-ai`），提交 `5de6011`。
+- `2026-12-25` `S53-2/3`：用户「一口气完成所有项目，有选择的地方使用默认推荐的」。写 `design.md`（D1 规则优先级 import→jd→gap→draft、D2 两张弹窗、D3 `aiSection: AiSection | null` 首页、D4 四面板 `hidden` 常驻、D5 预填映射、D6 冲突 `requestSection`/`applySection`、D7 localStorage 键与上限、D8 消息时机、D9 快捷 chips、D10 规格）、`specs/workspace-ai/spec.md` delta（2 MODIFIED + 3 ADDED）、`tasks.md`（1.1–3.2），提交 `3610076`。
+- `2026-12-25` `S53-4`：纯函数与单测 `ai-intent.ts`/`ai-conversation.ts`/`gap-prefill-helper.ts` 与 `ai-intent-dialog.tsx`（提交 `756d280`）；`ai-panel.tsx` 重写为单一主窗口 + `page.tsx`/`jd-match-panel.tsx`/`gap-fill-panel.tsx`/`resume-import-panel.tsx` 适配（提交 `5263bf7`）；审查与 QA 修复：规则未识别点选区在任何面板可用、取消后再发同一输入不重复记用户消息、冲突弹窗捕获 `currentSection` 并按 `conflictFrom` 清空导入原文、「优化项目描述/优化项目经历」归 draft 与 chip 一致、冲突弹窗展示待带入输入、两张弹窗加 `aria-label`（提交 `f738037`、`1d7210f`）。
+- `2026-12-25` `S53-5`：隔离走查（stub 后端 18000 + next dev 3100 + Playwright Chromium headless）最终 `qa.py` 81 checks passed, 0 failed（0 pageerror / 0 console.error）；`npx tsc --noEmit` 0 错、`npm run lint` 0 错、`npm run build` 退出码 0 后 `frontend/dist` 还原 0 改动；`tools/check-commit-msg.sh --range 5de6011..HEAD` 退出码 0；写 `verification.md`、`tasks.md` 3.1/3.2 打勾，提交 `bc5a95c`。
+- `2026-12-25` `S53-6`：`workspace-ai` 正式规格同步（MODIFIED「AI 增强入口按 Key 显示」「JD 诊断工作台」，ADDED「AI 增强单一主窗口与意图路由」「意图确认与切换冲突」「AI 对话记录持久化」），`domain-model.md`「AI 增强」术语补充单一主窗口形态；提交 `d0a81b4`。PR/合并/发布记为未做（用户未要求推送）。
+- `2026-12-25` `S53-7`：写 `knowledge.md`（QA 隔离配方、Radix 弹窗选择器、缺口 `<input>` 200 字截断与换行折叠、未识别点选区与待确认消息复用、冲突 `conflictFrom`、带入选点保持弹窗打开、resume-selection stub 契约、PowerShell UTF-8 输出）；需求目录归档到 `.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`；`baseline.md` 记录执行段 53 并更新基于提交为 `d0a81b4`；更新本执行记录当前摘要并关闭 S53。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S53-1–S53-7 与归档 `verification.md`。
+- 剩余事项：未推送、未开 PR、未合并（用户未要求）；SUGGESTION（规则词表可后续补同义词/轻量分类）未处理；无范围外问题。
+- 下次从哪里开始：下一个任务回到阶段 1。

@@ -18,7 +18,7 @@
 
 ## 规格一致性
 
-对照 `.viberigor/changes/ai-enhancement-single-window/specs/workspace-ai/spec.md`（2 MODIFIED + 3 ADDED Requirements）、`tasks.md` 与 `cba4d0f..1d7210f` 代码（手工核对：`vr-spec-verify` 的检查点在本项目无自动化脚本，逐 Scenario 对照测试与走查断言）：
+对照规格 delta（已归档为 `.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/specs/workspace-ai/spec.md`）（2 MODIFIED + 3 ADDED Requirements）、`tasks.md` 与 `cba4d0f..1d7210f` 代码（手工核对：`vr-spec-verify` 的检查点在本项目无自动化脚本，逐 Scenario 对照测试与走查断言）：
 
 | 需求 | 实现位置 | 测试/走查 | 结论 |
 |---|---|---|---|
