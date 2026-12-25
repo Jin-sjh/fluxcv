@@ -719,7 +719,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ## 10. 完整简历导入
 
-支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时把经历类段落抽取为项目/点候选并给出确定性去重标注与「建议更新」，用户逐项确认后写入点库。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
+支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时一次调用把经历类段落抽取为项目/点候选并给出确定性去重标注与「建议更新」，同时抽取六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价）；经历逐项确认后写入点库，档案候选在导入预览中逐子字段/逐条目勾选后由独立「应用到档案」经 `POST /api/profile/{user_id}` 写入（不静默回填、不标记来源）。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
 
 错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。
 
@@ -747,11 +747,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 #### POST /api/import/{user_id}/extract-experience
 
-只抽取经历类段落（实习/工作/项目/校园/科研/志愿），忽略基本信息/教育/技能，不编造；返回项目/点候选、与现有点库的确定性去重标注与「建议更新」。只读：抽取前后快照、点库与档案均不变。文本去首尾空白 > 30000 字返回 422 `TEXT_TOO_LONG`；空白返回 422 `INVALID_IMPORT_INPUT`，均不调用模型。
+只抽取经历类段落（实习/工作/项目/校园/科研/志愿）及六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价；不抽求职意向/默认场景/主修课程），不编造；返回项目/点候选、与现有点库的确定性去重标注、「建议更新」与档案候选。只读：抽取前后快照、点库与档案均不变；档案写入只能由用户确认后经 `POST /api/profile/{user_id}` 显式执行。文本去首尾空白 > 30000 字返回 422 `TEXT_TOO_LONG`；空白返回 422 `INVALID_IMPORT_INPUT`，均不调用模型。
 
 请求：`{"text": "..."}`。
 
-**响应 200**: `{"projects": [ImportProjectCandidate...], "suggested_updates": [SuggestedUpdate...]}`；`ImportProjectCandidate` 含 `client_key`/项目字段/`match`（`kind` 为 `new`/`possible_duplicate`/`existing`，附 `candidates` 与 `reasons`）/`points`（每条含 `duplicate`：`none`/`possible_duplicate`/`existing` 与 `existing_point_id`）；`SuggestedUpdate` 含 `point_id`/`project_id`/`project_name`/`old`/`new`（仅变化字段）/`expected_version`。未识别到经历段返回 `{"projects": [], "suggested_updates": []}`。
+**响应 200**: `{"projects": [ImportProjectCandidate...], "suggested_updates": [SuggestedUpdate...], "profile_candidates"?: ImportProfileCandidates}`；`ImportProjectCandidate` 含 `client_key`/项目字段/`match`（`kind` 为 `new`/`possible_duplicate`/`existing`，附 `candidates` 与 `reasons`）/`points`（每条含 `duplicate`：`none`/`possible_duplicate`/`existing` 与 `existing_point_id`）；`SuggestedUpdate` 含 `point_id`/`project_id`/`project_name`/`old`/`new`（仅变化字段）/`expected_version`；`ImportProfileCandidates` 含 `basic_info`（`name`/`phone`/`email`）、`education`（`school`/`major`/`degree`/`time`/`gpa`/`ranking`，不含 `courses`）、`skills`、`honors`、`certificates`（`name`/`detail`）、`self_evaluation`，经服务端宽松清洗并按唯一归一键去重，**无有效档案候选时不输出该键**。未识别到经历段返回 `{"projects": [], "suggested_updates": []}`。
 
 ### 10.4 确认保存
 

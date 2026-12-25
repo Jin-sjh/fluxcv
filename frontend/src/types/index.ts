@@ -218,7 +218,7 @@ export interface UserProfile {
   updated_at?: string | null;
 }
 
-/** 保存档案时提交的载荷：只含 user_id 与可编辑的顶层字段，不含 created_at/updated_at */
+/** 保存档案时提交的完整载荷：只含 user_id 与可编辑的顶层字段，不含 created_at/updated_at */
 export interface UserProfileUpdate {
   user_id: string;
   basic_info: BasicInfo;
@@ -230,6 +230,9 @@ export interface UserProfileUpdate {
   self_evaluation: string;
   default_scenario: ScenarioKey | null;
 }
+
+/** 档案部分更新载荷：只放实际需要写入的顶层字段，其余沿用档案当前值 */
+export type ProfilePatch = Partial<Omit<UserProfileUpdate, "user_id">> & { user_id: string };
 
 export interface SnapshotJD {
   company: string;
@@ -553,9 +556,39 @@ export interface SuggestedUpdate {
   expected_version: number;
 }
 
+export interface ImportBasicInfoCandidate {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface ImportEducationCandidate {
+  school?: string | null;
+  major?: string | null;
+  degree?: string | null;
+  time?: string | null;
+  gpa?: string | null;
+  ranking?: string | null;
+}
+
+export interface ImportCertificateCandidate {
+  name: string;
+  detail?: string | null;
+}
+
+export interface ImportProfileCandidates {
+  basic_info: ImportBasicInfoCandidate;
+  education: ImportEducationCandidate[];
+  skills: string[];
+  honors: string[];
+  certificates: ImportCertificateCandidate[];
+  self_evaluation?: string | null;
+}
+
 export interface ImportExtraction {
   projects: ImportProjectCandidate[];
   suggested_updates: SuggestedUpdate[];
+  profile_candidates?: ImportProfileCandidates | null;
 }
 
 export interface ImportCommitProjectInfo {

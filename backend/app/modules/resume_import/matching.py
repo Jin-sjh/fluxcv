@@ -4,8 +4,6 @@ Deterministic duplicate matching for resume import.
 Pure functions: no I/O, no LLM, no DATA_DIR access.
 """
 
-import re
-import unicodedata
 from difflib import SequenceMatcher
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -17,15 +15,10 @@ PROJECT_SIMILAR_THRESHOLD = 0.75
 POINT_SIMILAR_THRESHOLD = 0.85
 MAX_PROJECT_CANDIDATES = 3
 
-_PUNCT_RE = re.compile(r"[\W_]+", re.UNICODE)
-
 
 def norm(text: Any) -> str:
     """Remove whitespace and punctuation, then casefold."""
-    if text is None:
-        return ""
-    s = unicodedata.normalize("NFKC", str(text))
-    return _PUNCT_RE.sub("", s).casefold()
+    return cleaning.norm(text)
 
 
 def similarity(a: Any, b: Any) -> float:

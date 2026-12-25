@@ -22,6 +22,7 @@ import {
   type EditableProjectRow,
   type ResumeImportState,
 } from "./use-resume-import";
+import { countEffectiveItems, type ProfileSelection } from "./import-profile-merge";
 
 interface ResumeImportPanelProps {
   userId: string;
@@ -77,6 +78,13 @@ function updatePoint(
   );
 }
 
+function updateProfileSelection(
+  state: ResumeImportState,
+  updater: (prev: ProfileSelection) => ProfileSelection
+) {
+  state.setProfileSelection((prev) => (prev ? updater(prev) : prev));
+}
+
 export function ResumeImportPanel({
   userId,
   state,
@@ -101,7 +109,7 @@ export function ResumeImportPanel({
     return () => clearInterval(timer);
   }, [state.extracting]);
 
-  const busy = state.saving || state.extracting || state.committing;
+  const busy = state.saving || state.extracting || state.committing || state.profileApplying;
 
   return (
     <div className="space-y-4">
@@ -291,8 +299,249 @@ export function ResumeImportPanel({
             </p>
           )}
 
+          {state.profileApplyError && !state.profileSelection && (
+            <div
+              role="alert"
+              className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {state.profileApplyError}
+            </div>
+          )}
+          {state.profileApplyMessage && (
+            <div className="rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">
+              {state.profileApplyMessage}
+            </div>
+          )}
+
           {state.extraction && (
             <div className="space-y-4">
+              {state.profileSelection && (
+                <div className="space-y-3 rounded-md border border-blue-200 bg-blue-50/40 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">档案建议</span>
+                    <span className="text-xs text-muted-foreground">
+                      逐项勾选后应用到档案；未勾选项不会写入
+                    </span>
+                  </div>
+
+                  {state.profileBaselineFailed && (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+                    >
+                      <span>读取当前档案失败，已取消全部默认勾选</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void state.retryLoadProfileBaseline()}
+                        disabled={busy}
+                      >
+                        重试加载档案
+                      </Button>
+                    </div>
+                  )}
+
+                  {state.profileApplyError && state.profileSelection && (
+                    <div
+                      role="alert"
+                      className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+                    >
+                      {state.profileApplyError}
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-slate-700">基本信息</div>
+                    {state.profileSelection.basics.map((row) =>
+                      row.value ? (
+                        <div key={row.key} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input
+                            id={`profile-basic-${row.key}`}
+                            type="checkbox"
+                            checked={row.checked}
+                            disabled={busy || row.exists || !row.value}
+                            onChange={(e) =>
+                              updateProfileSelection(state, (prev) => ({
+                                ...prev,
+                                basics: prev.basics.map((item) =>
+                                  item.key === row.key ? { ...item, checked: e.target.checked } : item
+                                ),
+                              }))
+                            }
+                          />
+                          <label htmlFor={`profile-basic-${row.key}`}>
+                            {row.label}：{row.value}
+                          </label>
+                          {row.exists && <Badge variant="secondary">已存在</Badge>}
+                        </div>
+                      ) : null
+                    )}
+                  </div>
+
+                  {state.profileSelection.education.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium text-slate-700">教育经历</div>
+                      {state.profileSelection.education.map((row, idx) => (
+                        <div key={`edu-${idx}`} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input
+                            id={`profile-edu-${idx}`}
+                            type="checkbox"
+                            checked={row.checked}
+                            disabled={busy || row.exists}
+                            onChange={(e) =>
+                              updateProfileSelection(state, (prev) => ({
+                                ...prev,
+                                education: prev.education.map((item, i) =>
+                                  i === idx ? { ...item, checked: e.target.checked } : item
+                                ),
+                              }))
+                            }
+                          />
+                          <label htmlFor={`profile-edu-${idx}`}>
+                            {[
+                              row.candidate.school,
+                              row.candidate.major,
+                              row.candidate.degree,
+                              row.candidate.time,
+                              row.candidate.gpa && `GPA ${row.candidate.gpa}`,
+                              row.candidate.ranking && `排名 ${row.candidate.ranking}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </label>
+                          {row.exists && <Badge variant="secondary">已存在</Badge>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {state.profileSelection.skills.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium text-slate-700">技能</div>
+                      {state.profileSelection.skills.map((row, idx) => (
+                        <div key={`skill-${idx}`} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input
+                            id={`profile-skill-${idx}`}
+                            type="checkbox"
+                            checked={row.checked}
+                            disabled={busy || row.exists}
+                            onChange={(e) =>
+                              updateProfileSelection(state, (prev) => ({
+                                ...prev,
+                                skills: prev.skills.map((item, i) =>
+                                  i === idx ? { ...item, checked: e.target.checked } : item
+                                ),
+                              }))
+                            }
+                          />
+                          <label htmlFor={`profile-skill-${idx}`}>{row.value}</label>
+                          {row.exists && <Badge variant="secondary">已存在</Badge>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {state.profileSelection.honors.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium text-slate-700">荣誉</div>
+                      {state.profileSelection.honors.map((row, idx) => (
+                        <div key={`honor-${idx}`} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input
+                            id={`profile-honor-${idx}`}
+                            type="checkbox"
+                            checked={row.checked}
+                            disabled={busy || row.exists}
+                            onChange={(e) =>
+                              updateProfileSelection(state, (prev) => ({
+                                ...prev,
+                                honors: prev.honors.map((item, i) =>
+                                  i === idx ? { ...item, checked: e.target.checked } : item
+                                ),
+                              }))
+                            }
+                          />
+                          <label htmlFor={`profile-honor-${idx}`}>{row.value}</label>
+                          {row.exists && <Badge variant="secondary">已存在</Badge>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {state.profileSelection.certificates.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium text-slate-700">证书</div>
+                      {state.profileSelection.certificates.map((row, idx) => (
+                        <div key={`cert-${idx}`} className="flex flex-wrap items-center gap-2 text-sm">
+                          <input
+                            id={`profile-cert-${idx}`}
+                            type="checkbox"
+                            checked={row.checked}
+                            disabled={busy || row.exists}
+                            onChange={(e) =>
+                              updateProfileSelection(state, (prev) => ({
+                                ...prev,
+                                certificates: prev.certificates.map((item, i) =>
+                                  i === idx ? { ...item, checked: e.target.checked } : item
+                                ),
+                              }))
+                            }
+                          />
+                          <label htmlFor={`profile-cert-${idx}`}>
+                            {row.candidate.name}
+                            {row.candidate.detail && `（${row.candidate.detail}）`}
+                          </label>
+                          {row.exists && (
+                            <Badge variant="secondary">
+                              {row.detailDiffers ? "已存在（内容不同）" : "已存在"}
+                            </Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {state.profileSelection.selfEvaluation.value && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium text-slate-700">自我评价</div>
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <input
+                          id="profile-self-evaluation"
+                          type="checkbox"
+                          checked={state.profileSelection.selfEvaluation.checked}
+                          disabled={busy || state.profileSelection.selfEvaluation.exists}
+                          onChange={(e) =>
+                            updateProfileSelection(state, (prev) => ({
+                              ...prev,
+                              selfEvaluation: { ...prev.selfEvaluation, checked: e.target.checked },
+                            }))
+                          }
+                        />
+                        <label htmlFor="profile-self-evaluation">
+                          {state.profileSelection.selfEvaluation.value}
+                        </label>
+                        {state.profileSelection.selfEvaluation.exists && (
+                          <Badge variant="secondary">已存在</Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void state.applyProfile()}
+                    disabled={
+                      busy ||
+                      state.profileBaselineFailed ||
+                      countEffectiveItems(state.profileSelection) === 0
+                    }
+                  >
+                    {state.profileApplying ? "应用中…" : "应用到档案"}
+                  </Button>
+                </div>
+              )}
+
               {state.extraction.projects.length === 0 && state.extraction.suggested_updates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">未识别到经历类段落</p>
               ) : (

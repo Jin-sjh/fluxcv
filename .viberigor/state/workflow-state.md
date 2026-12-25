@@ -1,19 +1,19 @@
-﻿# 工程工作流执行记录
+# 工程工作流执行记录
 
 每次开始工作先读本文件。每步开始前把状态改为“进行中”，结束后立即写结果。新的执行段追加在后面，保留以前的记录。
 
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 51 已关闭归档）；当前基于提交 `81e1dd6` 之后的工作区状态更新提交（工作区另有并行会话的未提交改动）
+- 活跃执行段：52（任务：完整简历导入扩展——档案字段候选抽取与确认后回填）
 - 分支：main；最近提交 `81e1dd6`（归档 plain-text-to-resume-source）
-- 当前阶段与步骤：S51 已完成（阶段 1–7 全部完成，已归档）
-- 当前需求及其目录：无活跃需求（`.viberigor/changes/archive/2026-12-24-plain-text-to-resume-source/` 已归档关闭）
-- 本任务起点提交与最近一次提交：S51 起点 `24f537b`；最近提交 `81e1dd6`
-- 阻塞与所需输入：无阻断。`frontend/dist` 已按前端目录规则还原（0 行改动）；隔离 QA 服务 8129/8130 已停，后端 8000 在跑；工作区无 S51 运行产物混入提交；推送/PR/合并/发布未做（用户未授权）
-- 待用户拍板的改进建议（未立项）：无（建议 ① 已交付，②③ 已立为执行段 48 并交付）
-- 下一动作：无待办；用户已同意推送，`main` 已推至 `origin/main`（`ff23f76`），PR/合并/发布未做（未获同意）
-- 最后更新时间：2026-12-24
+- 当前阶段与步骤：S52 阶段 7 沉淀与归档（S52-1–S52-6 完成，规格已同步、变更说明已写、本地提交中）
+- 当前需求及其目录：`.viberigor/changes/import-profile-candidates/`（完整简历导入扩展——档案字段候选与确认后回填；待移入归档目录）
+- 本任务起点提交与最近一次提交：`81e1dd6`（阶段 6 本地提交后更新）
+- 阻塞与所需输入：无（推送/开 PR/合并/发布需用户当次明确同意，未做）
+- 待用户拍板的改进建议（未立项）：无
+- 下一动作：写 `knowledge.md`（已完成）、归档需求目录到 `.viberigor/changes/archive/2026-12-25-import-profile-candidates/`、更新 `baseline.md` 与执行记录并本地提交
+- 最后更新时间：2026-12-25
 
 ## 安装结果
 
@@ -1737,4 +1737,38 @@
 - 提交：`957cf04`（转换器 + 编辑器加载分支）、`4a1085d`（正式规格同步 + 验证/审查/交付记录）、`81e1dd6`（归档 + knowledge）、基线/执行记录/状态更新提交。
 - 关键证据：纯函数测试 6/6；隔离 Playwright 34/34、0 pageerror/console；`tsc`/`lint`/`build` 0 错；提交信息检查 `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 24f537b..HEAD` 退出码 0。
 - 未推送、未开 PR、未合并、未发布。
+
+## 执行段 52
+
+- 类型：功能（完整简历导入扩展——档案字段候选抽取与确认后回填）
+- 目标与范围：AI 可用时，完整简历导入除抽取经历点外，同时把档案字段（具体范围待澄清）抽成候选，在导入预览里逐项展示、逐项确认后写入档案；不静默回填，不改原文快照与经历抽取既有行为
+- 关联需求或任务编号、需求目录：待阶段 1 澄清确认后建立
+- 任务等级（L0–L4）：待定（阶段 1 定级）
+- 开始时间：2026-12-25
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S52-1 | 1 需求与分级 | 逐项澄清范围/验收/保留行为，写提案并定级，用户确认 | vr-clarify、vr-spec-propose | 已完成 | 澄清 7 问全答（六类字段；已填默认保留/空默认填入；预览内确认+独立应用按钮调既有 POST /api/profile；列表空写入/非空去重追加；不标记来源；扩展现有 extract-experience；逐子字段/逐条目勾选），结论清单经用户「确认」；`.viberigor/changes/import-profile-candidates/` 下 `change.yaml`、`proposal.md`（L3，8 条 AC，Modified `resume-import` 1 改 2 增） | 等用户确认提案门禁 |
+| S52-2 | 2 方案 | 写 `design.md`（D1–D6）、L3 独立工程评审并处理，用户确认方案 | vr-spec-propose、vr-critique | 已完成 | `design.md`（D1–D6，CP1/CP2）；L3 独立评审 5 必须 + 8 建议全部采纳并写回 `design.md`/`proposal.md`：M1 空响应兼容（`Optional` + `response_model_exclude_none=True`）、M2 六类唯一归一键统一、M3 基线失败全不勾+重试、M4 前端固定中文错误映射（`user-profile` 确实不改）、M5 独立应用状态与状态隔离清单；R1 `ProfilePatch`、R2 教育显式 `courses: []`+`ranking`、R3 有效项计数、R4 规格 MODIFIED 扩至 2 条 + Purpose、R5 busy、R6 验证口径、R7 新上限说明、R8 现有教育原对象透传 | 等用户确认方案后进阶段 3 |
+| S52-3 | 3 规格与任务 | 写规格 delta（resume-import 2 MODIFIED + 2 ADDED）与 `tasks.md`，自查门禁 | vr-spec-propose | 已完成 | `.viberigor/changes/import-profile-candidates/specs/resume-import/spec.md`（需求说明均 ≤500 字符、场景齐全、MODIFIED 整块含全部保留场景）；`tasks.md` 3 组 8 任务，每任务 Files/Steps/Verify，依赖 1.1→1.2→1.3→1.4→2.1→2.2→2.3→2.4→3.1 无循环 | 进入阶段 4 开发 |
+| S52-4 | 4 开发 | 按 `tasks.md` 逐个先红后绿；CP1 后端、CP2 前端 | vr-implement、vr-verify-done | 已完成 | 任务 1.1–3.1 全部打勾并有验证证据：后端全量 `pytest -q tests` 1484 passed/1 skipped；前端纯函数 6/6；`tsc`/`lint`/`build` 0 错、`frontend/dist` 0 改动；隔离浏览器 QA `qa52.py` 27 checks + `qa78.py` 25 checks（0 pageerror/console warning/error）覆盖 AC1–AC8 | 进入阶段 5 |
+| S52-5 | 5 回归与审查 | 规格一致性检查、六类验证、独立代码审查与验收逐条取证 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 两个只读子 agent 因模型配额不可用，由主执行者按同标准逐文件复核：规格一致性 8 任务/4 需求/13 场景/6 设计决定全部符合，0 CRITICAL / 0 WARNING / 1 SUGGESTION（`tasks.md` 1.3 已回写 `exclude_unset`）；代码审查 0 CRITICAL / 0 WARNING / 3 SUGGESTION（R1 归一键边缘差异、R2 基线重试重置勾选、R3 生效项为 0 提示文案，均记录为已知限制）；AC1–AC8 逐条有证据；未覆盖范围已列 | 进入阶段 6 |
+| S52-6 | 6 交付 | 同步正式规格（delta 合入）、同步 README/项目说明文档、写变更说明并本地提交 | vr-spec-sync | 已完成 | `.viberigor/specs/resume-import/spec.md` 合入 2 MODIFIED + 2 ADDED + Purpose（19 条需求）；`README.md`、`项目说明文档.md`、`backend/API.md` 已同步；`verification.md` 写交付与归档目标；本地提交（未推送/未开 PR/未合并/未发布） | 进入阶段 7 |
+| S52-7 | 7 沉淀与归档 | 写 `knowledge.md`、归档需求目录、更新基线 | vr-spec-archive | 进行中 | `knowledge.md` 已写；待移入 `.viberigor/changes/archive/2026-12-25-import-profile-candidates/` 并更新 `baseline.md` | 提交并关闭执行段 52 |
+
+### 事件历史
+
+- `2026-12-25` `S52-1`：用户确认立项「导入时把基本信息/教育/技能抽成档案候选、逐项确认后回填表单」。vr-clarify 7 问全答：①六类常规模块（基本信息/教育/技能/荣誉/证书/自我评价，不含求职意向/默认场景/主修课程）；②已填默认保留、空字段默认填入；③预览内确认+独立「应用到档案」按钮调既有 `POST /api/profile`；④列表空写入、非空去重追加，不提供整列表替换；⑤不标记来源；⑥扩展现有 `extract-experience` 一次调用；⑦逐子字段/逐条目勾选。结论清单经用户「确认」；写 `change.yaml`、`proposal.md`（L3、8 条 AC），阶段 1 完成。
+- `2026-12-25` `S52-2`：调查 `service.py:95-177`、`cleaning.py`、`prompts.py`、`models/base.py`、`profile_service.py:82-169`、`routes/data_entry/profile.py`、`use-resume-import.ts`、`page.tsx:324-343` 与归档两份 `knowledge.md`。写 `design.md`（D1–D6，CP1/CP2）。L3 独立工程评审返回 5 必须 + 8 建议，逐条核实代码后全部采纳：`ImportExtraction.profile_candidates` 改 `Optional` + `response_model_exclude_none=True` 保住 `test_resume_import_extract.py:122` 精确断言；六类字段唯一归一键在清洗/勾选/追加三处统一；基线拉取失败时全不勾并提示重试；应用失败用前端固定中文映射（不改档案路由，`user-profile` 规格确实不改）；新增独立 `profileApplying/profileApplyError/profileApplyMessage` 并列出状态隔离清单；提案 Capabilities 补 MODIFIED「抽取输入校验与输出清洗」、Purpose 措辞与 AC6–AC8 验证口径。用户指示「一口气完成，需要选择的地方按推荐」，不逐门禁等待。
+- `2026-12-25` `S52-3`：写 `specs/resume-import/spec.md` delta（MODIFIED「经历抽取只读」5 场景、「抽取输入校验与输出清洗」6 场景；ADDED「档案字段候选」2 场景、「档案建议预览与应用」7 场景）与 `tasks.md`（3 组 8 任务：后端 1.1–1.4、前端 2.1–2.4、集成 3.1），格式自查通过。
+- `2026-12-25` `S52-4`：后端 1.1–1.4 完成。`response_model_exclude_none=True` 曾误删既有点候选 `metric: None` 致 `KeyError: 'metric'`，改为 `response_model_exclude_unset=True` 且仅在清洗出档案候选时赋值 `result.profile_candidates`；`cleaning.norm` 为六类唯一归一键，`matching.norm` 委托它。导入三组 40 passed；全量 pytest 1484 passed/1 skipped。
+- `2026-12-25` `S52-4`：前端 2.1–2.4 完成。`import-profile-merge.ts` 纯函数 6/6；QA 中发现并修复真实前端 bug：`applyProfile` 成功时清空 `profileSelection` 会立即隐藏内部成功提示，已把 `profileApplyMessage` 移到 `state.extraction` 外，并让 `profileApplyError` 在有无 `profileSelection` 时均可见；`tsc`/`lint`/`build` 0 错。
+- `2026-12-25` `S52-4`：任务 3.1 隔离浏览器 QA 完成。`qa52.py` 27 checks（AC1–AC6）；`qa78.py` 25 checks（AC7–AC8），期间修复 QA 脚本三处问题（route 仅拦 POST 以放行 `applyProfile` 基线 GET、跨用户 403 请求体需带 `user_id`、AI 增强子标签切换到「完整简历导入」、控制台错误过滤故意注入的 HTTP 失败资源日志），未改产品代码；后端全量 1484 passed/1 skipped，`npm run build` 通过并还原 `frontend/dist` 0 行改动。
+- `2026-12-25` `S52-5`：规格一致性检查与独立代码审查。两个只读子 agent 因模型配额不可用未返回结果，改由主执行者按 `vr-spec-verify` 与 `vr-code-review` 标准逐文件复核全部改动与新增文件：规格一致性 0 CRITICAL / 0 WARNING / 1 SUGGESTION（`tasks.md` 1.3 文字已回写 `response_model_exclude_unset=True`）；代码审查 0 CRITICAL / 0 WARNING / 3 SUGGESTION（R1 `cleaning.norm` 与前端 `norm` 对下划线/罕见 CJK 扩展字符的边缘口径差；R2 基线重试失败会重置已手动勾选；R3 实际生效项为 0 时提示「没有可应用的档案改动」并清空选择，属规格外提示文案），均记为已知限制不阻塞；AC1–AC8 逐条证据写入 `verification.md`。
+- `2026-12-25` `S52-6`：阶段 6 交付。`.viberigor/specs/resume-import/spec.md` 合入 delta（MODIFIED「经历抽取只读」「抽取输入校验与输出清洗」、ADDED「档案字段候选」「档案建议预览与应用」、Purpose 更新，正式规格 19 条需求）；`README.md`、`项目说明文档.md` 与 `backend/API.md` 同步导入功能描述；`verification.md` 写交付与归档目标；本地提交（未推送、未开 PR、未合并、未发布，按规则需用户当次明确同意）。
+- `2026-12-25` `S52-7`：写 `knowledge.md`（模块/标签、响应兼容 `exclude_unset`、唯一归一键、`basic_info`/教育显式字段、基线失败、状态隔离、中文错误映射、QA 经验）。
+
 

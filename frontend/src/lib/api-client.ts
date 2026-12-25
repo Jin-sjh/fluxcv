@@ -22,6 +22,7 @@ import type {
   PointRollback,
   PointUpdate,
   PointVersion,
+  ProfilePatch,
   Project,
   ProjectCreate,
   ProjectUpdate,
@@ -335,7 +336,7 @@ export const apiClient = {
   getProfile: (userId: string) =>
     request<UserProfile>(`/api/profile/${encodeURIComponent(userId)}`),
 
-  updateProfile: (userId: string, data: UserProfileUpdate) =>
+  updateProfile: (userId: string, data: ProfilePatch | UserProfileUpdate) =>
     request<{ success: boolean; user_id: string }>(
       `/api/profile/${encodeURIComponent(userId)}`,
       {

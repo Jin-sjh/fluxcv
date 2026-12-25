@@ -83,11 +83,44 @@ class LLMResumeImport(BaseModel):
 
     projects: List[Any] = Field(default_factory=list)
     suggested_updates: List[Any] = Field(default_factory=list)
+    profile: Any = Field(default_factory=dict)
 
     @field_validator("projects", "suggested_updates", mode="before")
     @classmethod
     def _null_is_empty(cls, value):
         return [] if value is None else value
+
+
+# --- profile candidate response models --------------------------------------
+
+
+class ImportBasicInfoCandidate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+
+
+class ImportEducationCandidate(BaseModel):
+    school: Optional[str] = None
+    major: Optional[str] = None
+    degree: Optional[str] = None
+    time: Optional[str] = None
+    gpa: Optional[str] = None
+    ranking: Optional[str] = None
+
+
+class ImportCertificateCandidate(BaseModel):
+    name: str
+    detail: Optional[str] = None
+
+
+class ImportProfileCandidates(BaseModel):
+    basic_info: ImportBasicInfoCandidate = Field(default_factory=ImportBasicInfoCandidate)
+    education: List[ImportEducationCandidate] = Field(default_factory=list)
+    skills: List[str] = Field(default_factory=list)
+    honors: List[str] = Field(default_factory=list)
+    certificates: List[ImportCertificateCandidate] = Field(default_factory=list)
+    self_evaluation: Optional[str] = None
 
 
 # --- response models (task 2.2) ---------------------------------------------
@@ -160,6 +193,7 @@ class ImportExtraction(BaseModel):
 
     projects: List[ImportProjectCandidate] = Field(default_factory=list)
     suggested_updates: List[SuggestedUpdate] = Field(default_factory=list)
+    profile_candidates: Optional[ImportProfileCandidates] = None
 
 
 # --- commit request models (task 2.4) ----------------------------------------

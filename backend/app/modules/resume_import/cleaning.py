@@ -5,6 +5,8 @@ Pure functions: no I/O, no LLM, no DATA_DIR access.
 """
 
 from typing import Any, Dict, List, Optional
+import re
+import unicodedata
 
 from app.models.point import ProjectType
 from app.models.resume_import import (
@@ -16,6 +18,32 @@ from app.models.resume_import import (
     IMPORT_TAGS_MAX,
 )
 from app.modules.point_library.service import line_key
+
+_PUNCT_RE = re.compile(r"[\W_]+", re.UNICODE)
+IMPORT_PROFILE_TEXT_LIMITS = {
+    "name": 100, "phone": 50, "email": 100,
+    "school": 100, "major": 100, "degree": 50, "time": 100,
+    "gpa": 50, "ranking": 50, "self_evaluation": 2000,
+    "certificate_name": 100, "certificate_detail": 100,
+}
+IMPORT_PROFILE_LIST_ITEM_MAX = 100
+IMPORT_PROFILE_LIST_MAX = 50
+IMPORT_PROFILE_EDUCATION_MAX = 20
+IMPORT_PROFILE_CERTIFICATES_MAX = 20
+
+
+def norm(value: Any) -> str:
+    """Normalize for duplicate keys: NFKC, strip punctuation/whitespace, casefold."""
+    if value is None:
+        return ""
+    return _PUNCT_RE.sub("", unicodedata.normalize("NFKC", str(value))).casefold()
+
+
+def _clean_profile_text(value: Any, limit: int) -> Optional[str]:
+    text = clean_text(value)
+    if not text or len(text) > limit:
+        return None
+    return text
 
 _VALID_TYPES = set(ProjectType.__args__)
 
@@ -115,6 +143,95 @@ def _clean_project(raw: Any) -> Optional[Dict[str, Any]]:
         "type": fallback_type(raw.get("type")),
         "points": points,
     }
+
+
+def clean_profile(raw: Any) -> Optional[Dict[str, Any]]:
+    """Lenient cleaning of LLM-extracted profile candidates; None if nothing valid."""
+    if not isinstance(raw, dict):
+        return None
+
+    basic_raw = raw.get("basic_info") if isinstance(raw.get("basic_info"), dict) else {}
+    basic_info = {
+        k: _clean_profile_text(basic_raw.get(k), IMPORT_PROFILE_TEXT_LIMITS[k])
+        for k in ("name", "phone", "email")
+    }
+
+    def _clean_str_list(value: Any) -> List[str]:
+        if not isinstance(value, (list, tuple)):
+            return []
+        seen = set()
+        out: List[str] = []
+        for item in value:
+            if not isinstance(item, str):
+                continue
+            text = clean_text(item)
+            if not text or len(text) > IMPORT_PROFILE_LIST_ITEM_MAX:
+                continue
+            key = norm(text)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            out.append(text)
+            if len(out) >= IMPORT_PROFILE_LIST_MAX:
+                break
+        return out
+
+    education_raw = raw.get("education")
+    education: List[Dict[str, Any]] = []
+    if isinstance(education_raw, (list, tuple)):
+        seen_edu = set()
+        for item in education_raw:
+            if not isinstance(item, dict):
+                continue
+            fields = {
+                k: _clean_profile_text(item.get(k), IMPORT_PROFILE_TEXT_LIMITS[k])
+                for k in ("school", "major", "degree", "time", "gpa", "ranking")
+            }
+            if not any(fields[k] for k in ("school", "major", "degree", "time", "gpa", "ranking")):
+                continue
+            key = tuple(norm(fields[k] or "") for k in ("school", "major", "degree", "time"))
+            if key in seen_edu:
+                continue
+            seen_edu.add(key)
+            education.append(fields)
+            if len(education) >= IMPORT_PROFILE_EDUCATION_MAX:
+                break
+
+    certificates_raw = raw.get("certificates")
+    certificates: List[Dict[str, Any]] = []
+    if isinstance(certificates_raw, (list, tuple)):
+        seen_cert = set()
+        for item in certificates_raw:
+            if not isinstance(item, dict):
+                continue
+            name = _clean_profile_text(item.get("name"), IMPORT_PROFILE_TEXT_LIMITS["certificate_name"])
+            if not name:
+                continue
+            key = norm(name)
+            if key in seen_cert:
+                continue
+            seen_cert.add(key)
+            certificates.append({
+                "name": name,
+                "detail": _clean_profile_text(item.get("detail"), IMPORT_PROFILE_TEXT_LIMITS["certificate_detail"]),
+            })
+            if len(certificates) >= IMPORT_PROFILE_CERTIFICATES_MAX:
+                break
+
+    result: Dict[str, Any] = {
+        "basic_info": basic_info,
+        "education": education,
+        "skills": _clean_str_list(raw.get("skills")),
+        "honors": _clean_str_list(raw.get("honors")),
+        "certificates": certificates,
+        "self_evaluation": _clean_profile_text(raw.get("self_evaluation"), IMPORT_PROFILE_TEXT_LIMITS["self_evaluation"]),
+    }
+    if not any([
+        any(basic_info.values()), education, result["skills"],
+        result["honors"], certificates, result["self_evaluation"],
+    ]):
+        return None
+    return result
 
 
 def clean_projects(raw: Any) -> List[Dict[str, Any]]:

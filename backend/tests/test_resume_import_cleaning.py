@@ -104,3 +104,52 @@ class TestCleanProjects:
 
     def test_cleaned_can_be_empty(self):
         assert cleaning.clean_projects([{"name": ""}]) == []
+
+
+class TestCleanProfile:
+    def test_lenient_and_empty(self):
+        assert cleaning.clean_profile(None) is None
+        assert cleaning.clean_profile("garbage") is None
+        assert cleaning.clean_profile({}) is None
+        assert cleaning.clean_profile({"basic_info": {"name": "  "}}) is None
+
+    def test_basic_info_length_and_empty_to_none(self):
+        raw = {"basic_info": {"name": " 张三 ", "phone": "   ", "email": "a" * 101}}
+        res = cleaning.clean_profile(raw)
+        assert res["basic_info"] == {"name": "张三", "phone": None, "email": None}
+
+    def test_list_cleaning_dedup_and_limits(self):
+        raw = {
+            "skills": [" Python ", "python", "SQL!", "", 123, "x" * 101] + [f"s{i}" for i in range(60)],
+            "honors": ["国家奖学金", "国家奖学金"],
+            "self_evaluation": "热爱编程",
+        }
+        res = cleaning.clean_profile(raw)
+        assert res["skills"][:3] == ["Python", "SQL!", "s0"]
+        assert len(res["skills"]) == 50
+        assert res["honors"] == ["国家奖学金"]
+        assert res["self_evaluation"] == "热爱编程"
+
+    def test_education_and_certificates_dedup(self):
+        raw = {
+            "education": [
+                {"school": "A 大学", "major": "计算机", "degree": "本科", "time": "2020-2024", "gpa": "3.8", "ranking": "前10%"},
+                {"school": "A大学", "major": "计算机", "degree": "本科", "time": "2020-2024", "gpa": None, "ranking": ""},
+                {"school": "  ", "major": "", "degree": "", "time": ""},
+            ],
+            "certificates": [
+                {"name": "英语六级", "detail": "580"},
+                {"name": "英语六级", "detail": "600"},
+                {"name": "  ", "detail": "x"},
+            ],
+        }
+        res = cleaning.clean_profile(raw)
+        assert len(res["education"]) == 1
+        assert res["education"][0]["school"] == "A 大学"
+        assert res["education"][0]["gpa"] == "3.8"
+        assert len(res["certificates"]) == 1
+        assert res["certificates"][0]["detail"] == "580"
+
+    def test_normalize_key_shared(self):
+        assert cleaning.norm("Ａ－Ｂ") == cleaning.norm("ab")
+        assert cleaning.norm(" Python! ") == "python"

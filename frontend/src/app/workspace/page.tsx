@@ -366,6 +366,13 @@ function WorkspaceContent() {
     onRefreshLibrary: () => {
       if (userId) return refreshLibrary(userId);
     },
+    onProfileApplied: () => {
+      if (!userId) return;
+      return apiClient.getProfile(userId).then((next) => {
+        setProfile(next);
+        setProfileRevision((value) => value + 1);
+      });
+    },
   });
 
   const bringInRecommendedPoints = async (pointIds: string[]): Promise<BringInResult> => {

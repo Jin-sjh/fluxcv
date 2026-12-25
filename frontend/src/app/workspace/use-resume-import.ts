@@ -8,6 +8,7 @@ import type {
   ImportCommitResult,
   ImportExtraction,
   ImportPointCandidate,
+  ImportProfileCandidates,
   ImportProjectCandidate,
   ImportProjectDecision,
   ImportUpdateDecision,
@@ -17,6 +18,14 @@ import type {
 } from "@/types";
 import { aiErrorMessage } from "./ai-errors";
 import { errorMessage } from "./errors";
+import {
+  buildProfileSelection,
+  countPatchItems,
+  countEffectiveItems,
+  mergeProfileSelection,
+  type ProfileSelection,
+} from "./import-profile-merge";
+import { profileApplyErrorMessage } from "./profile-errors";
 
 export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMPORT_SOURCE_MAX_CHARS = 100000;
@@ -103,10 +112,11 @@ export interface UseResumeImportOptions {
   aiAvailable: boolean;
   onSnapshotCreated?: (snapshot: ResumeSnapshot) => void | Promise<void>;
   onRefreshLibrary?: () => Promise<void> | void;
+  onProfileApplied?: () => Promise<void> | void;
 }
 
 export function useResumeImport(userId: string | null, options: UseResumeImportOptions) {
-  const { aiAvailable, onSnapshotCreated, onRefreshLibrary } = options;
+  const { aiAvailable, onSnapshotCreated, onRefreshLibrary, onProfileApplied } = options;
 
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
@@ -126,6 +136,11 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   const [error, setError] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [profileSelection, setProfileSelection] = useState<ProfileSelection | null>(null);
+  const [profileBaselineFailed, setProfileBaselineFailed] = useState(false);
+  const [profileApplying, setProfileApplying] = useState(false);
+  const [profileApplyError, setProfileApplyError] = useState<string | null>(null);
+  const [profileApplyMessage, setProfileApplyMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +187,33 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     [userId]
   );
 
+  const loadProfileBaseline = useCallback(
+    async (candidates: ImportProfileCandidates): Promise<boolean> => {
+      if (!userId) return false;
+      try {
+        const current = await apiClient.getProfile(userId);
+        setProfileSelection(buildProfileSelection(candidates, current));
+        setProfileBaselineFailed(false);
+        setProfileApplyError(null);
+        return true;
+      } catch {
+        // 基线拉取失败时不得用空档案推断「用户未填」：全部默认不勾并提示重试
+        setProfileSelection(buildProfileSelection(candidates, null));
+        setProfileBaselineFailed(true);
+        setProfileApplyError("读取当前档案失败，请重试加载档案后再勾选");
+        return false;
+      }
+    },
+    [userId]
+  );
+
+  const retryLoadProfileBaseline = useCallback(async () => {
+    const candidates = extraction?.profile_candidates;
+    if (!userId || !candidates) return;
+    setProfileApplyError(null);
+    await loadProfileBaseline(candidates);
+  }, [userId, extraction, loadProfileBaseline]);
+
   const runExtract = useCallback(
     async (sourceText: string) => {
       if (!userId) return;
@@ -180,17 +222,24 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       setExtraction(null);
       setProjectRows([]);
       setCommitResult(null);
+      setProfileSelection(null);
+      setProfileBaselineFailed(false);
+      setProfileApplyError(null);
+      setProfileApplyMessage(null);
       try {
         const result = await apiClient.extractImportExperience(userId, { text: sourceText });
         setExtraction(result);
         setProjectRows(decisionFromExtraction(result));
+        if (result.profile_candidates) {
+          await loadProfileBaseline(result.profile_candidates);
+        }
       } catch (err) {
         setAiError(aiErrorMessage(err));
       } finally {
         setExtracting(false);
       }
     },
-    [userId]
+    [userId, loadProfileBaseline]
   );
 
   const validateBeforeSave = useCallback((): string | null => {
@@ -382,6 +431,35 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     [userId, savedSnapshot, committing, buildCommitRequest, clientKeyToProjectId, onRefreshLibrary]
   );
 
+  const applyProfile = useCallback(async () => {
+    if (!userId || !profileSelection || profileApplying) return;
+    const effective = countEffectiveItems(profileSelection);
+    if (effective === 0) return;
+    setProfileApplying(true);
+    setProfileApplyError(null);
+    setProfileApplyMessage(null);
+    try {
+      // 应用前重读当前档案作为合并基线，避免别的标签页已改过档案
+      const current = await apiClient.getProfile(userId);
+      const patch = mergeProfileSelection(profileSelection, current);
+      const actual = countPatchItems(patch, current);
+      if (actual === 0) {
+        setProfileApplyMessage("没有可应用的档案改动");
+        setProfileSelection(null);
+        return;
+      }
+      await apiClient.updateProfile(userId, patch);
+      await onProfileApplied?.();
+      setProfileApplyMessage(`已应用 ${actual} 项到档案`);
+      setProfileSelection(null);
+      setProfileBaselineFailed(false);
+    } catch (err) {
+      setProfileApplyError(profileApplyErrorMessage(err));
+    } finally {
+      setProfileApplying(false);
+    }
+  }, [userId, profileSelection, profileApplying, onProfileApplied]);
+
   return {
     text,
     setText,
@@ -410,6 +488,14 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     setError,
     setAiError,
     setMessage,
+    profileSelection,
+    setProfileSelection,
+    profileBaselineFailed,
+    profileApplying,
+    profileApplyError,
+    profileApplyMessage,
+    applyProfile,
+    retryLoadProfileBaseline,
     uploadFile,
     saveSource,
     retryExtract: () => runExtract(text),

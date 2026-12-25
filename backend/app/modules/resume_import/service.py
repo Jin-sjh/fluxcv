@@ -30,6 +30,7 @@ from app.models.resume_import import (
     ImportProjectCandidate,
     ImportProjectMatch,
     ImportProjectMatchCandidate,
+    ImportProfileCandidates,
     ImportSkippedPoint,
     ImportSourceRequest,
     LLMResumeImport,
@@ -174,7 +175,11 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
             expected_version=res["expected_version"],
         ))
 
-    return ImportExtraction(projects=candidates, suggested_updates=suggested)
+    result = ImportExtraction(projects=candidates, suggested_updates=suggested)
+    cleaned_profile = cleaning.clean_profile(draft.profile)
+    if cleaned_profile is not None:
+        result.profile_candidates = ImportProfileCandidates(**cleaned_profile)
+    return result
 
 
 def _resume_exists(user_id: str, resume_id: str) -> bool:

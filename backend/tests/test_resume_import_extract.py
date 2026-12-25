@@ -121,8 +121,57 @@ class TestExtractExperienceSuccess:
         assert resp.status_code == 200
         assert resp.json() == {"projects": [], "suggested_updates": []}
 
+    def test_prompt_covers_profile_candidates(self):
+        from app.modules.resume_import import prompts
+        sys_msg = prompts.build_messages("张三 电话 13800138000")[-2]["content"]
+        assert "profile" in sys_msg
+        assert "基本信息" in sys_msg and "教育" in sys_msg and "自我评价" in sys_msg
+        assert "不要编造" in sys_msg
+        assert "求职意向" in sys_msg and "默认场景" in sys_msg
+
+    def test_profile_candidates_readonly_and_cleaned(self, auth_client, uid, monkeypatch):
+        async def fake_structured(purpose, response_model, messages, **kwargs):
+            return LLMResumeImport(
+                projects=[{"name": "项目A", "points": [{"line": "做了X"}]}],
+                suggested_updates=[],
+                profile={
+                    "basic_info": {"name": "张三", "phone": "13800138000", "email": None},
+                    "education": [{"school": "A大学", "major": "计算机", "degree": "本科", "time": "2020-2024", "gpa": "3.8", "ranking": "前10%"}],
+                    "skills": ["Python", "python", "SQL"],
+                    "honors": ["国家奖学金"],
+                    "certificates": [{"name": "英语六级", "detail": "580"}],
+                    "self_evaluation": "热爱编程",
+                },
+            )
+
+        monkeypatch.setattr(llm_gateway, "structured", fake_structured)
+        before = auth_client.get(f"/api/profile/{uid}").json()
+        resp = auth_client.post(URL_TEMPLATE.format(uid=uid), json={"text": "张三的简历"})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["projects"][0]["name"] == "项目A"
+        pc = body["profile_candidates"]
+        assert pc["basic_info"]["name"] == "张三"
+        assert pc["skills"] == ["Python", "SQL"]
+        assert pc["education"][0]["school"] == "A大学"
+        assert auth_client.get(f"/api/profile/{uid}").json() == before
+
+    def test_invalid_profile_does_not_break_projects(self, auth_client, uid, monkeypatch):
+        async def fake_structured(purpose, response_model, messages, **kwargs):
+            return LLMResumeImport(
+                projects=[{"name": "项目B", "points": [{"line": "做了Y"}]}],
+                suggested_updates=[],
+                profile={"basic_info": {"name": "x" * 101}, "skills": "not-a-list"},
+            )
+
+        monkeypatch.setattr(llm_gateway, "structured", fake_structured)
+        resp = auth_client.post(URL_TEMPLATE.format(uid=uid), json={"text": "简历"})
+        assert resp.status_code == 200
+        assert resp.json()["projects"][0]["name"] == "项目B"
+        assert "profile_candidates" not in resp.json()
+
+
     def test_forged_boundary_markers_cleaned(self, auth_client, uid, monkeypatch):
-        """DATA_BEGIN/DATA_END forged inside text do not appear outside the data block."""
         captured = {}
 
         async def fake_structured(purpose, response_model, messages, **kwargs):

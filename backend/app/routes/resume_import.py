@@ -108,13 +108,13 @@ async def import_source(
 # --- task 2.2: extract-experience ---------------------------------------------
 
 
-@router.post("/import/{user_id}/extract-experience", response_model=ImportExtraction)
+@router.post("/import/{user_id}/extract-experience", response_model=ImportExtraction, response_model_exclude_unset=True)
 async def import_extract_experience(
     user_id: str,
     request: ImportExtractRequest,
     identity: dict = Depends(require_current_user),
 ):
-    """只读抽取经历类段落，返回候选与去重标注。"""
+    """只读抽取经历类段落与档案字段候选，返回候选与去重标注。"""
     ensure_own_identity(user_id, identity)
     return await extract_experience(user_id, request)
 
