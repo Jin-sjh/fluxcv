@@ -18,17 +18,25 @@ Steps:
 Verify: `npx tsc --noEmit`、`npm run lint` 无新消息；浏览器走查：粘贴带前缀多行拆为多条要点，粘贴无前缀多段拆为多条要点，光标定位到最后一条，只读时不拆分。
 Depends on: 无
 
-## [ ] 任务 2.3 集成回归：构建与旧数据兼容
+## [x] 任务 2.3 集成回归：构建与旧数据兼容
 Files: `frontend/src/app/workspace/resume-editor.tsx`, `frontend/src/components/resume-form-editor.tsx`
 Steps:
 - 运行 `npx tsc --noEmit`、`npm run lint`、`npm run build`，通过后按规则还原 `frontend/dist`。
 - 确认旧数据加载、编辑、保存不丢内容（与 P0 一致，无新增字段）。
-Verify: 三项检查命令全部通过；浏览器走查 P1 验收条件 1–6。
+Verify: 三项检查命令全部通过；浏览器走查 P1 验收条件 1–7。
 Depends on: 2.1, 2.2
 
-## [ ] 集成检查组（P1 验收逐条取证）
+## [x] 任务 2.4 日期格式规范化（预览/导出显示）
+Files: `frontend/src/lib/resume-source.ts`, `frontend/src/components/resume-preview.tsx`
+Steps:
+- 在 `resume-source.ts` 新增 `normalizeTime(value: string): string` 并导出：支持 `YYYY.MM - YYYY.MM`、`YYYY-MM - YYYY-MM`、`YYYY.MM - 至今` 等，统一显示为 `YYYY.MM - YYYY.MM`；至今/present/now/current 统一为“至今”；单年份保留；不可识别原样返回；仅用于预览/导出显示，编辑与存储保留原样。
+- 在 `resume-preview.tsx` 导入 `normalizeTime`，在 `buildEntryHeading` 中将 `const time = values.get("time") ?? ""` 改为 `const time = normalizeTime(values.get("time") ?? "")`。
+Verify: `npx tsc --noEmit`、`npm run lint` 无新消息；浏览器走查：预览中日期统一显示为 YYYY.MM - YYYY.MM，编辑框与存储保留原样，无新增字段。
+Depends on: 无
+
+## [x] 集成检查组（P1 验收逐条取证）
 Files: 无（沿用上述任务验证记录）
 Steps:
-- 对照验收清单 1–6 条，在 `verification.md` 中逐条填写证据与结论。
-Verify: 6 条验收均有对应证据；无新增失败。
-Depends on: 2.3
+- 对照验收清单 1–7 条，在 `verification.md` 中逐条填写证据与结论。
+Verify: 7 条验收均有对应证据；无新增失败。
+Depends on: 2.3, 2.4

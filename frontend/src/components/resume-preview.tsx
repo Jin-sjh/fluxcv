@@ -23,6 +23,7 @@ import {
   type ResumeBlock,
   type ResumeDocument,
   type ResumeSection,
+  normalizeTime,
 } from "@/lib/resume-source";
 import { parseSchoolTags, resolveSchoolTags } from "@/lib/school-tags";
 
@@ -213,7 +214,7 @@ function buildEntryHeading(fields: EntryField[]): EntryHeading {
   for (const field of fields) {
     if (field.value) values.set(field.key, field.value);
   }
-  const time = values.get("time") ?? "";
+  const time = normalizeTime(values.get("time") ?? "");
   const role = values.get("role") ?? "";
   const logo = values.get("logo") ?? "";
   const knownFields = (known: Set<string>) => {

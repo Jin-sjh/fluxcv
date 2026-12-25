@@ -98,6 +98,42 @@ export function denormalizeModule(doc: ResumeDocument): ResumeDocument {
   };
 }
 
+const ONGOING_RE = /^(至今|present|now|current|现)$/i;
+const YEAR_MONTH_RE = /^(\d{4})[.\-/](\d{1,2})$/;
+const YEAR_ONLY_RE = /^(\d{4})$/;
+
+/** 单侧日期规范化：YYYY.M / YYYY-MM → YYYY.MM；至今/present/now/current 统一为“至今”；单年份保留；不可识别原样返回。 */
+function normalizeTimePart(part: string): string {
+  const trimmed = part.trim();
+  if (!trimmed) return "";
+  if (ONGOING_RE.test(trimmed)) return "至今";
+  const ym = YEAR_MONTH_RE.exec(trimmed);
+  if (ym) return `${ym[1]}.${ym[2].padStart(2, "0")}`;
+  if (YEAR_ONLY_RE.test(trimmed)) return trimmed;
+  return trimmed;
+}
+
+/** 日期范围规范化（仅用于预览/导出显示，编辑与存储保留原样）。
+ * 支持 "2024.09 - 2025.06"、"2024-09 - 2025-06"、"2024.09 - 至今" 等，
+ * 统一显示为 "YYYY.MM - YYYY.MM"；无法识别的输入原样返回。 */
+export function normalizeTime(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (ONGOING_RE.test(trimmed)) return "至今";
+  const parts = trimmed.split(/[-–—~]/).map((p) => p.trim()).filter((p) => p !== "");
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return normalizeTimePart(parts[0]);
+  if (parts.length === 2) {
+    const left = normalizeTimePart(parts[0]);
+    const right = normalizeTimePart(parts[1]);
+    if (left && right) return `${left} - ${right}`;
+    if (left) return left;
+    if (right) return right;
+    return "";
+  }
+  return trimmed;
+}
+
 export interface InlineSegment {
   text: string;
   bold: boolean;
