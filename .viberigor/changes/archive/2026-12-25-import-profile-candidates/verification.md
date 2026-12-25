@@ -101,5 +101,5 @@
 
 - 交付范围：后端 6 文件 + 2 测试；前端 6 源码 + 3 新纯函数模块；文档 `backend/API.md`、`README.md`、`项目说明文档.md`；规划目录归档至 `.viberigor/changes/archive/2026-12-25-import-profile-candidates/`。
 - 规格同步：`.viberigor/specs/resume-import/spec.md` 已合入 2 条 MODIFIED（经历抽取只读、抽取输入校验与输出清洗）与 2 条 ADDED（档案字段候选、档案建议预览与应用），Purpose 更新为包含档案候选抽取与确认回填。
-- 提交：本地提交（未推送、未开 PR、未合并、未发布）；提交信息检查 `tools/check-commit-msg.sh --range 81e1dd6..HEAD` 通过。
+- 提交：本地提交 `b078dd2`（实现与规格/文档同步）、`695f07f`（归档与基线更新）；未推送、未开 PR、未合并、未发布；提交信息检查 `tools/check-commit-msg.sh --range 81e1dd6..HEAD` 通过。
 - 归档目标：`.viberigor/changes/archive/2026-12-25-import-profile-candidates/`（目录齐全，8 任务全部完成，正式规格已同步）。
