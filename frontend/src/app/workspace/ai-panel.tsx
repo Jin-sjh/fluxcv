@@ -115,6 +115,7 @@ export function AiPanel({
 
   const [intentDialog, setIntentDialog] = useState<{ section: AiSection; reason: string } | null>(null);
   const [conflictDialog, setConflictDialog] = useState<{
+    currentSection: AiSection | null;
     target: AiSection;
     pending: PendingAction | null;
     text: string;
@@ -179,7 +180,13 @@ export function AiPanel({
 
   const clearInput = () => setInput("");
 
-  const applySection = (target: AiSection, text: string, fromIntent: boolean) => {
+  /** 应用切换并记下冲突弹窗确认时「从哪个功能离开」，不依赖自动关闭过程中的最新 section。 */
+  const applySection = (
+    target: AiSection,
+    text: string,
+    fromIntent: boolean,
+    conflictFrom?: AiSection | null
+  ) => {
     const trimmed = text.trim();
     let targetDirty = panelDirty[target];
     if (trimmed) {
@@ -198,6 +205,11 @@ export function AiPanel({
     }
     onSectionChange(target);
     setPanelDirty((prev) => ({ ...prev, [target]: targetDirty }));
+    if (conflictFrom === "import" && target !== "import") {
+      // 离开导入功能且用户选择覆盖：清空导入面板里未处理的原文与预览
+      importState.setText("");
+      pushMessage("assistant", "system", "已覆盖并放弃导入面板中未处理的内容。", target);
+    }
     if (fromIntent) {
       pushMessage(
         "assistant",
@@ -214,8 +226,14 @@ export function AiPanel({
     setInputError(null);
   };
 
-  /** 确认切换流程：当前功能有未完成内容且目标功能不同 → 冲突弹窗；否则直接应用。 */
-  const requestSection = (pending: PendingAction | null, target: AiSection, text: string) => {
+  /** 确认切换流程：当前功能有未完成内容且目标功能不同 → 冲突弹窗；否则直接应用。
+   *  fromConflict=true 表示冲突弹窗已经确认（用户已看过并选择覆盖），不再二次弹窗。 */
+  const requestSection = (
+    pending: PendingAction | null,
+    target: AiSection,
+    text: string,
+    fromConflict = false
+  ) => {
     const currentDirty =
       section !== null &&
       section !== target &&
@@ -224,17 +242,11 @@ export function AiPanel({
           (importState.text.trim().length > 0 ||
             importState.extraction !== null ||
             importState.savedSnapshot !== null)));
-    if (currentDirty) {
-      // 点选/快捷按钮没有待确认弹窗，用户看到冲突弹窗本身就是确认；确认弹窗里的「确认」需要再弹一次
-      const needsConflictPrompt = pending === null || pending.fromIntent;
-      if (!needsConflictPrompt) {
-        applySection(target, text, pending.fromIntent);
-        return;
-      }
-      setConflictDialog({ target, pending, text });
+    if (currentDirty && !fromConflict) {
+      setConflictDialog({ currentSection: section, target, pending, text });
       return;
     }
-    applySection(target, text, pending?.fromIntent ?? false);
+    applySection(target, text, pending?.fromIntent ?? false, fromConflict ? section : undefined);
   };
 
   const attachSectionToMessage = (id: string | null, target: AiSection) => {
@@ -257,20 +269,14 @@ export function AiPanel({
     const intent = detectAiIntent(trimmed);
     const alreadyHandled =
       pendingInputId.current !== null &&
-      messages.some((message) => message.id === pendingInputId.current) &&
-      section === null === false;
+      messages.some((message) => message.id === pendingInputId.current);
     if (alreadyHandled) {
-      // 上一轮未识别输入已记在对话里，这次只做判断，不重复记一条用户消息
+      // 上一轮输入已记在对话里（未识别或取消确认后再次发送），这次只做判断，不重复记一条用户消息
       if (intent) {
         setIntentDialog({ section: intent.section, reason: intent.reason });
-      } else if (section !== null) {
-        setInputError("当前正在处理其它功能，请直接点选一个功能，或点右侧入口切换");
-      } else {
-        const lastMessage = messages[messages.length - 1];
-        if (lastMessage?.role !== "assistant" || lastMessage.kind !== "system") {
-          pushMessage("assistant", "system", "仍没能确定这段输入该用哪个功能，请直接点选：", null);
-        }
-        setInputError("仍没能判断这段输入该用哪个功能，请直接点选：");
+      } else if (messages[messages.length - 1]?.kind !== "system" || messages[messages.length - 1]?.role !== "assistant") {
+        // 上一轮未识别后用户又发了别的、仍未识别：补一条系统提示并让四功能点选区重新出现
+        pushMessage("assistant", "system", "仍没能确定这段输入该用哪个功能，请直接点选：", null);
       }
       return;
     }
@@ -299,7 +305,7 @@ export function AiPanel({
   };
 
   const handleCancelIntent = () => {
-    pendingInputId.current = null;
+    // 取消后输入仍保留在输入框，下次再发送同一内容视为同一轮确认，不重复记用户消息
     setIntentDialog(null);
   };
 
@@ -309,13 +315,27 @@ export function AiPanel({
       if (pendingInputId.current) {
         attachSectionToMessage(pendingInputId.current, target);
       } else {
+        // 输入框里已有内容但尚未记入对话：先记一条用户消息再走冲突/切换
         updateMessages((prev) => appendMessage(prev, makeMessage("user", "input", text, target)));
       }
       pendingInputId.current = null;
       requestSection({ section: target, text, nonce: nextNonce.current, fromIntent: false }, target, text);
       return;
     }
-    requestSection({ section: target, text: "", nonce: nextNonce.current, fromIntent: false }, target, "");
+    // 空输入直接点选功能：当前功能未完成时同样先确认（冲突弹窗即确认，不二次弹窗）
+    const currentDirty =
+      section !== null &&
+      section !== target &&
+      (panelDirty[section] ||
+        (section === "import" &&
+          (importState.text.trim().length > 0 ||
+            importState.extraction !== null ||
+            importState.savedSnapshot !== null)));
+    if (currentDirty) {
+      setConflictDialog({ currentSection: section, target, pending: null, text: "" });
+      return;
+    }
+    applySection(target, "", false);
   };
 
   const handleChip = (target: AiSection) => {
@@ -331,9 +351,15 @@ export function AiPanel({
       return;
     }
     const currentDirty =
-      section !== null && section !== target && panelDirty[section];
+      section !== null &&
+      section !== target &&
+      (panelDirty[section] ||
+        (section === "import" &&
+          (importState.text.trim().length > 0 ||
+            importState.extraction !== null ||
+            importState.savedSnapshot !== null)));
     if (currentDirty) {
-      setConflictDialog({ target, pending: null, text: "" });
+      setConflictDialog({ currentSection: section, target, pending: null, text: "" });
       return;
     }
     applySection(target, "", false);
@@ -347,15 +373,7 @@ export function AiPanel({
     if (!conflictDialog) return;
     const { target, pending, text } = conflictDialog;
     setConflictDialog(null);
-    // 离开导入功能且选择覆盖：清空导入面板里未处理的原文与预览
-    const leavingImport = section === "import" && target !== "import";
-    if (leavingImport) {
-      importState.setText("");
-    }
-    applySection(target, text, pending?.fromIntent ?? false);
-    if (leavingImport) {
-      pushMessage("assistant", "system", "已覆盖并放弃导入面板中未处理的内容。", target);
-    }
+    requestSection(pending, target, text, true);
   };
 
   const handleClearConversation = () => {
@@ -459,11 +477,11 @@ export function AiPanel({
             )}
           </div>
 
-          {/* 未识别时的四功能点选 */}
+          {/* 未识别时的四功能点选：输入已记入对话且还没确定功能时，不论当前停留在哪个功能面板都让用户点选（点选走冲突语义） */}
           {messages.length > 0 &&
             messages[messages.length - 1].kind === "system" &&
             messages[messages.length - 1].role === "assistant" &&
-            section === null && (
+            pendingInputId.current !== null && (
               <div className="space-y-2 border-t px-3 py-2" aria-label="选择功能">
                 <p className="text-xs text-muted-foreground">请点选要使用的功能：</p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -661,8 +679,9 @@ export function AiPanel({
 
       <AiSwitchConflictDialog
         open={conflictDialog !== null}
-        currentSection={section}
+        currentSection={conflictDialog?.currentSection ?? section}
         targetSection={conflictDialog?.target ?? "jd"}
+        pendingText={conflictDialog?.text.trim() ? conflictDialog.text : ""}
         onKeep={handleConflictKeep}
         onOverwrite={handleConflictOverwrite}
       />

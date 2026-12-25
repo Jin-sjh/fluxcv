@@ -107,6 +107,8 @@ interface AiSwitchConflictDialogProps {
   open: boolean;
   currentSection: AiSection | null;
   targetSection: AiSection;
+  /** 确认意图/点选后待带入的输入（非空时说明会覆盖并预填） */
+  pendingText?: string;
   onKeep: () => void;
   onOverwrite: () => void;
 }
@@ -119,6 +121,7 @@ export function AiSwitchConflictDialog({
   open,
   currentSection,
   targetSection,
+  pendingText = "",
   onKeep,
   onOverwrite,
 }: AiSwitchConflictDialogProps) {
@@ -134,9 +137,18 @@ export function AiSwitchConflictDialog({
           <DialogTitle>当前功能还有未完成内容</DialogTitle>
           <DialogDescription>
             {currentSection ? `「${sectionLabel(currentSection)}」` : "当前处理区"}
-            里已有输入或未完成的结果。切换到「{sectionLabel(targetSection)}」并带入新输入，会覆盖这些内容。
+            里已有输入或未完成的结果。切换到「{sectionLabel(targetSection)}」
+            {pendingText ? "并带入新输入，会覆盖这些内容。" : "会放弃这些内容。"}
           </DialogDescription>
         </DialogHeader>
+        {pendingText && (
+          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <span className="font-medium">待带入的输入：</span>
+            <span className="break-words">
+              {pendingText.length > 160 ? `${pendingText.slice(0, 160)}…` : pendingText}
+            </span>
+          </div>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onKeep}>
             保留当前

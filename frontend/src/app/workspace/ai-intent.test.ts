@@ -91,13 +91,15 @@ test("短文本含单一简历关键词不误判为 import", () => {
 test("缺口补点意图命中 gap", () => {
   assert.equal(intentFor("帮我补充一段项目经历细节").section, "gap");
   assert.equal(intentFor("这处缺口怎么追问补点").section, "gap");
-  assert.equal(intentFor("优化项目描述").section, "gap");
 });
 
 test("草稿审阅意图命中 draft", () => {
   assert.equal(intentFor("帮我看下草稿").section, "draft");
   assert.equal(intentFor("有哪些待确认的点").section, "draft");
   assert.equal(intentFor("审阅一下待确认的建议点").section, "draft");
+  // 与 chip「优化项目描述」一致
+  assert.equal(intentFor("优化项目描述").section, "draft");
+  assert.equal(intentFor("帮我优化项目经历").section, "draft");
 });
 
 test("混合文本按优先级：导入 > JD > 缺口 > 草稿", () => {

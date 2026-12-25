@@ -285,6 +285,8 @@ function WorkspaceContent() {
   }, [tabParam]);
 
   const writeUrl = useCallback((mutate: (params: URLSearchParams) => void) => {
+    // tabParam 的 effect 会随 URL 中的 tab 变化重跑并重新打开「工作区功能」弹窗；
+    // 「带入选点」等主动调 selectTab 后的行为由 QA 验证（弹窗保持打开且切到信息库）。
     const url = new URL(window.location.href);
     mutate(url.searchParams);
     window.history.replaceState(null, "", url.toString());
