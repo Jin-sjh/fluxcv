@@ -13,7 +13,8 @@
 | 2.3 | `npx tsc --noEmit`、`npm run lint`、`npm run build`（还原 dist）；旧数据不丢内容 | 通过 | 构建退出码 0；无新增字段，旧数据往返与 P0 一致 |
 | 2.4 | 日期格式规范化：`npx tsc --noEmit`、`npm run lint`；浏览器走查预览中时间显示为 YYYY.MM - YYYY.MM | 通过 | tsc/lint 通过；构建通过并还原 dist；预览中日期统一显示为 YYYY.MM - YYYY.MM，编辑框与存储保留原样 |
 | 2.5 | 一键段落转要点：`npx tsc --noEmit`、`npm run lint`；浏览器走查点击“拆分为多条要点”后段落拆为多条 bullet，只读时按钮不显示 | 通过 | tsc/lint/build 通过；每条要点行 hover-only 出现剪刀按钮，点击按换行拆分为多条独立 bullet，级别保留 |
-| 集成检查 | 对照验收条件 1–8 逐条取证 | 通过 | 见“验收条件”表，8 条均有证据 |
+| 2.6 | 切换模板自动适配：`npx tsc --noEmit`、`npm run lint`；浏览器走查切换简历场景后已有模块按模板 modules 顺序重排，内容不丢 | 通过 | tsc/lint/build 通过；`reorderSectionsByTemplate` 按模板顺序重排已有 section，模板外模块保留并排后，无新增/删除 |
+| 集成检查 | 对照验收条件 1–9 逐条取证 | 通过 | 见“验收条件”表，9 条均有证据 |
 
 ## 规格一致性
 
@@ -58,14 +59,15 @@ focus 可见、Enter/Tab/Backspace 可用、移动端响应式；阶段 5 再做
 | 6 `tsc`/`lint`/`build` 通过，旧数据不丢内容 | `npx tsc --noEmit` 0 错误、`npm run lint` 0 错误/警告、`npm run build` 通过并还原 dist；无新增字段，旧数据往返与 P0 一致 | 满足 |
 | 7 日期格式规范化：预览中时间统一显示为 YYYY.MM - YYYY.MM，编辑与存储保留原样 | `resume-source.ts` 新增 `normalizeTime`；`resume-preview.tsx` `buildEntryHeading` 中 `const time = normalizeTime(...)`；仅影响显示，`serializeResumeDocument` 不变 | 满足 |
 | 8 一键段落转要点：点击“拆分为多条要点”将段落按换行拆为多条独立 bullet，级别保留；只读时不显示按钮 | `BulletListEditor.splitBlockIntoBullets` 按换行拆分，各行保留原级别；剪刀按钮 `isHovered` 才显示（仅编辑态） | 满足 |
+| 9 切换模板自动适配：切换简历场景后，已有模块按新模板 modules 顺序重排，内容不增不删不丢 | `resume-editor.tsx` `handleScenarioChange` 中 `reorderSectionsByTemplate(doc.sections, template)`；模板外模块保留原相对顺序并排后；重置折叠状态 | 满足 |
 
 ## 未覆盖的范围
 
-P1 其余项（切换模板自动适配）不在本次范围。
+P1 已全部完成（右侧固定 A4 预览、粘贴自动拆分、日期规范化、一键段落转要点、切换模板自动适配）。
 
 ## 交付
 
-变更说明：简历编辑器编辑模式优化（P1）：右侧固定 A4 实时预览 + 粘贴大段文字自动拆分为要点，见 `proposal.md` 与 `design.md`。
+变更说明：简历编辑器编辑模式优化（P1）：右侧固定 A4 实时预览 + 粘贴大段文字自动拆分为要点 + 日期格式规范化（预览显示） + 一键段落转要点 + 切换模板自动适配，见 `proposal.md` 与 `design.md`。
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|

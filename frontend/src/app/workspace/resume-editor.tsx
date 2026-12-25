@@ -103,6 +103,34 @@ function orderQuickModules(template: ScenarioTemplate | null): ReadonlyArray<Qui
     .map((item) => item.module);
 }
 
+/** 按新场景模板的 modules 顺序重排已有 section，不改字段、不删模块、不丢内容。
+ * 未在模板中出现的模块（如自定义模块）保留原相对顺序并排在后面；
+ * 模板中但文档里不存在的模块不新增，避免凭空产生内容。 */
+function reorderSectionsByTemplate(
+  sections: ResumeSection[],
+  template: ScenarioTemplate | null
+): ResumeSection[] {
+  if (!template || sections.length === 0) return sections;
+  const templateKeys = template.modules.map((module) => module.key);
+  const sectionByKey = new Map(sections.map((section) => [section.key, section]));
+  const ordered: ResumeSection[] = [];
+  const seen = new Set<string>();
+  for (const key of templateKeys) {
+    const section = sectionByKey.get(key);
+    if (section && !seen.has(key)) {
+      ordered.push(section);
+      seen.add(key);
+    }
+  }
+  for (const section of sections) {
+    if (!seen.has(section.key)) {
+      ordered.push(section);
+      seen.add(section.key);
+    }
+  }
+  return ordered;
+}
+
 function safeFilename(title: string, resumeId: string): string {
   const cleaned = title.replace(/[\\/:*?"<>|]/g, "_").trim();
   return cleaned || `resume-${resumeId}`;
@@ -401,6 +429,15 @@ export function ResumeEditor({
     try {
       const updated = await apiClient.updateResumeSnapshot(userId, resumeId, { scenario: next });
       setSnapshot(updated);
+      // 切换模板自动适配：按新场景模板的 modules 顺序重排已有模块，不改字段、不删模块、不丢内容
+      const template = templates.find((item) => item.key === next) ?? null;
+      const ordered = reorderSectionsByTemplate(doc.sections, template);
+      const prevKeys = doc.sections.map((s) => s.key);
+      const nextKeys = ordered.map((s) => s.key);
+      if (prevKeys.join("\u0000") !== nextKeys.join("\u0000")) {
+        setDoc((prev) => ({ ...prev, sections: ordered }));
+        setCollapsedSections(new Set()); // 折叠状态按索引记录，顺序变更后重置
+      }
       onSnapshotChanged?.();
     } catch (error) {
       setScenarioError(errorMessage(error));

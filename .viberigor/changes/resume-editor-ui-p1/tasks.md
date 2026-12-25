@@ -42,9 +42,17 @@ Steps:
 Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过；浏览器走查：段落含换行时点击剪刀拆为多条独立 bullet，级别保留；单行不拆；只读态不显示按钮。
 Depends on: 无
 
+## [x] 任务 2.6 切换模板自动适配
+Files: `frontend/src/app/workspace/resume-editor.tsx`
+Steps:
+- 新增 `reorderSectionsByTemplate(sections, template)`：按新场景模板的 `modules` 顺序重排已有 section，模板外模块保留原相对顺序并排后，模板中但文档不存在的模块不新增，不改字段、不删模块、不丢内容。
+- 在 `handleScenarioChange` 完成后调用 `reorderSectionsByTemplate(doc.sections, template)`，若 section key 序列变化则更新 doc 并重置 `collapsedSections`（折叠状态按索引记录，顺序变更后重置）。
+Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过；浏览器走查：切换简历场景后已有模块按模板顺序重排，内容不增不删不丢。
+Depends on: 无
+
 ## [x] 集成检查组（P1 验收逐条取证）
 Files: 无（沿用上述任务验证记录）
 Steps:
-- 对照验收清单 1–8 条，在 `verification.md` 中逐条填写证据与结论。
-Verify: 8 条验收均有对应证据；无新增失败。
-Depends on: 2.3, 2.4, 2.5
+- 对照验收清单 1–9 条，在 `verification.md` 中逐条填写证据与结论。
+Verify: 9 条验收均有对应证据；无新增失败。
+Depends on: 2.3, 2.4, 2.5, 2.6
