@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,10 +42,19 @@ export interface BringInResult {
   excludedCount: number;
 }
 
+export interface JdPrefill {
+  jdText: string;
+  nonce: number;
+}
+
 interface JdMatchPanelProps {
   userId: string;
   onBringInRecommendedPoints: (pointIds: string[]) => Promise<BringInResult>;
   onUseRequirementForGap: (requirement: string, jdText: string) => void;
+  /** 来自 AI 增强主窗口统一输入框的预填（变更 ai-enhancement-single-window）；可选。 */
+  prefill?: JdPrefill | null;
+  /** 只读上报：当前面板是否有输入、进行中请求或结果。 */
+  onStateChange?: (dirty: boolean) => void;
 }
 
 function jdMatchErrorMessage(error: unknown): string {
@@ -76,6 +85,8 @@ export function JdMatchPanel({
   userId,
   onBringInRecommendedPoints,
   onUseRequirementForGap,
+  prefill,
+  onStateChange,
 }: JdMatchPanelProps) {
   const [jdText, setJdText] = useState("");
   const [scenario, setScenario] = useState(SCENARIO_UNSPECIFIED);
@@ -85,6 +96,26 @@ export function JdMatchPanel({
   const [error, setError] = useState<string | null>(null);
   const [bringMessage, setBringMessage] = useState<string | null>(null);
   const [bringingIn, setBringingIn] = useState(false);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setJdText(prefill.jdText);
+    setResult(null);
+    setMatchedJd("");
+    setError(null);
+    setBringMessage(null);
+  }, [prefill]);
+
+  const dirty =
+    jdText.trim().length > 0 ||
+    matching ||
+    bringingIn ||
+    result !== null ||
+    error !== null;
+
+  useEffect(() => {
+    onStateChange?.(dirty);
+  }, [dirty, onStateChange]);
 
   const handleMatch = async () => {
     if (matching) return;

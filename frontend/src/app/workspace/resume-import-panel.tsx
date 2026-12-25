@@ -30,6 +30,8 @@ interface ResumeImportPanelProps {
   aiAvailable: boolean;
   onRefreshLibrary: () => Promise<void> | void;
   onGoSnapshot: () => void;
+  /** 只读上报：当前面板是否有输入、快照、抽取预览或进行中状态。 */
+  onStateChange?: (dirty: boolean) => void;
 }
 
 const SCENARIO_KEYS: ScenarioKey[] = ["internship", "campus_recruit", "social_recruit"];
@@ -91,10 +93,25 @@ export function ResumeImportPanel({
   aiAvailable,
   onRefreshLibrary,
   onGoSnapshot,
+  onStateChange,
 }: ResumeImportPanelProps) {
   const [mode, setMode] = useState<"full" | "single">("full");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [extractElapsed, setExtractElapsed] = useState(0);
+
+  const dirty =
+    state.text.trim().length > 0 ||
+    state.savedSnapshot !== null ||
+    state.extraction !== null ||
+    state.projectRows.length > 0 ||
+    state.saving ||
+    state.extracting ||
+    state.committing ||
+    state.profileApplying;
+
+  useEffect(() => {
+    onStateChange?.(dirty);
+  }, [dirty, onStateChange]);
 
   useEffect(() => {
     if (!state.extracting) {

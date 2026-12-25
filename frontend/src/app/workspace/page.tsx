@@ -123,7 +123,7 @@ function WorkspaceContent() {
   const overlayPointerStart = useRef<{ x: number; y: number } | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [anchorNonce, setAnchorNonce] = useState(0);
-  const [aiSection, setAiSection] = useState<AiSection>("jd");
+  const [aiSection, setAiSection] = useState<AiSection | null>(null);
   const [printDoc, setPrintDoc] = useState<ResumeDocument | null>(null);
   const [printTitle, setPrintTitle] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);

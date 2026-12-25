@@ -15,12 +15,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import type { ExperiencePoint, GapTurn, GapWarning, Project } from "@/types";
 import { aiErrorMessage } from "./ai-errors";
+import { gapPrefillFromInput } from "./gap-prefill-helper";
+
+export { gapPrefillFromInput };
 
 const MAX_REQUIREMENT = 200;
 const MAX_JD = 10000;
 const MAX_ANSWER = 2000;
 const MAX_HISTORY_TURNS = 6;
 const MAX_HISTORY_QUESTION = 500;
+
+/** 来自 AI 增强主窗口统一输入框的缺口预填：requirement 超过 200 字时截断到上限（逻辑在 gap-prefill-helper，便于单测）。 */
 
 export interface GapPrefill {
   requirement: string;
@@ -33,6 +38,8 @@ interface GapFillPanelProps {
   projects: Project[];
   onRefreshLibrary: () => Promise<void> | void;
   prefill?: GapPrefill | null;
+  /** 只读上报：当前面板是否有输入、追问或结果。 */
+  onStateChange?: (dirty: boolean) => void;
 }
 
 export function GapFillPanel({
@@ -40,6 +47,7 @@ export function GapFillPanel({
   projects,
   onRefreshLibrary,
   prefill,
+  onStateChange,
 }: GapFillPanelProps) {
   const [projectId, setProjectId] = useState("");
   const [requirement, setRequirement] = useState("");
@@ -71,6 +79,21 @@ export function GapFillPanel({
     setProposedPoints(null);
     setError(null);
   }, [prefill]);
+
+  const dirty =
+    projectId.length > 0 ||
+    requirement.trim().length > 0 ||
+    jdText.trim().length > 0 ||
+    questions.length > 0 ||
+    history.length > 0 ||
+    answer.trim().length > 0 ||
+    proposedPoints !== null ||
+    busy ||
+    error !== null;
+
+  useEffect(() => {
+    onStateChange?.(dirty);
+  }, [dirty, onStateChange]);
 
   const resetSession = () => {
     setQuestions([]);
