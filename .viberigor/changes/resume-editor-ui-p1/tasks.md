@@ -1,0 +1,34 @@
+# 任务清单：简历编辑器编辑模式优化（P1）
+
+## [ ] 任务 2.1 桌面端右侧固定 A4 实时预览
+Files: `frontend/src/app/workspace/resume-editor.tsx`
+Steps:
+- 在 xl 及以上断点将主区改为左右分栏：左侧 `min-w-0` 放大纲导航 + 表单编辑，右侧 `min-w-[320px]` 放固定预览容器（`xl:fixed xl:inset-y-0 xl:right-0`，内部 `overflow-y-auto`，宽度约 A4 打印宽度 210mm + 边距）。
+- 右侧容器渲染 `ResumePreview`，随 `doc` 即时更新；样式工具栏保持在编辑区上方，行为不变。
+- 移动端（< xl）保持原有上下结构，不改变。
+Verify: `npx tsc --noEmit`、`npm run lint` 无新消息；浏览器走查：桌面端预览固定右侧且即时更新，移动端预览在下方。
+Depends on: 无
+
+## [ ] 任务 2.2 粘贴大段文字自动拆分为要点
+Files: `frontend/src/components/resume-form-editor.tsx`
+Steps:
+- 在 `BulletListEditor` 的 `AutoTextarea` 上绑定 `onPaste`：读取剪贴板文本，按换行拆分为行，每行去除要点前缀（`·`/`•`/`-`/数字.`）后若非空则生成一条 `bullet`；无前缀非空行也生成一条 `bullet`（按段落拆分）。
+- 拆分结果插入当前光标所在行之后（当前行为空时替换当前行），光标定位到最后一条新增要点。
+- 仅在 `readOnly=false` 时生效；只读快照下 `AutoTextarea` 已 disabled，粘贴不触发拆分。
+Verify: `npx tsc --noEmit`、`npm run lint` 无新消息；浏览器走查：粘贴带前缀多行拆为多条要点，粘贴无前缀多段拆为多条要点，光标定位到最后一条，只读时不拆分。
+Depends on: 无
+
+## [ ] 任务 2.3 集成回归：构建与旧数据兼容
+Files: `frontend/src/app/workspace/resume-editor.tsx`, `frontend/src/components/resume-form-editor.tsx`
+Steps:
+- 运行 `npx tsc --noEmit`、`npm run lint`、`npm run build`，通过后按规则还原 `frontend/dist`。
+- 确认旧数据加载、编辑、保存不丢内容（与 P0 一致，无新增字段）。
+Verify: 三项检查命令全部通过；浏览器走查 P1 验收条件 1–6。
+Depends on: 2.1, 2.2
+
+## [ ] 集成检查组（P1 验收逐条取证）
+Files: 无（沿用上述任务验证记录）
+Steps:
+- 对照验收清单 1–6 条，在 `verification.md` 中逐条填写证据与结论。
+Verify: 6 条验收均有对应证据；无新增失败。
+Depends on: 2.3

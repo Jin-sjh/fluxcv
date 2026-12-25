@@ -195,6 +195,7 @@ function AutoTextarea({
   value,
   onChange,
   onKeyDown,
+  onPaste,
   disabled,
   placeholder,
   ariaLabel,
@@ -203,6 +204,7 @@ function AutoTextarea({
   value: string;
   onChange: (value: string) => void;
   onKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onPaste?: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   disabled?: boolean;
   placeholder?: string;
   ariaLabel?: string;
@@ -221,6 +223,7 @@ function AutoTextarea({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={onKeyDown}
+      onPaste={onPaste}
       disabled={disabled}
       placeholder={placeholder}
       aria-label={ariaLabel}
@@ -697,6 +700,12 @@ function TagsEditor({
 }
 
 /** 条目内要点编辑器：默认项目符号，无常驻“要点/一级”下拉，文本区占满并自动增高。 */
+/** Strip leading bullet prefixes (•, -, *, digits.) for paste-splitting. */
+const BULLET_PREFIX_RE = /^([•\-*\u2022\u25aa\u25e6\u25cf\u25cb\u2014\d+[.)、])\s*/;
+function stripBulletPrefix(line: string): string {
+  return line.replace(BULLET_PREFIX_RE, "").trim();
+}
+
 function BulletListEditor({
   blocks,
   onChange,
@@ -739,6 +748,37 @@ function BulletListEditor({
 
   const setLevel = (index: number, level: 1 | 2) => {
     updateBlock(index, { level });
+  };
+
+  const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>, index: number) => {
+    if (readOnly) return;
+    event.preventDefault();
+    const text = event.clipboardData.getData("text");
+    if (!text) return;
+    const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+    if (lines.length === 0) return;
+    const bullets = lines.map((line) => ({
+      kind: "bullet" as BlockKind,
+      level: 1 as 1 | 2,
+      text: stripBulletPrefix(line),
+    }));
+    if (blocks[index].text.trim() === "") {
+      // 当前行为空：替换当前行，其余插入之后
+      const next = [
+        ...blocks.slice(0, index),
+        bullets[0],
+        ...bullets.slice(1),
+        ...blocks.slice(index + 1),
+      ];
+      onChange(next);
+    } else {
+      // 当前行非空：插入当前行之后
+      onChange([
+        ...blocks.slice(0, index + 1),
+        ...bullets,
+        ...blocks.slice(index + 1),
+      ]);
+    }
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>, index: number) => {
@@ -790,6 +830,7 @@ function BulletListEditor({
                 value={block.text}
                 onChange={(value) => updateBlock(index, { text: value })}
                 onKeyDown={(event) => onKeyDown(event, index)}
+                onPaste={(event) => onPaste(event, index)}
                 disabled={readOnly}
                 ariaLabel="要点文本"
                 placeholder="要点文本"

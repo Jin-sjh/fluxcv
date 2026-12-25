@@ -594,7 +594,7 @@ export function ResumeEditor({
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)] xl:overflow-hidden">
+      <div className="grid min-h-0 flex-1 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,900px)] xl:overflow-hidden">
         <aside className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
           <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex items-center gap-2">
@@ -714,7 +714,7 @@ export function ResumeEditor({
           )}
         </aside>
 
-        <section className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pl-1">
+        <section className="min-w-0 space-y-3 xl:sticky xl:top-4 xl:h-[calc(100vh-4rem)] xl:overflow-y-auto xl:pl-1">
           <ResumeStyleControls value={styleSettings} onChange={setStyleSettings} />
           <div className="min-w-0 overflow-x-auto rounded-xl bg-[#e9ecf2] p-4">
             <ResumePreview document={doc} styleSettings={styleSettings} />
