@@ -9,7 +9,7 @@
 - 分支：main；最近提交 `81e1dd6`（归档 plain-text-to-resume-source）
 - 当前阶段与步骤：S52 阶段 7 沉淀与归档已完成（执行段 52 关闭；归档 `.viberigor/changes/archive/2026-12-25-import-profile-candidates/`；正式规格已同步；本地提交，未推送）
 - 当前需求及其目录：无（已归档 `.viberigor/changes/archive/2026-12-25-import-profile-candidates/`）
-- 本任务起点提交与最近一次提交：`81e1dd6`（阶段 6 提交 `b078dd2`，归档提交见下一条）
+- 本任务起点提交与最近一次提交：`81e1dd6`（阶段 6 提交 `b078dd2`，归档提交 `b1f6dbf`）
 - 阻塞与所需输入：无（推送/开 PR/合并/发布需用户当次明确同意，未做）
 - 待用户拍板的改进建议（未立项）：无
 - 下一动作：等用户新需求；若要远端交付，由用户明确同意后推送并开 PR
