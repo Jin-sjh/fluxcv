@@ -107,6 +107,8 @@ export function AiPanel({
   const nextNonce = useRef(1);
   /** 当前输入对应的用户消息 id：确认/取消/点选时补齐该消息的 section，不重复记一条 */
   const pendingInputId = useRef<string | null>(null);
+  /** 该用户消息对应的原文：用户改动输入后再发送视为新一条，不复用旧消息 */
+  const pendingInputRef = useRef<string | null>(null);
 
   const [messages, setMessages] = useState<AiConversationMessage[]>([]);
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
@@ -270,8 +272,8 @@ export function AiPanel({
     const alreadyHandled =
       pendingInputId.current !== null &&
       messages.some((message) => message.id === pendingInputId.current);
-    if (alreadyHandled) {
-      // 上一轮输入已记在对话里（未识别或取消确认后再次发送），这次只做判断，不重复记一条用户消息
+    if (alreadyHandled && input === pendingInputRef.current) {
+      // 上一轮输入已记在对话里且未改动（未识别或取消确认后再次发送）：只重新弹出确认/点选，不重复记用户消息
       if (intent) {
         setIntentDialog({ section: intent.section, reason: intent.reason });
       } else if (messages[messages.length - 1]?.kind !== "system" || messages[messages.length - 1]?.role !== "assistant") {
@@ -284,6 +286,7 @@ export function AiPanel({
     const userMessage = makeMessage("user", "input", trimmed, intent?.section ?? null);
     updateMessages((prev) => appendMessage(prev, userMessage));
     pendingInputId.current = userMessage.id;
+    pendingInputRef.current = trimmed;
     if (intent) {
       setIntentDialog({ section: intent.section, reason: intent.reason });
       return;

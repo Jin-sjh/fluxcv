@@ -44,7 +44,10 @@ export function AiIntentDialog({
         if (!next) onCancel();
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent
+        className="max-w-lg"
+        aria-label={sectionLabel(initialSection)}
+      >
         <DialogHeader>
           <DialogTitle>确认要使用的 AI 功能</DialogTitle>
           <DialogDescription>
@@ -132,7 +135,7 @@ export function AiSwitchConflictDialog({
         if (!next) onKeep();
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg" aria-label="切换功能确认">
         <DialogHeader>
           <DialogTitle>当前功能还有未完成内容</DialogTitle>
           <DialogDescription>
