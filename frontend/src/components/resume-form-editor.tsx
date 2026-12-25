@@ -16,6 +16,7 @@ import {
   ImagePlus,
   MoreHorizontal,
   Plus,
+  Scissors,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -746,6 +747,21 @@ function BulletListEditor({
     );
   };
 
+  const splitBlockIntoBullets = (index: number) => {
+    const block = blocks[index];
+    if (!block) return;
+    const lines = block.text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    if (lines.length <= 1) return;
+    onChange([
+      ...blocks.slice(0, index),
+      ...lines.map((text) => ({ kind: "bullet" as BlockKind, level: block.level, text })),
+      ...blocks.slice(index + 1),
+    ]);
+  };
+
   const setLevel = (index: number, level: 1 | 2) => {
     updateBlock(index, { level });
   };
@@ -871,6 +887,16 @@ function BulletListEditor({
                         <Copy className="h-2.5 w-2.5" aria-hidden />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => splitBlockIntoBullets(index)}
+                      aria-label="拆分为多条要点"
+                      className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-[#2563EB] hover:bg-[#eef4ff] ${
+                        isHovered ? "opacity-100" : "opacity-0"
+                      } transition-opacity`}
+                    >
+                      <Scissors className="h-2.5 w-2.5" aria-hidden />
+                    </button>
                   </>
                 )}
                 {block.level >= 2 && (

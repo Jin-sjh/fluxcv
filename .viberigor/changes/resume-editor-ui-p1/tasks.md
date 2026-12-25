@@ -34,9 +34,17 @@ Steps:
 Verify: `npx tsc --noEmit`、`npm run lint` 无新消息；浏览器走查：预览中日期统一显示为 YYYY.MM - YYYY.MM，编辑框与存储保留原样，无新增字段。
 Depends on: 无
 
+## [x] 任务 2.5 一键段落转要点
+Files: `frontend/src/components/resume-form-editor.tsx`
+Steps:
+- 在 `BulletListEditor` 新增 `splitBlockIntoBullets(index)`：按换行拆分该条要点的文本，各行保留原级别并转为独立 `bullet`；单行或空文本不做处理。
+- 在每条要点行的操作列追加 hover-only 剪刀按钮（`aria-label="拆分为多条要点"`），仅 `readOnly=false` 时显示，点击调用 `splitBlockIntoBullets`。
+Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过；浏览器走查：段落含换行时点击剪刀拆为多条独立 bullet，级别保留；单行不拆；只读态不显示按钮。
+Depends on: 无
+
 ## [x] 集成检查组（P1 验收逐条取证）
 Files: 无（沿用上述任务验证记录）
 Steps:
-- 对照验收清单 1–7 条，在 `verification.md` 中逐条填写证据与结论。
-Verify: 7 条验收均有对应证据；无新增失败。
-Depends on: 2.3, 2.4
+- 对照验收清单 1–8 条，在 `verification.md` 中逐条填写证据与结论。
+Verify: 8 条验收均有对应证据；无新增失败。
+Depends on: 2.3, 2.4, 2.5

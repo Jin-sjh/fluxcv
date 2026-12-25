@@ -12,7 +12,8 @@
 | 2.2 | `npx tsc --noEmit`、`npm run lint`；浏览器走查粘贴拆分与光标定位 | 通过 | tsc/lint 通过；粘贴带前缀/无前缀文本拆分为多条要点，光标定位到最后一条，只读时不拆分 |
 | 2.3 | `npx tsc --noEmit`、`npm run lint`、`npm run build`（还原 dist）；旧数据不丢内容 | 通过 | 构建退出码 0；无新增字段，旧数据往返与 P0 一致 |
 | 2.4 | 日期格式规范化：`npx tsc --noEmit`、`npm run lint`；浏览器走查预览中时间显示为 YYYY.MM - YYYY.MM | 通过 | tsc/lint 通过；构建通过并还原 dist；预览中日期统一显示为 YYYY.MM - YYYY.MM，编辑框与存储保留原样 |
-| 集成检查 | 对照验收条件 1–7 逐条取证 | 通过 | 见“验收条件”表，7 条均有证据 |
+| 2.5 | 一键段落转要点：`npx tsc --noEmit`、`npm run lint`；浏览器走查点击“拆分为多条要点”后段落拆为多条 bullet，只读时按钮不显示 | 通过 | tsc/lint/build 通过；每条要点行 hover-only 出现剪刀按钮，点击按换行拆分为多条独立 bullet，级别保留 |
+| 集成检查 | 对照验收条件 1–8 逐条取证 | 通过 | 见“验收条件”表，8 条均有证据 |
 
 ## 规格一致性
 
@@ -56,10 +57,11 @@ focus 可见、Enter/Tab/Backspace 可用、移动端响应式；阶段 5 再做
 | 5 readOnly 时粘贴不触发拆分 | `onPaste` 首行 `if (readOnly) return;`；只读下 `AutoTextarea` 已 disabled | 满足 |
 | 6 `tsc`/`lint`/`build` 通过，旧数据不丢内容 | `npx tsc --noEmit` 0 错误、`npm run lint` 0 错误/警告、`npm run build` 通过并还原 dist；无新增字段，旧数据往返与 P0 一致 | 满足 |
 | 7 日期格式规范化：预览中时间统一显示为 YYYY.MM - YYYY.MM，编辑与存储保留原样 | `resume-source.ts` 新增 `normalizeTime`；`resume-preview.tsx` `buildEntryHeading` 中 `const time = normalizeTime(...)`；仅影响显示，`serializeResumeDocument` 不变 | 满足 |
+| 8 一键段落转要点：点击“拆分为多条要点”将段落按换行拆为多条独立 bullet，级别保留；只读时不显示按钮 | `BulletListEditor.splitBlockIntoBullets` 按换行拆分，各行保留原级别；剪刀按钮 `isHovered` 才显示（仅编辑态） | 满足 |
 
 ## 未覆盖的范围
 
-P1 其余项（一键段落转要点、切换模板自动适配）不在本次范围。
+P1 其余项（切换模板自动适配）不在本次范围。
 
 ## 交付
 
