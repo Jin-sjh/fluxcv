@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
 import { ReferenceResumeDialog } from "@/components/reference-resume-dialog";
 import {
   ResumeCodeEditor,
@@ -33,11 +33,15 @@ import { convertPlainTextToResumeSource } from "@/lib/plain-text-to-source";
 import { REFERENCE_RESUME_SOURCE } from "@/lib/reference-resume";
 import {
   QUICK_MODULES,
+  defaultModuleTitle,
   parseResumeSource,
   serializeResumeDocument,
   type QuickModule,
   type ResumeDocument,
+  type ResumeEntry,
+  type ResumeSection,
 } from "@/lib/resume-source";
+import { entryFieldTemplate } from "@/components/resume-form-editor";
 import { getUser } from "@/lib/session";
 import type {
   ResumeSnapshot,
@@ -125,6 +129,100 @@ function downloadText(filename: string, content: string, mime: string): void {
   document.body.removeChild(anchor);
 }
 
+/** 左侧/顶部大纲导航：列出所有模块，支持点击定位、折叠/展开。 */
+function SectionOutline({
+  sections,
+  collapsedSections,
+  onToggleCollapse,
+  onSectionClick,
+}: {
+  sections: ResumeSection[];
+  collapsedSections: Set<number>;
+  onToggleCollapse: (index: number) => void;
+  onSectionClick: (index: number) => void;
+}) {
+  return (
+    <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <h3 className="text-[13px] font-semibold text-slate-900 mb-2">大纲</h3>
+      <div className="space-y-1">
+        {sections.map((section, index) => {
+          const isCollapsed = collapsedSections.has(index);
+          const title = section.title || defaultModuleTitle(section.key);
+          return (
+            <div
+              key={index}
+              onClick={() => onSectionClick(index)}
+              className="cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleCollapse(index);
+                  }}
+                  aria-label={isCollapsed ? "展开" : "折叠"}
+                  className="shrink-0 h-5 w-5 rounded text-xs text-slate-400 hover:text-[#2563EB] flex items-center justify-center"
+                >
+                  {isCollapsed ? (
+                    <ArrowDown className="h-2.5 w-2.5" />
+                  ) : (
+                    <ArrowUp className="h-2.5 w-2.5" />
+                  )}
+                </button>
+                <span
+                  className="truncate text-xs font-medium text-slate-700"
+                  title={title}
+                >
+                  {title}
+                </span>
+                <span className="ml-auto shrink-0 text-[10px] text-slate-400">
+                  {section.entries.length} 条
+                </span>
+              </div>
+              {!isCollapsed && section.entries.length > 0 && (
+                <div className="ml-6 mt-1 space-y-0.5">
+                  {section.entries.map((entry, entryIndex) => {
+                    const summary = entrySummaryInOutline(entry, section.key);
+                    return (
+                      <div
+                        key={entryIndex}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSectionClick(index);
+                        }}
+                        className="cursor-pointer truncate text-[10px] text-slate-500 hover:text-slate-700"
+                        title={summary}
+                      >
+                        – {summary}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function entrySummaryInOutline(
+  entry: ResumeEntry,
+  sectionKey: string
+): string {
+  const template = entryFieldTemplate(sectionKey);
+  if (!template) return `条目`;
+  const parts = template
+    .map((spec) => {
+      const field = entry.fields.find((f) => f.key === spec.key);
+      return field?.value.trim();
+    })
+    .filter(Boolean);
+  return parts.join(" · ") || `条目`;
+}
+
 interface ResumeEditorProps {
   /** null 表示页面还在决定打开哪一份简历 */
   resumeId: string | null;
@@ -162,6 +260,16 @@ export function ResumeEditor({
   const [referenceOpen, setReferenceOpen] = useState(false);
   const formEditorRef = useRef<ResumeFormEditorHandle>(null);
   const codeEditorRef = useRef<ResumeCodeEditorHandle>(null);
+  const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
+
+  const toggleCollapse = (index: number) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -573,12 +681,26 @@ export function ResumeEditor({
             </div>
           </section>
 
+          <SectionOutline
+            sections={doc.sections}
+            collapsedSections={collapsedSections}
+            onToggleCollapse={toggleCollapse}
+            onSectionClick={(index) => {
+              const cards = document.querySelectorAll<HTMLElement>(
+                "[data-resume-section]"
+              );
+              cards[index]?.scrollIntoView({ block: "nearest" });
+            }}
+          />
+
           {mode === "form" ? (
             <ResumeFormEditor
               ref={formEditorRef}
               doc={doc}
               onChange={handleDocChange}
               readOnly={readOnly}
+              collapsedSections={collapsedSections}
+              onToggleCollapse={toggleCollapse}
             />
           ) : (
             <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">

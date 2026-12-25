@@ -47,6 +47,57 @@ export interface QuickModule {
   title: string;
 }
 
+/** 模块在编辑模式中的渲染分类，仅用于前端显示决策，不写入序列化输出。 */
+export type ModuleType = 'experience' | 'text' | 'tags' | 'custom';
+
+const EXPERIENCE_KEYS = new Set([
+  'education',
+  'internship_experience',
+  'work_experience',
+  'project_experience',
+  'campus_experience',
+  'research_experience',
+  'other_experience',
+]);
+const TEXT_KEYS = new Set(['self_evaluation']);
+const TAGS_KEYS = new Set(['skills']);
+
+/** 根据 section.key 判定模块在编辑模式中的渲染分类。 */
+export function getModuleType(section: ResumeSection): ModuleType {
+  if (EXPERIENCE_KEYS.has(section.key)) return 'experience';
+  if (TEXT_KEYS.has(section.key)) return 'text';
+  if (TAGS_KEYS.has(section.key)) return 'tags';
+  return 'custom';
+}
+
+/** 加载时的前端适配层：仅做分类与结构完整性副本，不改字段、不丢内容。 */
+export function normalizeModule(doc: ResumeDocument): ResumeDocument {
+  return {
+    basicFields: [...doc.basicFields],
+    headline: doc.headline,
+    summary: [...doc.summary],
+    sections: doc.sections.map((section) => ({
+      ...section,
+      entries: [...section.entries],
+      blocks: [...section.blocks],
+    })),
+  };
+}
+
+/** 保存时的前端适配层：按原结构回写，key/title/entries/blocks/basicFields 保持不变。 */
+export function denormalizeModule(doc: ResumeDocument): ResumeDocument {
+  return {
+    basicFields: [...doc.basicFields],
+    headline: doc.headline,
+    summary: [...doc.summary],
+    sections: doc.sections.map((section) => ({
+      ...section,
+      entries: [...section.entries],
+      blocks: [...section.blocks],
+    })),
+  };
+}
+
 export interface InlineSegment {
   text: string;
   bold: boolean;
