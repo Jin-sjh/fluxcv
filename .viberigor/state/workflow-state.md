@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：53（任务：AI 增强单窗口改版——统一输入、意图确认与切换；已归档，执行段关闭）
-- 分支：main；最近提交 `d0a81b4`（阶段 6 规格同步）
-- 当前阶段与步骤：S53 已完成（阶段 1–7 全部完成并归档）
-- 当前需求及其目录：无活跃需求；已归档 `.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`
-- 本任务起点提交与最近一次提交：`cba4d0f`；阶段 7 归档提交见下一条
+- 活跃执行段：54（任务：首页宣传设计与内容全面优化；L1，已完成，待推送）
+- 分支：main；最近提交 `5fc07a9`（执行段 53 归档）；本次任务提交见执行段 54
+- 当前阶段与步骤：S54 已完成（L1：确认范围 → 改页面与元数据 → 验证 → 记录与提交）
+- 当前需求及其目录：无需求目录（L1）；最近归档 `.viberigor/changes/archive/2026-12-25-ai-enhancement-single-window/`
+- 本任务起点提交与最近一次提交：`5fc07a9`；S54 提交见 `git log`（`feat(frontend): 优化首页宣传内容与版式`）
 - 阻塞与所需输入：无
-- 待用户拍板的改进建议（未立项）：无（本变更 SUGGESTION：规则词表可后续补同义词/轻量分类）
-- 下一动作：下一个任务回到阶段 1；本地提交未推送、未开 PR（用户未要求）
+- 待用户拍板的改进建议（未立项）：工作区另有未提交的 `resume-editor-ui` 任务改动（3 个前端源文件 + 未跟踪需求目录，任务 1.6–1.8 未完、未记执行段），经用户确认保留不动、不随本任务提交
+- 下一动作：推送需用户当次同意；或继续 `resume-editor-ui`
 - 最后更新时间：2026-12-25
 
 ## 安装结果
@@ -1808,3 +1808,36 @@
 - 已交付范围与证据：见步骤表 S53-1–S53-7 与归档 `verification.md`。
 - 剩余事项：未推送、未开 PR、未合并（用户未要求）；SUGGESTION（规则词表可后续补同义词/轻量分类）未处理；无范围外问题。
 - 下次从哪里开始：下一个任务回到阶段 1。
+
+## 执行段 54
+
+- 类型：任务（首页宣传设计与内容全面优化）
+- 目标与范围：重写首页 `/` 的宣传文案、版式与信息架构，对齐当前全部能力：保留品牌主视觉与蓝色系设计令牌；用「产品事实条」替换过时的市场统计；更新痛点并去掉无依据的百分比数字；核心能力按「核心工作区 · 无需 AI」6 卡 + 「AI 增强 · 配置模型后解锁」对话式单窗口 4 卡分层；使用流程更新为 5 步；把「其他工具」对比改为「常见做法 vs fluxCV 的做法」；新增「可控与安心」可信说明与模型配置入口说明；同步首页 SEO description。不触碰其他页面、后端与 API。
+- 关联需求或任务编号、需求目录：用户口述；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 前端单一页面文案与版式；R1 不改接口、数据结构、路由和核心流程，可回退）
+- 任务起点提交：`5fc07a9`
+- 开始时间：2026-12-25
+- 结束时间：2026-12-25
+- 工作区既有改动：`frontend/src/app/workspace/resume-editor.tsx`、`frontend/src/components/resume-form-editor.tsx`、`frontend/src/lib/resume-source.ts` 与未跟踪 `.viberigor/changes/resume-editor-ui/` 属另一项未完成工作，经用户确认保留不动、不随本任务提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S54-1 | 确认范围 | 澄清是否更新与优化程度；核对当前首页与 README/specs | vr-clarify（用户确认） | 已完成 | 用户确认：保留既有未提交改动，只改首页并单独提交；全面优化（文案 + 版式 + 信息架构） | 修改页面 |
+| S54-2 | 修改 | 重写 `page.tsx` 文案/版式/信息架构，同步 `layout.tsx` metadata description | 主执行者直接做；vr-frontend 第 1、5 步 | 已完成 | `frontend/src/app/page.tsx` 重写；`frontend/src/app/layout.tsx` 更新 description；沿用 shadcn Card/Badge/Button 与 lucide-react、Tailwind 蓝色系，无新依赖、无新设计令牌 | 验证 |
+| S54-3 | 验证 | 停 3000 dev server → lint/tsc/build → 还原 `frontend/dist` → 重启 dev server；Playwright 三档宽度 QA | 项目验证命令 + vr-frontend 第 8 步（做法） | 已完成 | `npm run lint` → No ESLint warnings or errors；`npx tsc --noEmit` 退出码 0（先按前端规则还原 dist 修复 `TS6053` 缺文件）；`npm run build` 成功（9 页、6 条静态路由，`/` 14.4 kB / 155 kB）；`frontend/dist` 已 `git restore` + `git clean` 还原；dev server 已用 `npm run dev` 在 3000 端口重启；Playwright QA（Edge headless，拦截 `/api/config`）桌面 1440、平板 768、手机 375 共 70 项全 PASS：关键文案/分节、必需链接（/resumes、/workspace、/register、/login）、无旧页面链接、无横向溢出、h1、模型配置弹窗开/关、无 pageerror/console error | 更新记录并提交 |
+| S54-4 | 记录与提交 | 更新执行记录当前摘要与执行段 54，提交首页、layout 与执行记录 | vr-git（提交约定） | 已完成 | 提交 `feat(frontend): 优化首页宣传内容与版式`（提交号见 `git log`）；仅提交 `frontend/src/app/page.tsx`、`frontend/src/app/layout.tsx`、`.viberigor/state/workflow-state.md` | 关闭 |
+
+### 事件历史
+
+- `2026-12-25` `S54-1`：用户提出「优化下界面宣传的设计内容」。核对首页与 README/正式规格：当前首页缺少简历管理页、编辑预览、简历导入、账号与密钥说明等，且含过时市场统计与无依据百分比。用户确认保留 `resume-editor-ui` 未提交改动不动、全面优化。
+- `2026-12-25` `S54-2`：重写 `frontend/src/app/page.tsx`：Hero、产品事实条、痛点、核心工作区 6 卡、AI 增强单窗口 4 卡（暗色分区）、5 步流程、常见做法对比表、可控与安心 3 卡 + 模型配置入口说明、CTA；删除过时市场统计与「其他工具」对比；更新 `layout.tsx` metadata description。
+- `2026-12-25` `S54-3`：首次 `tsc` 因端口 3000 的 dev server 改写 `frontend/dist` 导致 `TS6053`（缺失 `dist/types/app/*.ts`）；按前端规则 `git restore` + `git clean` 还原 `frontend/dist` 后 `tsc` 通过。停 3000 dev server（进程树 29232/31724/41120）后 `npm run build` 成功；还原 dist、重启 `npm run dev`。Playwright QA 70/70 PASS，截图目视确认桌面与移动布局正常。
+- `2026-12-25` `S54-4`：更新执行记录并提交。工作区剩余改动均为任务开始前已有的 `resume-editor-ui` 相关文件和 `backend/data` 运行时数据，未触碰。
+
+### 本次交付
+
+- 已交付范围与证据：见 S54-2、S54-3；`npm run lint` 0 错 0 警告，`npx tsc --noEmit` 退出码 0，`npm run build` 成功并还原 dist，QA 70/70。
+- 剩余事项：未推送（需用户当次同意）；`resume-editor-ui` 未完成且未记录执行段（工作区保留不动）。
+- 下次从哪里开始：本次提交推送需用户同意；或继续 `resume-editor-ui`。
