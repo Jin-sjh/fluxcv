@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：56（任务：简历编辑器编辑模式优化 P1；L2，阶段 1–4 已完成，阶段 5–7 待提交）
-- 分支：main；最近提交 `b20f9c5`（P1 一键段落转要点）
-- 当前需求及其目录：`.viberigor/changes/resume-editor-ui-p1/`（proposal/design/specs/tasks/verification，未归档）
-- 本任务起点提交与最近一次提交：`a3da685` → `02bb60a` → `b20f9c5`
-- 阻塞与所需输入：无；P1 五项（右侧固定 A4 预览、粘贴自动拆分、日期规范化、一键段落转要点、切换模板自动适配）全部实现，切换模板自动适配代码已写入并通过 tsc/lint/build，待提交
-- 下一动作：提交切换模板自动适配代码与文档，更新执行记录；P1 全部完成，可进入下一个任务
+- 活跃执行段：56（任务：简历编辑器编辑模式优化 P0+P1；L2/L3，阶段 1–7 全部完成并归档）
+- 分支：main；最近提交 `b839e97`（P1 切换模板自动适配）
+- 当前需求及其目录：`.viberigor/changes/archive/2026-12-26-resume-editor-ui/`、`.viberigor/changes/archive/2026-12-26-resume-editor-ui-p1/`（已归档，proposal/design/specs/tasks/verification/knowledge 已归档）
+- 正式规格：`.viberigor/specs/resume-editor/spec.md` 已合并 P0+P1 编辑模式优化章节
+- 本任务起点提交与最近一次提交：`c5964b4` → `b839e97`
+- 阻塞与所需输入：无；P0+P1 全部完成，收尾（规格同步、归档）已完成；下一动作：提交收尾变更，或等待用户同意推送远程/开 PR
 - 最后更新时间：2026-12-26
 
 ## 安装结果
