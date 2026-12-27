@@ -34,6 +34,8 @@ interface ResumeImportPanelProps {
   sourceFromComposer?: boolean;
   /** 来自 AI 增强统一输入框的单条经历导入原文（仅 AI 增强入口）。 */
   singlePrefill?: ImportSourcePrefill | null;
+  /** 受控模式（AI 增强入口由主窗口控制，便于附件成功时切回完整模式）；未传时使用内部状态。 */
+  mode?: "full" | "single";
   /** 模式切换回调，供 AI 增强主窗口按模式路由统一输入。 */
   onModeChange?: (mode: "full" | "single") => void;
 }
@@ -99,15 +101,17 @@ export function ResumeImportPanel({
   onGoSnapshot,
   sourceFromComposer = false,
   singlePrefill,
+  mode,
   onModeChange,
 }: ResumeImportPanelProps) {
-  const [mode, setMode] = useState<"full" | "single">("full");
+  const [localMode, setLocalMode] = useState<"full" | "single">("full");
+  const activeMode = mode ?? localMode;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [extractElapsed, setExtractElapsed] = useState(0);
 
   const changeMode = (next: "full" | "single") => {
-    if (next === mode) return;
-    setMode(next);
+    if (next === activeMode) return;
+    if (mode === undefined) setLocalMode(next);
     onModeChange?.(next);
   };
 
@@ -131,38 +135,39 @@ export function ResumeImportPanel({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          variant={mode === "full" ? "default" : "outline"}
+          variant={activeMode === "full" ? "default" : "outline"}
           size="sm"
           onClick={() => changeMode("full")}
-          aria-pressed={mode === "full"}
+          aria-pressed={activeMode === "full"}
         >
           完整简历导入
         </Button>
         <Button
           type="button"
-          variant={mode === "single" ? "default" : "outline"}
+          variant={activeMode === "single" ? "default" : "outline"}
           size="sm"
           onClick={() => changeMode("single")}
-          aria-pressed={mode === "single"}
+          aria-pressed={activeMode === "single"}
         >
           单条经历导入
         </Button>
       </div>
 
-      {mode === "single" ? (
+      {/* 两个模式都常驻挂载，用 hidden 切换，切换模式或附件切入完整模式时保留单条导入原文与预览。 */}
+      <div hidden={activeMode !== "single"}>
         <ImportPanel
           userId={userId}
           onRefreshLibrary={onRefreshLibrary}
           externalSource={sourceFromComposer}
           prefill={sourceFromComposer ? singlePrefill : null}
         />
-      ) : (
-        <div className="space-y-4 rounded-md border p-3">
+      </div>
+      <div hidden={activeMode !== "full"} className="space-y-4 rounded-md border p-3">
           <div>
             <h3 className="text-base font-semibold">完整简历导入</h3>
             <p className="text-sm text-muted-foreground">
               {sourceFromComposer
-                ? "在下方统一输入框粘贴简历原文并发送，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。"
+                ? "在下方统一输入框粘贴简历原文并发送，或点击回形针「添加附件」上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。"
                 : "粘贴简历原文，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。"}
             </p>
           </div>
@@ -172,7 +177,7 @@ export function ResumeImportPanel({
               <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
                 {state.text.trim()
                   ? `已载入原文 ${state.text.length}/${IMPORT_SOURCE_MAX_CHARS} 字${state.filename ? `（${state.filename}）` : ""}，点击「${aiAvailable ? "保存原文并抽取经历" : "保存原文为快照"}」继续。`
-                  : "在下方统一输入框粘贴简历原文并发送，或点击「选择文件」上传。"}
+                  : "在下方统一输入框粘贴简历原文并发送，或点击回形针「添加附件」上传。"}
               </div>
             ) : (
               <Textarea
@@ -184,26 +189,30 @@ export function ResumeImportPanel({
               />
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".md,.txt,.pdf,.docx"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void state.uploadFile(file);
-                  e.target.value = "";
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={busy}
-              >
-                选择文件
-              </Button>
+              {!sourceFromComposer && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".md,.txt,.pdf,.docx"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void state.uploadFile(file);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={busy}
+                  >
+                    选择文件
+                  </Button>
+                </>
+              )}
               <span className="text-xs text-muted-foreground">
                 {state.text.length}/{IMPORT_SOURCE_MAX_CHARS}
               </span>
@@ -811,7 +820,6 @@ export function ResumeImportPanel({
             </div>
           )}
         </div>
-      )}
     </div>
   );
 }

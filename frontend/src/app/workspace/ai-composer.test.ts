@@ -49,6 +49,7 @@ test("占位文案随功能与阶段变化", () => {
   assert.match(composerPlaceholder("gap", "full", "answer"), /回答/);
   assert.match(composerPlaceholder("gap", "full", "done"), /需求/);
   assert.match(composerPlaceholder("import", "full", "requirement"), /简历原文/);
+  assert.match(composerPlaceholder("import", "full", "requirement"), /附件/);
   assert.match(composerPlaceholder("import", "single", "requirement"), /经历原文/);
   assert.match(composerPlaceholder("draft", "full", "requirement"), /草稿/);
 });

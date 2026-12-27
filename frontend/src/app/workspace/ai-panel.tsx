@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Lightbulb,
+  Loader2,
   MessageSquare,
+  Paperclip,
   Send,
   Sparkles,
   Trash2,
@@ -11,7 +13,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { apiClient } from "@/lib/api-client";
 import type { ExperiencePoint, Project } from "@/types";
+import { errorMessage } from "./errors";
 import {
   appendMessage,
   clearAiConversation,
@@ -47,7 +51,11 @@ import { AiIntentDialog } from "./ai-intent-dialog";
 import { JdMatchPanel, type BringInResult, type JdPrefill } from "./jd-match-panel";
 import type { ImportSourcePrefill } from "./import-panel";
 import { ResumeImportPanel } from "./resume-import-panel";
-import type { ResumeImportState } from "./use-resume-import";
+import {
+  defaultTitleFromFilename,
+  validateImportFile,
+  type ResumeImportState,
+} from "./use-resume-import";
 
 export type { AiSection } from "./ai-intent";
 
@@ -105,6 +113,9 @@ export function AiPanel({
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
   const [intentDialog, setIntentDialog] = useState<{ section: AiSection; reason: string } | null>(null);
 
@@ -200,7 +211,41 @@ export function AiPanel({
     );
   };
 
+  const handleAttachmentFile = async (file: File) => {
+    if (!userId || attachmentBusy) return;
+    setInputError(null);
+    const problem = validateImportFile(file);
+    if (problem) {
+      setAttachmentError(problem);
+      return;
+    }
+    setAttachmentError(null);
+    setAttachmentBusy(true);
+    try {
+      const result = await apiClient.extractImportFile(userId, file);
+      importState.setText(result.text);
+      importState.setFilename(result.filename);
+      importState.setTitle(defaultTitleFromFilename(result.filename));
+      setImportMode("full");
+      onSectionChange("import");
+      updateMessages((prev) =>
+        appendMessage(prev, makeMessage("user", "input", `上传简历附件：${result.filename}`, "import"))
+      );
+      pushMessage(
+        "assistant",
+        "system",
+        `已载入简历原文（${result.filename}），点击「保存原文并抽取经历」继续。`,
+        "import"
+      );
+    } catch (err) {
+      setAttachmentError(errorMessage(err));
+    } finally {
+      setAttachmentBusy(false);
+    }
+  };
+
   const submitText = () => {
+    setAttachmentError(null);
     const trimmed = input.trim();
     if (!trimmed) {
       setInputError("请先输入要处理的内容，或点上方按钮选择功能");
@@ -482,15 +527,50 @@ export function AiPanel({
               rows={3}
               aria-label="AI 增强输入"
             />
+            {attachmentError && (
+              <p role="alert" className="text-xs text-red-700">
+                {attachmentError}
+              </p>
+            )}
             {inputError && (
               <p role="alert" className="text-xs text-red-700">
                 {inputError}
               </p>
             )}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
-                {input.trim().length}/{composerLimit}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  accept=".md,.txt,.pdf,.docx"
+                  className="hidden"
+                  aria-label="添加简历附件"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void handleAttachmentFile(file);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => attachmentInputRef.current?.click()}
+                  disabled={attachmentBusy}
+                  aria-label="添加附件"
+                  className="gap-1"
+                >
+                  {attachmentBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Paperclip className="h-4 w-4" aria-hidden />
+                  )}
+                  {attachmentBusy ? "读取中…" : "添加附件"}
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {input.trim().length}/{composerLimit}
+                </span>
+              </div>
               <Button type="button" size="sm" onClick={submitText} className="gap-1">
                 <Send className="h-4 w-4" aria-hidden />
                 发送
@@ -554,6 +634,7 @@ export function AiPanel({
               onGoSnapshot={onGoSnapshot}
               sourceFromComposer
               singlePrefill={singleImportPrefill}
+              mode={importMode}
               onModeChange={setImportMode}
             />
           </div>
