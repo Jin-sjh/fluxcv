@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -16,6 +16,7 @@ import {
   LayoutTemplate,
   LibraryBig,
   ListChecks,
+  Loader2,
   LockKeyhole,
   LogIn,
   MessageCircle,
@@ -279,7 +280,33 @@ const trustItems: TrustItem[] = [
 
 export default function Home() {
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [enteringWorkspace, setEnteringWorkspace] = useState(false);
+  const [showWorkspaceOverlay, setShowWorkspaceOverlay] = useState(false);
   const { config, isLoaded, saveConfig, clearApiKey } = useModelConfig();
+
+  useEffect(() => {
+    if (!enteringWorkspace) {
+      setShowWorkspaceOverlay(false);
+      return;
+    }
+    // 路由切换很快时不闪烁遮罩；加载较久时立即给出图标反馈。
+    const timer = window.setTimeout(() => setShowWorkspaceOverlay(true), 150);
+    return () => window.clearTimeout(timer);
+  }, [enteringWorkspace]);
+
+  const handleWorkspaceClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    setEnteringWorkspace(true);
+  };
 
   const handleConfigSave = async (newConfig: ModelConfigSaveInput) => {
     await saveConfig(newConfig);
@@ -325,6 +352,7 @@ export default function Home() {
             </Link>
             <Link
               href="/workspace"
+              onClick={handleWorkspaceClick}
               className="rounded-md px-2 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 sm:px-3"
             >
               进入工作区
@@ -369,7 +397,7 @@ export default function Home() {
           </p>
           <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
             <Button size="lg" className="bg-blue-600 hover:bg-blue-700" asChild>
-              <Link href="/workspace">
+              <Link href="/workspace" onClick={handleWorkspaceClick}>
                 <Database className="mr-2 h-5 w-5" aria-hidden="true" />
                 进入工作区
               </Link>
@@ -658,7 +686,7 @@ export default function Home() {
           </p>
           <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
             <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50" asChild>
-              <Link href="/workspace">
+              <Link href="/workspace" onClick={handleWorkspaceClick}>
                 进入工作区
                 <ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" />
               </Link>
@@ -692,6 +720,17 @@ export default function Home() {
         onSave={handleConfigSave}
         onClearKey={clearApiKey}
       />
+
+      {showWorkspaceOverlay && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-slate-50/90 backdrop-blur-sm"
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-600">正在进入工作区…</p>
+        </div>
+      )}
     </main>
   );
 }

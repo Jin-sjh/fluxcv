@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：57（任务：AI 增强统一输入与窗口状态冻结；L2，阶段 1–7 全部完成并归档）
-- 分支：main；最近提交 `ac1d099`（P0+P1 编辑模式优化规格同步与归档）
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`（已归档，proposal/design/specs/tasks/verification/knowledge 齐全）
-- 正式规格：`.viberigor/specs/workspace-ai/spec.md`、`resume-import/spec.md`、`resume-library/spec.md` 已同步统一输入与窗口状态冻结
-- 本任务起点提交与最近一次提交：`ac1d099` → 本执行段提交（见 `git log`）
-- 阻塞与所需输入：无；统一输入与状态冻结全部完成，收尾（规格同步、归档）已完成；下一动作：等待用户同意推送远程/开 PR
+- 活跃执行段：59（任务：首页进入工作区显示加载图标；L1，已完成并关闭）
+- 分支：main；最近提交 `c024ec8`（执行段 58 归档）
+- 当前需求及其目录：用户口述；L1 不建需求目录
+- 正式规格：未改（最近同步：`workspace-ai`、`resume-import`、`resume-library` 的 AI 增强统一输入与附件上传）
+- 本任务起点提交与最近一次提交：`c024ec8` → 本执行段提交（见 `git log`）
+- 阻塞与所需输入：无；首页进入工作区加载图标已完成，下一动作：等待用户同意推送远程/开 PR
 - 最后更新时间：2026-12-27
 
 ## 安装结果
@@ -1911,5 +1911,38 @@
 ### 本次交付
 
 - 已交付范围与证据：见步骤表 S58-1–S58-7 与归档 `verification.md`。
+- 剩余事项：未推送（需用户当次同意）；无新增范围外问题。
+- 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。
+
+## 执行段 59
+
+- 类型：体验优化（首页进入工作区时显示加载图标，L1）
+- 目标与范围：用户反馈首页点进工作区加载较长，希望有 loading 图标；为 `/` → `/workspace` 跳转与工作区初始化/简历加载状态增加统一的旋转加载图标与提示文案，不改后端、API 契约、数据模型与业务行为
+- 关联需求或任务编号、需求目录：用户口述；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 前端单一局部体验改动；R1 不改接口、数据结构、路由与核心流程，可回退）
+- 任务起点提交：`c024ec8`
+- 开始时间：2026-12-27
+- 结束时间：—
+- 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（不提交，验证后还原）、`backend/data` 运行时数据与日志、`start-frontend.bat`、`frontend/dev-server.*`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S59-1 | 确认与定位 | 核对首页 `/workspace` 链接、工作区初始化与简历加载链路、现有加载文案 | 主执行者直接做 | 已完成 | 首页 3 处 `/workspace` 链接；路由无 loading 边界；工作区挂载后先显示纯文字「正在加载简历…」再解析/创建草稿并加载简历；定为 L1 | 修改 |
+| S59-2 | 修改 | 新增统一加载图标组件与 `/workspace` 路由 `loading.tsx`，替换工作区初始化/简历加载文案并补首页点击即时反馈 | 主执行者直接做；vr-frontend | 已完成 | 新增 `frontend/src/app/workspace/loading-screen.tsx`（`WorkspaceLoadingScreen`/`InlineLoading`，`Loader2` + `animate-spin`）与 `loading.tsx`；`workspace/page.tsx`、`resume-editor.tsx` 改用统一整页/局部加载态；首页 3 处链接点击 150ms 后显示全屏遮罩加载图标与「正在进入工作区…」 | 验证 |
+| S59-3 | 验证 | `lint`、`tsc`、`build` 并还原 `frontend/dist`；隔离 Playwright QA 覆盖首页点击加载图标与工作区加载态 | 项目验证命令 + vr-browser-qa | 已完成 | `npm run lint` 无警告/错误；`npx tsc --noEmit` 退出码 0；`npm run build` 成功（`/` 14.6 kB / 156 kB、`/workspace` 77.2 kB / 218 kB），`frontend/dist` 已还原后重启 dev server；隔离 QA `s59-qa/qa.py` 13/13 passed（0 非预期 pageerror/console error，API 全 mock），截图确认遮罩与整页加载态 | 更新记录并提交 |
+| S59-4 | 记录与提交 | 更新当前摘要与本执行段，提交改动 | vr-git | 已完成 | 提交 `feat(frontend): 首页进入工作区增加加载图标`（提交号见 `git log`）；仅提交 5 个前端源码文件与本记录，未提交 `frontend/dist` 及既有运行时产物 | 关闭 |
+
+### 事件历史
+
+- `2026-12-27` `S59-1`：用户提出首页进入工作区加载较长，希望设置 loading 图标。核对首页 3 处 `/workspace` 链接与工作区加载链路：路由跳转无 loading 边界，工作区挂载后先以纯文字显示「正在加载简历…」再解析/创建草稿并加载简历。定为 L1，不建需求目录。
+- `2026-12-27` `S59-2`：新增 `workspace/loading-screen.tsx`（`Loader2` 旋转图标 + 状态语义）与 `workspace/loading.tsx`；`workspace/page.tsx` 的 `WorkspaceLoading` 与 4 处面板占位、`resume-editor.tsx` 简历加载态改用统一加载组件；首页 `page.tsx` 三处进入工作区链接点击后延迟 150ms 显示全屏加载遮罩（避免快切闪烁，保留 Ctrl/中键新标签行为）。
+- `2026-12-27` `S59-3`：`npm run lint` 0 错 0 警告、`npx tsc --noEmit` 0 错、`npm run build` 成功；构建前停 dev server、还原 `frontend/dist` 后重启 dev server（3000 端口）；隔离 QA `s59-qa/qa.py` 13/13 passed（mock API，覆盖首页点击遮罩与旋转图标、遮罩消失、工作区整页加载态持续可见与加载完成、无 console/page error），截图目视正常。
+- `2026-12-27` `S59-4`：更新执行记录并本地提交；未推送、未开 PR、未合并、未发布（需用户当次同意）。`frontend/dist` 为运行中的 dev server 输出未提交，其余既有运行时产物未触碰。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S59-1–S59-4；`npm run lint` 0 错 0 警告，`npx tsc --noEmit` 退出码 0，`npm run build` 成功并还原 dist，隔离 Playwright QA 13/13 passed。
 - 剩余事项：未推送（需用户当次同意）；无新增范围外问题。
 - 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。

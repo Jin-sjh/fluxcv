@@ -42,6 +42,7 @@ import { AiPanel, type AiSection } from "./ai-panel";
 import { errorMessage } from "./errors";
 import { ExportPanel } from "./export-panel";
 import { LibraryPanel, type LibraryAnchor } from "./library-panel";
+import { InlineLoading, WorkspaceLoadingScreen } from "./loading-screen";
 import { isSelectablePoint } from "./library-shared";
 import { ResumeEditor } from "./resume-editor";
 import { SnapshotPanel } from "./snapshot-panel";
@@ -651,7 +652,7 @@ function WorkspaceContent() {
                             </CardDescription>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                            <InlineLoading label="正在准备工作区…" />
                           </CardContent>
                         </Card>
                       )}
@@ -682,7 +683,7 @@ function WorkspaceContent() {
                             </CardDescription>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                            <InlineLoading label="正在准备工作区…" />
                           </CardContent>
                         </Card>
                       )}
@@ -714,7 +715,7 @@ function WorkspaceContent() {
                             <CardDescription>用已选的点创建快照，在「我的简历」管理页查看和管理全部简历。</CardDescription>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                            <InlineLoading label="正在准备工作区…" />
                           </CardContent>
                         </Card>
                       )}
@@ -741,7 +742,7 @@ function WorkspaceContent() {
                             <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-sm text-slate-600">正在准备工作区…</p>
+                            <InlineLoading label="正在准备工作区…" />
                           </CardContent>
                         </Card>
                       )}
@@ -763,11 +764,7 @@ function WorkspaceContent() {
 }
 
 function WorkspaceLoading() {
-  return (
-    <main className="min-h-screen bg-[#f3f5f9]">
-      <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">正在准备工作区…</div>
-    </main>
-  );
+  return <WorkspaceLoadingScreen label="正在准备工作区…" />;
 }
 
 export default function WorkspacePage() {

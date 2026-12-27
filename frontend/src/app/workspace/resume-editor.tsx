@@ -50,6 +50,7 @@ import type {
   ScenarioTemplate,
 } from "@/types";
 import { errorMessage } from "./errors";
+import { WorkspaceLoadingScreen } from "./loading-screen";
 
 type EditorMode = "form" | "source";
 
@@ -482,13 +483,7 @@ export function ResumeEditor({
   };
 
   if (loading && snapshot === null) {
-    return (
-      <main className="min-h-screen bg-[#f3f5f9]">
-        <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">
-          正在加载简历…
-        </div>
-      </main>
-    );
+    return <WorkspaceLoadingScreen label="正在加载简历…" />;
   }
 
   if (!snapshot) {
