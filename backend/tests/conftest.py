@@ -88,6 +88,16 @@ def _restore_config():
 
 
 @pytest.fixture(autouse=True)
+def _reset_suggestion_tasks():
+    """Background suggestion tasks live in a module singleton; isolate per test."""
+    from app.modules.resume_import.suggestion_tasks import suggestion_task_manager
+
+    suggestion_task_manager.clear()
+    yield
+    suggestion_task_manager.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     """Fail any test that sends a real HTTP request (the LLM SDK uses httpx).
 

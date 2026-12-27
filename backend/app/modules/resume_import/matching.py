@@ -117,6 +117,11 @@ def match_point(
 _ELIGIBLE_STATUSES = {"draft", "suggested", "confirmed"}
 
 
+def is_suggestable_point(point: ExperiencePoint) -> bool:
+    """Whether a point can receive suggested updates (source ai, eligible status)."""
+    return point.source == "ai" and point.status in _ELIGIBLE_STATUSES
+
+
 def eligible_suggested_update(
     candidate: Dict[str, Any],
     points: Sequence[ExperiencePoint],
@@ -127,7 +132,7 @@ def eligible_suggested_update(
     point = next((p for p in points if p.id == point_id), None)
     if point is None:
         return None
-    if point.source != "ai" or point.status not in _ELIGIBLE_STATUSES:
+    if not is_suggestable_point(point):
         return None
 
     new_line = cleaning.clean_line(candidate.get("new_line")) if candidate.get("new_line") is not None else None

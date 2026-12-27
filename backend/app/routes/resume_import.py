@@ -23,8 +23,16 @@ from app.models.resume_import import (
     ImportExtraction,
     ImportSourceRequest,
     ImportTextExtraction,
+    SuggestionTaskCreated,
+    SuggestionTaskResponse,
 )
-from app.modules.resume_import.service import commit, extract_experience, save_source
+from app.modules.resume_import.service import (
+    commit,
+    extract_experience,
+    save_source,
+    validate_extract_text,
+)
+from app.modules.resume_import.suggestion_tasks import suggestion_task_manager
 from app.modules.resume_import.text_extraction import extract_text
 from app.security import ensure_own_identity, require_current_user
 from app.utils import get_logger
@@ -117,6 +125,47 @@ async def import_extract_experience(
     """只读抽取经历类段落与档案字段候选，返回候选与去重标注。"""
     ensure_own_identity(user_id, identity)
     return await extract_experience(user_id, request)
+
+
+# --- background suggested-updates tasks ---------------------------------------
+
+
+@router.post(
+    "/import/{user_id}/suggestion-tasks",
+    response_model=SuggestionTaskCreated,
+    status_code=202,
+)
+async def import_create_suggestion_task(
+    user_id: str,
+    request: ImportExtractRequest,
+    identity: dict = Depends(require_current_user),
+):
+    """创建后台现有点建议任务（不等待模型，不写快照/点库/档案）。"""
+    ensure_own_identity(user_id, identity)
+    validate_extract_text(request.text)
+    return suggestion_task_manager.create(user_id, request.text)
+
+
+@router.get(
+    "/import/{user_id}/suggestion-tasks/{task_id}",
+    response_model=SuggestionTaskResponse,
+    response_model_exclude_unset=True,
+)
+async def import_get_suggestion_task(
+    user_id: str,
+    task_id: str,
+    identity: dict = Depends(require_current_user),
+):
+    """查询本人建议任务状态与结果；不存在、他人或已过期统一 404。"""
+    ensure_own_identity(user_id, identity)
+    task = suggestion_task_manager.get(user_id, task_id)
+    if task is None:
+        raise ResumeImportException(
+            message="建议分析任务不存在或已过期",
+            code="SUGGESTION_TASK_NOT_FOUND",
+            status_code=404,
+        )
+    return task
 
 
 # --- task 2.4: commit ---------------------------------------------------------

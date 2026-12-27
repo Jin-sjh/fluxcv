@@ -48,9 +48,12 @@ async def lifespan(app: FastAPI):
     # 演示账号预置（Decision 8）：开关+密码齐备才创建/同步，幂等。
     from app.services.accounts import ensure_demo_account
     ensure_demo_account()
-    
+    from app.modules.resume_import.suggestion_tasks import suggestion_task_manager
+    suggestion_task_manager.clear()
+
     yield
-    
+
+    await suggestion_task_manager.shutdown()
     logger.info("Shutting down application")
 
 

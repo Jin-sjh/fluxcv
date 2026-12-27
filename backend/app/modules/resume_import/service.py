@@ -34,6 +34,7 @@ from app.models.resume_import import (
     ImportSkippedPoint,
     ImportSourceRequest,
     LLMResumeImport,
+    LLMResumeImportSuggestions,
     SuggestedUpdate,
     SuggestedUpdateNew,
     SuggestedUpdateOld,
@@ -93,23 +94,30 @@ async def save_source(user_id: str, request: ImportSourceRequest) -> ResumeSnaps
     return snapshot_service.get(user_id, snapshot.id)
 
 
-async def extract_experience(user_id: str, request: ImportExtractRequest) -> ImportExtraction:
-    """只读抽取经历类段落，返回项目/点候选、去重标注和建议更新。"""
-    text = request.text
-    if not text.strip() or len(text.strip()) > IMPORT_EXTRACT_MAX_CHARS:
+def validate_extract_text(text: str) -> None:
+    """Shared text validation for main extraction and suggestion task creation."""
+    stripped = text.strip()
+    if not stripped:
+        raise ResumeImportException(
+            message="请求参数无效，请检查输入内容",
+            code="INVALID_IMPORT_INPUT",
+            status_code=422,
+        )
+    if len(stripped) > IMPORT_EXTRACT_MAX_CHARS:
         raise ResumeImportException(
             message="原文超过 30000 字，暂不支持自动抽取，仍可保存为快照",
             code="TEXT_TOO_LONG",
             status_code=422,
         )
 
+
+async def extract_experience(user_id: str, request: ImportExtractRequest) -> ImportExtraction:
+    """只读抽取经历类段落，返回项目/点候选、去重标注与档案候选；建议固定为空。"""
+    text = request.text
+    validate_extract_text(text)
+
     projects, points = PointLibraryService().snapshot(user_id)
-    existing_points_payload = [
-        {"point_id": p.id, "project_id": p.project_id, "line": p.line,
-         "tags": p.tags, "metric": p.metric, "source": p.source, "status": p.status}
-        for p in points
-    ]
-    messages = prompts.build_messages(text, existing_points_payload)
+    messages = prompts.build_messages(text)
 
     try:
         draft = await llm_gateway.structured("resume_import", LLMResumeImport, messages)
@@ -123,8 +131,6 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
         raise _failed("upstream_error")
 
     cleaned_projects = cleaning.clean_projects(draft.projects)
-    point_by_id = {p.id: p for p in points}
-    project_names = {p.id: p.name for p in projects}
 
     candidates: List[ImportProjectCandidate] = []
     batch_point_lines: Dict[str, set] = {}
@@ -159,11 +165,36 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
             points=point_candidates,
         ))
 
+    result = ImportExtraction(projects=candidates, suggested_updates=[])
+    cleaned_profile = cleaning.clean_profile(draft.profile)
+    if cleaned_profile is not None:
+        result.profile_candidates = ImportProfileCandidates(**cleaned_profile)
+    return result
+
+
+async def analyze_suggested_updates(user_id: str, text: str) -> List[SuggestedUpdate]:
+    """后台建议任务：只把简历原文与精简可建议点送模，按返回时最新快照校验。"""
+    projects, points = PointLibraryService().snapshot(user_id)
+    eligible_points = [p for p in points if matching.is_suggestable_point(p)]
+    if not eligible_points:
+        return []
+
+    payload = [
+        {"point_id": p.id, "line": p.line, "tags": p.tags, "metric": p.metric}
+        for p in eligible_points
+    ]
+    messages = prompts.build_suggestion_messages(text, payload)
+    draft = await llm_gateway.structured(
+        "resume_import_suggestions", LLMResumeImportSuggestions, messages,
+    )
+
+    fresh_projects, fresh_points = PointLibraryService().snapshot(user_id)
+    project_names = {p.id: p.name for p in fresh_projects}
     suggested: List[SuggestedUpdate] = []
     for raw in draft.suggested_updates:
         if not isinstance(raw, dict):
             continue
-        res = matching.eligible_suggested_update(raw, points, project_names)
+        res = matching.eligible_suggested_update(raw, fresh_points, project_names)
         if res is None:
             continue
         suggested.append(SuggestedUpdate(
@@ -174,12 +205,7 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
             new=SuggestedUpdateNew(**res["new"]),
             expected_version=res["expected_version"],
         ))
-
-    result = ImportExtraction(projects=candidates, suggested_updates=suggested)
-    cleaned_profile = cleaning.clean_profile(draft.profile)
-    if cleaned_profile is not None:
-        result.profile_candidates = ImportProfileCandidates(**cleaned_profile)
-    return result
+    return suggested
 
 
 def _resume_exists(user_id: str, resume_id: str) -> bool:

@@ -82,10 +82,20 @@ class LLMResumeImport(BaseModel):
     """Lenient top-level container; bad items are dropped during cleaning."""
 
     projects: List[Any] = Field(default_factory=list)
-    suggested_updates: List[Any] = Field(default_factory=list)
     profile: Any = Field(default_factory=dict)
 
-    @field_validator("projects", "suggested_updates", mode="before")
+    @field_validator("projects", mode="before")
+    @classmethod
+    def _null_is_empty(cls, value):
+        return [] if value is None else value
+
+
+class LLMResumeImportSuggestions(BaseModel):
+    """Lenient container for the background suggested-updates call."""
+
+    suggested_updates: List[Any] = Field(default_factory=list)
+
+    @field_validator("suggested_updates", mode="before")
     @classmethod
     def _null_is_empty(cls, value):
         return [] if value is None else value
@@ -194,6 +204,27 @@ class ImportExtraction(BaseModel):
     projects: List[ImportProjectCandidate] = Field(default_factory=list)
     suggested_updates: List[SuggestedUpdate] = Field(default_factory=list)
     profile_candidates: Optional[ImportProfileCandidates] = None
+
+
+SuggestionFailureReason = Literal[
+    "not_configured", "timeout", "upstream_error", "invalid_output"
+]
+
+
+class SuggestionTaskCreated(BaseModel):
+    """Response for POST /api/import/{user_id}/suggestion-tasks"""
+
+    task_id: str
+    status: Literal["pending"] = "pending"
+
+
+class SuggestionTaskResponse(BaseModel):
+    """Response for GET /api/import/{user_id}/suggestion-tasks/{task_id}"""
+
+    task_id: str
+    status: Literal["pending", "running", "succeeded", "failed"]
+    suggested_updates: Optional[List[SuggestedUpdate]] = None
+    reason: Optional[SuggestionFailureReason] = None
 
 
 # --- commit request models (task 2.4) ----------------------------------------
