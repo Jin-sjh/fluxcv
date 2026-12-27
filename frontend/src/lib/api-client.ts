@@ -13,6 +13,8 @@ import type {
   ImportExtraction,
   ImportExtractRequest,
   ImportSourceRequest,
+  ImportSuggestionTask,
+  ImportSuggestionTaskCreated,
   ImportTextExtraction,
   LogoUploadResponse,
   ModelConfigData,
@@ -417,6 +419,20 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  createImportSuggestionTask: (userId: string, data: ImportExtractRequest) =>
+    request<ImportSuggestionTaskCreated>(
+      `/api/import/${encodeURIComponent(userId)}/suggestion-tasks`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  getImportSuggestionTask: (userId: string, taskId: string) =>
+    request<ImportSuggestionTask>(
+      `/api/import/${encodeURIComponent(userId)}/suggestion-tasks/${encodeURIComponent(taskId)}`
+    ),
 
   commitImport: (userId: string, data: ImportCommitRequest) =>
     request<ImportCommitResult>(`/api/import/${encodeURIComponent(userId)}/commit`, {

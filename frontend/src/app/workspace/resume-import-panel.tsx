@@ -108,6 +108,9 @@ export function ResumeImportPanel({
   const activeMode = mode ?? localMode;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [extractElapsed, setExtractElapsed] = useState(0);
+  const [suggestionElapsed, setSuggestionElapsed] = useState(0);
+  const suggestionActive =
+    state.suggestionStatus === "pending" || state.suggestionStatus === "running";
 
   const changeMode = (next: "full" | "single") => {
     if (next === activeMode) return;
@@ -127,6 +130,19 @@ export function ResumeImportPanel({
     }, 1000);
     return () => clearInterval(timer);
   }, [state.extracting]);
+
+  useEffect(() => {
+    if (!suggestionActive) {
+      setSuggestionElapsed(0);
+      return;
+    }
+    const startedAt = state.suggestionStartedAt ?? Date.now();
+    setSuggestionElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    const timer = setInterval(() => {
+      setSuggestionElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [suggestionActive, state.suggestionStartedAt]);
 
   const busy = state.saving || state.extracting || state.committing || state.profileApplying;
 
@@ -587,7 +603,7 @@ export function ResumeImportPanel({
                 </div>
               )}
 
-              {state.extraction.projects.length === 0 && state.extraction.suggested_updates.length === 0 ? (
+              {state.extraction.projects.length === 0 ? (
                 <p className="text-sm text-muted-foreground">未识别到经历类段落</p>
               ) : (
                 <>
@@ -756,46 +772,74 @@ export function ResumeImportPanel({
                       </div>
                     </div>
                   ))}
-
-                  {state.extraction.suggested_updates.length > 0 && (
-                    <div className="space-y-2 rounded-md border p-3">
-                      <span className="text-sm font-medium">建议更新</span>
-                      {state.extraction.suggested_updates.map((upd) => (
-                        <div key={upd.point_id} className="space-y-1 rounded border p-2 text-sm">
-                          <div className="flex items-center gap-2">
-                            <input
-                              id={`upd-${upd.point_id}`}
-                              type="checkbox"
-                              checked={state.updateConfirms[upd.point_id] === true}
-                              onChange={(e) =>
-                                state.setUpdateConfirms((prev) => ({
-                                  ...prev,
-                                  [upd.point_id]: e.target.checked,
-                                }))
-                              }
-                              disabled={busy}
-                            />
-                            <label htmlFor={`upd-${upd.point_id}`}>确认更新（{upd.project_name}）</label>
-                          </div>
-                          <p className="text-xs text-muted-foreground">原：{upd.old.line}</p>
-                          <p className="text-xs text-green-800">
-                            新：{upd.new.line ?? upd.old.line}
-                            {upd.new.tags != null && `；标签：${upd.new.tags.join(", ")}`}
-                            {upd.new.metric !== undefined && `；量化：${upd.new.metric ?? "清空"}`}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    onClick={() => void state.commit()}
-                    disabled={busy || !state.savedSnapshot}
-                  >
-                    {state.committing ? "保存中…" : "确认保存"}
-                  </Button>
                 </>
+              )}
+
+              <div className="space-y-2 rounded-md border p-3">
+                <span className="text-sm font-medium">建议更新</span>
+                {suggestionActive && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    正在分析现有点更新建议… 已耗时 {suggestionElapsed} 秒（通常需要几十秒到几分钟）
+                  </p>
+                )}
+                {state.suggestionStatus === "succeeded" &&
+                  state.extraction.suggested_updates.length > 0 &&
+                  state.extraction.suggested_updates.map((upd) => (
+                    <div key={upd.point_id} className="space-y-1 rounded border p-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={`upd-${upd.point_id}`}
+                          type="checkbox"
+                          checked={state.updateConfirms[upd.point_id] === true}
+                          onChange={(e) =>
+                            state.setUpdateConfirms((prev) => ({
+                              ...prev,
+                              [upd.point_id]: e.target.checked,
+                            }))
+                          }
+                          disabled={busy}
+                        />
+                        <label htmlFor={`upd-${upd.point_id}`}>确认更新（{upd.project_name}）</label>
+                      </div>
+                      <p className="text-xs text-muted-foreground">原：{upd.old.line}</p>
+                      <p className="text-xs text-green-800">
+                        新：{upd.new.line ?? upd.old.line}
+                        {upd.new.tags != null && `；标签：${upd.new.tags.join(", ")}`}
+                        {upd.new.metric !== undefined && `；量化：${upd.new.metric ?? "清空"}`}
+                      </p>
+                    </div>
+                  ))}
+                {state.suggestionStatus === "succeeded" &&
+                  state.extraction.suggested_updates.length === 0 && (
+                    <p className="text-sm text-muted-foreground">未发现需要更新的现有点建议</p>
+                  )}
+                {state.suggestionStatus === "failed" && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
+                  >
+                    <span>{state.suggestionError ?? "建议分析失败，请稍后重试"}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => state.retrySuggestions()}
+                      disabled={busy}
+                    >
+                      重试分析建议
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {(state.projectRows.length > 0 || state.extraction.suggested_updates.length > 0) && (
+                <Button
+                  type="button"
+                  onClick={() => void state.commit()}
+                  disabled={busy || !state.savedSnapshot}
+                >
+                  {state.committing ? "保存中…" : "确认保存"}
+                </Button>
               )}
             </div>
           )}

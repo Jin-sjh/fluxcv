@@ -34,22 +34,22 @@
 
 ## 2. 前端：建议任务状态机与界面（CP2）
 
-- [ ] 2.1 类型与 API 客户端
+- [x] 2.1 类型与 API 客户端
   - Files: `frontend/src/types/index.ts`, `frontend/src/lib/api-client.ts`
   - Steps: 新增 `SuggestionTaskStatus`、`SuggestionFailureReason`、`ImportSuggestionTaskCreated`、`ImportSuggestionTask`；新增 `createImportSuggestionTask(userId, {text})` 与 `getImportSuggestionTask(userId, taskId)`
   - Verify: `npx tsc --noEmit` 退出码 0
 
-- [ ] 2.2 共享固定错误文案映射
+- [x] 2.2 共享固定错误文案映射
   - Files: `frontend/src/app/workspace/ai-errors.ts`
   - Steps: 导出固定 reason 文案映射与 422 文案常量，主抽取 `aiErrorMessage` 与建议任务共用；新增建议专用 404/中断与创建失败固定文案；不改展示上游信息的行为
   - Verify: `npx tsc --noEmit` 退出码 0、`npm run lint` 0 错
 
-- [ ] 2.3 hook 建议状态机、轮询与陈旧防护
+- [x] 2.3 hook 建议状态机、轮询与陈旧防护
   - Files: `frontend/src/app/workspace/use-resume-import.ts`
   - Steps: 新增 `suggestionStatus`/`suggestionError`/`suggestionStartedAt` 与 refs `runGenerationRef`/`activeTaskIdRef`/`pollTimerRef`/`activeSuggestionTextRef`、`invalidateSuggestionRun()`；`runExtract` 开头失效并重置，主抽取成功校验 generation 后立即写入主结果、记录绑定原文并 `startSuggestionTask(sourceText)`（不等档案基线）；`startSuggestionTask` 每次（含重试）失效取新代、POST 后校验代次、2 秒递归 `setTimeout` 轮询、每个响应/错误校验 generation 与 taskId，成功函数式更新 `suggested_updates` 并清空 `updateConfirms`，404 按中断失败可重试；卸载/userId 切换 cleanup 失效；`doCommit` 200 后在任何其他 await 前失效并把分析中建议标记中断失败，全成功清空/部分失败保留，非 200 不失效
   - Verify: `npx tsc --noEmit` 退出码 0、`npm run lint` 0 错
 
-- [ ] 2.4 面板建议区域与保存按钮条件
+- [x] 2.4 面板建议区域与保存按钮条件
   - Files: `frontend/src/app/workspace/resume-import-panel.tsx`
   - Steps: 项目区空态只看项目；建议区独立显示分析中计时/成功卡片默认不勾选/空结果文案/`role="alert"` 失败与「重试分析建议」；保存按钮在存在项目行或建议更新时显示，`busy` 不含建议分析；AI 不可用与既有统一输入/附件/档案合并不变
   - Verify: `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过，构建后还原 `frontend/dist`

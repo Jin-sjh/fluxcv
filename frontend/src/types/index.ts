@@ -591,6 +591,26 @@ export interface ImportExtraction {
   profile_candidates?: ImportProfileCandidates | null;
 }
 
+export type SuggestionTaskStatus = "pending" | "running" | "succeeded" | "failed";
+
+export type SuggestionFailureReason =
+  | "not_configured"
+  | "timeout"
+  | "upstream_error"
+  | "invalid_output";
+
+export interface ImportSuggestionTaskCreated {
+  task_id: string;
+  status: "pending";
+}
+
+export interface ImportSuggestionTask {
+  task_id: string;
+  status: SuggestionTaskStatus;
+  suggested_updates?: SuggestedUpdate[];
+  reason?: SuggestionFailureReason;
+}
+
 export interface ImportCommitProjectInfo {
   name: string;
   organization?: string;

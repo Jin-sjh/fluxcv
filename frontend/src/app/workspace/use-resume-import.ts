@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
 import type {
   ExperiencePoint,
@@ -11,12 +11,20 @@ import type {
   ImportProfileCandidates,
   ImportProjectCandidate,
   ImportProjectDecision,
+  ImportSuggestionTask,
+  ImportSuggestionTaskCreated,
   ImportUpdateDecision,
   ProjectType,
   ResumeSnapshot,
   ScenarioKey,
 } from "@/types";
-import { aiErrorMessage } from "./ai-errors";
+import {
+  SUGGESTION_FAILED_MESSAGE,
+  SUGGESTION_INTERRUPTED_MESSAGE,
+  aiErrorMessage,
+  fixedLlmReasonMessage,
+  suggestionTaskErrorMessage,
+} from "./ai-errors";
 import { errorMessage } from "./errors";
 import {
   buildProfileSelection,
@@ -31,6 +39,9 @@ export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMPORT_SOURCE_MAX_CHARS = 100000;
 export const IMPORT_TITLE_MAX_CHARS = 100;
 export const SUPPORTED_IMPORT_EXTENSIONS = [".md", ".txt", ".pdf", ".docx"];
+export const SUGGESTION_POLL_INTERVAL_MS = 2000;
+
+export type SuggestionStage = "idle" | "pending" | "running" | "succeeded" | "failed";
 
 export interface EditablePointRow {
   client_key: string;
@@ -141,6 +152,29 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   const [profileApplying, setProfileApplying] = useState(false);
   const [profileApplyError, setProfileApplyError] = useState<string | null>(null);
   const [profileApplyMessage, setProfileApplyMessage] = useState<string | null>(null);
+  const [suggestionStatus, setSuggestionStatus] = useState<SuggestionStage>("idle");
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const [suggestionStartedAt, setSuggestionStartedAt] = useState<number | null>(null);
+
+  const runGenerationRef = useRef(0);
+  const activeTaskIdRef = useRef<string | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeSuggestionTextRef = useRef<string | null>(null);
+  const suggestionStatusRef = useRef<SuggestionStage>("idle");
+
+  const setSuggestionStage = useCallback((next: SuggestionStage) => {
+    suggestionStatusRef.current = next;
+    setSuggestionStatus(next);
+  }, []);
+
+  const invalidateSuggestionRun = useCallback(() => {
+    runGenerationRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    activeTaskIdRef.current = null;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -162,6 +196,13 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       active = false;
     };
   }, [userId]);
+
+  useEffect(() => {
+    return () => {
+      invalidateSuggestionRun();
+      activeSuggestionTextRef.current = null;
+    };
+  }, [userId, invalidateSuggestionRun]);
 
   const uploadFile = useCallback(
     async (file: File) => {
@@ -214,33 +255,117 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     await loadProfileBaseline(candidates);
   }, [userId, extraction, loadProfileBaseline]);
 
+  const startSuggestionTask = useCallback(
+    async (sourceText: string) => {
+      if (!userId) return;
+      invalidateSuggestionRun();
+      const generation = runGenerationRef.current;
+      setSuggestionStage("pending");
+      setSuggestionError(null);
+      setSuggestionStartedAt(Date.now());
+
+      let created: ImportSuggestionTaskCreated;
+      try {
+        created = await apiClient.createImportSuggestionTask(userId, { text: sourceText });
+      } catch {
+        if (generation !== runGenerationRef.current) return;
+        setSuggestionStage("failed");
+        setSuggestionError(SUGGESTION_FAILED_MESSAGE);
+        return;
+      }
+      if (generation !== runGenerationRef.current) return;
+
+      const taskId = created.task_id;
+      activeTaskIdRef.current = taskId;
+
+      const poll = async (): Promise<void> => {
+        if (generation !== runGenerationRef.current || activeTaskIdRef.current !== taskId) {
+          return;
+        }
+        let result: ImportSuggestionTask;
+        try {
+          result = await apiClient.getImportSuggestionTask(userId, taskId);
+        } catch (err) {
+          if (generation !== runGenerationRef.current || activeTaskIdRef.current !== taskId) {
+            return;
+          }
+          pollTimerRef.current = null;
+          setSuggestionStage("failed");
+          setSuggestionError(suggestionTaskErrorMessage(err));
+          return;
+        }
+        if (generation !== runGenerationRef.current || activeTaskIdRef.current !== taskId) {
+          return;
+        }
+        if (result.status === "pending" || result.status === "running") {
+          setSuggestionStage(result.status);
+          pollTimerRef.current = setTimeout(() => {
+            void poll();
+          }, SUGGESTION_POLL_INTERVAL_MS);
+          return;
+        }
+        pollTimerRef.current = null;
+        if (result.status === "succeeded") {
+          const updates = result.suggested_updates ?? [];
+          setSuggestionStage("succeeded");
+          setSuggestionError(null);
+          setUpdateConfirms({});
+          setExtraction((prev) => (prev ? { ...prev, suggested_updates: updates } : prev));
+          return;
+        }
+        setSuggestionStage("failed");
+        setSuggestionError(fixedLlmReasonMessage(result.reason));
+      };
+
+      void poll();
+    },
+    [userId, invalidateSuggestionRun, setSuggestionStage]
+  );
+
   const runExtract = useCallback(
     async (sourceText: string) => {
       if (!userId) return;
+      invalidateSuggestionRun();
+      const generation = runGenerationRef.current;
+      activeSuggestionTextRef.current = null;
       setExtracting(true);
       setAiError(null);
       setExtraction(null);
       setProjectRows([]);
+      setUpdateConfirms({});
       setCommitResult(null);
       setProfileSelection(null);
       setProfileBaselineFailed(false);
       setProfileApplyError(null);
       setProfileApplyMessage(null);
+      setSuggestionStage("idle");
+      setSuggestionError(null);
+      setSuggestionStartedAt(null);
       try {
         const result = await apiClient.extractImportExperience(userId, { text: sourceText });
+        if (generation !== runGenerationRef.current) return;
         setExtraction(result);
         setProjectRows(decisionFromExtraction(result));
+        activeSuggestionTextRef.current = sourceText;
+        setExtracting(false);
+        void startSuggestionTask(sourceText);
         if (result.profile_candidates) {
           await loadProfileBaseline(result.profile_candidates);
         }
       } catch (err) {
+        if (generation !== runGenerationRef.current) return;
         setAiError(aiErrorMessage(err));
-      } finally {
         setExtracting(false);
       }
     },
-    [userId, loadProfileBaseline]
+    [userId, loadProfileBaseline, invalidateSuggestionRun, startSuggestionTask, setSuggestionStage]
   );
+
+  const retrySuggestions = useCallback(() => {
+    const sourceText = activeSuggestionTextRef.current;
+    if (!sourceText) return;
+    void startSuggestionTask(sourceText);
+  }, [startSuggestionTask]);
 
   const validateBeforeSave = useCallback((): string | null => {
     if (!text.trim()) return "请填写或上传简历原文";
@@ -397,6 +522,13 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       try {
         const payload = buildCommitRequest(savedSnapshot.id, pendingOnly);
         const result = await apiClient.commitImport(userId, payload);
+        invalidateSuggestionRun();
+        const wasAnalyzing =
+          suggestionStatusRef.current === "pending" || suggestionStatusRef.current === "running";
+        if (wasAnalyzing) {
+          setSuggestionStage("failed");
+          setSuggestionError(SUGGESTION_INTERRUPTED_MESSAGE);
+        }
         setCommitResult(result);
         const nextMap = { ...clientKeyToProjectId };
         for (const cp of result.created_projects) {
@@ -415,6 +547,10 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
           setClientKeyToProjectId({});
           setText("");
           setTitle("");
+          setSuggestionStage("idle");
+          setSuggestionError(null);
+          setSuggestionStartedAt(null);
+          activeSuggestionTextRef.current = null;
           setMessage(`已保存 ${createdCount} 条草稿点，可在点库或 AI 草稿审阅中确认`);
         } else {
           setCommitFailed(false);
@@ -428,7 +564,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
         setCommitting(false);
       }
     },
-    [userId, savedSnapshot, committing, buildCommitRequest, clientKeyToProjectId, onRefreshLibrary]
+    [userId, savedSnapshot, committing, buildCommitRequest, clientKeyToProjectId, onRefreshLibrary, invalidateSuggestionRun, setSuggestionStage]
   );
 
   const applyProfile = useCallback(async () => {
@@ -494,8 +630,12 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     profileApplying,
     profileApplyError,
     profileApplyMessage,
+    suggestionStatus,
+    suggestionError,
+    suggestionStartedAt,
     applyProfile,
     retryLoadProfileBaseline,
+    retrySuggestions,
     uploadFile,
     saveSource,
     retryExtract: () => runExtract(text),
