@@ -1940,6 +1940,7 @@
 - `2026-12-27` `S59-2`：新增 `workspace/loading-screen.tsx`（`Loader2` 旋转图标 + 状态语义）与 `workspace/loading.tsx`；`workspace/page.tsx` 的 `WorkspaceLoading` 与 4 处面板占位、`resume-editor.tsx` 简历加载态改用统一加载组件；首页 `page.tsx` 三处进入工作区链接点击后延迟 150ms 显示全屏加载遮罩（避免快切闪烁，保留 Ctrl/中键新标签行为）。
 - `2026-12-27` `S59-3`：`npm run lint` 0 错 0 警告、`npx tsc --noEmit` 0 错、`npm run build` 成功；构建前停 dev server、还原 `frontend/dist` 后重启 dev server（3000 端口）；隔离 QA `s59-qa/qa.py` 13/13 passed（mock API，覆盖首页点击遮罩与旋转图标、遮罩消失、工作区整页加载态持续可见与加载完成、无 console/page error），截图目视正常。
 - `2026-12-27` `S59-4`：更新执行记录并本地提交；未推送、未开 PR、未合并、未发布（需用户当次同意）。`frontend/dist` 为运行中的 dev server 输出未提交，其余既有运行时产物未触碰。
+- `2026-12-27` 推送：用户当次同意后 `git push origin main`（`c024ec8..2d5d46b`）；`git fetch origin` 后 `git merge-base --is-ancestor 2d5d46b origin/main` 输出 `ancestor_exit=0`，本地 `main` 与远端同步。
 
 ### 本次交付
 
