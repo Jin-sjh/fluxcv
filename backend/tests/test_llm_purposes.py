@@ -24,7 +24,7 @@ def test_defaults_match_current_behaviour():
     assert (p.timeout, p.max_attempts, p.temperature, p.model) == (30, 1, 0.0, "default")
     assert get_purpose("experience_structuring").max_attempts == 3
     p = get_purpose("resume_import")
-    assert (p.timeout, p.max_attempts, p.model, p.temperature) == (120, 3, "instructor", 0.2)
+    assert (p.timeout, p.max_attempts, p.model, p.temperature) == (240, 3, "instructor", 0.2)
 
 
 def test_env_override_only_touches_its_purpose(monkeypatch):

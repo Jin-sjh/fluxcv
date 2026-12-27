@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：59（任务：首页进入工作区显示加载图标；L1，已完成并关闭）
-- 分支：main；最近提交 `c024ec8`（执行段 58 归档）
+- 活跃执行段：60（任务：放宽简历导入 LLM 抽取总超时预算；L1，已完成并关闭）
+- 分支：main；最近提交 `313b646`（执行段 59 推送记录）
 - 当前需求及其目录：用户口述；L1 不建需求目录
-- 正式规格：未改（最近同步：`workspace-ai`、`resume-import`、`resume-library` 的 AI 增强统一输入与附件上传）
-- 本任务起点提交与最近一次提交：`c024ec8` → 本执行段提交（见 `git log`）
-- 阻塞与所需输入：无；首页进入工作区加载图标已完成，下一动作：等待用户同意推送远程/开 PR
+- 正式规格：更新 `llm-management` 的 `resume_import` 默认超时为 240 秒（其他未改；最近同步：`workspace-ai`、`resume-import`、`resume-library` 的 AI 增强统一输入与附件上传）
+- 本任务起点提交与最近一次提交：`313b646` → 本执行段提交（见 `git log`）
+- 阻塞与所需输入：无；已提交，下一动作：等待用户同意推送远程/开 PR
 - 最后更新时间：2026-12-27
 
 ## 安装结果
@@ -1946,4 +1946,37 @@
 
 - 已交付范围与证据：见步骤表 S59-1–S59-4；`npm run lint` 0 错 0 警告，`npx tsc --noEmit` 退出码 0，`npm run build` 成功并还原 dist，隔离 Playwright QA 13/13 passed。
 - 剩余事项：未推送（需用户当次同意）；无新增范围外问题。
+- 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。
+
+## 执行段 60
+
+- 类型：优化（放宽简历导入 LLM 抽取总超时预算，L1）
+- 目标与范围：用户反馈「有时候时间太长会出现调用失败的问题，这个地方优化下」；澄清后确认保留思考模式、不改单次尝试超时语义，仅把 `resume_import` 用途默认总超时从 120 秒放宽到 240 秒（最多 3 次尝试与温度 0.2 不变），不改前端、API 契约、数据模型与网关语义
+- 关联需求或任务编号、需求目录：用户口述；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 单处配置默认值调整；R1 不改接口、数据结构与核心流程，仅影响 `resume_import` 超时预算，可通过环境变量或回退常量恢复）
+- 任务起点提交：`313b646`
+- 开始时间：2026-12-27
+- 结束时间：—
+- 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（不提交）、`backend/data` 运行时数据与日志、`backend/*.log`、`frontend/*.log`、`frontend/dev-server.*`、`start-frontend.bat`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S60-1 | 定位与分级 | 核对耗时记录与网关超时语义，向用户澄清优化方向与超时预算 | vr-clarify、主执行者直接做 | 已完成 | `llm_usage.jsonl` 显示 `resume_import` 成功样本 73.7–105.9 秒、一次 120 秒总超时（attempts=1）；用户选「只放宽超时/重试预算」且「总超时改为 240 秒」，保持思考模式与网关总预算语义；定 L1 | 写失败测试并修改 |
+| S60-2 | 修改 | 先改默认值断言复现失败，再改 `resume_import` 默认超时为 240 秒，同步规格与接口文档 | 主执行者直接做；vr-implement | 已完成 | 先改 `tests/test_llm_purposes.py` 断言 240 后运行失败（实际 120.0）；修改 `llm_purposes._DEFAULTS` 120→240；同步 `specs/llm-management/spec.md` 与 `backend/API.md` 用途表（补 `resume_import` 行）；定向 4 个测试文件 93 passed | 全量测试 |
+| S60-3 | 验证 | 运行后端全量 pytest | 项目验证命令 | 已完成 | 定向 4 个测试文件 93 passed；全量 `./venv/Scripts/python -m pytest -q tests` → 1484 passed, 1 skipped in 235.69s | 记录并提交 |
+| S60-4 | 记录与提交 | 更新执行记录，提交改动与文档 | vr-git | 已完成 | 更新当前摘要与本执行段；仅提交 5 个文件（`llm_purposes.py`、`test_llm_purposes.py`、`API.md`、`specs/llm-management/spec.md`、执行记录），提交信息见 `git log` | 关闭 |
+
+### 事件历史
+
+- `2026-12-27` `S60-1`：基于 `backend/data/llm_usage.jsonl` 与 `backend/backend-server.out.log` 定位：`resume_import` 使用 `kimi-k2.6`（思考默认开启，reasoning 占输出 60%–90%），成功耗时 73.7/90.9/93.7/105.9 秒，18:21 一次调用在 120 秒总预算处被取消（无重试机会）。向用户确认两个取舍：优化方向选「只放宽超时/重试预算」（不关闭思考），超时预算选「总超时改为 240 秒，保持最多 3 次尝试和现有网关语义」。定 L1，不建需求目录。
+- `2026-12-27` `S60-2`：先改 `backend/tests/test_llm_purposes.py` `resume_import` 默认断言 120→240，运行 `pytest -q tests/test_llm_purposes.py` 复现失败（期望 240，实际 120.0）；修改 `backend/app/services/llm_purposes.py:38` 为 `("instructor", 240, 3, 0.2)`；同步 `.viberigor/specs/llm-management/spec.md` 默认值场景与 `backend/API.md` 用途表（补 `resume_import` 行）；定向测试 93 passed。
+- `2026-12-27` `S60-3`：后端全量 `./venv/Scripts/python -m pytest -q tests` → 1484 passed, 1 skipped in 235.69s（1 skipped 为基线已有的 Windows 平台 POSIX 权限位用例）。
+- `2026-12-27` `S60-4`：更新执行记录并本地提交；未推送、未开 PR、未合并、未发布（需用户当次同意）。`frontend/dist` 与既有运行时产物未触碰。
+
+### 本次交付
+
+- 已交付范围与证据：`resume_import` 默认总超时 120→240 秒（保留最多 3 次尝试、温度 0.2、思考模式与网关总预算语义）；先红后绿断言见 `S60-2`；定向测试 93 passed；全量后端测试 1484 passed, 1 skipped in 235.69s；已提交（见 `git log`）。
+- 剩余事项：未推送（需用户当次同意）；需重启后端进程让运行中的服务加载新代码；思考模式未关闭，单次长尾仍可能接近 240 秒但不会在 120 秒处被误杀。
 - 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。

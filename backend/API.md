@@ -586,6 +586,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | gap_fill | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
 | point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 |
 | experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
+| resume_import | INSTRUCTOR_MODEL | 240 秒 | 3 | 0.2 |
 | connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
 
 每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：

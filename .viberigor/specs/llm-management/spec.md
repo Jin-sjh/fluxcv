@@ -25,7 +25,7 @@
 
 #### Scenario: 导入用途默认值
 - **WHEN** 不设置任何覆盖
-- **THEN** `resume_import` 使用结构化输出默认模型 `INSTRUCTOR_MODEL`，超时为 120 秒、最多 3 次尝试、温度为 0.2
+- **THEN** `resume_import` 使用结构化输出默认模型 `INSTRUCTOR_MODEL`，超时为 240 秒、最多 3 次尝试、温度为 0.2
 
 #### Scenario: 环境变量覆盖
 - **WHEN** 设置某用途的超时环境变量为 60
