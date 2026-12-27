@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：62（任务：拆分完整简历导入的现有点建议为后台任务；L3，阶段 1 提案已确认，进入阶段 2）
+- 活跃执行段：62（任务：拆分完整简历导入的现有点建议为后台任务；L3，用户已确认方案并指示「一口气跑完」本地全流程至归档）
 - 分支：main；任务起点提交 `c46ee2d`（执行段 61），本轮提交见 `git log`
-- 当前需求及其目录：`.viberigor/changes/split-resume-import-suggestions/`（阶段 1 已确认：`change.yaml`、`proposal.md`）
-- 正式规格：`resume-import`、`llm-management` 待阶段 3/6 同步（当前正式规格 `resume_import` 默认 240 秒）
-- 本任务起点提交与最近一次提交：`c46ee2d` → 阶段 1 提案提交
-- 阻塞与所需输入：无；下一动作：写阶段 2 `design.md`
+- 当前需求及其目录：`.viberigor/changes/split-resume-import-suggestions/`（阶段 1 提案已提交；阶段 2 `design.md` 已确认待提交；阶段 3 规格 delta 与 `tasks.md` 进行中）
+- 正式规格：`resume-import`、`llm-management` 待阶段 3 写 delta、阶段 6 同步
+- 本任务起点提交与最近一次提交：`c46ee2d` → 阶段 1 提案 `979e5cc`
+- 阻塞与所需输入：无；下一动作：提交阶段 2 产物并进入阶段 3–7 连续执行（「一口气跑完」不包含推送/PR/合并/发布）
 - 最后更新时间：2026-12-27
 
 ## 安装结果
@@ -2030,14 +2030,19 @@
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S62-1 | 1. 需求与分级 | 核对 240 秒超时证据与 prompt 组成，向用户确认拆分方案、建议触发方式与超时预算，定级并写提案 | vr-clarify、vr-spec-propose | 已完成 | 用户确认方向 A（主抽取不带现有点 + 建议独立第二调用）并选择「后台自动分析，结果后到」「600 秒」；实测证据：16837 tokens 两次 240 秒取消、41 条现有点占 prompt 约 70%；定 L3；`.viberigor/changes/split-resume-import-suggestions/proposal.md` 已写并经用户确认范围与验收条件 | 提交提案并进入阶段 2 |
+| S62-2 | 2. 方案 | 补读归档经验与现有代码/测试，写 `design.md`（接口、内存任务生命周期、精简 prompt、前端轮询/陈旧防护/UI、兼容/回退/检查点），做工程评审并修订，交用户逐项确认 | vr-spec-propose、vr-interface-design、vr-frontend、vr-critique | 已完成 | `design.md` 已写并经独立评审（无 CRITICAL，5 WARNING + 3 SUGGESTION）修订：W1 补 POST 响应代次校验/重试取当前代/清旧定时器；W2 补保存 200 后任何 await 前立即失效建议；W3 补关闭 cancel→gather→清空、取消任务删除记录不悬挂、autouse fixture；W4 补单进程/单 worker 运行约束并写入 API 文档；W5 补 POST 校验/只读断言/QA 勾选保存与陈旧场景/文档规格同步检查；采纳 S1（建议任务在档案基线前启动）、S2（共享 ai-errors 固定文案映射）；S3 不新增配额，记为风险观察点；用户确认方案并指示「一口气跑完」本地全流程 | 提交阶段 2 并进入阶段 3 |
+| S62-3 | 3. 规格变更与任务 | 写 `specs/resume-import/spec.md`、`specs/llm-management/spec.md` 变更与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 进行中 | — | 提交并进入阶段 4 |
 
 ### 事件历史
 
 - `2026-12-27` `S62-1`：用户反馈 240 秒仍超时；分析 `llm_usage.jsonl` 与 prompt 组成，确认根因是思考模式 + 41 条现有点全量进 prompt（占约 70%）+ 同步单次硬超时。用户选方向 A、后台自动分析结果后到、建议任务 600 秒超时；定 L3 并写阶段 1 提案，待用户确认。
 - `2026-12-27` `S62-1`：用户确认提案的范围与验收条件，提交阶段 1 提案并进入阶段 2。
+- `2026-12-27` `S62-2`：补读 `import-profile-candidates`、`import-progress-reset-retry`、`full-resume-import`、`workspace-ai`、`ai-composer-attachment-upload` 归档经验与现有测试；写 `design.md`（新任务接口 POST/GET、内存任务生命周期与 TTL、主抽取精简、建议 prompt/精简现有点/最新快照校验、建议用途配置、前端状态/轮询/陈旧防护/UI、兼容/回退/检查点），已交独立评审者做工程评审。
+- `2026-12-27` `S62-2`：独立工程评审返回，无 CRITICAL，W1–W5 需修订、S1–S3 建议；按评审修订 `design.md`（前端 POST/重试/保存时序的陈旧防护、lifespan 取消收尾与记录清理、单 worker 约束、验收测试与 QA 场景补齐、共享固定文案映射、建议任务在档案基线前启动）；未采纳 S3 配额（记入风险观察点）；待用户确认阶段 2 方案。
+- `2026-12-27` `S62-2`：用户确认阶段 2 方案并指示「一口气跑完」：不再逐阶段停下等确认，连续执行阶段 3–7 至本地交付/归档；推送、开 PR、合并、发布仍需当次明确同意。
 
 ### 本次交付
 
-- 已交付范围与证据：阶段 1 提案（`change.yaml`、`proposal.md`）已写，待确认。
-- 剩余事项：阶段 1 门禁待用户确认；未开始实现。
-- 下次从哪里开始：用户确认后提交提案并进入阶段 2 写 `design.md`。
+- 已交付范围与证据：阶段 1 提案（`change.yaml`、`proposal.md`）已确认并提交；阶段 2 方案设计 `design.md` 已写并经独立工程评审修订（待用户确认）。
+- 剩余事项：阶段 2 用户确认待完成；未开始实现。
+- 下次从哪里开始：用户确认后提交阶段 2 产物（`design.md` + 执行记录）并进入阶段 3 写规格 delta 与 `tasks.md`。
