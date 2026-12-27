@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：60（任务：放宽简历导入 LLM 抽取总超时预算；L1，已完成并关闭）
-- 分支：main；最近提交 `313b646`（执行段 59 推送记录）
+- 活跃执行段：61（任务：移除工作区功能模态框重复关闭按钮；L1，已完成并关闭）
+- 分支：main；任务起点提交 `a1faa45`（执行段 60），本轮提交见 `git log`
 - 当前需求及其目录：用户口述；L1 不建需求目录
-- 正式规格：更新 `llm-management` 的 `resume_import` 默认超时为 240 秒（其他未改；最近同步：`workspace-ai`、`resume-import`、`resume-library` 的 AI 增强统一输入与附件上传）
-- 本任务起点提交与最近一次提交：`313b646` → 本执行段提交（见 `git log`）
+- 正式规格：保持 `llm-management` 的 `resume_import` 默认超时为 240 秒（本轮不改；最近同步：`workspace-ai`、`resume-import`、`resume-library` 的 AI 增强统一输入与附件上传）
+- 本任务起点提交与最近一次提交：`a1faa45` → 本执行段提交（见 `git log`）
 - 阻塞与所需输入：无；已提交，下一动作：等待用户同意推送远程/开 PR
 - 最后更新时间：2026-12-27
 
@@ -1979,4 +1979,37 @@
 
 - 已交付范围与证据：`resume_import` 默认总超时 120→240 秒（保留最多 3 次尝试、温度 0.2、思考模式与网关总预算语义）；先红后绿断言见 `S60-2`；定向测试 93 passed；全量后端测试 1484 passed, 1 skipped in 235.69s；已提交（见 `git log`）。
 - 剩余事项：未推送（需用户当次同意）；需重启后端进程让运行中的服务加载新代码；思考模式未关闭，单次长尾仍可能接近 240 秒但不会在 120 秒处被误杀。
+- 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。
+
+## 执行段 61
+
+- 类型：Bug 修复（工作区功能模态框右上角重复关闭按钮，L1）
+- 目标与范围：用户反馈「工作区这里有两个重复的关闭按钮」并附截图；移除「工作区功能」模态框标题栏右侧重复的纯图标关闭按钮，保留带文字的「× 收起」按钮；不改后端、API 契约、数据模型、路由与模态框开关逻辑
+- 关联需求或任务编号、需求目录：用户口述；L1 不建需求目录
+- 任务等级（L0–L4）：L1（C1 前端单一局部界面修复；R1 不改接口、数据结构、路由与核心流程，可直接回退）
+- 任务起点提交：`a1faa45`
+- 开始时间：2026-12-27
+- 结束时间：2026-12-27
+- 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（不提交，验证后还原并重启 dev server）、`backend/data` 运行时数据与日志、`backend/*.log`、`frontend/*.log`、`frontend/dev-server.*`、`start-frontend.bat`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S61-1 | 定位与分级 | 核对截图与工作区功能模态框头部实现，确认重复按钮来源并定级 | 主执行者直接做 | 已完成 | `frontend/src/app/workspace/page.tsx` 562–578 同时渲染「× 收起」ghost 按钮与 `DialogClose asChild` 的纯图标 `X` 关闭按钮，两者均由 `dd247ee8` 引入；规格用语为「收起」；保留带文字的「收起」更清晰且与规格一致，移除纯图标关闭按钮；定 L1 | 修改 |
+| S61-2 | 修改 | 移除重复的 `DialogClose` 纯图标按钮并清理导入 | 主执行者直接做；vr-frontend | 已完成 | 删除 `DialogClose asChild` 包裹的纯图标关闭按钮（原 573–577 行），并从 `@/components/ui/dialog` 导入移除不再使用的 `DialogClose`；保留「× 收起」按钮与其余模态框逻辑不变 | 验证 |
+| S61-3 | 验证 | 运行前端 Lint、类型检查与生产构建，还原 `frontend/dist` 并恢复 dev server | 项目验证命令 | 已完成 | `cd frontend && npm run lint` → `✔ No ESLint warnings or errors`；`cd frontend && npx tsc --noEmit` → 退出码 0（无输出）；`cd frontend && npm run build` → 退出码 0（Compiled successfully，9/9 静态页）；`git restore`/`git clean` 还原 `frontend/dist` 后重启动 `next dev`（3000 端口监听） | 记录并提交 |
+| S61-4 | 记录与提交 | 更新当前摘要与本执行段，提交改动 | vr-git | 已完成 | 更新当前摘要与本执行段；仅提交 `frontend/src/app/workspace/page.tsx` 与本执行记录，提交信息 `fix(frontend): 移除工作区功能重复关闭按钮`；未推送、未开 PR、未合并 | 关闭 |
+
+### 事件历史
+
+- `2026-12-27` `S61-1`：用户反馈工作区功能模态框右上角有两个重复关闭按钮并附截图。核对 `workspace/page.tsx` 562–578 行与 `git blame`：`dd247ee8` 同时加入「× 收起」按钮与 `DialogClose` 图标按钮，功能重复；正式规格使用「收起」术语，保留「× 收起」并移除纯图标关闭按钮。定 L1，不建需求目录。
+- `2026-12-27` `S61-2`：删除 `DialogClose asChild` 纯图标按钮，移除未使用的 `DialogClose` 导入，保留原有 `closeModal` 与「× 收起」按钮。
+- `2026-12-27` `S61-3`：`npm run lint` 无警告/错误、`npx tsc --noEmit` 退出码 0、`npm run build` 成功（9/9 静态页）；构建前停 dev server 并还原 `frontend/dist`，构建后再次还原 `frontend/dist` 并重启 dev server（3000 端口）。
+- `2026-12-27` `S61-4`：更新执行记录并本地提交；未推送、未开 PR、未合并、未发布（需用户当次同意）。`frontend/dist` 为运行中的 dev server 输出未提交，其余既有运行时产物未触碰。
+
+### 本次交付
+
+- 已交付范围与证据：移除工作区功能模态框重复的纯图标关闭按钮，保留「× 收起」；`npm run lint` 0 错 0 警告，`npx tsc --noEmit` 退出码 0，`npm run build` 成功并还原 `frontend/dist`。
+- 剩余事项：未推送（需用户当次同意）；无新增范围外问题。
 - 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。

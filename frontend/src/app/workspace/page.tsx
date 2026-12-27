@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogClose, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { SESSION_EXPIRED_EVENT, getSession, getUser } from "@/lib/session";
@@ -570,11 +570,6 @@ function WorkspaceContent() {
                       <X className="h-4 w-4" aria-hidden />
                       收起
                     </Button>
-                    <DialogClose asChild>
-                      <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="关闭">
-                        <X className="h-4 w-4" aria-hidden />
-                      </Button>
-                    </DialogClose>
                   </div>
                 </div>
 
