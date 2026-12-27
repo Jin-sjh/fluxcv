@@ -159,7 +159,7 @@ export function CompanyLogoPicker({
                     type="button"
                     onClick={() => onSelect(item.logo)}
                     aria-label={`使用 ${item.name} 的 Logo`}
-                    className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-xs text-slate-700 transition hover:border-[#2563EB]/50 hover:bg-[#eef4ff] hover:text-[#2563EB]"
+                    className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-xs text-slate-700 transition hover:border-link/50 hover:bg-link-soft/60 hover:text-link"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- 内置 Logo 是静态图片，不需要 next/image 优化 */}
                     <img

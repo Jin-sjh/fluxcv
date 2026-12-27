@@ -313,47 +313,50 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
+    <main className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-50 border-b border-hairline bg-canvas/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-container items-center justify-between gap-2 px-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="fluxCV 首页">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-              <Sparkles className="h-5 w-5 text-white" aria-hidden="true" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-ink text-white">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="text-xl font-bold text-slate-900">fluxCV</span>
-            <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+            <span className="text-lg font-semibold tracking-[-0.04em] text-ink">fluxCV</span>
+            <Badge
+              variant="outline"
+              className="ml-1 hidden px-1.5 py-0 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-body sm:inline-flex"
+            >
               千面CV
             </Badge>
           </Link>
           <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="主导航">
             <a
               href="#features"
-              className="hidden rounded-md px-3 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 md:inline-block"
+              className="hidden items-center rounded-md px-3 py-2.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink md:inline-flex"
             >
               核心能力
             </a>
             <a
               href="#ai"
-              className="hidden rounded-md px-3 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 md:inline-block"
+              className="hidden items-center rounded-md px-3 py-2.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink md:inline-flex"
             >
               AI 增强
             </a>
             <a
               href="#workflow"
-              className="hidden rounded-md px-3 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 md:inline-block"
+              className="hidden items-center rounded-md px-3 py-2.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink md:inline-flex"
             >
               使用流程
             </a>
             <Link
               href="/resumes"
-              className="rounded-md px-2 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 sm:px-3"
+              className="inline-flex min-h-11 items-center rounded-md border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft"
             >
               我的简历
             </Link>
             <Link
               href="/workspace"
               onClick={handleWorkspaceClick}
-              className="rounded-md px-2 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900 sm:px-3"
+              className="inline-flex min-h-11 items-center rounded-md bg-ink px-3 text-sm font-medium text-white transition-colors hover:bg-ink/85"
             >
               进入工作区
             </Link>
@@ -361,61 +364,53 @@ export default function Home() {
               type="button"
               variant="ghost"
               size="icon"
+              className="h-11 w-11"
               onClick={() => setConfigModalOpen(true)}
               title="模型配置"
               aria-label="模型配置"
             >
-              <Settings className="h-5 w-5" aria-hidden="true" />
+              <Settings className="h-4 w-4" aria-hidden="true" />
             </Button>
           </nav>
         </div>
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-100/60">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-200/40 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-indigo-200/30 blur-3xl"
-        />
-        <div className="relative mx-auto max-w-4xl px-4 py-20 text-center sm:py-24">
-          <Badge className="mb-6 bg-blue-100 text-blue-700 hover:bg-blue-100">
+      <section className="geist-mesh relative overflow-hidden border-b border-hairline">
+        <div className="relative mx-auto max-w-container px-6 py-24 text-center md:py-32">
+          <p className="font-mono text-mono-eyebrow uppercase text-body">
             AI 简历工作台 · 核心流程不依赖 AI
-          </Badge>
-          <h1 className="mb-6 text-4xl font-bold leading-tight tracking-tight text-slate-900 sm:text-6xl">
-            千面千变
-            <span className="text-blue-600">精准命中</span>
+          </p>
+          <h1 className="mx-auto mt-6 max-w-3xl text-3xl font-semibold text-ink sm:text-display-xl">
+            千面千变，精准命中
             <br />
             每一份机会
           </h1>
-          <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-slate-600 sm:text-xl">
+          <p className="mx-auto mt-6 max-w-2xl text-body-lg text-body sm:text-lg">
             把散落的经历整理成可复用的经历点库，按目标岗位选点、冻结、编辑与导出。
             实习、校招、社招各有模板；不配置模型也能完整使用，配置 LLM 后再解锁 AI 增强。
           </p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
-            <Button size="lg" className="bg-blue-600 hover:bg-blue-700" asChild>
+          <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <Button size="lg" asChild>
               <Link href="/workspace" onClick={handleWorkspaceClick}>
-                <Database className="mr-2 h-5 w-5" aria-hidden="true" />
+                <Database className="h-4 w-4" aria-hidden="true" />
                 进入工作区
               </Link>
             </Button>
-            <Button size="lg" variant="outline" className="bg-white/70" asChild>
+            <Button size="lg" variant="outline" asChild>
               <a href="#features">
-                <FileText className="mr-2 h-5 w-5" aria-hidden="true" />
+                <FileText className="h-4 w-4" aria-hidden="true" />
                 查看核心能力
               </a>
             </Button>
           </div>
-          <p className="mt-6 text-sm text-slate-500">
+          <p className="mt-6 text-sm text-body">
             已有账号直接进入；新用户可先{" "}
-            <Link href="/register" className="font-medium text-blue-600 underline-offset-4 hover:underline">
+            <Link href="/register" className="font-medium text-link-deep underline underline-offset-4 hover:text-link">
               注册
             </Link>
             ，或{" "}
-            <Link href="/login" className="font-medium text-blue-600 underline-offset-4 hover:underline">
+            <Link href="/login" className="font-medium text-link-deep underline underline-offset-4 hover:text-link">
               登录
             </Link>
           </p>
@@ -423,20 +418,20 @@ export default function Home() {
       </section>
 
       {/* Product facts */}
-      <section className="border-b border-slate-200 bg-white py-10">
-        <div className="mx-auto max-w-6xl px-4">
+      <section className="border-b border-hairline bg-elevated">
+        <div className="mx-auto max-w-container px-6 py-12">
           <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {highlights.map((item) => (
               <div key={item.label} className="flex gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-hairline-soft text-ink">
                   <item.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
                   <dt className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-2xl font-bold text-slate-900">{item.value}</span>
-                    <span className="text-sm font-medium text-slate-700">{item.label}</span>
+                    <span className="text-2xl font-semibold text-ink">{item.value}</span>
+                    <span className="text-sm font-medium text-ink">{item.label}</span>
                   </dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-slate-500">{item.description}</dd>
+                  <dd className="mt-1 text-sm leading-relaxed text-body">{item.description}</dd>
                 </div>
               </div>
             ))}
@@ -445,14 +440,12 @@ export default function Home() {
       </section>
 
       {/* Pain points */}
-      <section className="bg-slate-50 px-4 py-20">
-        <div className="mx-auto max-w-5xl">
+      <section className="bg-canvas px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge variant="outline" className="mb-4 border-red-200 text-red-600">
-              求职中的真实麻烦
-            </Badge>
-            <h2 className="mb-4 text-3xl font-bold text-slate-900">你是否也在重复改简历？</h2>
-            <p className="mx-auto max-w-2xl text-slate-600">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-body">求职中的真实麻烦</p>
+            <h2 className="text-3xl font-semibold text-ink">你是否也在重复改简历？</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-body">
               同一段经历，投不同岗位要换不同说法；改到后面，自己都记不清哪一版发给了谁。
             </p>
           </div>
@@ -460,15 +453,15 @@ export default function Home() {
             {painPoints.map((point) => (
               <Card
                 key={point.title}
-                className="border-red-100 bg-red-50/40 p-6 transition-shadow hover:shadow-md"
+                className="border-hairline bg-elevated p-6 transition-shadow hover:shadow-level-1"
               >
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-slate-900">{point.title}</h3>
+                  <h3 className="text-lg font-semibold text-ink">{point.title}</h3>
                   <Badge variant="destructive" className="shrink-0 text-xs">
                     {point.tag}
                   </Badge>
                 </div>
-                <p className="text-sm leading-relaxed text-slate-600">{point.description}</p>
+                <p className="text-sm leading-relaxed text-body">{point.description}</p>
               </Card>
             ))}
           </div>
@@ -476,14 +469,12 @@ export default function Home() {
       </section>
 
       {/* Core workspace */}
-      <section id="features" className="scroll-mt-16 bg-white px-4 py-20">
-        <div className="mx-auto max-w-6xl">
+      <section id="features" className="scroll-mt-16 border-y border-hairline bg-elevated px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge className="mb-4 bg-blue-100 text-blue-700 hover:bg-blue-100">
-              核心工作区 · 无需 AI
-            </Badge>
-            <h2 className="mb-4 text-3xl font-bold text-slate-900">从素材到投递的完整工作流</h2>
-            <p className="mx-auto max-w-2xl text-slate-600">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-body">核心工作区 · 无需 AI</p>
+            <h2 className="text-3xl font-semibold text-ink">从素材到投递的完整工作流</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-body">
               经历点库、场景模板、手动选点、快照管理、编辑预览与导出——不配置模型也能完整走通。
             </p>
           </div>
@@ -491,23 +482,23 @@ export default function Home() {
             {coreFeatures.map((feature) => (
               <Card
                 key={feature.title}
-                className="flex flex-col border-slate-200 p-6 transition-shadow hover:shadow-lg"
+                className="flex flex-col border-hairline bg-elevated p-6 transition-shadow hover:shadow-level-1"
               >
                 <div className="mb-4 flex items-start justify-between gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-hairline-soft text-ink">
                     <feature.icon className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <Badge variant="secondary" className="text-xs">
                     {feature.tag}
                   </Badge>
                 </div>
-                <h3 className="mb-2 text-xl font-semibold text-slate-900">{feature.title}</h3>
-                <p className="mb-4 text-sm leading-relaxed text-slate-600">{feature.description}</p>
+                <h3 className="mb-2 text-xl font-semibold text-ink">{feature.title}</h3>
+                <p className="mb-4 text-sm leading-relaxed text-body">{feature.description}</p>
                 <ul className="mt-auto space-y-2">
                   {feature.points.map((point) => (
-                    <li key={point} className="flex items-start gap-2 text-sm text-slate-500">
+                    <li key={point} className="flex items-start gap-2 text-sm text-body">
                       <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-blue-500"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-link"
                         aria-hidden="true"
                       />
                       <span>{point}</span>
@@ -521,47 +512,37 @@ export default function Home() {
       </section>
 
       {/* AI enhancement */}
-      <section id="ai" className="relative scroll-mt-16 overflow-hidden bg-slate-900 px-4 py-20 text-white">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 top-10 h-72 w-72 rounded-full bg-blue-600/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl"
-        />
-        <div className="relative mx-auto max-w-6xl">
+      <section id="ai" className="relative scroll-mt-16 overflow-hidden bg-ink px-6 py-24 text-white md:py-28">
+        <div className="relative mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge className="mb-4 border border-blue-400/30 bg-blue-500/15 text-blue-200 hover:bg-blue-500/15">
-              AI 增强 · 配置模型后解锁
-            </Badge>
-            <h2 className="mb-4 text-3xl font-bold text-white">对话式单窗口，四件事一次说清</h2>
-            <p className="mx-auto max-w-2xl text-slate-300">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-faint">AI 增强 · 配置模型后解锁</p>
+            <h2 className="text-3xl font-semibold text-white">对话式单窗口，四件事一次说清</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-faint">
               一个输入框，粘贴 JD、上传旧简历或描述要补充的经历；确认意图后进入对应能力面板。
               AI 结果经你确认才入库，不会静默改动已有内容。
             </p>
           </div>
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2">
             {aiFeatures.map((feature) => (
               <div
                 key={feature.title}
-                className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm transition-colors hover:bg-white/10"
+                className="rounded-xl border border-white/10 bg-white/[0.04] p-6 transition-colors hover:bg-white/[0.06]"
               >
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/20 text-blue-200">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-white">
                     <feature.icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <Badge className="border border-blue-400/30 bg-blue-500/15 text-blue-200 hover:bg-blue-500/15">
+                  <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs font-medium text-faint">
                     {feature.tag}
-                  </Badge>
+                  </span>
                 </div>
                 <h3 className="mb-2 text-lg font-semibold text-white">{feature.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-300">{feature.description}</p>
+                <p className="text-sm leading-relaxed text-faint">{feature.description}</p>
               </div>
             ))}
           </div>
-          <div className="mt-8 flex flex-col items-start gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-4 text-sm text-slate-300 sm:flex-row sm:items-center">
-            <LockKeyhole className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+          <div className="mt-8 flex flex-col items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-5 py-4 text-sm text-faint sm:flex-row sm:items-center">
+            <LockKeyhole className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
             <p>
               对话记录只保存在当前浏览器（localStorage），可随时清空；AI 结果需要你逐项确认后才会写入点库或档案。
             </p>
@@ -570,26 +551,26 @@ export default function Home() {
       </section>
 
       {/* Workflow */}
-      <section id="workflow" className="scroll-mt-16 bg-slate-50 px-4 py-20">
-        <div className="mx-auto max-w-6xl">
+      <section id="workflow" className="scroll-mt-16 bg-canvas px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge className="mb-4 bg-orange-100 text-orange-700 hover:bg-orange-100">使用流程</Badge>
-            <h2 className="mb-4 text-3xl font-bold text-slate-900">五步完成一份针对性简历</h2>
-            <p className="mx-auto max-w-2xl text-slate-600">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-body">使用流程</p>
+            <h2 className="text-3xl font-semibold text-ink">五步完成一份针对性简历</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-body">
               每一步都可以单独进入，不强制按顺序操作；未配置模型时第 2–5 步同样可用。
             </p>
           </div>
           <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {workflowSteps.map((step, index) => (
-              <li key={step.title} className="rounded-xl border border-slate-200 bg-white p-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+              <li key={step.title} className="rounded-xl border border-hairline bg-elevated p-5">
+                <div className="mb-4 flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink font-mono text-xs font-medium text-white">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <step.icon className="h-5 w-5 text-blue-600" aria-hidden="true" />
+                  <step.icon className="h-5 w-5 text-body" aria-hidden="true" />
                 </div>
-                <h3 className="mb-2 font-semibold text-slate-900">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-600">{step.description}</p>
+                <h3 className="mb-2 font-semibold text-ink">{step.title}</h3>
+                <p className="text-sm leading-relaxed text-body">{step.description}</p>
               </li>
             ))}
           </ol>
@@ -597,34 +578,34 @@ export default function Home() {
       </section>
 
       {/* Comparison */}
-      <section className="bg-white px-4 py-20">
-        <div className="mx-auto max-w-5xl">
+      <section className="border-y border-hairline bg-elevated px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge className="mb-4 bg-green-100 text-green-700 hover:bg-green-100">方式对比</Badge>
-            <h2 className="mb-4 text-3xl font-bold text-slate-900">为什么选择 fluxCV？</h2>
-            <p className="mx-auto max-w-2xl text-slate-600">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-body">方式对比</p>
+            <h2 className="text-3xl font-semibold text-ink">为什么选择 fluxCV？</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-body">
               把一次性的简历制作，变成可复用、可回溯、可验证的工作流。
             </p>
           </div>
-          <Card className="overflow-hidden">
-            <div className="hidden grid-cols-[1.1fr_1fr_1.4fr] gap-4 border-b bg-slate-50 px-5 py-4 text-sm font-semibold md:grid">
-              <span className="text-slate-600">场景</span>
-              <span className="text-slate-500">常见做法</span>
-              <span className="text-blue-700">fluxCV 的做法</span>
+          <Card className="overflow-hidden rounded-panel border-hairline">
+            <div className="hidden grid-cols-[1.1fr_1fr_1.4fr] gap-4 border-b border-hairline bg-canvas px-5 py-4 text-sm font-medium md:grid">
+              <span className="text-body">场景</span>
+              <span className="text-body">常见做法</span>
+              <span className="text-ink">fluxCV 的做法</span>
             </div>
             <ul>
               {comparisons.map((row) => (
                 <li
                   key={row.scenario}
-                  className="grid gap-2 border-b px-5 py-4 last:border-b-0 md:grid-cols-[1.1fr_1fr_1.4fr] md:gap-4"
+                  className="grid gap-2 border-b border-hairline px-5 py-4 last:border-b-0 md:grid-cols-[1.1fr_1fr_1.4fr] md:gap-4"
                 >
-                  <span className="text-sm font-medium text-slate-900">{row.scenario}</span>
-                  <span className="text-sm text-slate-500">
+                  <span className="text-sm font-medium text-ink">{row.scenario}</span>
+                  <span className="text-sm text-body">
                     <span className="mr-1 md:hidden">常见做法：</span>
                     {row.traditional}
                   </span>
-                  <span className="text-sm font-medium text-slate-800">
-                    <span className="mr-1 text-blue-600 md:hidden">fluxCV：</span>
+                  <span className="text-sm font-medium text-ink">
+                    <span className="mr-1 text-link-deep md:hidden">fluxCV：</span>
                     {row.fluxcv}
                   </span>
                 </li>
@@ -635,39 +616,37 @@ export default function Home() {
       </section>
 
       {/* Trust */}
-      <section className="bg-slate-50 px-4 py-20">
-        <div className="mx-auto max-w-6xl">
+      <section className="bg-canvas px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container">
           <div className="mb-12 text-center">
-            <Badge className="mb-4 bg-indigo-100 text-indigo-700 hover:bg-indigo-100">
-              可控与安心
-            </Badge>
-            <h2 className="mb-4 text-3xl font-bold text-slate-900">AI 增强，但不交出控制权</h2>
-            <p className="mx-auto max-w-2xl text-slate-600">
+            <p className="mb-4 font-mono text-mono-eyebrow uppercase text-body">可控与安心</p>
+            <h2 className="text-3xl font-semibold text-ink">AI 增强，但不交出控制权</h2>
+            <p className="mx-auto mt-4 max-w-2xl text-body-lg text-body">
               每一步写入都经过你的确认；密钥、数据与登录身份都有明确边界。
             </p>
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {trustItems.map((item) => (
-              <Card key={item.title} className="border-slate-200 p-6">
-                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Card key={item.title} className="border-hairline bg-elevated p-6">
+                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-hairline-soft text-ink">
                   <item.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <h3 className="mb-2 font-semibold text-slate-900">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-600">{item.description}</p>
+                <h3 className="mb-2 font-semibold text-ink">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-body">{item.description}</p>
               </Card>
             ))}
           </div>
-          <div className="mt-8 flex flex-col items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm leading-relaxed text-slate-600">
+          <div className="mt-8 flex flex-col items-start gap-3 rounded-xl border border-hairline bg-elevated px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm leading-relaxed text-body">
               页面右上角的齿轮可测试连接、保存或清除服务端模型配置；API Key 只保存在服务端{" "}
-              <code className="rounded bg-white px-1 py-0.5 text-xs text-slate-700">.env</code>
+              <code className="rounded bg-hairline-soft px-1.5 py-0.5 font-mono text-xs text-body">.env</code>
               ，未配置时核心工作区照常可用。
             </p>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="shrink-0 bg-white"
+              className="shrink-0 rounded-full px-3.5"
               onClick={() => setConfigModalOpen(true)}
             >
               <Settings className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -678,26 +657,22 @@ export default function Home() {
       </section>
 
       {/* CTA */}
-      <section className="bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-20">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 className="mb-4 text-3xl font-bold text-white">准备好打造你的专属简历了吗？</h2>
-          <p className="mx-auto mb-8 max-w-2xl text-blue-100">
+      <section className="border-y border-hairline bg-elevated px-6 py-24 md:py-28">
+        <div className="mx-auto max-w-container text-center">
+          <h2 className="text-3xl font-semibold text-ink">准备好打造你的专属简历了吗？</h2>
+          <p className="mx-auto mb-10 mt-4 max-w-2xl text-body-lg text-body">
             从整理经历点开始，把每一段经历用到合适的岗位上。核心流程不依赖 AI，随时可以开始。
           </p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
-            <Button size="lg" className="bg-white text-blue-600 hover:bg-blue-50" asChild>
+          <div className="flex flex-col justify-center gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <Button size="lg" asChild>
               <Link href="/workspace" onClick={handleWorkspaceClick}>
                 进入工作区
-                <ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
-            <Button
-              size="lg"
-              className="border-2 border-white bg-blue-500 text-white hover:bg-blue-400"
-              asChild
-            >
+            <Button size="lg" variant="outline" asChild>
               <Link href="/register">
-                <LogIn className="mr-2 h-5 w-5" aria-hidden="true" />
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 注册新账号
               </Link>
             </Button>
@@ -705,10 +680,10 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 bg-white px-4 py-8">
-        <div className="mx-auto max-w-6xl text-center text-slate-500">
+      <footer className="border-t border-hairline bg-hairline-soft px-6 py-16">
+        <div className="mx-auto max-w-container text-center text-sm text-body">
           <p>fluxCV（千面CV）· 千面千变，让每一份投递都精准命中招聘需求</p>
-          <p className="mt-2 text-sm">经历点库 · 简历快照 · AI 增强 | 核心流程不依赖 AI，配置模型后按需解锁</p>
+          <p className="mt-2 text-xs text-body">经历点库 · 简历快照 · AI 增强 | 核心流程不依赖 AI，配置模型后按需解锁</p>
         </div>
       </footer>
 
@@ -725,10 +700,10 @@ export default function Home() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-slate-50/90 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-canvas/90 backdrop-blur-sm"
         >
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-hidden="true" />
-          <p className="text-sm font-medium text-slate-600">正在进入工作区…</p>
+          <Loader2 className="h-8 w-8 animate-spin text-ink" aria-hidden="true" />
+          <p className="text-sm font-medium text-body">正在进入工作区…</p>
         </div>
       )}
     </main>

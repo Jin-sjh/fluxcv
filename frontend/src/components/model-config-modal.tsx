@@ -328,7 +328,7 @@ export function ModelConfigModal({
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-blue-600" />
+            <Settings className="w-5 h-5 text-ink" />
             模型 API 配置
           </DialogTitle>
           <DialogDescription>
@@ -337,10 +337,10 @@ export function ModelConfigModal({
         </DialogHeader>
 
         <div className="space-y-6 py-4">
-          <Card className="p-4 bg-blue-50 border-blue-200">
+          <Card className="p-4 border-hairline bg-hairline-soft">
             <div className="flex items-start gap-2">
-              <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-              <div className="text-sm text-blue-700">
+              <Info className="w-4 h-4 text-link mt-0.5 shrink-0" />
+              <div className="text-sm text-body">
                 <p className="font-medium mb-1">配置说明</p>
                 <ul className="list-disc list-inside space-y-1 text-xs">
                   <li>支持任意 OpenAI 兼容格式的 API 服务</li>
@@ -391,11 +391,11 @@ export function ModelConfigModal({
                 value={apiKeyInput}
                 onChange={(e) => handleApiKeyChange(e.target.value)}
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-body">
                 输入的新密钥只保存到服务器 .env，保存或测试后不在页面保留
               </p>
               {localProviderHint && (
-                <p className="text-xs text-blue-600">
+                <p className="text-xs text-link-deep">
                   本地服务（Ollama、vLLM 或回环地址）可不填密钥，服务端会使用占位密钥
                 </p>
               )}
@@ -614,7 +614,7 @@ export function ModelConfigModal({
           <Button
             onClick={handleSave}
             disabled={isSaving || !hasChanges}
-            className="bg-blue-600 hover:bg-blue-700"
+            className="bg-ink text-white hover:bg-ink/85"
           >
             {isSaving ? (
               <>

@@ -221,7 +221,7 @@ function ResumesContent() {
     pending?.id === id ? pending.action : null;
 
   return (
-    <main className="min-h-screen bg-[#f3f5f9]">
+    <main className="min-h-screen bg-canvas">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -244,7 +244,7 @@ function ResumesContent() {
             size="sm"
             onClick={() => void handleCreate()}
             disabled={creating || !userId || loading || loadError !== null || pending !== null}
-            className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+            className="h-8 gap-1.5 bg-ink text-white hover:bg-ink/85"
           >
             <Plus className="h-4 w-4" aria-hidden />
             {creating ? "创建中…" : "新建简历"}
@@ -330,7 +330,7 @@ function ResumesContent() {
                   size="sm"
                   onClick={() => void handleCreate()}
                   disabled={creating || !userId || loading || loadError !== null || pending !== null}
-                  className="gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+                  className="gap-1.5 bg-ink text-white hover:bg-ink/85"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
                   {creating ? "创建中…" : "新建简历"}

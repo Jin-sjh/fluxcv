@@ -451,11 +451,11 @@ function WorkspaceContent() {
   return (
     <>
       {resolveError ? (
-        <main className="min-h-screen bg-[#f3f5f9]">
+        <main className="min-h-screen bg-canvas">
           <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
             <div
               role="alert"
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              className="rounded-md border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"
             >
               {resolveError}
             </div>
@@ -553,10 +553,10 @@ function WorkspaceContent() {
                     event.preventDefault();
                   }
                 }}
-                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[1280px] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl focus:outline-none"
+                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[1280px] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-panel border border-hairline bg-elevated p-4 shadow-level-2 focus:outline-none sm:p-6"
               >
-                <div className="mb-3 flex items-center justify-between">
-                  <DialogTitle className="text-base font-semibold text-slate-900">
+                <div className="mb-4 flex items-center justify-between">
+                  <DialogTitle className="text-xl font-semibold text-ink">
                     工作区功能
                   </DialogTitle>
                   <div className="flex items-center gap-1">
@@ -579,7 +579,7 @@ function WorkspaceContent() {
                     activationMode="manual"
                     className="space-y-4"
                   >
-                    <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto">
+                    <TabsList className="grid grid-cols-2 sm:inline-flex h-auto sm:h-10 w-full sm:w-auto rounded-panel sm:rounded-pill">
                       <TabsTrigger value="overview" className="gap-2">
                         <LayoutDashboard className="h-4 w-4" aria-hidden />
                         简历信息库

@@ -103,7 +103,7 @@ export function RenameResumeDialog({
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+            className="bg-ink text-white hover:bg-ink/85"
           >
             {saving ? "保存中…" : "保存"}
           </Button>
@@ -254,7 +254,7 @@ export function SubmitResumeDialog({
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+            className="bg-ink text-white hover:bg-ink/85"
           >
             {submitting ? "投递中…" : "确认投递"}
           </Button>

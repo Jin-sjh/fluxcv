@@ -219,7 +219,7 @@ export function JdMatchPanel({
         </div>
       )}
       {bringMessage && (
-        <div className="rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+        <div className="rounded-md border border-hairline bg-hairline-soft px-3 py-2 text-sm text-body">
           {bringMessage}
         </div>
       )}

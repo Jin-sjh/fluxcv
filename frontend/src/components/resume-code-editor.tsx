@@ -57,7 +57,7 @@ export const ResumeCodeEditor = forwardRef<ResumeCodeEditorHandle, ResumeCodeEdi
           readOnly={readOnly}
           spellCheck={false}
           placeholder="@[name](姓名: 张三)"
-          className={`min-h-[520px] resize-y rounded-lg bg-[#f5f6f8] font-mono text-xs leading-6 ${
+          className={`min-h-[520px] resize-y rounded-lg bg-hairline-soft font-mono text-xs leading-6 ${
             readOnly ? "text-slate-600" : "text-slate-800"
           }`}
         />

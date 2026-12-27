@@ -38,7 +38,7 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
     : "#2B4DB1";
 
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/70 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/70 bg-white px-4 py-3 shadow-level-1">
       <div className="flex items-center gap-2">
         <label htmlFor="resume-font-select" className="text-xs text-slate-500">
           字体
@@ -49,7 +49,7 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         >
           <SelectTrigger
             id="resume-font-select"
-            className="h-8 w-[108px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+            className="h-8 w-[108px] border-0 bg-hairline-soft text-xs shadow-none"
           >
             <SelectValue />
           </SelectTrigger>
@@ -73,7 +73,7 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         >
           <SelectTrigger
             id="resume-font-size-select"
-            className="h-8 w-[76px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+            className="h-8 w-[76px] border-0 bg-hairline-soft text-xs shadow-none"
           >
             <SelectValue />
           </SelectTrigger>
@@ -97,7 +97,7 @@ export function ResumeStyleControls({ value, onChange }: ResumeStyleControlsProp
         >
           <SelectTrigger
             id="resume-line-height-select"
-            className="h-8 w-[76px] border-0 bg-[#f5f6f8] text-xs shadow-none"
+            className="h-8 w-[76px] border-0 bg-hairline-soft text-xs shadow-none"
           >
             <SelectValue />
           </SelectTrigger>

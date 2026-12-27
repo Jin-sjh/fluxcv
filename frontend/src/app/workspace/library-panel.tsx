@@ -402,8 +402,8 @@ export function LibraryPanel({
                 onClick={() => setTypeFilter("all")}
                 className={
                   typeFilter === "all"
-                    ? "rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white"
-                    : "rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                    ? "rounded-pill bg-ink px-3 py-1 text-xs font-medium text-white"
+                    : "rounded-pill border border-hairline bg-elevated px-3 py-1 text-xs text-body hover:bg-hairline-soft"
                 }
               >
                 全部 {projects.length}
@@ -416,8 +416,8 @@ export function LibraryPanel({
                   onClick={() => setTypeFilter(option.value)}
                   className={
                     typeFilter === option.value
-                      ? "rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white"
-                      : "rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                      ? "rounded-pill bg-ink px-3 py-1 text-xs font-medium text-white"
+                      : "rounded-pill border border-hairline bg-elevated px-3 py-1 text-xs text-body hover:bg-hairline-soft"
                   }
                 >
                   {option.label} {typeCounts[option.value] ?? 0}

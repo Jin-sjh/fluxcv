@@ -360,7 +360,7 @@ function SchoolTagsEditor({
             onClick={() => toggleTag(tag)}
             className={`rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium leading-tight transition disabled:cursor-default ${
               active
-                ? "border-[#2563EB]/40 bg-[#eef4ff] text-[#2563EB]"
+                ? "border-link/40 bg-link-soft/60 text-link"
                 : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600"
             }`}
           >
@@ -512,9 +512,9 @@ function BasicInfoSection({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-level-1">
       <div className="flex items-center gap-2">
-        <UserRound className="h-4 w-4 text-[#2563EB]" aria-hidden />
+        <UserRound className="h-4 w-4 text-link" aria-hidden />
         <h3 className="text-[15px] font-semibold text-slate-900">基本信息</h3>
       </div>
       {doc.basicFields.length === 0 ? (
@@ -524,7 +524,7 @@ function BasicInfoSection({
           {doc.basicFields.map((field, index) => (
             <div
               key={index}
-              className="flex items-center gap-1 rounded-md bg-[#f5f6f8] px-2.5 py-1.5"
+              className="flex items-center gap-1 rounded-md bg-hairline-soft px-2.5 py-1.5"
             >
               <Input
                 value={field.label}
@@ -566,7 +566,7 @@ function BasicInfoSection({
         disabled={readOnly}
         aria-label="添加信息项"
         onClick={addBasicField}
-        className="mt-3 h-7 gap-1 rounded-md border-0 bg-[#eef4ff] px-2.5 text-xs text-[#2563EB] hover:bg-[#e0ecff]"
+        className="mt-3 h-7 gap-1 rounded-md border-0 bg-link-soft/60 px-2.5 text-xs text-link-deep hover:bg-link-soft"
       >
         <Plus className="h-3 w-3" aria-hidden />
         信息项
@@ -634,7 +634,7 @@ function TagsEditor({
         {entry.fields.map((field, index) => (
           <div key={index} className="flex items-center gap-1">
             <span
-              className="rounded-[3px] border border-[#2563EB]/40 bg-[#eef4ff] px-1.5 py-0.5 text-[11px] font-medium text-[#2563EB] truncate max-w-[200px]"
+              className="rounded-[3px] border border-link/40 bg-link-soft/60 px-1.5 py-0.5 text-[11px] font-medium text-link truncate max-w-[200px]"
               title={field.value}
             >
               {field.value}
@@ -688,7 +688,7 @@ function TagsEditor({
               "检测到该技能项包含“奖学金/竞赛/奖”等关键词，建议将其内容迁移到“荣誉奖项”模块。原技能项会保留，不会自动删除。"
             );
           }}
-          className="h-7 gap-1 px-2 text-xs text-[#2563EB] border-[#2563EB]/40 hover:bg-[#eef4ff]"
+          className="h-7 gap-1 px-2 text-xs text-link border-link/40 hover:bg-link-soft/60"
         >
           迁移到荣誉奖项
         </Button>
@@ -835,7 +835,7 @@ function BulletListEditor({
                   type="button"
                   onClick={() => setLevel(index, block.level === 2 ? 1 : 2)}
                   aria-label={block.level === 2 ? "升为一级要点" : "降为二级要点"}
-                  className="h-5 w-5 rounded text-[10px] text-slate-400 hover:text-[#2563EB] hover:bg-[#eef4ff] disabled:opacity-50"
+                  className="h-5 w-5 rounded text-[10px] text-slate-400 hover:text-link hover:bg-link-soft/60 disabled:opacity-50"
                 >
                   {block.level === 2 ? "↑" : "↓"}
                 </button>
@@ -859,7 +859,7 @@ function BulletListEditor({
                       type="button"
                       onClick={() => addBlockAfter(index)}
                       aria-label="新增下一条要点"
-                      className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-[#2563EB] hover:bg-[#eef4ff] ${
+                      className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-link hover:bg-link-soft/60 ${
                         isHovered ? "opacity-100" : "opacity-0"
                       } transition-opacity`}
                     >
@@ -880,7 +880,7 @@ function BulletListEditor({
                         type="button"
                         onClick={() => mergeToPrevious(index)}
                         aria-label="合并到上一条"
-                        className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-[#2563EB] hover:bg-[#eef4ff] ${
+                        className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-link hover:bg-link-soft/60 ${
                           isHovered ? "opacity-100" : "opacity-0"
                         } transition-opacity`}
                       >
@@ -891,7 +891,7 @@ function BulletListEditor({
                       type="button"
                       onClick={() => splitBlockIntoBullets(index)}
                       aria-label="拆分为多条要点"
-                      className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-[#2563EB] hover:bg-[#eef4ff] ${
+                      className={`h-5 w-5 rounded text-[10px] text-slate-400 hover:text-link hover:bg-link-soft/60 ${
                         isHovered ? "opacity-100" : "opacity-0"
                       } transition-opacity`}
                     >
@@ -1266,7 +1266,7 @@ function SectionCard({
   return (
     <div
       data-resume-section="true"
-      className={`space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+      className={`space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-level-1 ${
         collapsed ? "border-transparent" : ""
       }`}
     >
@@ -1287,7 +1287,7 @@ function SectionCard({
           />
         </div>
         <span
-          className="rounded bg-[#2563EB]/10 px-1.5 py-1 font-mono text-[11px] text-[#2563EB]"
+          className="rounded bg-link/10 px-1.5 py-1 font-mono text-[11px] text-link-deep"
           title={defaultTitle}
         >
           {defaultTitle}
@@ -1297,7 +1297,7 @@ function SectionCard({
             type="button"
             onClick={onToggleCollapse}
             aria-label={collapsed ? "展开模块" : "折叠模块"}
-            className="h-7 w-7 rounded text-slate-400 hover:text-[#2563EB] flex items-center justify-center"
+            className="h-7 w-7 rounded text-slate-400 hover:text-link flex items-center justify-center"
             title={collapsed ? "展开" : "折叠"}
           >
             {collapsed ? (
@@ -1358,7 +1358,7 @@ function SectionCard({
       </div>
 
       {collapsed ? (
-        <div className="rounded-md border border-slate-200/50 bg-[#f8fafc] px-3 py-2 text-xs text-slate-500 space-y-0.5">
+        <div className="rounded-md border border-slate-200/50 bg-canvas px-3 py-2 text-xs text-slate-500 space-y-0.5">
           <div className="font-semibold text-slate-700">
             {section.title || defaultTitle}
           </div>

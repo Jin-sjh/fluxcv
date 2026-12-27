@@ -56,7 +56,7 @@ export function AiIntentDialog({
         </DialogHeader>
 
         <div className="space-y-2">
-          <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <div className="rounded-md border border-hairline bg-hairline-soft px-3 py-2 text-sm text-body">
             <span className="font-medium">判断理由：</span>
             {reason}
           </div>

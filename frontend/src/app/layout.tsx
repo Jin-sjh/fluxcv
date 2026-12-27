@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AdminTokenGate } from "@/components/admin-token-gate";
+
+const geistSans = localFont({
+  src: "./fonts/GeistVF.woff",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
+});
+
+const geistMono = localFont({
+  src: "./fonts/GeistMonoVF.woff",
+  variable: "--font-geist-mono",
+  weight: "100 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "fluxCV (千面CV) - 智能简历助手",
@@ -15,7 +30,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body className="antialiased bg-slate-50">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} bg-canvas font-sans text-ink antialiased`}
+      >
         {children}
         <AdminTokenGate />
       </body>

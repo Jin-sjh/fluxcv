@@ -171,7 +171,7 @@ function SectionOutline({
   onSectionClick: (index: number) => void;
 }) {
   return (
-    <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-level-1">
       <h3 className="text-[13px] font-semibold text-slate-900 mb-2">大纲</h3>
       <div className="space-y-1">
         {sections.map((section, index) => {
@@ -191,7 +191,7 @@ function SectionOutline({
                     onToggleCollapse(index);
                   }}
                   aria-label={isCollapsed ? "展开" : "折叠"}
-                  className="shrink-0 h-5 w-5 rounded text-xs text-slate-400 hover:text-[#2563EB] flex items-center justify-center"
+                  className="shrink-0 h-5 w-5 rounded text-xs text-slate-400 hover:text-link flex items-center justify-center"
                 >
                   {isCollapsed ? (
                     <ArrowDown className="h-2.5 w-2.5" />
@@ -488,7 +488,7 @@ export function ResumeEditor({
 
   if (!snapshot) {
     return (
-      <main className="min-h-screen bg-[#f3f5f9]">
+      <main className="min-h-screen bg-canvas">
         <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
           <div
             role="alert"
@@ -530,9 +530,9 @@ export function ResumeEditor({
     saving || (dirty && !readOnly) ? "text-amber-600" : "text-emerald-600";
 
   return (
-    <main className="flex min-h-screen flex-col bg-[#f3f5f9] xl:h-screen xl:overflow-hidden">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4">
-        <div className="flex min-w-0 items-center gap-3">
+    <main className="flex min-h-screen flex-col bg-canvas xl:h-screen xl:overflow-hidden">
+      <header className="flex min-h-14 shrink-0 flex-col gap-2 border-b border-hairline bg-elevated px-4 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 xl:h-14 xl:flex-nowrap xl:py-0">
+        <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1">
           <Link
             href="/resumes"
             onClick={(event) => {
@@ -566,7 +566,7 @@ export function ResumeEditor({
             </span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {headerActions}
           <Button
             type="button"
@@ -584,7 +584,7 @@ export function ResumeEditor({
             size="sm"
             onClick={() => void handleExport()}
             disabled={exporting}
-            className="h-8 gap-1.5 bg-[#3b66f5] text-white hover:bg-[#2c55e0]"
+            className="h-8 gap-1.5 bg-ink text-white hover:bg-ink/85"
           >
             <Download className="h-4 w-4" aria-hidden />
             {exporting ? "导出中…" : "导出 .md"}
@@ -628,23 +628,23 @@ export function ResumeEditor({
 
       <div className="grid min-h-0 flex-1 gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,900px)] xl:overflow-hidden">
         <aside className="min-w-0 space-y-3 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
-          <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <section className="rounded-xl border border-slate-200/70 bg-white p-3 shadow-level-1">
             <div className="flex items-center gap-2">
               <Tabs
                 value={mode}
                 onValueChange={(value) => setMode(value as EditorMode)}
                 className="min-w-0 flex-1"
               >
-                <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg bg-[#f5f6f8] p-1">
+                <TabsList className="grid h-9 w-full grid-cols-2 rounded-pill bg-hairline-soft p-1">
                   <TabsTrigger
                     value="form"
-                    className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                    className="rounded-full text-sm text-mute data-[state=active]:bg-elevated data-[state=active]:text-ink data-[state=active]:shadow-level-1"
                   >
                     编辑模式
                   </TabsTrigger>
                   <TabsTrigger
                     value="source"
-                    className="rounded-md text-sm text-slate-600 data-[state=active]:bg-white data-[state=active]:text-[#2563EB] data-[state=active]:shadow-sm"
+                    className="rounded-full text-sm text-mute data-[state=active]:bg-elevated data-[state=active]:text-ink data-[state=active]:shadow-level-1"
                   >
                     源码模式
                   </TabsTrigger>
@@ -657,7 +657,7 @@ export function ResumeEditor({
                 aria-haspopup="dialog"
                 aria-expanded={referenceOpen}
                 onClick={() => setReferenceOpen(true)}
-                className="h-9 shrink-0 gap-1.5 border-slate-200 px-2.5 text-xs font-normal text-slate-600 hover:border-[#2563EB]/40 hover:bg-[#eef4ff] hover:text-[#2563EB]"
+                className="h-9 shrink-0 gap-1.5 border-slate-200 px-2.5 text-xs font-normal text-slate-600 hover:border-link/40 hover:bg-link-soft/60 hover:text-link"
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden />
                 参考案例
@@ -704,7 +704,7 @@ export function ResumeEditor({
                   disabled={readOnly}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => handleQuickInsert(module)}
-                  className="h-8 gap-1 rounded-md border-slate-200 bg-white px-3 text-xs font-normal text-slate-700 hover:border-[#2563EB]/40 hover:bg-[#eef4ff] hover:text-[#2563EB]"
+                  className="h-8 gap-1 rounded-md border-slate-200 bg-white px-3 text-xs font-normal text-slate-700 hover:border-link/40 hover:bg-link-soft/60 hover:text-link"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden />
                   {module.title}
@@ -735,7 +735,7 @@ export function ResumeEditor({
               onToggleCollapse={toggleCollapse}
             />
           ) : (
-            <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <section className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-level-1">
               <ResumeCodeEditor
                 ref={codeEditorRef}
                 value={sourceText}
@@ -748,7 +748,7 @@ export function ResumeEditor({
 
         <section className="min-w-0 space-y-3 xl:sticky xl:top-4 xl:h-[calc(100vh-4rem)] xl:overflow-y-auto xl:pl-1">
           <ResumeStyleControls value={styleSettings} onChange={setStyleSettings} />
-          <div className="min-w-0 overflow-x-auto rounded-xl bg-[#e9ecf2] p-4">
+          <div className="min-w-0 overflow-x-auto rounded-xl bg-hairline-soft p-4">
             <ResumePreview document={doc} styleSettings={styleSettings} />
           </div>
         </section>

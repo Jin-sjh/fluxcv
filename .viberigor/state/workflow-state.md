@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：62（任务：拆分完整简历导入的现有点建议为后台任务；L3，用户已确认方案并指示「一口气跑完」；阶段 1–7 本地完成并归档，未推送/PR/合并/发布）
-- 分支：main；任务起点提交 `c46ee2d`（执行段 61），本轮提交见 `git log`
-- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`（阶段 1–7 完成）
-- 正式规格：`resume-import`（22 需求/109 场景）、`llm-management`（11 需求/56 场景）已同步
-- 本任务起点提交与最近一次提交：`c46ee2d` → `b69ab15`（审查修复；最终文档提交见 `git log`）
+- 活跃执行段：63（任务：按 Geist/Vercel 设计系统优化全部前端界面；L2，只改视觉系统，保留现有布局与全部交互；阶段 1–7 已完成并归档，未推送/PR/合并/发布）
+- 分支：main；任务起点提交 `40aa1e1`（执行段 62 归档后），本轮提交见 `git log`
+- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`（阶段 1–7 完成）
+- 正式规格：不变（纯视觉样式调整，`skip_specs: true`）
+- 本任务起点提交与最近一次提交：`40aa1e1` → 最终提交见 `git log`（Geist 视觉重构，本地提交）
 - 阻塞与所需输入：无；下一动作：等待用户当次明确同意后再推送/PR/合并/发布，或开始下一个任务（回到阶段 1）
-- 最后更新时间：2026-12-27
+- 最后更新时间：2026-12-28
 
 ## 安装结果
 
@@ -2054,4 +2054,38 @@
 
 - 已交付范围与证据：主抽取只送简历原文并先返回项目/档案候选、固定空 `suggested_updates`；现有点建议改为后台任务（202 创建/轮询、用途 600 秒/3 次尝试/温度 0.2、内存 TTL 1800 秒、单 worker 约束、失败不阻塞主流程）；前端独立建议区/计时/重试/陈旧防护；后端全量 `1513 passed, 1 skipped in 292.22s`；前端 lint/tsc/build 通过并还原 `frontend/dist`；隔离真浏览器 QA 49/49；独立审查意见全部处理（`b69ab15`）；API/README/两份正式规格同步；归档 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`。
 - 剩余事项：未推送、开 PR、合并、发布（需用户当次明确同意）；运行中的后端 8000 需重启以加载新代码；部署需保持单 worker/单进程；无新增范围外问题。
+- 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1。
+
+## 执行段 63
+
+- 类型：重构（按 Vercel Geist 设计系统统一全部前端界面，纯视觉样式，保留全部路由、布局结构、文案、数据流与交互），L2（C2 跨多个前端页面与共享组件；R1 仅样式，无接口/数据/交互变更）
+- 目标与范围：首页、登录、注册、我的简历、工作区与编辑器、模型配置/功能弹窗、加载页与共享 UI 基础组件；仅视觉令牌与样式类名，简历预览/导出文档样式与主题预设不改
+- 需求目录与归档：`.viberigor/changes/geist-design-system/` → 归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`（`change.yaml` `skip_specs: true`，含 `proposal.md`/`design.md`/`tasks.md`/`verification.md`/`knowledge.md`）
+- 任务起点提交：`40aa1e1`
+- 本地提交：已完成（见 `git log`；不推送/PR/合并/发布，需用户当次明确同意）
+
+### 步骤
+
+| 步骤 ID | 阶段 | 做了什么 | Skill | 状态 | 结果与验证证据 | 下一步 |
+|---|---|---|---|---|---|---|
+| S63-1 | 1–2. 需求与方案 | 记录 Geist 设计系统范围、现有行为保留与 6 条设计决定，建立需求目录 | vr-spec-propose | 已完成 | `.viberigor/changes/geist-design-system/proposal.md`、`design.md`（D1–D6）、`change.yaml`（`skip_specs: true`）；L2 | 实施方案 |
+| S63-2 | 4. 令牌与共享组件 | 建立 Geist CSS/Tailwind 令牌与本地字体，升级 9 个共享 UI 组件 | vr-implement、vr-frontend | 已完成 | `globals.css`、`tailwind.config.ts`、`layout.tsx`、`components/ui/*`；`npx tsc --noEmit` 退出码 0、`npm run lint` 0 错 0 警告 | 迁移页面 |
+| S63-3 | 4. 页面重做与旧色值迁移 | 重写首页表面与节奏，统一登录/注册/工作区/弹窗，迁移 9 个文件硬编码旧蓝/灰蓝/阴影，统一 Tabs/筛选胶囊 | vr-implement、vr-frontend | 已完成 | `page.tsx`、`login/register`、`workspace/**`、`resumes/**`、`components/**`；旧色值正则搜索 0 命中；`tasks.md` 1.1–2.3 勾选 | 回归与审查 |
+| S63-4 | 5. 回归、审查与 QA | 跑 lint/tsc/build 并还原 `frontend/dist`；Playwright 390/768/1440/1920 走查与溢出修复；独立只读代码审查并修复 W1–W4/S1/S3，复跑检查 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 已完成 | lint 0 错 0 警告、tsc 0、build 成功（9/9 静态页）；QA `geist-qa.py` 17 页 + `geist-qa-1920.py` 4 页全部无溢出、0 console/pageerror/失败请求；`geist-style-check.py` 实测 16px 面板/64px Tabs/白底弹窗；审查 0 CRITICAL / 5 WARNING + 4 SUGGESTION（W1–W4、S1、S3 修复，W5 保留并记录，S2 按设计保留，S4 已确认），结论回填 `verification.md` | 交付与归档 |
+| S63-5 | 6. 交付 | 确认 `skip_specs` 无需规格同步；记录未推送/未 PR/未合并/未发布原因；写变更说明 | vr-spec-sync、vr-git | 已完成 | `verification.md`「交付」；无正式规格变更；无范围外问题 | 归档与提交 |
+| S63-6 | 7. 归档与提交 | 归档需求目录，更新 `verification.md`/`knowledge.md`/`baseline.md`/执行记录，本地提交并检查提交信息 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`；`baseline.md` 更新（基于 `40aa1e1`）；本地提交（不推送）；`D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 40aa1e1..HEAD` 退出码 0；`git status --short` 仅剩既有运行时产物 | 交付 |
+
+### 事件历史
+
+- `2026-12-28` `S63-1`：完成执行段 62 归档（提交 `40aa1e1`）后，按用户提供的 Vercel Geist 设计规范启动执行段 63：首页、登录、注册、我的简历、工作区/编辑器与弹窗全部前端界面切换 Geist，仅改视觉、保留现有布局/文案/数据流/交互；L2，`skip_specs: true`，记录需求目录与设计决定 D1–D6。
+- `2026-12-28` `S63-2`：重写 `globals.css`/`tailwind.config.ts`，以 hex 令牌重映射 `slate`/`blue`/功能色（解决 `bg-ink/30` 等透明度修饰符在 CSS 变量上失效），`layout.tsx` 用 `next/font/local` 挂载仓库已有 Geist 字体；重做 Button/Card/Input/Textarea/Select/Dialog/Tabs/Badge/SecretInput 视觉，保留组件 API 与事件。
+- `2026-12-28` `S63-3`：重写首页（mesh hero、数据条、hairline 卡片、深色中性 AI 信息带、浅色黑字 CTA 带、灰底页脚，移除渐变标题文字）；统一登录/注册/工作区弹窗与加载页；迁移 9 个文件的硬编码旧蓝色/灰蓝/阴影；统一 Tabs/筛选/导入模式为胶囊；`resume-preview.tsx` 文档样式与主题预设保持不变。
+- `2026-12-28` `S63-4`：`npx tsc --noEmit` 退出码 0、`npm run lint` 0 错 0 警告；停 dev server 后 `npm run build` 成功并还原 `frontend/dist`；Playwright QA 17+4 页无溢出/错误；发现 390px 工作区溢出（编辑器头部 `shrink-0` 操作区超宽），改头部窄屏纵向堆叠与 `sm` 按钮内边距后重跑通过；首页移动端标题调为 `text-3xl`。独立只读审查返回 0 CRITICAL / 5 WARNING + 4 SUGGESTION：修复 `lib/utils.ts` 自定义 token 未注册 `tailwind-merge`（16px 面板/Tabs 圆角被覆盖）、正文小字对比度（改 `text-body`）、链接对比与下划线（`text-link-deep` + underline）、`reference-resume-dialog` 主按钮 hover、功能弹窗改 `bg-elevated`、destructive Badge 改 `text-error-deep`；保留编辑器头部最小响应式调整与 pill Tabs/圆形 icon 按钮并记录理由；修复后复跑 `tsc`/lint/build 与 QA 21 页及 `geist-style-check.py` 全通过。
+- `2026-12-28` `S63-5`：纯视觉任务 `skip_specs: true` 无正式规格同步；PR/合并/发布均未做并写明原因；`verification.md` 写出变更说明与 AC1–AC6 证据。
+- `2026-12-28` `S63-6`：归档需求目录至 `.viberigor/changes/archive/2026-12-28-geist-design-system/`；更新 `baseline.md`（基于提交 `40aa1e1`）；更新执行记录；仅提交本任务前端源码、主题配置与文档，`frontend/dist` 及既有运行时产物不提交；提交信息检查通过；未推送/PR/合并/发布。
+
+### 本次交付
+
+- 已交付范围与证据：Geist 设计令牌与本地 Geist Sans/Mono 字体；共享 UI 基础组件重做；首页、登录、注册、我的简历、工作区/编辑器/弹窗全部页面视觉统一；旧硬编码蓝色/灰蓝/阴影 0 残留（简历预览文档色与主题预设按设计保留）；`npx tsc --noEmit` 0、`npm run lint` 0 错 0 警告、`npm run build` 成功并还原 `frontend/dist`；Playwright 390/768/1440/1920 共 21 页无溢出、0 console/pageerror/失败请求；独立只读审查意见全部处理（见 `verification.md`）；归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`。
+- 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；`frontend/dist` 仍为仓库已提交的旧 dev 产物，部署静态导出需另行 `npm run build` 并按规则单独提交；无新增范围外问题。
 - 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1。

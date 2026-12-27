@@ -93,14 +93,14 @@ export function SecretInput({
         placeholder={placeholder}
         disabled={disabled}
         className={cn(
-          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background",
-          "file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          "disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-10 w-full rounded-md border border-hairline bg-elevated px-3 py-2 text-sm text-ink shadow-none ring-offset-elevated",
+          "file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-faint",
+          "focus-visible:border-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/20",
+          "disabled:cursor-not-allowed disabled:bg-hairline-soft disabled:opacity-50",
           showCopyButton ? "pr-20" : "pr-10",
           className
         )}
-        style={{ fontFamily: "monospace" }}
+        style={{ fontFamily: "var(--font-geist-mono), monospace" }}
         autoComplete="off"
         spellCheck={false}
       />
@@ -110,13 +110,13 @@ export function SecretInput({
             type="button"
             onClick={handleCopy}
             disabled={!value || disabled}
-            className="p-1.5 text-slate-400 hover:text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-mute transition-colors hover:bg-hairline-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
             title="复制密钥"
           >
             {copied ? (
-              <Check className="w-4 h-4 text-green-500" />
+              <Check className="h-4 w-4 text-success" />
             ) : (
-              <Copy className="w-4 h-4" />
+              <Copy className="h-4 w-4" />
             )}
           </button>
         )}
@@ -124,13 +124,13 @@ export function SecretInput({
           type="button"
           onClick={() => setShowSecret(!showSecret)}
           disabled={disabled}
-          className="p-1.5 text-slate-400 hover:text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-mute transition-colors hover:bg-hairline-soft hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
           title={showSecret ? "隐藏密钥" : "显示密钥"}
         >
           {showSecret ? (
-            <EyeOff className="w-4 h-4" />
+            <EyeOff className="h-4 w-4" />
           ) : (
-            <Eye className="w-4 h-4" />
+            <Eye className="h-4 w-4" />
           )}
         </button>
       </div>

@@ -89,7 +89,7 @@ export function ReferenceResumeDialog({
             <pre
               tabIndex={0}
               aria-label="参考案例源码文本"
-              className="min-h-0 max-h-[45vh] flex-1 overflow-auto whitespace-pre-wrap break-words border-t border-slate-100 bg-[#f5f6f8] px-4 py-3 font-mono text-xs leading-6 text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB] lg:max-h-none"
+              className="min-h-0 max-h-[45vh] flex-1 overflow-auto whitespace-pre-wrap break-words border-t border-slate-100 bg-hairline-soft px-4 py-3 font-mono text-xs leading-6 text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link lg:max-h-none"
             >
               {REFERENCE_RESUME_SOURCE}
             </pre>
@@ -97,7 +97,7 @@ export function ReferenceResumeDialog({
 
           <section
             aria-label="参考案例预览"
-            className="min-h-0 min-w-0 overflow-auto bg-[#e9ecf2] p-4"
+            className="min-h-0 min-w-0 overflow-auto bg-hairline-soft p-4"
           >
             <ResumePreview document={REFERENCE_DOCUMENT} styleSettings={DEFAULT_RESUME_STYLE} />
           </section>
@@ -124,7 +124,7 @@ export function ReferenceResumeDialog({
               size="sm"
               disabled={readOnly}
               onClick={onApply}
-              className="h-8 gap-1.5 bg-[#3b66f5] text-xs text-white hover:bg-[#2c55e0]"
+              className="h-8 gap-1.5 bg-ink text-xs text-white hover:bg-ink/85"
             >
               <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
               载入到当前草稿

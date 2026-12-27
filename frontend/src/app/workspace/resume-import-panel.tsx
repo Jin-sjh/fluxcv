@@ -155,6 +155,7 @@ export function ResumeImportPanel({
           size="sm"
           onClick={() => changeMode("full")}
           aria-pressed={activeMode === "full"}
+          className="rounded-pill px-4"
         >
           完整简历导入
         </Button>
@@ -164,6 +165,7 @@ export function ResumeImportPanel({
           size="sm"
           onClick={() => changeMode("single")}
           aria-pressed={activeMode === "single"}
+          className="rounded-pill px-4"
         >
           单条经历导入
         </Button>
@@ -377,7 +379,7 @@ export function ResumeImportPanel({
           {state.extraction && (
             <div className="space-y-4">
               {state.profileSelection && (
-                <div className="space-y-3 rounded-md border border-blue-200 bg-blue-50/40 p-3">
+                <div className="space-y-3 rounded-md border border-hairline bg-hairline-soft p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold">档案建议</span>
                     <span className="text-xs text-muted-foreground">

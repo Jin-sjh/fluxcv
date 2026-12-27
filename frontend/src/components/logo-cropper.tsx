@@ -222,7 +222,7 @@ export function LogoCropper({
             className="block max-h-[220px] max-w-full select-none"
           />
           <div
-            className="absolute cursor-move touch-none border border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]"
+            className="absolute cursor-move touch-none border border-white shadow-[0_0_0_9999px_rgba(23,23,23,0.45)]"
             style={{
               left: `${(crop.x / imgW) * 100}%`,
               top: `${(crop.y / imgH) * 100}%`,
@@ -251,7 +251,7 @@ export function LogoCropper({
         <span className="text-slate-300">|</span>
         <button
           type="button"
-          className="text-[#2563EB] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-link hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           onClick={() => setCrop(detectContentRect(image))}
         >
@@ -259,7 +259,7 @@ export function LogoCropper({
         </button>
         <button
           type="button"
-          className="text-[#2563EB] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-link hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           onClick={() => setCrop({ x: 0, y: 0, w: imgW, h: imgH })}
         >

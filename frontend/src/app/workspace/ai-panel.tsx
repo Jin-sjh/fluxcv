@@ -465,11 +465,11 @@ export function AiPanel({
                 </div>
               ) : (
                 <div key={message.id} className="flex gap-2">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-white">
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden />
                   </span>
                   <div className="space-y-1">
-                    <div className="rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm text-slate-800">
+                    <div className="rounded-md border border-hairline bg-hairline-soft px-3 py-2 text-sm text-body">
                       {message.text}
                     </div>
                     {message.section && (

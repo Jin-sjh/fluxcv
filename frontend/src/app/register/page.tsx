@@ -62,21 +62,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
+      <Card className="w-full max-w-sm rounded-panel">
+        <CardHeader className="p-8 pb-4">
           <CardTitle>注册 fluxCV</CardTitle>
           <CardDescription>创建账号后直接进入工作台，无需二次登录</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-8 pt-0">
           <form className="space-y-4" onSubmit={onSubmit}>
             {error !== null && (
-              <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p role="alert" className="rounded-md border border-error/20 bg-error/5 px-3 py-2 text-sm text-error">
                 {error}
               </p>
             )}
             <div className="space-y-1.5">
-              <label htmlFor="register-username" className="text-sm font-medium">
+              <label htmlFor="register-username" className="text-sm font-medium text-ink">
                 用户名
               </label>
               <Input
@@ -88,7 +88,7 @@ export default function RegisterPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="register-password" className="text-sm font-medium">
+              <label htmlFor="register-password" className="text-sm font-medium text-ink">
                 密码
               </label>
               <Input
@@ -103,11 +103,11 @@ export default function RegisterPage() {
             <Button type="submit" className="w-full" disabled={submitting || username.trim() === "" || password === ""}>
               {submitting ? "注册中…" : "注册并进入工作台"}
             </Button>
-            <p className="text-center text-sm text-slate-500">
+            <p className="text-center text-sm text-body">
               已有账号？{" "}
               <Link
                 href={next === "/workspace" ? "/login" : `/login?next=${encodeURIComponent(next)}`}
-                className="text-slate-900 underline underline-offset-2"
+                className="font-medium text-link-deep underline underline-offset-4 hover:text-link"
               >
                 登录
               </Link>
