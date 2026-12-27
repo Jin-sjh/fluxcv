@@ -587,6 +587,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 |
 | experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
 | resume_import | INSTRUCTOR_MODEL | 240 秒 | 3 | 0.2 |
+| resume_import_suggestions | INSTRUCTOR_MODEL | 600 秒 | 3 | 0.2 |
 | connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
 
 每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：
@@ -720,9 +721,9 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ## 10. 完整简历导入
 
-支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时一次调用把经历类段落抽取为项目/点候选并给出确定性去重标注与「建议更新」，同时抽取六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价）；经历逐项确认后写入点库，档案候选在导入预览中逐子字段/逐条目勾选后由独立「应用到档案」经 `POST /api/profile/{user_id}` 写入（不静默回填、不标记来源）。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
+支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时主抽取一次调用只带简历原文把经历类段落抽取为项目/点候选并给出确定性去重标注，同时抽取六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价）；现有点改写建议由独立的后台任务（`resume_import_suggestions` 用途，600 秒预算）异步分析、轮询取回，不阻塞主抽取与保存；经历逐项确认后写入点库，档案候选在导入预览中逐子字段/逐条目勾选后由独立「应用到档案」经 `POST /api/profile/{user_id}` 写入（不静默回填、不标记来源）。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
 
-错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。
+错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`SUGGESTION_TASK_NOT_FOUND`(404，建议分析任务不存在或已过期)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。
 
 ### 10.1 提取文件文本
 
@@ -748,13 +749,33 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 #### POST /api/import/{user_id}/extract-experience
 
-只抽取经历类段落（实习/工作/项目/校园/科研/志愿）及六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价；不抽求职意向/默认场景/主修课程），不编造；返回项目/点候选、与现有点库的确定性去重标注、「建议更新」与档案候选。只读：抽取前后快照、点库与档案均不变；档案写入只能由用户确认后经 `POST /api/profile/{user_id}` 显式执行。文本去首尾空白 > 30000 字返回 422 `TEXT_TOO_LONG`；空白返回 422 `INVALID_IMPORT_INPUT`，均不调用模型。
+只抽取经历类段落（实习/工作/项目/校园/科研/志愿）及六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价；不抽求职意向/默认场景/主修课程），不编造；返回项目/点候选、与现有点库的确定性去重标注与档案候选。主抽取发给 `resume_import` 用途模型的用户消息只含简历原文（`{"text": ...}`），**不发送现有点库**；服务端仍读取本人点库快照仅用于确定性去重与已有项目匹配标注。一次主抽取只调用一次 `resume_import`，响应固定返回 `suggested_updates: []`（不再同步产出建议更新，模型额外返回的该字段被忽略），现有点建议改由 10.4 后台任务获取。只读：抽取前后快照、点库与档案均不变；档案写入只能由用户确认后经 `POST /api/profile/{user_id}` 显式执行。文本去首尾空白 > 30000 字返回 422 `TEXT_TOO_LONG`；空白返回 422 `INVALID_IMPORT_INPUT`，均不调用模型。
 
 请求：`{"text": "..."}`。
 
-**响应 200**: `{"projects": [ImportProjectCandidate...], "suggested_updates": [SuggestedUpdate...], "profile_candidates"?: ImportProfileCandidates}`；`ImportProjectCandidate` 含 `client_key`/项目字段/`match`（`kind` 为 `new`/`possible_duplicate`/`existing`，附 `candidates` 与 `reasons`）/`points`（每条含 `duplicate`：`none`/`possible_duplicate`/`existing` 与 `existing_point_id`）；`SuggestedUpdate` 含 `point_id`/`project_id`/`project_name`/`old`/`new`（仅变化字段）/`expected_version`；`ImportProfileCandidates` 含 `basic_info`（`name`/`phone`/`email`）、`education`（`school`/`major`/`degree`/`time`/`gpa`/`ranking`，不含 `courses`）、`skills`、`honors`、`certificates`（`name`/`detail`）、`self_evaluation`，经服务端宽松清洗并按唯一归一键去重，**无有效档案候选时不输出该键**。未识别到经历段返回 `{"projects": [], "suggested_updates": []}`。
+**响应 200**: `{"projects": [ImportProjectCandidate...], "suggested_updates": [], "profile_candidates"?: ImportProfileCandidates}`；`ImportProjectCandidate` 含 `client_key`/项目字段/`match`（`kind` 为 `new`/`possible_duplicate`/`existing`，附 `candidates` 与 `reasons`）/`points`（每条含 `duplicate`：`none`/`possible_duplicate`/`existing` 与 `existing_point_id`）；`SuggestedUpdate` 含 `point_id`/`project_id`/`project_name`/`old`/`new`（仅变化字段）/`expected_version`（建议任务成功结果使用同一结构）；`ImportProfileCandidates` 含 `basic_info`（`name`/`phone`/`email`）、`education`（`school`/`major`/`degree`/`time`/`gpa`/`ranking`，不含 `courses`）、`skills`、`honors`、`certificates`（`name`/`detail`）、`self_evaluation`，经服务端宽松清洗并按唯一归一键去重，**无有效档案候选时不输出该键**。未识别到经历段返回 `{"projects": [], "suggested_updates": []}`。
 
-### 10.4 确认保存
+### 10.4 现有点建议后台任务
+
+主抽取成功后由前端自动创建并轮询；也可显式重试创建。任务状态只保存在**当前后端进程内存**中：按 `task_id` 与 `user_id` 双键匹配，终态记录保留 30 分钟后过期清理；**部署约束：后端必须以单 worker/单进程运行**（当前 `uvicorn.run("app.main:app")` 即单进程）；多 worker 或多副本会让 POST 与 GET 落到不同进程而返回 404。进程重启后旧任务查询返回 404（前端按「建议分析已中断」处理并允许重试）。任务运行除按网关规则追加一条 `purpose=resume_import_suggestions` 的用量行外，不写快照、点库或档案；没有可提建议的现有点（`source=ai` 且状态为 `draft`/`suggested`/`confirmed`）时直接成功返回空列表且不调用模型。
+
+#### POST /api/import/{user_id}/suggestion-tasks
+
+请求体与主抽取同形：`{"text": "..."}`（`extra` 禁止）；复用同一文本校验（空白 422 `INVALID_IMPORT_INPUT`、去首尾空白后 > 30000 字 422 `TEXT_TOO_LONG`），校验失败不创建任务、不调用模型。
+
+**响应 202**: `{"task_id": "...", "status": "pending"}`；不等待模型、不创建快照。
+
+#### GET /api/import/{user_id}/suggestion-tasks/{task_id}
+
+按状态只输出已设置键（`response_model_exclude_unset=true`）；状态固定 `pending → running → succeeded | failed`，终态不可变：
+
+- `pending` / `running`：`{"task_id": "...", "status": "pending"|"running"}`
+- `succeeded`：`{"task_id": "...", "status": "succeeded", "suggested_updates": [SuggestedUpdate...]}`（可为空列表）
+- `failed`：`{"task_id": "...", "status": "failed", "reason": "not_configured"|"timeout"|"upstream_error"|"invalid_output"}`
+
+建议模型只收到简历原文与精简后的可建议现有点（每条仅 `point_id`/`line`/`tags`/`metric`），只输出 `suggested_updates`；模型返回后按最新点库快照逐条做资格、变化与版本校验，不符合的丢弃。未登录 401；路径 `user_id` 非本人 403 `ACCESS_DENIED`；本人路径查询他人、不存在或已过期任务统一 404 `SUGGESTION_TASK_NOT_FOUND`（固定中文「建议分析任务不存在或已过期」）。失败原因只返回固定分类，不含上游原文、密钥、模型名或简历原文。
+
+### 10.5 确认保存
 
 #### POST /api/import/{user_id}/commit
 

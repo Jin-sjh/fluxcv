@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：62（任务：拆分完整简历导入的现有点建议为后台任务；L3，用户已确认方案并指示「一口气跑完」本地全流程至归档）
+- 活跃执行段：62（任务：拆分完整简历导入的现有点建议为后台任务；L3，用户已确认方案并指示「一口气跑完」；阶段 1–7 本地完成并归档，未推送/PR/合并/发布）
 - 分支：main；任务起点提交 `c46ee2d`（执行段 61），本轮提交见 `git log`
-- 当前需求及其目录：`.viberigor/changes/split-resume-import-suggestions/`（阶段 1 提案已提交；阶段 2 `design.md` 已确认待提交；阶段 3 规格 delta 与 `tasks.md` 进行中）
-- 正式规格：`resume-import`、`llm-management` 待阶段 3 写 delta、阶段 6 同步
-- 本任务起点提交与最近一次提交：`c46ee2d` → 阶段 1 提案 `979e5cc`
-- 阻塞与所需输入：无；下一动作：提交阶段 2 产物并进入阶段 3–7 连续执行（「一口气跑完」不包含推送/PR/合并/发布）
+- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`（阶段 1–7 完成）
+- 正式规格：`resume-import`（22 需求/109 场景）、`llm-management`（11 需求/56 场景）已同步
+- 本任务起点提交与最近一次提交：`c46ee2d` → `b69ab15`（审查修复；最终文档提交见 `git log`）
+- 阻塞与所需输入：无；下一动作：等待用户当次明确同意后再推送/PR/合并/发布，或开始下一个任务（回到阶段 1）
 - 最后更新时间：2026-12-27
 
 ## 安装结果
@@ -2018,11 +2018,11 @@
 
 - 类型：性能优化／功能拆分（完整简历导入：主抽取不再携带现有点库，现有点改写建议拆为后台自动任务，L3）
 - 目标与范围：解决 240 秒仍超时问题；保留思考模式，主抽取只带简历原文先返回经历/档案候选并完成确定性去重标注；现有点建议作为独立后台任务自动运行、轮询、后到追加，独立超时预算 600 秒且失败不阻塞主抽取与保存
-- 关联需求或任务编号、需求目录：`.viberigor/changes/split-resume-import-suggestions/`
+- 关联需求或任务编号、需求目录：已归档 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`
 - 任务等级（L0–L4）：L3（C3 跨模块：后端抽取/建议任务/用途配置 + 前端状态与轮询 + 规格与接口文档；R2 改动公共提取接口返回行为并新增后台任务接口；取较高 → L3）
 - 任务起点提交：`c46ee2d`
 - 开始时间：2026-12-27
-- 结束时间：—
+- 结束时间：2026-12-27
 - 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（不提交）、`backend/data` 运行时数据与日志、`backend/*.log`、`frontend/*.log`、`frontend/dev-server.*`、`start-frontend.bat`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
 
 ### 步骤表
@@ -2032,7 +2032,10 @@
 | S62-1 | 1. 需求与分级 | 核对 240 秒超时证据与 prompt 组成，向用户确认拆分方案、建议触发方式与超时预算，定级并写提案 | vr-clarify、vr-spec-propose | 已完成 | 用户确认方向 A（主抽取不带现有点 + 建议独立第二调用）并选择「后台自动分析，结果后到」「600 秒」；实测证据：16837 tokens 两次 240 秒取消、41 条现有点占 prompt 约 70%；定 L3；`.viberigor/changes/split-resume-import-suggestions/proposal.md` 已写并经用户确认范围与验收条件 | 提交提案并进入阶段 2 |
 | S62-2 | 2. 方案 | 补读归档经验与现有代码/测试，写 `design.md`（接口、内存任务生命周期、精简 prompt、前端轮询/陈旧防护/UI、兼容/回退/检查点），做工程评审并修订，交用户逐项确认 | vr-spec-propose、vr-interface-design、vr-frontend、vr-critique | 已完成 | `design.md` 已写并经独立评审（无 CRITICAL，5 WARNING + 3 SUGGESTION）修订：W1 补 POST 响应代次校验/重试取当前代/清旧定时器；W2 补保存 200 后任何 await 前立即失效建议；W3 补关闭 cancel→gather→清空、取消任务删除记录不悬挂、autouse fixture；W4 补单进程/单 worker 运行约束并写入 API 文档；W5 补 POST 校验/只读断言/QA 勾选保存与陈旧场景/文档规格同步检查；采纳 S1（建议任务在档案基线前启动）、S2（共享 ai-errors 固定文案映射）；S3 不新增配额，记为风险观察点；用户确认方案并指示「一口气跑完」本地全流程 | 提交阶段 2 并进入阶段 3 |
 | S62-3 | 3. 规格变更与任务 | 写 `specs/resume-import/spec.md`、`specs/llm-management/spec.md` 变更与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 已完成 | 两份规格 delta（主抽取只读/空建议、建议后台任务、界面状态与陈旧防护、用途配置）与 `tasks.md`（3 组 12 项）已写 | 提交并进入阶段 4 |
-| S62-4 | 4. 实现 | 按 `tasks.md` TDD 实现后端与前端并逐项验证 | vr-implement、vr-frontend | 进行中 | — | CP1/CP2 继续（一口气跑完） |
+| S62-4 | 4. 实现 | 按 `tasks.md` TDD 实现后端与前端并逐项验证 | vr-implement、vr-frontend | 已完成 | 后端 CP1 `c8bb460`：用途 `resume_import_suggestions` 600 秒、主抽取仅送原文/固定空建议、新路由与进程内 `SuggestionTaskManager`（TTL 1800、lifespan 收尾）、`test_resume_import_suggestion_tasks.py`；前端 CP2 `b0a5dc3`：类型/API、共享固定文案、hook 状态机与轮询/陈旧防护、独立建议区与保存条件；`tasks.md` 13 项勾选 | 阶段 5 回归与审查 |
+| S62-5 | 5. 回归与审查 | 规格一致性核对、全量测试、前端 lint/tsc/build、真浏览器 QA、独立审查与意见修复 | vr-spec-verify、vr-code-review、vr-verify-done | 已完成 | 规格一致性 13 任务/8 需求/47 场景/7 设计决定无阻塞偏差；独立审查 0 CRITICAL / 3 WARNING + 3 SUGGESTION，修复提交 `b69ab15`；后端全量 `1513 passed, 1 skipped in 292.22s`；前端 lint 0 错 0 警告、tsc/build 退出码 0 并还原 `frontend/dist`；隔离真浏览器 QA 49/49（审查修复后重建重跑） | 阶段 6 规格同步与交付 |
+| S62-6 | 6. 规格同步与交付 | 同步 `backend/API.md`、`README.md` 与两份正式规格，定稿 `verification.md`/`knowledge.md`，勾选 `tasks.md` 3.3 | vr-spec-sync、vr-git | 已完成 | `backend/API.md` 用途表 7 行、10.3/10.4（含单 worker 约束）、错误码 `SUGGESTION_TASK_NOT_FOUND`；`README.md`；`.viberigor/specs/resume-import/spec.md` 22 需求/109 场景、`llm-management/spec.md` 11 需求/56 场景；`tasks.md` 3.3 勾选；交付表 PR/合并/发布/发布后验证记未做及原因 | 阶段 7 归档与提交 |
+| S62-7 | 7. 归档与提交 | 归档需求目录、更新基线/执行记录并本地提交，运行提交信息检查 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 归档至 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`（含 `change.yaml`/`proposal.md`/`design.md`/`tasks.md`/`verification.md`/`knowledge.md`/`specs/`）；`baseline.md` 更新为 1513 passed/1 skipped 等；本地提交（未推送/PR/合并/发布）；`D:\Git\bin\sh.exe tools/check-commit-msg.sh --range c46ee2d..HEAD` 退出码 0；`git status --short` 仅剩既有运行时产物 | 交付 |
 
 ### 事件历史
 
@@ -2040,10 +2043,15 @@
 - `2026-12-27` `S62-1`：用户确认提案的范围与验收条件，提交阶段 1 提案并进入阶段 2。
 - `2026-12-27` `S62-2`：补读 `import-profile-candidates`、`import-progress-reset-retry`、`full-resume-import`、`workspace-ai`、`ai-composer-attachment-upload` 归档经验与现有测试；写 `design.md`（新任务接口 POST/GET、内存任务生命周期与 TTL、主抽取精简、建议 prompt/精简现有点/最新快照校验、建议用途配置、前端状态/轮询/陈旧防护/UI、兼容/回退/检查点），已交独立评审者做工程评审。
 - `2026-12-27` `S62-2`：独立工程评审返回，无 CRITICAL，W1–W5 需修订、S1–S3 建议；按评审修订 `design.md`（前端 POST/重试/保存时序的陈旧防护、lifespan 取消收尾与记录清理、单 worker 约束、验收测试与 QA 场景补齐、共享固定文案映射、建议任务在档案基线前启动）；未采纳 S3 配额（记入风险观察点）；待用户确认阶段 2 方案。
-- `2026-12-27` `S62-2`：用户确认阶段 2 方案并指示「一口气跑完」：不再逐阶段停下等确认，连续执行阶段 3–7 至本地交付/归档；推送、开 PR、合并、发布仍需当次明确同意。
+- `2026-12-27` `S62-2`：用户确认阶段 2 方案并指示「一口气跑完」：不再逐阶段停下等待确认，连续执行阶段 3–7 至本地交付/归档；推送、开 PR、合并、发布仍需当次明确同意。
+- `2026-12-27` `S62-3`：提交两份规格 delta 与 `tasks.md`（`7e8b151`），进入阶段 4。
+- `2026-12-27` `S62-4`：完成后端 CP1 并提交 `c8bb460`（用途 `resume_import_suggestions = (instructor, 600, 3, 0.2)`、`resume_import` 保持 240 秒且不传思考开关、主抽取只送 `{"text": ...}` 并固定空建议、新任务路由与进程内管理器、lifespan 收尾与测试）；完成前端 CP2 并提交 `b0a5dc3`（类型/API、共享固定文案、hook 建议状态机/2 秒轮询/代次+taskId 陈旧防护/commit 200 立即失效、独立建议区与保存条件）；`tasks.md` 1.1–2.4 勾选。
+- `2026-12-27` `S62-5`：阶段 3.1 规格一致性核对与回归：后端全量 `1510 passed, 1 skipped in 237.33s`，前端 `npm run lint` 0 错 0 警告、`npx tsc --noEmit` 退出码 0、`npm run build` 成功并还原 `frontend/dist`；阶段 3.2 隔离真浏览器 QA（stub LLM + 隔离后端 18000 + 静态导出前端 3100）`49 checks passed, 0 failed`，0 意外 pageerror/console error；独立代码审查返回 0 CRITICAL / 3 WARNING + 3 SUGGESTION（shutdown 关闭窗口新建竞态、基线加载迟到覆盖、卸载/切换用户建议状态残留、异常日志防泄露、测试缺口、docstring 过时），全部修复于 `b69ab15` 并复跑后端全量 `1513 passed, 1 skipped in 292.22s`、前端 lint/tsc/build 与 QA `49 checks passed, 0 failed`。
+- `2026-12-27` `S62-6`：同步 `backend/API.md`（用途表 7 行、10.3 主抽取空建议、10.4 建议任务与单 worker 约束、错误码 `SUGGESTION_TASK_NOT_FOUND`）、`README.md`、`.viberigor/specs/resume-import/spec.md`（22 需求/109 场景）与 `.viberigor/specs/llm-management/spec.md`（11 需求/56 场景）；更新并定稿 `verification.md`（任务验证、审查表、回归、QA、AC1–AC10、交付）与 `knowledge.md`，勾选 `tasks.md` 3.3。
+- `2026-12-27` `S62-7`：归档需求目录至 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`；更新 `baseline.md` 与执行记录；本地提交审查修复 `b69ab15` 与文档/归档提交（见 `git log`）；`D:\Git\bin\sh.exe tools/check-commit-msg.sh --range c46ee2d..HEAD` 退出码 0；未推送、未开 PR、未合并、未发布（需用户当次明确同意）；`frontend/dist` 与既有运行时产物未提交。
 
 ### 本次交付
 
-- 已交付范围与证据：阶段 1 提案（`change.yaml`、`proposal.md`）已确认并提交；阶段 2 方案设计 `design.md` 已写并经独立工程评审修订（待用户确认）。
-- 剩余事项：阶段 2 用户确认待完成；未开始实现。
-- 下次从哪里开始：用户确认后提交阶段 2 产物（`design.md` + 执行记录）并进入阶段 3 写规格 delta 与 `tasks.md`。
+- 已交付范围与证据：主抽取只送简历原文并先返回项目/档案候选、固定空 `suggested_updates`；现有点建议改为后台任务（202 创建/轮询、用途 600 秒/3 次尝试/温度 0.2、内存 TTL 1800 秒、单 worker 约束、失败不阻塞主流程）；前端独立建议区/计时/重试/陈旧防护；后端全量 `1513 passed, 1 skipped in 292.22s`；前端 lint/tsc/build 通过并还原 `frontend/dist`；隔离真浏览器 QA 49/49；独立审查意见全部处理（`b69ab15`）；API/README/两份正式规格同步；归档 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`。
+- 剩余事项：未推送、开 PR、合并、发布（需用户当次明确同意）；运行中的后端 8000 需重启以加载新代码；部署需保持单 worker/单进程；无新增范围外问题。
+- 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1。

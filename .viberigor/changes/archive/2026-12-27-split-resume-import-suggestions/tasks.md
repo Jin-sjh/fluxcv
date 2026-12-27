@@ -56,17 +56,17 @@
 
 ## 3. 验证、文档与归档
 
-- [ ] 3.1 规格一致性、全量回归与静态检查
+- [x] 3.1 规格一致性、全量回归与静态检查
   - Files: 无（只读核对）
   - Steps: 对照规格 delta、design 与实现逐项核对；后端全量 pytest；前端 `npm run lint`、`npx tsc --noEmit`、`npm run build` 并还原 `frontend/dist`
   - Verify: 全部通过并记录命令与结果
 
-- [ ] 3.2 真浏览器 QA（stub LLM + 延迟建议任务）
+- [x] 3.2 真浏览器 QA（stub LLM + 延迟建议任务）
   - Files: `%TEMP%\opencode\s62-qa\`（临时脚本与截图，不入库）
   - Steps: 覆盖 Availability 不可用路径、统一输入/附件回归、主结果先出现可编辑并可在建议未完成时保存、建议分析计时、建议成功追加默认不勾选并勾选保存、建议失败单独提示并重试成功（只新建建议任务）、重新抽取丢弃旧任务迟到结果、保存后迟到建议被忽略、部分失败中断建议；记录脚本与关键截图
   - Verify: 断言通过、无 pageerror/console 错误、证据写入 `verification.md`
 
-- [ ] 3.3 文档与规格同步、独立审查、归档
-  - Files: `backend/API.md`, `.viberigor/specs/resume-import/spec.md`, `.viberigor/specs/llm-management/spec.md`, `.viberigor/changes/split-resume-import-suggestions/verification.md`, `knowledge.md`, 归档目录, `.viberigor/state/workflow-state.md`
+- [x] 3.3 文档与规格同步、独立审查、归档
+  - Files: `backend/API.md`, `README.md`, `.viberigor/specs/resume-import/spec.md`, `.viberigor/specs/llm-management/spec.md`, `.viberigor/changes/split-resume-import-suggestions/verification.md`, `knowledge.md`, 归档目录, `.viberigor/state/workflow-state.md`
   - Steps: `backend/API.md` 10.3 节补主抽取空建议、新任务接口与单 worker 约束、用途表补 7 个用途；同步两份正式规格；独立代码审查并处理意见；写 `verification.md`/`knowledge.md`；归档到 `.viberigor/changes/archive/2026-12-27-split-resume-import-suggestions/`；更新执行记录；本地提交（不推送/PR/合并/发布）
   - Verify: `sh tools/check-commit-msg.sh --range c46ee2d..HEAD` 通过；工作区仅剩既有运行时产物
