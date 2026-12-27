@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,9 +21,17 @@ const MAX_RAW_INPUT = 10000;
 const MAX_LINE = 2000;
 const MAX_METRIC = 100;
 
+export interface ImportSourcePrefill {
+  text: string;
+  nonce: number;
+}
+
 interface ImportPanelProps {
   userId: string;
   onRefreshLibrary: () => Promise<void> | void;
+  /** AI 增强入口：原文来自统一输入框，不显示本面板的原文文本域。 */
+  externalSource?: boolean;
+  prefill?: ImportSourcePrefill | null;
 }
 
 interface DraftPointRow {
@@ -75,7 +83,12 @@ function validateDraft(preview: DraftPreview): string | null {
   return null;
 }
 
-export function ImportPanel({ userId, onRefreshLibrary }: ImportPanelProps) {
+export function ImportPanel({
+  userId,
+  onRefreshLibrary,
+  externalSource = false,
+  prefill,
+}: ImportPanelProps) {
   const [rawInput, setRawInput] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [preview, setPreview] = useState<DraftPreview | null>(null);
@@ -84,9 +97,22 @@ export function ImportPanel({ userId, onRefreshLibrary }: ImportPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const nextKey = useRef(1);
+  const lastPrefillNonce = useRef<number | null>(null);
 
   const busy = extracting || saving;
   const projectLocked = savedProjectId !== null;
+
+  useEffect(() => {
+    if (!prefill || lastPrefillNonce.current === prefill.nonce) return;
+    lastPrefillNonce.current = prefill.nonce;
+    if (preview) {
+      setError("已有抽取预览，请先保存或放弃预览后再输入新的经历原文");
+      return;
+    }
+    setRawInput(prefill.text);
+    setError(null);
+    setMessage(null);
+  }, [prefill, preview]);
 
   const refreshLibrary = async () => {
     try {
@@ -295,18 +321,28 @@ export function ImportPanel({ userId, onRefreshLibrary }: ImportPanelProps) {
       <div>
         <h3 className="text-base font-semibold">单条经历导入</h3>
         <p className="text-sm text-muted-foreground">
-          粘贴一段经历原文，抽取项目信息与多条点草稿，预览编辑后以草稿状态保存到点库。
+          {externalSource
+            ? "在下方统一输入框发一段经历原文，抽取项目信息与多条点草稿，预览编辑后以草稿状态保存到点库。"
+            : "粘贴一段经历原文，抽取项目信息与多条点草稿，预览编辑后以草稿状态保存到点库。"}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Textarea
-          value={rawInput}
-          onChange={(e) => setRawInput(e.target.value)}
-          placeholder="粘贴经历原文（最多 10000 字）"
-          rows={5}
-          disabled={busy || preview !== null}
-        />
+        {externalSource ? (
+          <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+            {rawInput.trim()
+              ? `已载入经历原文 ${rawInput.trim().length}/10000 字，点击「抽取草稿」继续。`
+              : "在下方统一输入框粘贴一段经历原文并发送。"}
+          </div>
+        ) : (
+          <Textarea
+            value={rawInput}
+            onChange={(e) => setRawInput(e.target.value)}
+            placeholder="粘贴经历原文（最多 10000 字）"
+            rows={5}
+            disabled={busy || preview !== null}
+          />
+        )}
         <div className="flex items-center gap-2">
           <Button type="button" onClick={handleExtract} disabled={busy || preview !== null}>
             {extracting ? "抽取中…" : "抽取草稿"}

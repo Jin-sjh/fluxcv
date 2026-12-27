@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
 import { SCENARIO_LABELS } from "@/lib/resume-meta";
 import type { ProjectType, ScenarioKey } from "@/types";
-import { ImportPanel } from "./import-panel";
+import { ImportPanel, type ImportSourcePrefill } from "./import-panel";
 import {
   IMPORT_SOURCE_MAX_CHARS,
   IMPORT_TITLE_MAX_CHARS,
@@ -30,8 +30,12 @@ interface ResumeImportPanelProps {
   aiAvailable: boolean;
   onRefreshLibrary: () => Promise<void> | void;
   onGoSnapshot: () => void;
-  /** 只读上报：当前面板是否有输入、快照、抽取预览或进行中状态。 */
-  onStateChange?: (dirty: boolean) => void;
+  /** AI 增强入口：原文与标题由统一输入框/默认标题提供，隐藏本面板的原文文本域与标题输入框。 */
+  sourceFromComposer?: boolean;
+  /** 来自 AI 增强统一输入框的单条经历导入原文（仅 AI 增强入口）。 */
+  singlePrefill?: ImportSourcePrefill | null;
+  /** 模式切换回调，供 AI 增强主窗口按模式路由统一输入。 */
+  onModeChange?: (mode: "full" | "single") => void;
 }
 
 const SCENARIO_KEYS: ScenarioKey[] = ["internship", "campus_recruit", "social_recruit"];
@@ -93,25 +97,19 @@ export function ResumeImportPanel({
   aiAvailable,
   onRefreshLibrary,
   onGoSnapshot,
-  onStateChange,
+  sourceFromComposer = false,
+  singlePrefill,
+  onModeChange,
 }: ResumeImportPanelProps) {
   const [mode, setMode] = useState<"full" | "single">("full");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [extractElapsed, setExtractElapsed] = useState(0);
 
-  const dirty =
-    state.text.trim().length > 0 ||
-    state.savedSnapshot !== null ||
-    state.extraction !== null ||
-    state.projectRows.length > 0 ||
-    state.saving ||
-    state.extracting ||
-    state.committing ||
-    state.profileApplying;
-
-  useEffect(() => {
-    onStateChange?.(dirty);
-  }, [dirty, onStateChange]);
+  const changeMode = (next: "full" | "single") => {
+    if (next === mode) return;
+    setMode(next);
+    onModeChange?.(next);
+  };
 
   useEffect(() => {
     if (!state.extracting) {
@@ -135,7 +133,7 @@ export function ResumeImportPanel({
           type="button"
           variant={mode === "full" ? "default" : "outline"}
           size="sm"
-          onClick={() => setMode("full")}
+          onClick={() => changeMode("full")}
           aria-pressed={mode === "full"}
         >
           完整简历导入
@@ -144,7 +142,7 @@ export function ResumeImportPanel({
           type="button"
           variant={mode === "single" ? "default" : "outline"}
           size="sm"
-          onClick={() => setMode("single")}
+          onClick={() => changeMode("single")}
           aria-pressed={mode === "single"}
         >
           单条经历导入
@@ -152,24 +150,39 @@ export function ResumeImportPanel({
       </div>
 
       {mode === "single" ? (
-        <ImportPanel userId={userId} onRefreshLibrary={onRefreshLibrary} />
+        <ImportPanel
+          userId={userId}
+          onRefreshLibrary={onRefreshLibrary}
+          externalSource={sourceFromComposer}
+          prefill={sourceFromComposer ? singlePrefill : null}
+        />
       ) : (
         <div className="space-y-4 rounded-md border p-3">
           <div>
             <h3 className="text-base font-semibold">完整简历导入</h3>
             <p className="text-sm text-muted-foreground">
-              粘贴简历原文，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。
+              {sourceFromComposer
+                ? "在下方统一输入框粘贴简历原文并发送，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。"
+                : "粘贴简历原文，或上传 .md/.txt/.pdf/.docx（最大 5 MB）；原文逐字保存为草稿快照，配置模型后可抽取经历候选。"}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Textarea
-              value={state.text}
-              onChange={(e) => state.setText(e.target.value)}
-              placeholder="粘贴简历原文，或上传 .md/.txt/.pdf/.docx，最大 5 MB"
-              rows={6}
-              disabled={busy}
-            />
+            {sourceFromComposer ? (
+              <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                {state.text.trim()
+                  ? `已载入原文 ${state.text.length}/${IMPORT_SOURCE_MAX_CHARS} 字${state.filename ? `（${state.filename}）` : ""}，点击「${aiAvailable ? "保存原文并抽取经历" : "保存原文为快照"}」继续。`
+                  : "在下方统一输入框粘贴简历原文并发送，或点击「选择文件」上传。"}
+              </div>
+            ) : (
+              <Textarea
+                value={state.text}
+                onChange={(e) => state.setText(e.target.value)}
+                placeholder="粘贴简历原文，或上传 .md/.txt/.pdf/.docx，最大 5 MB"
+                rows={6}
+                disabled={busy}
+              />
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={fileInputRef}
@@ -199,16 +212,22 @@ export function ResumeImportPanel({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-sm font-medium" htmlFor="import-title">
+              <label className="text-sm font-medium" htmlFor={sourceFromComposer ? undefined : "import-title"}>
                 快照标题
               </label>
-              <Input
-                id="import-title"
-                value={state.title}
-                onChange={(e) => state.setTitle(e.target.value)}
-                placeholder="默认取文件名或「导入的简历」"
-                disabled={busy}
-              />
+              {sourceFromComposer ? (
+                <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                  {state.title.trim() || "默认取文件名或「导入的简历」"}
+                </p>
+              ) : (
+                <Input
+                  id="import-title"
+                  value={state.title}
+                  onChange={(e) => state.setTitle(e.target.value)}
+                  placeholder="默认取文件名或「导入的简历」"
+                  disabled={busy}
+                />
+              )}
               {state.title.trim().length > IMPORT_TITLE_MAX_CHARS && (
                 <p className="text-xs text-red-700">标题不能超过 {IMPORT_TITLE_MAX_CHARS} 字</p>
               )}

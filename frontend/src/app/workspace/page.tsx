@@ -1,6 +1,14 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type UIEvent,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -121,7 +129,14 @@ function WorkspaceContent() {
   const [modalMounted, setModalMounted] = useState(false);
   const functionButtonRef = useRef<HTMLButtonElement>(null);
   const overlayPointerStart = useRef<{ x: number; y: number } | null>(null);
+  const modalContentRef = useRef<HTMLDivElement | null>(null);
+  /** 每个一级入口各自的滚动位置，切换入口或收起再展开时恢复（状态冻结保留）。 */
+  const tabScrollRef = useRef<Partial<Record<TabKey, number>>>({});
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const modalOpenRef = useRef(modalOpen);
+  modalOpenRef.current = modalOpen;
   const [anchorNonce, setAnchorNonce] = useState(0);
   const [aiSection, setAiSection] = useState<AiSection | null>(null);
   const [printDoc, setPrintDoc] = useState<ResumeDocument | null>(null);
@@ -273,10 +288,13 @@ function WorkspaceContent() {
 
   useEffect(() => {
     if (isTabKey(tabParam)) {
+      // selectTab 自身写回 URL 后 useSearchParams 可能同步更新 tabParam；
+      // 此时入口已经显示，只有真正的深链打开/切换才递增 anchorNonce 做区段定位。
+      const alreadyShowing = modalOpenRef.current && activeTabRef.current === tabParam;
       setActiveTab(tabParam);
       setModalMounted(true);
       setModalOpen(true);
-      if (isLibraryTab(tabParam)) {
+      if (isLibraryTab(tabParam) && !alreadyShowing) {
         setAnchorNonce((nonce) => nonce + 1);
       }
     } else {
@@ -293,7 +311,7 @@ function WorkspaceContent() {
   }, []);
 
   const selectTab = useCallback(
-    (value: string) => {
+    (value: string, options?: { jump?: boolean }) => {
       if (!isTabKey(value)) return;
       if (value === "profile") {
         setProfileSaveError(null);
@@ -302,7 +320,8 @@ function WorkspaceContent() {
       setActiveTab(value);
       setModalMounted(true);
       setModalOpen(true);
-      if (isLibraryTab(value)) {
+      // 普通点击一级入口只恢复该入口上次滚动位置，不强制锚点定位；显式跳转（深链/去选择/带入选点）才定位。
+      if (isLibraryTab(value) && options?.jump !== false) {
         setAnchorNonce((nonce) => nonce + 1);
       }
       writeUrl((params) => params.set("tab", value));
@@ -412,6 +431,22 @@ function WorkspaceContent() {
         ? "ai"
         : effectiveTab;
 
+  const handleModalScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) return;
+      tabScrollRef.current[navTab] = event.currentTarget.scrollTop;
+    },
+    [navTab]
+  );
+
+  // 切换一级入口或重新展开模态框后，恢复该入口上次的滚动位置。
+  useLayoutEffect(() => {
+    if (!modalOpen) return;
+    const el = modalContentRef.current;
+    if (!el) return;
+    el.scrollTop = tabScrollRef.current[navTab] ?? 0;
+  }, [navTab, modalOpen]);
+
   return (
     <>
       {resolveError ? (
@@ -456,7 +491,7 @@ function WorkspaceContent() {
                   } else if (isTabKey(tabParam)) {
                     selectTab(tabParam);
                   } else {
-                    selectTab(activeTab);
+                    selectTab(activeTab, { jump: false });
                   }
                 }}
                 aria-expanded={modalOpen}
@@ -496,6 +531,14 @@ function WorkspaceContent() {
                 aria-hidden
               />
               <DialogPrimitive.Content
+                ref={modalContentRef}
+                onScroll={handleModalScroll}
+                onOpenAutoFocus={(event) => {
+                  // 打开时把焦点放到弹窗容器本身且不滚动，避免浏览器把内容滚回顶部而破坏恢复的滚动位置。
+                  event.preventDefault();
+                  modalContentRef.current?.focus({ preventScroll: true });
+                }}
+                tabIndex={-1}
                 forceMount
                 aria-label="工作区功能"
                 aria-describedby={undefined}
@@ -509,7 +552,7 @@ function WorkspaceContent() {
                     event.preventDefault();
                   }
                 }}
-                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[1280px] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl"
+                className="fixed left-1/2 top-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[1280px] max-h-[94vh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-xl focus:outline-none"
               >
                 <div className="mb-3 flex items-center justify-between">
                   <DialogTitle className="text-base font-semibold text-slate-900">
@@ -536,7 +579,7 @@ function WorkspaceContent() {
 
                   <Tabs
                     value={navTab}
-                    onValueChange={selectTab}
+                    onValueChange={(value) => selectTab(value, { jump: false })}
                     activationMode="manual"
                     className="space-y-4"
                   >

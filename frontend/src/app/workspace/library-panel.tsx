@@ -110,17 +110,25 @@ export function LibraryPanel({
   const profileSectionRef = useRef<HTMLDivElement | null>(null);
   const projectsSectionRef = useRef<HTMLDivElement | null>(null);
   const summarySectionRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef(anchor);
+  anchorRef.current = anchor;
+  const handledAnchorNonce = useRef(anchorNonce);
 
+  // 只在显式跳转（深链 / 去选择 / 带入选点）递增 anchorNonce 时定位区段；
+  // 普通点击一级入口切回信息库时保持该入口上次的滚动位置，不强制跳回顶部。
   useEffect(() => {
-    if (anchor === "profile") {
+    if (handledAnchorNonce.current === anchorNonce) return;
+    handledAnchorNonce.current = anchorNonce;
+    const currentAnchor = anchorRef.current;
+    if (currentAnchor === "profile") {
       setProfileOpen(true);
       profileSectionRef.current?.scrollIntoView({ block: "start" });
-    } else if (anchor === "points") {
+    } else if (currentAnchor === "points") {
       projectsSectionRef.current?.scrollIntoView({ block: "start" });
-    } else if (anchor === "overview") {
+    } else if (currentAnchor === "overview") {
       summarySectionRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [anchor, anchorNonce]);
+  }, [anchorNonce]);
 
   // 项目/点被删除后清理残留的展开态与勾选态
   useEffect(() => {

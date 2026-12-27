@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -11,11 +10,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api-client";
 import type { ExperiencePoint, GapTurn, GapWarning, Project } from "@/types";
 import { aiErrorMessage } from "./ai-errors";
 import { gapPrefillFromInput } from "./gap-prefill-helper";
+import type { GapPhase } from "./ai-composer";
 
 export { gapPrefillFromInput };
 
@@ -33,13 +32,22 @@ export interface GapPrefill {
   nonce: number;
 }
 
+export interface GapAnswerSubmit {
+  text: string;
+  nonce: number;
+}
+
 interface GapFillPanelProps {
   userId: string;
   projects: Project[];
   onRefreshLibrary: () => Promise<void> | void;
   prefill?: GapPrefill | null;
-  /** 只读上报：当前面板是否有输入、追问或结果。 */
-  onStateChange?: (dirty: boolean) => void;
+  /** 来自统一输入框的回答提交（回答阶段）。 */
+  answerSubmit?: GapAnswerSubmit | null;
+  /** 上报当前步骤：需求阶段 / 回答阶段 / 已生成建议点。 */
+  onPhaseChange?: (phase: GapPhase) => void;
+  /** 回答校验或接口失败时把原文交回统一输入框重试。 */
+  onAnswerFailed?: (text: string) => void;
 }
 
 export function GapFillPanel({
@@ -47,7 +55,9 @@ export function GapFillPanel({
   projects,
   onRefreshLibrary,
   prefill,
-  onStateChange,
+  answerSubmit,
+  onPhaseChange,
+  onAnswerFailed,
 }: GapFillPanelProps) {
   const [projectId, setProjectId] = useState("");
   const [requirement, setRequirement] = useState("");
@@ -55,51 +65,41 @@ export function GapFillPanel({
   const [questions, setQuestions] = useState<string[]>([]);
   const [activeQuestion, setActiveQuestion] = useState("");
   const [followUp, setFollowUp] = useState<string | null>(null);
-  const [answer, setAnswer] = useState("");
   const [history, setHistory] = useState<GapTurn[]>([]);
   const [warnings, setWarnings] = useState<GapWarning[]>([]);
   const [proposedPoints, setProposedPoints] = useState<ExperiencePoint[] | null>(null);
   const [asking, setAsking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastPrefillNonce = useRef<number | null>(null);
+  const lastAnswerNonce = useRef<number | null>(null);
 
   const busy = asking || submitting;
   const finished = proposedPoints !== null;
+  const phase: GapPhase = finished ? "done" : questions.length > 0 ? "answer" : "requirement";
 
   useEffect(() => {
-    if (!prefill) return;
+    onPhaseChange?.(phase);
+  }, [phase, onPhaseChange]);
+
+  useEffect(() => {
+    if (!prefill || lastPrefillNonce.current === prefill.nonce) return;
+    lastPrefillNonce.current = prefill.nonce;
     setRequirement(prefill.requirement);
     setJdText(prefill.jdText);
     setQuestions([]);
     setActiveQuestion("");
     setFollowUp(null);
-    setAnswer("");
     setHistory([]);
     setWarnings([]);
     setProposedPoints(null);
     setError(null);
   }, [prefill]);
 
-  const dirty =
-    projectId.length > 0 ||
-    requirement.trim().length > 0 ||
-    jdText.trim().length > 0 ||
-    questions.length > 0 ||
-    history.length > 0 ||
-    answer.trim().length > 0 ||
-    proposedPoints !== null ||
-    busy ||
-    error !== null;
-
-  useEffect(() => {
-    onStateChange?.(dirty);
-  }, [dirty, onStateChange]);
-
   const resetSession = () => {
     setQuestions([]);
     setActiveQuestion("");
     setFollowUp(null);
-    setAnswer("");
     setHistory([]);
     setWarnings([]);
     setProposedPoints(null);
@@ -114,34 +114,34 @@ export function GapFillPanel({
     }
   };
 
-  const buildPayloadBase = () => {
+  const buildPayloadBase = (reqText: string, jdValue: string) => {
     const base: { requirement: string; project_id: string; jd_text?: string } = {
-      requirement: requirement.trim(),
+      requirement: reqText.trim(),
       project_id: projectId,
     };
-    const trimmedJd = jdText.trim();
+    const trimmedJd = jdValue.trim();
     if (trimmedJd) base.jd_text = trimmedJd;
     return base;
   };
 
-  const validateInputs = (): string | null => {
+  const validateInputs = (reqText: string, jdValue: string): string | null => {
     if (!projectId) {
       return projects.length === 0
         ? "点库还没有项目，请先在录入页创建项目"
         : "请选择目标项目";
     }
-    const trimmedRequirement = requirement.trim();
-    if (!trimmedRequirement) return "请填写需要补充的需求";
+    const trimmedRequirement = reqText.trim();
+    if (!trimmedRequirement) return "请先在下方统一输入框填写需要补充的需求并发送";
     if (trimmedRequirement.length > MAX_REQUIREMENT) {
       return `需求不能超过 ${MAX_REQUIREMENT} 字`;
     }
-    if (jdText.trim().length > MAX_JD) return `JD 文本不能超过 ${MAX_JD} 字`;
+    if (jdValue.trim().length > MAX_JD) return `JD 文本不能超过 ${MAX_JD} 字`;
     return null;
   };
 
-  const handleAsk = async () => {
+  const askQuestions = async (reqText: string, jdValue: string) => {
     if (busy) return;
-    const validation = validateInputs();
+    const validation = validateInputs(reqText, jdValue);
     if (validation) {
       setError(validation);
       return;
@@ -149,12 +149,14 @@ export function GapFillPanel({
     setAsking(true);
     setError(null);
     try {
-      const response = await apiClient.askGapQuestions(userId, buildPayloadBase());
+      const response = await apiClient.askGapQuestions(
+        userId,
+        buildPayloadBase(reqText, jdValue)
+      );
       const joined = response.questions.join("\n");
       setQuestions(response.questions);
       setActiveQuestion(joined);
       setFollowUp(null);
-      setAnswer("");
       setHistory([]);
       setWarnings([]);
       setProposedPoints(null);
@@ -165,20 +167,28 @@ export function GapFillPanel({
     }
   };
 
-  const handleSubmitAnswer = async () => {
+  const handleAsk = () => {
+    if (busy) return;
+    void askQuestions(requirement, jdText);
+  };
+
+  const handleSubmitAnswer = async (answerText: string) => {
     if (busy || finished || questions.length === 0) return;
-    const trimmedAnswer = answer.trim();
+    const trimmedAnswer = answerText.trim();
     if (!trimmedAnswer) {
       setError("请填写回答");
+      onAnswerFailed?.(answerText);
       return;
     }
     if (trimmedAnswer.length > MAX_ANSWER) {
       setError(`回答不能超过 ${MAX_ANSWER} 字`);
+      onAnswerFailed?.(answerText);
       return;
     }
-    const validation = validateInputs();
+    const validation = validateInputs(requirement, jdText);
     if (validation) {
       setError(validation);
+      onAnswerFailed?.(answerText);
       return;
     }
     const questionForTurn = (activeQuestion.trim() || requirement.trim()).slice(
@@ -188,6 +198,7 @@ export function GapFillPanel({
     const recentHistory = history.slice(-MAX_HISTORY_TURNS);
     if (!questionForTurn) {
       setError("当前没有可回答的问题，请重新获取追问");
+      onAnswerFailed?.(answerText);
       return;
     }
 
@@ -195,7 +206,7 @@ export function GapFillPanel({
     setError(null);
     try {
       const response = await apiClient.submitGapAnswer(userId, {
-        ...buildPayloadBase(),
+        ...buildPayloadBase(requirement, jdText),
         answer: trimmedAnswer,
         history: recentHistory,
       });
@@ -204,7 +215,6 @@ export function GapFillPanel({
         { question: questionForTurn, answer: trimmedAnswer },
       ].slice(-MAX_HISTORY_TURNS);
       setHistory(nextHistory);
-      setAnswer("");
       setWarnings(response.warnings);
       if (response.status === "need_more") {
         const nextQuestion =
@@ -219,10 +229,20 @@ export function GapFillPanel({
       }
     } catch (e) {
       setError(aiErrorMessage(e));
+      onAnswerFailed?.(answerText);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const submitAnswerRef = useRef(handleSubmitAnswer);
+  submitAnswerRef.current = handleSubmitAnswer;
+
+  useEffect(() => {
+    if (!answerSubmit || lastAnswerNonce.current === answerSubmit.nonce) return;
+    lastAnswerNonce.current = answerSubmit.nonce;
+    void submitAnswerRef.current(answerSubmit.text);
+  }, [answerSubmit]);
 
   const handleChangeProject = (value: string) => {
     if (busy) return;
@@ -235,7 +255,7 @@ export function GapFillPanel({
       <div>
         <h3 className="text-base font-semibold">缺口追问补点</h3>
         <p className="text-sm text-muted-foreground">
-          针对未覆盖的要求，通过多轮追问补充细节，由 AI 生成建议点写入点库。
+          针对未覆盖的要求，选择目标项目后点「获取追问」，再在下方统一输入框逐轮回答，由 AI 生成建议点写入点库。
         </p>
       </div>
 
@@ -255,32 +275,30 @@ export function GapFillPanel({
             </SelectContent>
           </Select>
         </label>
-        <label className="space-y-1 text-sm">
-          <span>需求（最多 200 字）</span>
-          <Input
-            value={requirement}
-            onChange={(e) => setRequirement(e.target.value)}
-            placeholder="需要补充的经历要求"
-            disabled={busy}
-          />
-        </label>
+        <div className="space-y-1 text-sm">
+          <span>当前需求</span>
+          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            {requirement.trim() ? (
+              <span className="break-words">{requirement}</span>
+            ) : (
+              <span className="text-muted-foreground">
+                尚未填写：在下方统一输入框输入需求并发送（最多 200 字）
+              </span>
+            )}
+          </div>
+        </div>
       </div>
+      {jdText.trim() && (
+        <details className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <summary className="cursor-pointer select-none">
+            可选 JD 已带入（{jdText.trim().length} 字）
+          </summary>
+          <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words">{jdText}</p>
+        </details>
+      )}
       {projects.length === 0 && (
         <p className="text-sm text-muted-foreground">点库还没有项目，请先在录入页创建项目。</p>
       )}
-
-      <div className="space-y-1">
-        <label className="space-y-1 text-sm">
-          <span>JD 文本（可选，最多 10000 字）</span>
-          <Textarea
-            value={jdText}
-            onChange={(e) => setJdText(e.target.value)}
-            placeholder="可选：粘贴完整 JD，留空则不发送 JD"
-            rows={3}
-            disabled={busy}
-          />
-        </label>
-      </div>
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={handleAsk} disabled={busy}>
@@ -340,25 +358,10 @@ export function GapFillPanel({
           )}
 
           {!finished && (
-            <div className="space-y-2">
-              <label className="space-y-1 text-sm">
-                <span>你的回答（最多 2000 字）</span>
-                <Textarea
-                  value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  placeholder="补充具体细节、数字或成果"
-                  rows={3}
-                  disabled={busy}
-                />
-              </label>
-              <div className="flex items-center gap-2">
-                <Button type="button" onClick={handleSubmitAnswer} disabled={busy}>
-                  {submitting ? "提交中…" : followUp ? "继续回答" : "提交回答"}
-                </Button>
-                <span className="text-xs text-muted-foreground">
-                  {answer.trim().length}/{MAX_ANSWER}
-                </span>
-              </div>
+            <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              {submitting
+                ? "正在提交回答…"
+                : "请在下方统一输入框填写你的回答（最多 2000 字）并发送。"}
             </div>
           )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { APIError, apiClient } from "@/lib/api-client";
 import type { ResumeSelectionResponse, ScenarioKey } from "@/types";
 import { aiErrorMessage } from "./ai-errors";
@@ -45,16 +44,16 @@ export interface BringInResult {
 export interface JdPrefill {
   jdText: string;
   nonce: number;
+  /** true：来自统一输入框的主动提交，带入后立即按当前场景开始匹配。 */
+  autoMatch?: boolean;
 }
 
 interface JdMatchPanelProps {
   userId: string;
   onBringInRecommendedPoints: (pointIds: string[]) => Promise<BringInResult>;
   onUseRequirementForGap: (requirement: string, jdText: string) => void;
-  /** 来自 AI 增强主窗口统一输入框的预填（变更 ai-enhancement-single-window）；可选。 */
+  /** 来自 AI 增强主窗口统一输入框的预填；可选。 */
   prefill?: JdPrefill | null;
-  /** 只读上报：当前面板是否有输入、进行中请求或结果。 */
-  onStateChange?: (dirty: boolean) => void;
 }
 
 function jdMatchErrorMessage(error: unknown): string {
@@ -86,7 +85,6 @@ export function JdMatchPanel({
   onBringInRecommendedPoints,
   onUseRequirementForGap,
   prefill,
-  onStateChange,
 }: JdMatchPanelProps) {
   const [jdText, setJdText] = useState("");
   const [scenario, setScenario] = useState(SCENARIO_UNSPECIFIED);
@@ -96,54 +94,55 @@ export function JdMatchPanel({
   const [error, setError] = useState<string | null>(null);
   const [bringMessage, setBringMessage] = useState<string | null>(null);
   const [bringingIn, setBringingIn] = useState(false);
+  const lastPrefillNonce = useRef<number | null>(null);
+
+  const runMatch = useCallback(
+    async (text: string, scenarioValue: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        setError("请填写 JD 文本，请在下方统一输入框输入后再试");
+        return;
+      }
+      if (trimmed.length > MAX_JD_LENGTH) {
+        setError(`JD 文本不能超过 ${MAX_JD_LENGTH} 字`);
+        return;
+      }
+      setMatching(true);
+      setError(null);
+      setBringMessage(null);
+      try {
+        const data =
+          scenarioValue === SCENARIO_UNSPECIFIED
+            ? { jd_text: trimmed }
+            : { jd_text: trimmed, scenario: scenarioValue as ScenarioKey };
+        const response = await apiClient.selectPointsByJd(userId, data);
+        setResult(response);
+        setMatchedJd(trimmed);
+      } catch (e) {
+        setError(jdMatchErrorMessage(e));
+      } finally {
+        setMatching(false);
+      }
+    },
+    [userId]
+  );
 
   useEffect(() => {
-    if (!prefill) return;
+    if (!prefill || lastPrefillNonce.current === prefill.nonce) return;
+    lastPrefillNonce.current = prefill.nonce;
     setJdText(prefill.jdText);
     setResult(null);
     setMatchedJd("");
     setError(null);
     setBringMessage(null);
-  }, [prefill]);
+    if (prefill.autoMatch && prefill.jdText.trim()) {
+      void runMatch(prefill.jdText, scenario);
+    }
+  }, [prefill, runMatch, scenario]);
 
-  const dirty =
-    jdText.trim().length > 0 ||
-    matching ||
-    bringingIn ||
-    result !== null ||
-    error !== null;
-
-  useEffect(() => {
-    onStateChange?.(dirty);
-  }, [dirty, onStateChange]);
-
-  const handleMatch = async () => {
+  const handleMatch = () => {
     if (matching) return;
-    const trimmed = jdText.trim();
-    if (!trimmed) {
-      setError("请填写 JD 文本");
-      return;
-    }
-    if (trimmed.length > MAX_JD_LENGTH) {
-      setError(`JD 文本不能超过 ${MAX_JD_LENGTH} 字`);
-      return;
-    }
-    setMatching(true);
-    setError(null);
-    setBringMessage(null);
-    try {
-      const data =
-        scenario === SCENARIO_UNSPECIFIED
-          ? { jd_text: trimmed }
-          : { jd_text: trimmed, scenario: scenario as ScenarioKey };
-      const response = await apiClient.selectPointsByJd(userId, data);
-      setResult(response);
-      setMatchedJd(trimmed);
-    } catch (e) {
-      setError(jdMatchErrorMessage(e));
-    } finally {
-      setMatching(false);
-    }
+    void runMatch(jdText, scenario);
   };
 
   const handleBringIn = async () => {
@@ -179,18 +178,11 @@ export function JdMatchPanel({
       <div>
         <h3 className="text-base font-semibold">JD 匹配选点</h3>
         <p className="text-sm text-muted-foreground">
-          粘贴 JD 获取要求拆解与推荐点，只读预览后可将可用推荐点带入信息库面板勾选。
+          在下方统一输入框粘贴 JD 并发送，确认后自动匹配；也可在下方选场景后点「匹配选点」重试。只读预览后可带入信息库面板勾选。
         </p>
       </div>
 
       <div className="space-y-2">
-        <Textarea
-          value={jdText}
-          onChange={(e) => setJdText(e.target.value)}
-          placeholder="粘贴 JD 文本（最多 10000 字）"
-          rows={4}
-          disabled={matching}
-        />
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-56">
             <Select value={scenario} onValueChange={setScenario} disabled={matching}>
@@ -206,11 +198,19 @@ export function JdMatchPanel({
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" onClick={handleMatch} disabled={matching}>
+          <Button type="button" onClick={handleMatch} disabled={matching || !jdText.trim()}>
             {matching ? "匹配中…" : "匹配选点"}
           </Button>
-          <span className="text-xs text-muted-foreground">{jdText.trim().length}/10000</span>
+          <span className="text-xs text-muted-foreground">
+            {jdText.trim() ? `JD 已载入 ${jdText.trim().length} 字` : "尚未载入 JD，请在下方统一输入框输入"}
+          </span>
         </div>
+        {jdText.trim() && (
+          <details className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <summary className="cursor-pointer select-none">查看已载入的 JD</summary>
+            <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words">{jdText}</p>
+          </details>
+        )}
       </div>
 
       {error && (
