@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：56（任务：简历编辑器编辑模式优化 P0+P1；L2/L3，阶段 1–7 全部完成并归档）
-- 分支：main；最近提交 `b839e97`（P1 切换模板自动适配）
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-26-resume-editor-ui/`、`.viberigor/changes/archive/2026-12-26-resume-editor-ui-p1/`（已归档，proposal/design/specs/tasks/verification/knowledge 已归档）
-- 正式规格：`.viberigor/specs/resume-editor/spec.md` 已合并 P0+P1 编辑模式优化章节
-- 本任务起点提交与最近一次提交：`c5964b4` → `b839e97`
-- 阻塞与所需输入：无；P0+P1 全部完成，收尾（规格同步、归档）已完成；下一动作：提交收尾变更，或等待用户同意推送远程/开 PR
-- 最后更新时间：2026-12-26
+- 活跃执行段：57（任务：AI 增强统一输入与窗口状态冻结；L2，阶段 1–7 全部完成并归档）
+- 分支：main；最近提交 `ac1d099`（P0+P1 编辑模式优化规格同步与归档）
+- 当前需求及其目录：`.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`（已归档，proposal/design/specs/tasks/verification/knowledge 齐全）
+- 正式规格：`.viberigor/specs/workspace-ai/spec.md`、`resume-import/spec.md`、`resume-library/spec.md` 已同步统一输入与窗口状态冻结
+- 本任务起点提交与最近一次提交：`ac1d099` → 本执行段提交（见 `git log`）
+- 阻塞与所需输入：无；统一输入与状态冻结全部完成，收尾（规格同步、归档）已完成；下一动作：等待用户同意推送远程/开 PR
+- 最后更新时间：2026-12-27
 
 ## 安装结果
 
@@ -1839,3 +1839,40 @@
 - 已交付范围与证据：见 S54-2、S54-3；`npm run lint` 0 错 0 警告，`npx tsc --noEmit` 退出码 0，`npm run build` 成功并还原 dist，QA 70/70。
 - 剩余事项：未推送（需用户当次同意）；`resume-editor-ui` 未完成且未记录执行段（工作区保留不动）。
 - 下次从哪里开始：本次提交推送需用户同意；或继续 `resume-editor-ui`。
+
+## 执行段 57
+
+- 类型：功能（AI 增强统一输入与工作区窗口状态冻结，L2）
+- 目标与范围：用户 2026-12-26 提供两张截图并确认三点（切换窗口状态冻结保留、AI 功能全走统一输入框且面板只展示结果、第一张图是别处反例不做附件功能）；改造 AI 增强布局/输入路由与工作区一级入口滚动保留，不改后端/API 契约/数据模型
+- 关联需求或任务编号、需求目录：`.viberigor/changes/ai-enhancement-unified-input/`（阶段 7 归档到 `.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`）
+- 任务等级（L0–L4）：L2（C2 局部前端组件改造；R2 仅前端状态与交互，写接口未变）
+- 任务起点提交：`ac1d099`
+- 开始时间：2026-12-26
+- 结束时间：2026-12-27
+- 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（已按规则还原不提交）、`backend/data` 运行时数据与日志、`start-frontend.bat`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S57-1 | 1 需求与分级 | 核对两张截图，向用户澄清 3 项并定 L2，写 `proposal.md` | vr-clarify、vr-spec-propose | 已完成 | 用户答复：各窗口状态冻结保留（Recommended）／全走统一输入框（Recommended）／第一张图是别处反例只优化 fluxcv；`proposal.md` | 进阶段 2 |
+| S57-2 | 2 方案 | 写 `design.md`（D1–D7、影响、风险、回退） | vr-spec-propose | 已完成 | `design.md`（两栏单输入布局、上下文路由、上限规则、滚动冻结与锚点副作用处理、外部模式面板） | 进阶段 3 |
+| S57-3 | 3 规格与任务 | 写 3 份规格 delta 与 `tasks.md` | vr-spec-propose | 已完成 | `specs/workspace-ai/spec.md`（4 MODIFIED + 2 ADDED + 1 REMOVED）、`specs/resume-import/spec.md`（1 MODIFIED + 1 ADDED）、`specs/resume-library/spec.md`（1 MODIFIED）；`tasks.md` 1.1–4.2 | 进阶段 4 |
+| S57-4 | 4 开发 | 按 tasks 实现纯函数、四面板只读化、单输入布局与滚动冻结 | vr-implement | 已完成 | `ai-composer.ts`/test；`ai-panel.tsx`、`jd-match-panel.tsx`、`gap-fill-panel.tsx`、`resume-import-panel.tsx`、`import-panel.tsx`、`ai-intent-dialog.tsx`、`page.tsx`、`library-panel.tsx`；纯函数 39 passed | 进阶段 5 |
+| S57-5 | 5 回归与审查 | 规格一致性、静态检查/构建、纯函数、隔离 Playwright 84 checks、自查与修复 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 已完成 | `tsc` 0 错、`lint` 0 错 0 警告、`build` 退出码 0 且 `frontend/dist` 还原 0 行；`qa.py` 84/84（0 非预期 pageerror/console）；自查修复 4 项（LibraryPanel 锚点、tabParam 自同步、Dialog onOpenAutoFocus 滚动、回答失败回填） | 进阶段 6 |
+| S57-6 | 6 交付 | 同步 3 份正式规格与 `domain-model.md`，写变更说明 | vr-spec-sync | 已完成 | `.viberigor/specs/{workspace-ai,resume-import,resume-library}/spec.md`、`domain-model.md`；`verification.md` 交付节；未推送/未开 PR/未合并/未发布 | 进阶段 7 |
+| S57-7 | 7 归档 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与本记录，提交 | vr-spec-archive、vr-test-baseline | 已完成 | `knowledge.md`；目录归档到 `.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`；`baseline.md` 增加执行段 57 记录；提交信息检查 `ac1d099..HEAD` 3 条提交通过（commit-msg hook 放行） | 下一任务回阶段 1 |
+
+### 事件历史
+
+- `2026-12-26` `S57-1`：用户发两张截图（外部对话文件卡片反例 + 工作区一级入口 Tabs）要求优化，并指出切换窗口需要冻结、对话区输入太多不够清爽。向用户澄清三问：①切换窗口冻结 = 各窗口状态冻结保留；②对话区 = 全走统一输入框、处理面板只展示结果不再自带输入框；③第一张图是别处反例只优化 fluxcv。核对现有单窗口实现与四个面板输入、`page.tsx` 滚动容器、`LibraryPanel` 锚点副作用；定 L2，写 proposal/design/tasks/spec delta。
+- `2026-12-26` `S57-4`：新增 `ai-composer.ts` + 5 条断言；`JdMatchPanel` 删文本域并支持 `autoMatch`；`GapFillPanel` 删需求/JD/回答输入并新增 `answerSubmit`/`onPhaseChange`/`onAnswerFailed`；`ResumeImportPanel`/`ImportPanel` 增外部模式（信息库入口保持原文本域/标题）；`AiPanel` 改两栏单输入、上下文路由、去右侧重复功能栏和冲突清空；`Page` 按入口记录/恢复滚动并移除普通 tab 点击锚点；`LibraryPanel` 锚点副作用改为只响应 `anchorNonce`。`tsc`/`lint` 0 错，纯函数 39 passed。
+- `2026-12-27` `S57-5`：隔离 QA（`s55-qa`，stub LLM 19001 + 隔离后端 18000 + next dev 3100）发现并修复：①切回信息库滚动被 `LibraryPanel` `anchor` 变化触发的 `scrollIntoView` 覆盖为 116 → 仅响应 `anchorNonce`；②`tabParam` 自同步再次递增 `anchorNonce` → `alreadyShowing` 判断；③Radix Dialog 重开自动聚焦导致滚动回 116 → `onOpenAutoFocus` 阻止默认并 `focus({preventScroll:true})`；④补齐 `onAnswerFailed` 回答失败回填（实现时已写，QA 验证）；⑤QA 脚本修正（stub `false`→`False`、种子项目名去重导致 0 条提交、单条预览 value 断言、502 预期日志过滤、`js_tab` 避免 Playwright 自动滚回顶部）。最终 `qa.py` 84 checks passed, 0 failed（0 非预期 pageerror/console.error）。`tsc`/`lint`/`build` 通过，`frontend/dist` 还原 0 行。
+- `2026-12-27` `S57-6`：同步 `workspace-ai`（替换/新增/移除对应需求）、`resume-import`（导入入口共用界面 + 单条 AI 入口）、`resume-library`（一级入口滚动冻结）三份正式规格与 `domain-model.md`「AI 增强」描述。
+- `2026-12-27` `S57-7`：写 `knowledge.md`，`git mv` 归档需求目录到 `.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`，更新 `baseline.md` 执行段 57 记录与本执行段，提交 3 个提交（功能、规格同步、归档与基线），提交信息检查通过；未推送、未开 PR、未合并、未发布（待用户当次同意）。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S57-1–S57-7 与归档 `verification.md`。
+- 剩余事项：未推送（需用户当次同意）；无新增范围外问题；修复了 `LibraryPanel` 锚点副作用（属本次范围）。
+- 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。

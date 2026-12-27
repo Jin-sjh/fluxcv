@@ -56,7 +56,7 @@
 | 兼容性回归 | QA S2–S6：JD 匹配/诊断概览/用此要求补点/带入选点、缺口多轮与失败回填、完整/单条导入预览与 commit、草稿审阅、信息库入口未改 | 通过（见 QA） | 0 | 0 |
 | 性能与安全 | 无新增依赖、无 dangerouslySetInnerHTML；本地状态与 localStorage 键沿用；仅前端改动 | 通过 | 0 | 0 |
 | 后端测试 | 未运行（后端零改动，沿用基线 1484 passed、1 skipped） | — | — | — |
-| 提交信息 | `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range ac1d099..HEAD` | 见「交付」回填 | 0 | 0 |
+| 提交信息 | `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range ac1d099..HEAD` | 通过（`c390238`、`e89d6d1` 及归档提交均由 commit-msg hook 放行；归档前对前两条运行退出码 0） | 0 | 0 |
 
 ## 审查
 
@@ -124,4 +124,4 @@
 - 范围外问题：无新增；既有暂缓项保持不变。
 - 推送/PR/合并/发布：未做（需用户当次明确同意）。
 - 归档目标：`.viberigor/changes/archive/2026-12-27-ai-enhancement-unified-input/`。
-- 提交信息检查：由收尾提交后回填。
+- 提交信息检查：`D:\Git\bin\sh.exe tools/check-commit-msg.sh --range ac1d099..HEAD` 退出码 0（`c390238` 功能、`e89d6d1` 规格同步、归档提交由本地 hook 放行）。
