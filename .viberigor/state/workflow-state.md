@@ -2031,7 +2031,8 @@
 |---|---|---|---|---|---|---|
 | S62-1 | 1. 需求与分级 | 核对 240 秒超时证据与 prompt 组成，向用户确认拆分方案、建议触发方式与超时预算，定级并写提案 | vr-clarify、vr-spec-propose | 已完成 | 用户确认方向 A（主抽取不带现有点 + 建议独立第二调用）并选择「后台自动分析，结果后到」「600 秒」；实测证据：16837 tokens 两次 240 秒取消、41 条现有点占 prompt 约 70%；定 L3；`.viberigor/changes/split-resume-import-suggestions/proposal.md` 已写并经用户确认范围与验收条件 | 提交提案并进入阶段 2 |
 | S62-2 | 2. 方案 | 补读归档经验与现有代码/测试，写 `design.md`（接口、内存任务生命周期、精简 prompt、前端轮询/陈旧防护/UI、兼容/回退/检查点），做工程评审并修订，交用户逐项确认 | vr-spec-propose、vr-interface-design、vr-frontend、vr-critique | 已完成 | `design.md` 已写并经独立评审（无 CRITICAL，5 WARNING + 3 SUGGESTION）修订：W1 补 POST 响应代次校验/重试取当前代/清旧定时器；W2 补保存 200 后任何 await 前立即失效建议；W3 补关闭 cancel→gather→清空、取消任务删除记录不悬挂、autouse fixture；W4 补单进程/单 worker 运行约束并写入 API 文档；W5 补 POST 校验/只读断言/QA 勾选保存与陈旧场景/文档规格同步检查；采纳 S1（建议任务在档案基线前启动）、S2（共享 ai-errors 固定文案映射）；S3 不新增配额，记为风险观察点；用户确认方案并指示「一口气跑完」本地全流程 | 提交阶段 2 并进入阶段 3 |
-| S62-3 | 3. 规格变更与任务 | 写 `specs/resume-import/spec.md`、`specs/llm-management/spec.md` 变更与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 进行中 | — | 提交并进入阶段 4 |
+| S62-3 | 3. 规格变更与任务 | 写 `specs/resume-import/spec.md`、`specs/llm-management/spec.md` 变更与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 已完成 | 两份规格 delta（主抽取只读/空建议、建议后台任务、界面状态与陈旧防护、用途配置）与 `tasks.md`（3 组 12 项）已写 | 提交并进入阶段 4 |
+| S62-4 | 4. 实现 | 按 `tasks.md` TDD 实现后端与前端并逐项验证 | vr-implement、vr-frontend | 进行中 | — | CP1/CP2 继续（一口气跑完） |
 
 ### 事件历史
 
