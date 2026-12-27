@@ -2,8 +2,10 @@
 Resume import service layer.
 
 save_source: creates a draft snapshot with the given text as markup (task 1.2).
-extract_experience: read-only LLM extraction with deterministic cleaning, matching
-and suggested-update validation (task 2.2).
+extract_experience: read-only LLM extraction with deterministic cleaning and
+duplicate matching; returns no suggested updates.
+analyze_suggested_updates: background suggestions for existing points, validated
+against the latest point-library snapshot.
 """
 
 from typing import Dict, List, Optional

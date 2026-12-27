@@ -160,7 +160,7 @@ class TestSuggestionTaskManager:
 
         asyncio.run(scenario())
 
-    def test_unknown_gateway_kind_and_unexpected_error_map_to_upstream(self):
+    def test_unknown_gateway_kind_and_unexpected_error_map_to_upstream(self, caplog):
         async def scenario():
             async def bad_kind(user_id, text):
                 raise GatewayError("weird_kind")
@@ -171,7 +171,7 @@ class TestSuggestionTaskManager:
             assert (d1.status, d1.reason) == ("failed", "upstream_error")
 
             async def boom(user_id, text):
-                raise RuntimeError("boom sk-LEAK123456")
+                raise RuntimeError("boom sk-LEAK123456 model-name resume-raw-text")
 
             manager2 = SuggestionTaskManager(runner=boom)
             c2 = manager2.create("u1", "text")
@@ -179,6 +179,10 @@ class TestSuggestionTaskManager:
             assert (d2.status, d2.reason) == ("failed", "upstream_error")
 
         asyncio.run(scenario())
+        assert "sk-LEAK123456" not in caplog.text
+        assert "model-name" not in caplog.text
+        assert "resume-raw-text" not in caplog.text
+        assert "RuntimeError" in caplog.text
 
     def test_terminal_record_expires_after_ttl_but_running_does_not(self):
         async def scenario():
@@ -239,6 +243,38 @@ class TestSuggestionTaskManager:
             await started.wait()
             await manager.shutdown()
             assert cancelled.is_set()
+            assert manager._records == {}
+            assert manager._handles == {}
+            assert manager.get("u1", created.task_id) is None
+
+        asyncio.run(scenario())
+
+    def test_shutdown_rejects_new_tasks(self):
+        async def scenario():
+            started = asyncio.Event()
+            release = asyncio.Event()
+            cancelled = asyncio.Event()
+
+            async def runner(user_id, text):
+                started.set()
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    await release.wait()
+                    raise
+
+            manager = SuggestionTaskManager(runner=runner)
+            created = manager.create("u1", "text")
+            await started.wait()
+            shutdown_task = asyncio.create_task(manager.shutdown())
+            await cancelled.wait()
+            with pytest.raises(RuntimeError):
+                manager.create("u2", "new text")
+            assert set(manager._records) == {created.task_id}
+            assert set(manager._handles) == {created.task_id}
+            release.set()
+            await shutdown_task
             assert manager._records == {}
             assert manager._handles == {}
             assert manager.get("u1", created.task_id) is None
@@ -338,6 +374,25 @@ class TestAnalyzeSuggestedUpdatesService:
 
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
         assert asyncio.run(import_service.analyze_suggested_updates("u_latest", "原文")) == []
+
+    def test_version_change_uses_latest_snapshot_expected_version(self, monkeypatch):
+        _, ai_point, _, _ = self._seed("u_latest_ver")
+
+        async def fake_structured(purpose, response_model, messages, **kwargs):
+            data = Database.load_point_library("u_latest_ver")
+            data["points"][ai_point.id]["line"] = "运行期间已改"
+            data["points"][ai_point.id]["version"] = ai_point.version + 1
+            Database.save_point_library("u_latest_ver", data)
+            return LLMResumeImportSuggestions(suggested_updates=[
+                {"point_id": ai_point.id, "new_line": "新描述", "new_tags": None, "new_metric": None},
+            ])
+
+        monkeypatch.setattr(llm_gateway, "structured", fake_structured)
+        result = asyncio.run(import_service.analyze_suggested_updates("u_latest_ver", "原文"))
+        assert len(result) == 1
+        assert result[0].old.line == "运行期间已改"
+        assert result[0].new.line == "新描述"
+        assert result[0].expected_version == ai_point.version + 1
 
     def test_no_eligible_points_skips_llm(self, monkeypatch):
         svc = PointLibraryService()
@@ -501,9 +556,8 @@ class TestSuggestionTaskRoutes:
 
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
 
-        # 401 without token: use a fresh TestClient without default admin headers.
-        unauth = TestClient(app, headers={"X-Admin-Token": ADMIN_TOKEN})
-        r = unauth.post(f"/api/import/{uid}/suggestion-tasks", json={"text": "x"})
+        # 401 without a session bearer token (the client only sends the admin header).
+        r = client.post(f"/api/import/{uid}/suggestion-tasks", json={"text": "x"})
         assert r.status_code == 401
 
         # 403 cross-user path
@@ -563,6 +617,44 @@ class TestSuggestionTaskRoutes:
         time.sleep(0.01)
         r = client.get(f"/api/import/{uid}/suggestion-tasks/{task_id}", headers=headers)
         assert r.status_code == 404
+
+    def test_lifespan_shutdown_cancels_running_tasks(self, monkeypatch):
+        import threading
+
+        started = threading.Event()
+        cancelled = threading.Event()
+
+        async def runner(user_id, text):
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+        monkeypatch.setattr(suggestion_task_manager, "_runner", runner)
+        with TestClient(app, headers={"X-Admin-Token": ADMIN_TOKEN}) as client:
+            username = f"user_{uuid.uuid4().hex[:10]}"
+            resp = client.post(
+                "/api/auth/register", json={"username": username, "password": PASSWORD},
+            )
+            assert resp.status_code == 201, resp.text
+            user = resp.json()
+            headers = {"Authorization": f"Bearer {user['token']}"}
+            resp = client.post(
+                f"/api/import/{user['user_id']}/suggestion-tasks",
+                json={"text": "简历"},
+                headers=headers,
+            )
+            assert resp.status_code == 202, resp.text
+            task_id = resp.json()["task_id"]
+            assert started.wait(timeout=2)
+            running = suggestion_task_manager.get(user["user_id"], task_id)
+            assert running is not None and running.status == "running"
+        assert cancelled.is_set()
+        assert suggestion_task_manager._records == {}
+        assert suggestion_task_manager._handles == {}
+        assert suggestion_task_manager.get(user["user_id"], task_id) is None
 
     def test_real_gateway_call_writes_one_suggestion_usage_row(self, live, monkeypatch):
         client, uid, headers, _, _ = live

@@ -157,6 +157,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   const [suggestionStartedAt, setSuggestionStartedAt] = useState<number | null>(null);
 
   const runGenerationRef = useRef(0);
+  const extractGenerationRef = useRef(0);
   const activeTaskIdRef = useRef<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSuggestionTextRef = useRef<string | null>(null);
@@ -200,9 +201,13 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   useEffect(() => {
     return () => {
       invalidateSuggestionRun();
+      extractGenerationRef.current += 1;
       activeSuggestionTextRef.current = null;
+      setSuggestionStage("idle");
+      setSuggestionError(null);
+      setSuggestionStartedAt(null);
     };
-  }, [userId, invalidateSuggestionRun]);
+  }, [userId, invalidateSuggestionRun, setSuggestionStage]);
 
   const uploadFile = useCallback(
     async (file: File) => {
@@ -229,15 +234,17 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
   );
 
   const loadProfileBaseline = useCallback(
-    async (candidates: ImportProfileCandidates): Promise<boolean> => {
+    async (candidates: ImportProfileCandidates, generation: number): Promise<boolean> => {
       if (!userId) return false;
       try {
         const current = await apiClient.getProfile(userId);
+        if (generation !== extractGenerationRef.current) return false;
         setProfileSelection(buildProfileSelection(candidates, current));
         setProfileBaselineFailed(false);
         setProfileApplyError(null);
         return true;
       } catch {
+        if (generation !== extractGenerationRef.current) return false;
         // 基线拉取失败时不得用空档案推断「用户未填」：全部默认不勾并提示重试
         setProfileSelection(buildProfileSelection(candidates, null));
         setProfileBaselineFailed(true);
@@ -252,7 +259,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     const candidates = extraction?.profile_candidates;
     if (!userId || !candidates) return;
     setProfileApplyError(null);
-    await loadProfileBaseline(candidates);
+    await loadProfileBaseline(candidates, extractGenerationRef.current);
   }, [userId, extraction, loadProfileBaseline]);
 
   const startSuggestionTask = useCallback(
@@ -326,6 +333,8 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
     async (sourceText: string) => {
       if (!userId) return;
       invalidateSuggestionRun();
+      extractGenerationRef.current += 1;
+      const baselineGeneration = extractGenerationRef.current;
       const generation = runGenerationRef.current;
       activeSuggestionTextRef.current = null;
       setExtracting(true);
@@ -350,7 +359,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
         setExtracting(false);
         void startSuggestionTask(sourceText);
         if (result.profile_candidates) {
-          await loadProfileBaseline(result.profile_candidates);
+          await loadProfileBaseline(result.profile_candidates, baselineGeneration);
         }
       } catch (err) {
         if (generation !== runGenerationRef.current) return;

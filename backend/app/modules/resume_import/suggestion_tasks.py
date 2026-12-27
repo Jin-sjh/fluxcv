@@ -22,7 +22,6 @@ from app.models.resume_import import (
     SuggestedUpdate,
 )
 from app.modules.resume_import import service as import_service
-from app.services import llm_redact
 from app.services.llm_errors import GatewayError
 from app.utils import get_logger
 
@@ -61,6 +60,7 @@ class SuggestionTaskManager:
         self._ttl_seconds = ttl_seconds
         self._records: Dict[str, _TaskRecord] = {}
         self._handles: Dict[str, asyncio.Task] = {}
+        self._closing = False
 
     def _runner_fn(self) -> Callable[[str, str], Any]:
         return self._runner or import_service.analyze_suggested_updates
@@ -79,6 +79,8 @@ class SuggestionTaskManager:
             self._handles.pop(task_id, None)
 
     def create(self, user_id: str, text: str) -> SuggestionTaskCreated:
+        if self._closing:
+            raise RuntimeError("suggestion task manager is shutting down")
         self._purge_expired()
         task_id = secrets.token_urlsafe(16)
         self._records[task_id] = _TaskRecord(
@@ -130,9 +132,10 @@ class SuggestionTaskManager:
             return
         except Exception as exc:
             self._finish_failed(task_id, rec, "upstream_error")
+            # 异常文本可能带入上游原文、模型名或简历原文，日志只记录异常类型。
             logger.error(
-                "suggestion task failed: user_id=%s task_id=%s error=%s",
-                user_id, task_id, llm_redact.redact(str(exc)),
+                "suggestion task failed: user_id=%s task_id=%s error_type=%s",
+                user_id, task_id, type(exc).__name__,
             )
             return
         if self._records.get(task_id) is not rec or rec.status != "running":
@@ -162,6 +165,7 @@ class SuggestionTaskManager:
                 self._finish_failed(task_id, rec, "upstream_error")
 
     async def shutdown(self) -> None:
+        self._closing = True
         handles = list(self._handles.values())
         for handle in handles:
             handle.cancel()
@@ -181,6 +185,7 @@ class SuggestionTaskManager:
             handle.cancel()
         self._handles.clear()
         self._records.clear()
+        self._closing = False
 
 
 suggestion_task_manager = SuggestionTaskManager()
