@@ -1876,3 +1876,40 @@
 - 已交付范围与证据：见步骤表 S57-1–S57-7 与归档 `verification.md`。
 - 剩余事项：未推送（需用户当次同意）；无新增范围外问题；修复了 `LibraryPanel` 锚点副作用（属本次范围）。
 - 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。
+
+## 执行段 58
+
+- 类型：功能（AI 增强统一输入框支持简历附件上传，L2）
+- 目标与范围：用户 2026-12-27 反馈「当前这个输入框不能提交简历等附件」并附统一输入框截图；确认方案：统一输入框加回形针「添加附件」，选文件即提取并载入完整简历导入（不隐式保存/抽取），失败只在输入框下方提示；AI 增强入口完整导入移除「选择文件」，信息库内联导入保持不变；同步模式切换状态冻结。不改后端/API 契约/数据模型
+- 关联需求或任务编号、需求目录：`.viberigor/changes/ai-composer-attachment-upload/`（阶段 7 归档到 `.viberigor/changes/archive/2026-12-27-ai-composer-attachment-upload/`）
+- 任务等级（L0–L4）：L2（C2 局部前端组件改造；R2 仅前端状态与交互，写接口未变）
+- 任务起点提交：`2ca0a30`
+- 开始时间：2026-12-27
+- 结束时间：2026-12-27
+- 工作区既有改动：`frontend/dist` 为运行中的 next dev 输出（已按规则还原不提交）、`backend/data` 运行时数据与日志、`start-frontend.bat`、`frontend/dev-server.*`、`.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 为既有未跟踪/运行时产物，均不触碰不提交。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S58-1 | 1 需求与分级 | 核对用户反馈与截图，向用户澄清附件提交方式与面板文件选择范围，定 L2，写 `proposal.md` | vr-clarify、vr-spec-propose | 已完成 | 用户确认：选文件即载入完整导入（Recommended）／移除 AI 面板文件选择、只留输入框附件（Recommended）；`proposal.md` | 进阶段 2 |
+| S58-2 | 2 方案 | 写 `design.md`（D1–D6、影响、兼容、风险、回退） | vr-spec-propose | 已完成 | `design.md`（附件按钮/校验/提取/共享状态/错误口径、受控模式与双块常驻、AI 面板去文件选择） | 进阶段 3 |
+| S58-3 | 3 规格与任务 | 写 2 份规格 delta 与 `tasks.md` | vr-spec-propose | 已完成 | `specs/workspace-ai/spec.md`（1 MODIFIED）、`specs/resume-import/spec.md`（1 MODIFIED）；`tasks.md` 1.1–3.2；用户确认「确认，开始实现（Recommended）」 | 进阶段 4 |
+| S58-4 | 4 开发 | 按 tasks 实现面板受控/去选择文件、占位文案与附件入口 | vr-implement | 已完成 | `resume-import-panel.tsx`、`ai-composer.ts`/test、`ai-panel.tsx`；`tsc`/`lint` 0 错；纯函数 39 passed | 进阶段 5 |
+| S58-5 | 5 回归与审查 | 规格一致性、静态/构建、纯函数、隔离 Playwright 54 checks、上一任务 84 checks 回归、自查与修复 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 已完成 | `tsc` 0 错、`lint` 0 错 0 警告、`build` 退出码 0 且 `frontend/dist` 还原 0 行；`s58-qa/qa.py` 54/54、`s55-qa/qa.py` 84/84（0 非预期 pageerror/console）；自查补 `handleAttachmentFile` 开头清 `inputError` | 进阶段 6 |
+| S58-6 | 6 交付 | 同步 2 份正式规格与 `domain-model.md`，写变更说明 | vr-spec-sync | 已完成 | `.viberigor/specs/{workspace-ai,resume-import}/spec.md`、`domain-model.md`；`verification.md` 交付节；未推送/未开 PR/未合并/未发布 | 进阶段 7 |
+| S58-7 | 7 归档 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与本记录，提交 | vr-spec-archive、vr-test-baseline | 已完成 | `knowledge.md`；目录归档到 `.viberigor/changes/archive/2026-12-27-ai-composer-attachment-upload/`；`baseline.md` 增加执行段 58 记录；提交信息检查 `2ca0a30..HEAD` 3 条提交通过 | 下一任务回阶段 1 |
+
+### 事件历史
+
+- `2026-12-27` `S58-1`：用户反馈统一输入框不能提交简历附件并附截图。澄清两问：①附件提交方式 = 选文件即载入完整导入（回形针「添加附件」→ 立即调 `POST /api/import/{user_id}/extract` → 写共享 `importState`、切完整导入、不隐式保存/抽取、失败输入框下方固定中文错误）；②AI 增强入口完整导入移除「选择文件」，信息库内联导入保持原文本域/标题/文件选择。定 L2，写 proposal/design/tasks/spec delta，用户确认开始实现。
+- `2026-12-27` `S58-4`：`ResumeImportPanel` 新增可选受控 `mode`、完整/单条两块 `hidden` 常驻、`sourceFromComposer` 隐藏 file input 与「选择文件」并改文案；`ai-composer.ts` 完整导入占位补「或点击回形针添加附件」与测试断言；`AiPanel` 加 `attachmentInputRef`/`attachmentBusy`/`attachmentError`、回形针按钮与隐藏 file input、`handleAttachmentFile`（复用 `validateImportFile`/`extractImportFile`/`defaultTitleFromFilename`/`errorMessage`），成功后写 `importState` + 切完整模式 + 进入 import + 追加两条消息，失败只报错；`ResumeImportPanel` 传 `mode={importMode}`。`tsc`/`lint` 0 错，纯函数 39 passed。
+- `2026-12-27` `S58-5`：隔离 QA（`s58-qa`，stub LLM 19001 + 隔离后端 18000 注入 1.2s extract 延迟 + next dev 3100）`qa.py` 54 checks passed / 0 failed（0 非预期 pageerror/console.error）；上一任务 `s55-qa/qa.py` 回归 84/84；QA 脚本修正仅测试侧（`wait_for_function(arg=...)`、真实 tab click、清空输入后再点 chip、限定可见面板 file input、失败 console 过滤），产品侧仅补 `handleAttachmentFile` 开头 `setInputError(null)` 并复跑全部通过；`tsc`/`lint`/`build` 通过，`frontend/dist` 还原 0 行。
+- `2026-12-27` `S58-6`：同步 `workspace-ai`（统一输入附件提交 + 处理面板去文件选择 + 模式状态保留）与 `resume-import`（导入入口附件来源 + 面板无选择文件 + 信息库入口不变）两份正式规格与 `domain-model.md`「AI 增强」描述。
+- `2026-12-27` `S58-7`：写 `knowledge.md`，归档需求目录到 `.viberigor/changes/archive/2026-12-27-ai-composer-attachment-upload/`，更新 `baseline.md` 执行段 58 记录与本执行段，提交 3 个提交（功能、规格同步、归档与基线），提交信息检查通过；未推送、未开 PR、未合并、未发布（待用户当次同意）。
+
+### 本次交付
+
+- 已交付范围与证据：见步骤表 S58-1–S58-7 与归档 `verification.md`。
+- 剩余事项：未推送（需用户当次同意）；无新增范围外问题。
+- 下次从哪里开始：下一个任务回到阶段 1；或等待用户同意推送。
