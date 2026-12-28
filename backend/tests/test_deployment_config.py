@@ -9,6 +9,7 @@ COMPOSE_PATH = REPO_ROOT / "docker-compose.yml"
 DEPLOY_ENV_EXAMPLE = REPO_ROOT / "deploy" / "config.env.example"
 BACKEND_ENV_EXAMPLE = REPO_ROOT / "backend" / ".env.example"
 GITIGNORE_PATH = REPO_ROOT / ".gitignore"
+CI_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 
 def _load_yaml(path):
@@ -138,3 +139,91 @@ def test_gitignore_ignores_runtime_and_backups_but_tracks_demo_fixtures():
         "chat_sessions.json",
     ):
         assert (data_dir / name).is_file(), name
+
+
+def _step_run_text(step):
+    return str(_as_dict(step).get("run", ""))
+
+
+def test_ci_backend_job_has_postgres_service_and_test_database_env():
+    workflow = _as_dict(_load_yaml(CI_WORKFLOW_PATH))
+    jobs = _as_dict(workflow["jobs"])
+    backend = _as_dict(jobs["backend"])
+
+    services = _as_dict(backend["services"])
+    postgres = _as_dict(services["postgres"])
+    assert postgres["image"] == "postgres:18-alpine"
+
+    service_env = _as_dict(postgres["env"])
+    assert service_env["POSTGRES_USER"] == "fluxcv"
+    assert service_env["POSTGRES_PASSWORD"] == "fluxcv_ci_password"
+    assert service_env["POSTGRES_DB"] == "fluxcv_test"
+    assert [str(port) for port in _as_list(postgres["ports"])] == ["5432:5432"]
+
+    options = str(postgres["options"])
+    assert '--health-cmd "pg_isready -U fluxcv -d fluxcv_test"' in options
+    assert "--health-interval 5s" in options
+    assert "--health-timeout 5s" in options
+    assert "--health-retries 10" in options
+
+    job_env = _as_dict(backend["env"])
+    test_url = job_env["FLUXCV_TEST_DATABASE_URL"]
+    assert (
+        test_url
+        == "postgresql://fluxcv:fluxcv_ci_password@127.0.0.1:5432/fluxcv_test"
+    )
+    assert test_url.rsplit("/", 1)[-1].endswith("_test")
+    assert "FLUXCV_DATABASE_URL" not in job_env
+    assert "FLUXCV_DATABASE_URL" not in workflow.get("env", {})
+
+
+def test_ci_keeps_required_checks_step_order_and_pinned_actions():
+    workflow = _as_dict(_load_yaml(CI_WORKFLOW_PATH))
+    jobs = _as_dict(workflow["jobs"])
+
+    backend_steps = [_as_dict(step) for step in _as_list(jobs["backend"]["steps"])]
+    assert [step["name"] for step in backend_steps if "name" in step] == [
+        "Install dependencies",
+        "Audit Python dependencies",
+        "Run pytest",
+    ]
+    backend_runs = "\n".join(_step_run_text(step) for step in backend_steps)
+    assert "python -m pip install -r requirements.txt pytest pip-audit" in backend_runs
+    assert "python -m pip_audit -r requirements.txt" in backend_runs
+    assert "python -m pytest -q tests" in backend_runs
+
+    frontend_steps = [_as_dict(step) for step in _as_list(jobs["frontend"]["steps"])]
+    assert [step["name"] for step in frontend_steps if "name" in step] == [
+        "Install dependencies",
+        "Type check",
+        "Lint",
+        "Build static export",
+        "Audit production dependencies",
+    ]
+    frontend_runs = "\n".join(_step_run_text(step) for step in frontend_steps)
+    assert "npx tsc --noEmit" in frontend_runs
+    assert "npm run lint" in frontend_runs
+    assert "npm run build" in frontend_runs
+    assert (
+        "npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org"
+        in frontend_runs
+    )
+
+    commit_steps = [_as_dict(step) for step in _as_list(jobs["commit-messages"]["steps"])]
+    assert [step["name"] for step in commit_steps if "name" in step] == [
+        "Check commit messages in range"
+    ]
+    commit_runs = "\n".join(_step_run_text(step) for step in commit_steps)
+    assert 'sh tools/check-commit-msg.sh --range "$range"' in commit_runs
+
+    for job in jobs.values():
+        for step in _as_list(_as_dict(job).get("steps", [])):
+            uses = _as_dict(step).get("uses")
+            if uses is None:
+                continue
+            assert "@" in str(uses), uses
+            action, ref = str(uses).split("@", 1)
+            assert action, uses
+            assert len(ref) == 40 and all(
+                char in "0123456789abcdef" for char in ref
+            ), uses

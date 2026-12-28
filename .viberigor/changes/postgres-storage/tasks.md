@@ -87,7 +87,7 @@
   - Verify: `$env:PATH="D:\Postgres\bin;$env:PATH"; $env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_backup_db_scripts.py` 全部 passed（工具缺失条件跳过规则同上）
   - Depends on: 4.2
 
-- [ ] 4.4 为 CI 后端 job 增加 PostgreSQL service 并补静态断言
+- [x] 4.4 为 CI 后端 job 增加 PostgreSQL service 并补静态断言
   - Files: `.github/workflows/ci.yml`, `backend/tests/test_deployment_config.py`
   - Steps: 在 `test_deployment_config.py` 先写失败断言：解析 CI YAML 存在既有后端 job，`services.postgres` 使用 `postgres:18-alpine`，定义健康检查 options 与 `POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB`，job env 设置 `FLUXCV_TEST_DATABASE_URL` 指向 `127.0.0.1:5432` 且库名以 `_test` 结尾，未设置 `FLUXCV_DATABASE_URL`；CI 仍包含后端 pytest 与 `pip-audit`、前端 `tsc`/`npm run lint`/`npm run build`/`npm audit`、提交信息检查及固定 Action SHA；修改 `.github/workflows/ci.yml` 增加 service 与 env，不改变步骤顺序与 Action SHA。
   - Verify: `.\venv\Scripts\python -m pytest -q tests/test_deployment_config.py` 全部 passed；`git diff --check`
