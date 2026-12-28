@@ -44,6 +44,11 @@ def test_create_account_stores_original_case_and_lowercase_key():
     assert row["password_version"] == 1 == account["password_version"]
     assert row["active_sessions"] == [] == account["active_sessions"]
     assert row["is_demo"] is False is account["is_demo"]
+    assert row["status"] == "active" == account["status"]
+    assert row["disabled_at"] is None
+    assert account["disabled_at"] is None
+    assert row["disabled_reason"] is None
+    assert account["disabled_reason"] is None
     assert account["user_id"].startswith("user_")
     assert isinstance(row["created_at"], datetime)
     assert datetime.fromisoformat(account["created_at"]).tzinfo is not None

@@ -167,6 +167,34 @@ class InvalidCredentials(FluxCVException):
         )
 
 
+class AccountNotFound(FluxCVException):
+    """Admin account governance action targeted an unknown user_id."""
+
+    log_level = "warning"
+
+    def __init__(self, user_id: str):
+        super().__init__(
+            message=f"账号不存在: {user_id}",
+            code="ACCOUNT_NOT_FOUND",
+            details={"user_id": user_id},
+            status_code=404,
+        )
+
+
+class DemoAccountProtected(FluxCVException):
+    """The preset demo account cannot be deleted by admin governance."""
+
+    log_level = "warning"
+
+    def __init__(self, user_id: Optional[str] = None):
+        super().__init__(
+            message="演示账号不可删除",
+            code="DEMO_ACCOUNT_PROTECTED",
+            details={"user_id": user_id} if user_id else {},
+            status_code=409,
+        )
+
+
 class AccessDenied(FluxCVException):
     """A valid session tried to touch another user's data."""
 

@@ -6,6 +6,8 @@
 运行时开关。
 """
 
+from datetime import timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,6 +43,9 @@ def test_enabled_creates_loginable_demo(client, monkeypatch):
     account = find_account_by_username("demo")
     assert account is not None
     assert account["is_demo"] is True
+    assert account["status"] == "active"
+    assert account["disabled_at"] is None
+    assert account["disabled_reason"] is None
     assert account["user_id"] == DEMO_USER_ID
     rows = account_rows()
     assert len(rows) == 1
@@ -81,6 +86,40 @@ def test_rerun_syncs_password_without_touching_sessions_or_version(
         "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
     )
     assert response.status_code == 200
+
+
+def test_rerun_preserves_manual_disabled_status_and_details(monkeypatch):
+    from app.db.connection import get_connection
+    from app.services.accounts import verify_password
+
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+    record_session("demo", "sid-keep")
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE accounts SET status = 'disabled', "
+            "disabled_at = '2026-02-03T04:05:06+00:00', "
+            "disabled_reason = 'manual hold' WHERE username_lower = 'demo'"
+        )
+
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-2")
+    _startup()
+
+    account = find_account_by_username("demo")
+    assert account["status"] == "disabled"
+    assert account["disabled_at"] == "2026-02-03T04:05:06+00:00"
+    assert account["disabled_reason"] == "manual hold"
+    assert account["is_demo"] is True
+    assert account["password_version"] == 1
+    assert account["active_sessions"] == ["sid-keep"]
+    assert verify_password(account, "demo-pass-2") is True
+    row = account_rows()[0]
+    assert row["status"] == "disabled"
+    assert row["disabled_reason"] == "manual hold"
+    assert row["disabled_at"].astimezone(timezone.utc).isoformat() == (
+        "2026-02-03T04:05:06+00:00"
+    )
 
 
 def test_blank_password_warns_and_creates_nothing(monkeypatch, caplog):
