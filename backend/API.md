@@ -6,6 +6,8 @@
 - **API 文档**: http://localhost:8000/docs (Swagger UI)
 - **健康检查**: http://localhost:8000/health
 
+所有 HTTP 响应（含 401/503/429 与 CORS 预检）带统一安全响应头：`Content-Security-Policy`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy`；直接 HTTPS 或 `X-Forwarded-Proto: https` 时另带 `Strict-Transport-Security: max-age=31536000; includeSubDomains`。Caddy 部署时静态前端页面使用同一组头（见 `deploy/caddy/Caddyfile`）。
+
 ## 鉴权（两层门）
 
 `/api` 路由由两层门保护（见 `app/security.py` 的 `AuthGate`），两层凭据相互独立：管理令牌不能访问业务路由，会话令牌也不能访问运维面端点。
@@ -38,6 +40,8 @@
 - 用户名：3–32 个字符，仅字母、数字与下划线；用户 id 由服务端生成（`user_` 前缀随机串），数据文件名不使用用户名。
 - 密码：至少 8 个字符且不超过 72 字节（UTF-8）。
 - 字段格式不合法：HTTP 422，错误码 `VALIDATION_ERROR`，`details.field` 指明字段。
+- 登录/注册限流（进程内存滑动窗口，单 worker）：登录按客户端 IP + 用户名小写累计失败次数，窗口 `FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS`（默认 900）内达到 `FLUXCV_LOGIN_MAX_FAILURES`（默认 5）后，后续请求（即使密码正确）在 `FLUXCV_LOGIN_LOCKOUT_SECONDS`（默认 900）内返回 429；达到阈值的那次失败仍返回 401 `INVALID_CREDENTIALS`；成功登录清空该键；不同 IP 或不同用户名互不影响，不存在的用户名同样计数并返回统一 401 文案。注册按客户端 IP 在 `FLUXCV_REGISTER_WINDOW_SECONDS`（默认 600）内累计每次尝试，达到 `FLUXCV_REGISTER_MAX_ATTEMPTS`（默认 10）后后续请求返回 429，成功注册不重置。重启清空计数；经 Caddy 反代时客户端 IP 由 `X-Forwarded-For` 还原。
+- 429 响应契约：`{"status":"error","code":"RATE_LIMITED","message":"尝试过于频繁，请稍后再试","details":{"retry_after":<正整数秒>}}`，响应头 `Retry-After: <正整数秒>`。
 
 认证与会话错误码：
 
@@ -48,6 +52,7 @@
 | 401 | `UNAUTHORIZED` | 会话缺失、格式错误、已过期、已登出，或修改密码后的旧令牌 |
 | 403 | `ACCESS_DENIED` | 持有效会话访问其他用户的数据（路径/请求体 `user_id` 与会话身份不一致） |
 | 409 | `USERNAME_TAKEN` | 注册用户名已存在（大小写不敏感比对） |
+| 429 | `RATE_LIMITED` | 登录失败次数达到阈值后的锁定期，或注册尝试次数达到窗口上限；带 `Retry-After` 头与 `details.retry_after` |
 | 503 | `AUTH_NOT_CONFIGURED` | 服务端未设置（或空白）`FLUXCV_JWT_SECRET`，认证与会话面整体不可用 |
 
 演示账号：`FLUXCV_DEMO_ACCOUNT_ENABLED=true` 且 `FLUXCV_DEMO_ACCOUNT_PASSWORD` 非空时，服务启动创建用户名 `demo` 的账号（数据键固定 `user_demo_showcase`）；账号已存在时只同步密码与演示标记，不影响其会话。登录时会再次检查运行时开关，停用后返回 401 `INVALID_CREDENTIALS`。
@@ -836,6 +841,13 @@ FLUXCV_JWT_SECRET=
 # the switch at request time.
 # FLUXCV_DEMO_ACCOUNT_ENABLED=false
 # FLUXCV_DEMO_ACCOUNT_PASSWORD=
+
+# Auth rate limiting (in-process sliding window, single worker)
+# FLUXCV_LOGIN_MAX_FAILURES=5
+# FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS=900
+# FLUXCV_LOGIN_LOCKOUT_SECONDS=900
+# FLUXCV_REGISTER_MAX_ATTEMPTS=10
+# FLUXCV_REGISTER_WINDOW_SECONDS=600
 
 # Comma-separated browser origins allowed by CORS
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000

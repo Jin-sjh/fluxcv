@@ -36,17 +36,17 @@
 
 ## 3. 部署、备份与 CI 文件
 
-- [ ] 3.1 添加容器、Compose 与 Caddy 配置
+- [x] 3.1 添加容器、Compose 与 Caddy 配置
   - Files: `.dockerignore`、`backend/Dockerfile`、`deploy/caddy/Dockerfile`、`deploy/caddy/Caddyfile`、`docker-compose.yml`、`deploy/config.env.example`
   - Steps: 编写多阶段 Caddy 镜像（Node 22 以空 `NEXT_PUBLIC_API_URL` 构建前端并复制静态产物）；编写非 root 后端镜像与 `uvicorn --workers 1 --proxy-headers --forwarded-allow-ips=*`（无 `reload`）；Compose 配置 backend 仅 expose、named data volume、绑定 `deploy/config`、健康检查、日志轮转，Caddy 暴露 80/443；Caddyfile 配置自动 HTTPS、API/上传/健康/文档代理与静态页回退，统一安全头
   - Verify: 用 Python 解析 `docker-compose.yml` 断言 backend 无 `ports`、命令含 `--workers 1` 不含 `reload`、caddy 端口 80/443、日志 max-size/max-file；检查 Caddyfile 包含全部代理路径与安全头（若可取得 caddy 二进制则执行 `caddy validate` 并记录）；本地以 uvicorn 同命令启动不 reload 单 worker，用 Python 请求 `/health` 与 `/api/health` 得到 200
   - Depends on: 1.2、2.3
-- [ ] 3.2 添加数据备份/恢复脚本并执行恢复演练
+- [x] 3.2 添加数据备份/恢复脚本并执行恢复演练
   - Files: `tools/backup-data.sh`、`tools/restore-data.sh`、`.gitattributes`
   - Steps: 实现只读 DATA_DIR 的 tar.gz 备份、UTC 时间戳、排除 `.env*`/临时文件、SHA-256 校验文件；实现校验和验证、拒绝非空目标、路径穿越检查的恢复脚本；在临时目录构造含 accounts/resumes/point_library/uploads/llm_usage 与诱饵 `.env` 的数据执行备份并恢复到新目录
   - Verify: 归档列表无 `.env`；`sha256sum -c`/Python 校验匹配；恢复后每个文件 SHA-256 与源一致；目标非空时恢复脚本非零退出；记录演练结果供 README
   - Depends on: 1.1
-- [ ] 3.3 添加 GitHub Actions CI 工作流
+- [x] 3.3 添加 GitHub Actions CI 工作流
   - Files: `.github/workflows/ci.yml`
   - Steps: 编写 push/PR 触发的最小权限工作流，包含 backend（pytest + pip-audit）、frontend（tsc 类型检查、Lint、构建、npm audit）、commit-messages（tools/check-commit-msg.sh --range，含新分支全零 before 处理）三个 job
   - Verify: Python `yaml.safe_load` 解析工作流并断言三个 job 与关键命令；本地等价执行 `commit-msg --range`（含历史合法提交）与依赖审计命令
@@ -54,7 +54,7 @@
 
 ## 4. 文档、接口说明与规格同步
 
-- [ ] 4.1 更新部署/开发文档与项目规则中的过期描述
+- [x] 4.1 更新部署/开发文档与项目规则中的过期描述
   - Files: `README.md`、`backend/.env.example`、`frontend/.env.example`、`backend/API.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`.viberigor/artifacts/project/context/baseline.md`（阶段 7）、`.viberigor/rules/project.md`、`.viberigor/rules/scopes/frontend.md`
   - Steps: README 写清单机 Compose + Caddy 部署、域名/配置目录/权限、单 worker 限流、备份恢复命令与演练结果、开发与验证命令、`frontend/dist` 不再入库；env 示例补 5 个限流变量与同源空值；API.md 补 429 契约；修正架构/规则里“无登录/仅管理令牌/部署待确认/dist 入库/旧测试数量”等过期内容
   - Verify: 全文检索确认不存在“实际部署方式待确认”、`frontend/dist` 入库说明或“无登录”等过期表述；人工核对 README 命令与脚本路径存在

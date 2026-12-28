@@ -38,9 +38,9 @@
 
 ## fluxCV 全局约束
 
-- 仓库是前后端两部分：`frontend/`（Next.js 14 + TypeScript + Tailwind + shadcn/ui，配置为静态导出）和 `backend/`（Python + FastAPI + Pydantic）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`。
+- 仓库是前后端两部分：`frontend/`（Next.js 16 + React 19 + TypeScript + Tailwind + shadcn/ui，静态导出，产物 `frontend/dist` 不入库）和 `backend/`（Python 3.12 + FastAPI + Pydantic + Uvicorn）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`。
 - 项目现状、架构、术语和测试基线在 `.viberigor/artifacts/project/` 下：`context/overview.md`、`architecture/architecture.md`、`architecture/domain-model.md`、`context/baseline.md`。与代码或 `.viberigor/specs/` 冲突时以代码和正式规格为准，测试基线以 `context/baseline.md` 为准。术语尽量按 `domain-model.md`，不用其中列为 _Avoid_ 的叫法。
-- 没有登录和多用户账号，档案靠前端传来的 `user_id` 区分；`/api` 默认要求管理令牌 `FLUXCV_ADMIN_TOKEN`（请求头 `X-Admin-Token` 或 `Authorization: Bearer`），未配置时拒绝请求（503），开放接口只限后端目录规则里的 `PUBLIC_REQUESTS`。LLM Key 与 Base URL 保存在服务端 `backend/.env`，经受令牌保护的 `POST /api/config` 写入、`DELETE /api/config/api-key` 清除，接口不回显密钥。新增接口不得扩大这一暴露面，涉及 Key、`.env` 或用户数据的接口先按安全加固检查。
+- 鉴权是两层门：业务面用用户名/密码登录会话（JWT，`FLUXCV_JWT_SECRET`，Bearer），运维面（模型配置读写/清除、连接测试、用户列表）用管理令牌 `FLUXCV_ADMIN_TOKEN`（请求头 `X-Admin-Token` 或 `Authorization: Bearer`）；两者相互独立，未配置时分别返回 503 `AUTH_NOT_CONFIGURED` / `ADMIN_TOKEN_NOT_CONFIGURED`，开放接口只限 `app/security.py` 的 `PUBLIC_REQUESTS`。登录/注册按 IP（登录另加用户名）做内存滑动窗口限流，超限返回 429 `RATE_LIMITED`、`Retry-After` 与 `details.retry_after`；生产为单 worker。所有响应带统一安全响应头（CSP、nosniff、X-Frame-Options、Referrer-Policy、Permissions-Policy，HTTPS 时加 HSTS）。LLM Key 与 Base URL 保存在服务端 `backend/.env`（生产为 `deploy/config/.env`），经运维面令牌保护的 `POST /api/config` 写入、`DELETE /api/config/api-key` 清除，接口不回显密钥。新增接口不得扩大这一暴露面，涉及 Key、`.env`、限流或用户数据的接口先按安全加固检查。
 - 已知缺陷集中记录在 `.viberigor/issues.md`。做任务时遇到其中的条目，按编号引用，不重复记录。
 - 前后端的数据结构分别定义在 `backend/app/models/` 和 `frontend/src/types/`，没有共享或生成机制，改一边时核对另一边和 api-client。
 - 根目录的 `README.md`、`项目说明文档.md` 记录当前能力与运行方式，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
@@ -85,9 +85,9 @@
 | 改了 | 跑 | 检查状态（已接入必经入口／只能手工运行／待接入） |
 |---|---|---|
 | `frontend/` 源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`；两者都应 0 错误（Lint 不应有警告），判定见前端目录规则 | 只能手工运行 |
-| `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`，运行后按前端目录规则用 `git restore`/`git clean` 还原 `frontend/dist` | 只能手工运行 |
-| `backend/` | `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过 | 只能手工运行 |
-| 任何提交 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` | 部分覆盖：本地 commit-msg hook 已接入，项目没有 CI |
+| `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`（`frontend/dist` 为忽略的构建产物，无需还原） | 只能手工运行 |
+| `backend/` | `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过 | 只能手工运行；CI 同步运行 pytest 与 `pip_audit` |
+| 任何提交 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` | 已接入本地 commit-msg hook 与 CI `commit-messages` job |
 
 - 提交信息检查的启用命令（每个克隆执行一次）：`git config core.hooksPath tools/git-hooks`。
 
@@ -98,9 +98,9 @@
 
 ## 安全与授权
 
-- 不提交 `.env`、`.env.local` 和任何真实 API Key；新环境变量只在 `backend/.env.example` 或 `frontend/.env.example` 里写占位值。
-- `backend/data/` 会进仓库，只放演示数据。
-- 提交 `frontend/dist` 前确认构建产物里没有打进密钥（`NEXT_PUBLIC_` 开头的变量会进入前端产物）。
+- 不提交 `.env`、`.env.local`、`deploy/config/` 和任何真实 API Key；新环境变量只在 `backend/.env.example`、`frontend/.env.example` 或 `deploy/config.env.example` 里写占位值。
+- `backend/data/` 只跟踪演示 JSON（白名单 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json`），运行数据（`accounts.json*`、`resumes/`、`point_library/`、`uploads/`、`llm_usage.jsonl`、随机 `user_*.json`）与 `backups/` 均被忽略。
+- `frontend/dist` 不再入库；构建产物由 `npm run build` 或 Caddy 镜像内构建生成。`NEXT_PUBLIC_` 开头的变量会打进前端产物，不得写入密钥。
 
 推送、开 PR、合并、部署、改线上数据：每次都要发起人在当前会话里明确同意。
 
