@@ -2168,3 +2168,36 @@
 - 已交付范围与证据：变更 A `prod-foundation` 阶段 1–7 本地完成——运行数据/日志/`.env`/`frontend/dist` 与 Git 索引隔离并保留演示数据；Next 16.5.3 + React 19.3.1 + ESLint 9 升级，前后端依赖审计 0 漏洞；登录按 IP+用户名失败锁定、注册按 IP 限流（429 `RATE_LIMITED`、`Retry-After`、前端内联提示保留输入）；安全响应头/CSP/HSTS（含 500 补头）；单 worker 无 reload 后端与 Caddy 多阶段同源部署、Compose 仅 expose、数据卷/日志轮转/健康检查；带 SHA-256 校验的备份与防覆盖/防链接写穿恢复脚本；固定 commit SHA 的 GitHub Actions CI；文档/API/架构/规则与正式规格同步。后端全量 `1549 passed, 1 skipped`，前端 `npm ci` 锁文件不变、`tsc` 0、`lint` 0/0、`build` 6 路由、`npm audit --omit=dev` 0 漏洞，`pip-audit` 无已知漏洞；部署静态断言、生产启动冒烟、备份恢复演练（含恶意链接归档拒绝）、Chromium 1260 隔离同源 QA P1–P12 全部通过；第 1 轮审查 0 CRITICAL / 6 WARNING / 10 SUGGESTION 全部处理或记录理由；规格同步自检通过；需求目录归档至 `.viberigor/changes/archive/2026-12-28-prod-foundation/`。
 - 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；真实 `docker compose up -d --build`、`caddy validate`、ACME/HTTP→HTTPS 跳转因本机无 Docker/Caddy 未验证；远程 GitHub Actions 首次运行因未推送未验证；范围外既有现象（首页无会话 `GET /api/config` 401、Windows Next 16 静态导出 prefetch 404、历史 `plain-text-to-source.test.ts` 引用已清理数据）已记录在 `verification.md`/`baseline.md`，未改代码。
 - 下次从哪里开始：用户当次同意后推送/开 PR/合并，并在具备 Docker + 域名/DNS 的环境按 README 复核部署与证书；或开始变更 B `postgres-storage`（回到阶段 1）。
+
+## 执行段 66
+
+- 类型：重构/存储迁移（后端持久化从本地 JSON/内存存储迁移到 PostgreSQL），L4（C4 系统级：账号、档案、点库及备份、简历快照、聊天会话、LLM 用量与部署/备份/CI；R3 涉及持久化结构与数据迁移风险）
+- 目标与范围：按既定 To C 小规模公网首发路线推进变更 B `postgres-storage`——PostgreSQL 连接与迁移、各业务数据入库（保留全部 API 与认证/鉴权行为契约）、演示数据重新导入（不迁移本地运行 JSON）、测试基线与文件依赖测试改造、Compose 增加 PostgreSQL、数据库备份恢复脚本与演练、CI 增加 PostgreSQL service、文档与正式规格同步
+- 关联需求或任务编号、需求目录：`.viberigor/changes/postgres-storage/`（进行中）
+- 任务等级（L0–L4）：L4
+- 任务起点提交：`a5a3cdb`
+- 开始时间：2026-12-28
+- 结束时间：待定
+- 工作区既有情况：`## main...origin/main`，HEAD `a5a3cdb`，工作区干净；本地 PostgreSQL 18.6 服务 `postgresql-x64-18` 在 5432（scram，无已知密码、当前用户非管理员）；已用 `initdb --auth=trust` 在 `%TEMP%\opencode\fluxcv-pgdata` 启动临时实例（127.0.0.1:55600）并创建 `fluxcv_test` 库用于本地测试；`backend/venv` 已临时安装 `psycopg[binary,pool]`（3.3.11 / pool 3.3.4）以验证方案。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S66-1 | 1. 需求与分级 | 调查现有 JSON 存储调用点与测试依赖，写阶段 1 提案和 `change.yaml`，明确范围、保留行为、验收条件与能力影响 | vr-spec-propose | 已完成 | `.viberigor/changes/postgres-storage/change.yaml`、`proposal.md`（L4，10 条验收，新增 `data-storage`，修改 `production-deployment`） | 进入阶段 2 方案 |
+| S66-2 | 2. 方案 | 写 `design.md`：驱动/连接池、表结构、迁移 runner、各域映射、seed、测试隔离、备份恢复、CI 与 L4 迁移顺序/兼容窗口/停止条件/回退路径，独立评审 | vr-spec-propose、vr-migration、vr-interface-design、vr-security、vr-official-docs、vr-critique | 待开始 | 待写 | 写阶段 3 规格增量与任务清单 |
+| S66-3 | 3. 规格与任务 | 写 `specs/data-storage/spec.md`、`specs/production-deployment/spec.md` 增量与 `tasks.md` | vr-spec-propose | 待开始 | 待写 | 进入阶段 4 实现 |
+| S66-4 | 4. 实现 | 按 `tasks.md` 完成数据库层、业务存储迁移、seed、备份脚本、部署/CI 与测试改造 | vr-implement、vr-verify-done | 待开始 | 待执行 | 阶段 5 回归/审查/QA |
+| S66-5 | 5. 回归、审查、QA 与验证记录 | 全量 pytest（真实 PostgreSQL）、pip-audit、部署静态检查、备份恢复演练、真实服务 QA、独立审查与 `verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 待开始 | 待执行 | 阶段 6 规格同步 |
+| S66-6 | 6. 交付与规格同步 | 同步正式规格 `data-storage` 与 `production-deployment`，记录交付状态 | vr-spec-sync | 待开始 | 待执行 | 阶段 7 归档 |
+| S66-7 | 7. 归档与提交 | 写 `knowledge.md`，归档需求目录，更新 `baseline.md` 与执行记录，本地提交并检查提交信息 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | 待执行 | 交付 |
+
+### 事件历史
+
+- `2026-12-28` `S66-1`：按用户已确认的路线开始变更 B `postgres-storage`。调查确认：所有运行数据读写集中在 `app/database.py`、`app/services/accounts.py`、`app/services/llm_usage.py`，业务模块无直接文件路径拼接（仅 `uploads/logos` 仍为文件产物）；约 25 个测试直接读写 `accounts.json`、`user_*.json`、点库/快照文件、`llm_usage.jsonl`，其中 `conftest.py` 共享临时 `DATA_DIR`。`test_database_startup.py` 依赖导入模块即扫描 `user_*.json` 的旧行为；`backend/data/user_demo_showcase.json` 缺顶层 `user_id`（旧加载器会跳过）。本机 5432 的 PostgreSQL 无凭据，改用 `initdb --auth=trust` 临时实例 55600 + `fluxcv_test` 库验证；`psycopg[binary,pool]` 已可安装。写出阶段 1 提案（L4）：PostgreSQL 为唯一存储、每域表 + JSONB 文档、advisory lock 迁移 runner、演示 seed 白名单与幂等、conftest 测试库强制 `_test` 后缀与逐测试 TRUNCATE、`pg_dump`/`pg_restore` 数据库备份脚本 + 既有文件产物脚本、CI PostgreSQL service。
+
+### 本次交付（阶段 1）
+
+- 已交付范围与证据：`.viberigor/changes/postgres-storage/change.yaml`、`proposal.md`（Why/Classification/What Changes/Existing Behavior To Preserve/10 条 Acceptance Criteria/Capabilities/Impact）。
+- 剩余事项：阶段 2–7 未开始；未推送/PR/合并/发布。
+- 下次从哪里开始：写阶段 2 `design.md` 并评审。
