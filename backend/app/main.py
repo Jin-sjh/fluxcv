@@ -18,7 +18,10 @@ from app.services.llm_profiles import (
 )
 from app.routes import api_router, uploads_public_router
 from app.security import AuthGate
-from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.middleware.security_headers import (
+    SecurityHeadersMiddleware,
+    security_headers_for_scope,
+)
 
 setup_logging(level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
@@ -124,13 +127,17 @@ async def general_exception_handler(request: Request, exc: Exception):
     import traceback
     logger.error(f"Unexpected error: {exc}", exc_info=True)
     logger.error(f"Traceback: {traceback.format_exc()}")
+    # Starlette's ServerErrorMiddleware handles Exception outside user middleware,
+    # so SecurityHeadersMiddleware never sees this response: add the headers here.
+    headers = dict(security_headers_for_scope(request.scope))
     return JSONResponse(
         status_code=500,
         content={
             "status": "error",
             "code": "INTERNAL_ERROR",
             "message": "An unexpected error occurred",
-        }
+        },
+        headers=headers,
     )
 
 

@@ -27,8 +27,9 @@ def _client_ip(request: Request) -> str:
     return client.host if client and client.host else "unknown"
 
 
-def _login_key(request: Request, username: str) -> str:
-    return f"{_client_ip(request)}:{username.strip().lower()}"
+def _login_key(request: Request, username: str) -> tuple[str, str]:
+    """Structured key: IPv6 addresses contain ':' so concatenation could collide."""
+    return (_client_ip(request), username.lower())
 
 
 def require_session(
@@ -50,7 +51,7 @@ async def register(body: RegisterRequest, http_request: Request):
     """注册即登录：创建账号并直接签发会话（公开接口）"""
     require_secret()
     retry_after = register_limiter.acquire(
-        f"register:{_client_ip(http_request)}",
+        ("register", _client_ip(http_request)),
         settings.FLUXCV_REGISTER_MAX_ATTEMPTS,
         settings.FLUXCV_REGISTER_WINDOW_SECONDS,
     )

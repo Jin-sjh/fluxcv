@@ -203,3 +203,43 @@ def test_rate_limit_defaults_are_configurable():
         field = type(settings).model_fields[name]
         assert (field.alias or name) == name
         assert field.default is not None
+
+
+def test_structured_login_key_isolates_ipv6_shapes(names):
+    # Old string concatenation mapped both pairs to "2001:db8::1:2:x".
+    first_ip, first_user = "2001:db8::1", "2:x"
+    second_ip, second_user = "2001:db8::1:2", "x"
+    for _ in range(3):
+        assert _client(first_ip).post(
+            f"{AUTH}/login", json={"username": first_user, "password": WRONG_PASSWORD}
+        ).status_code == 401
+    _assert_rate_limited(
+        _client(first_ip).post(
+            f"{AUTH}/login", json={"username": first_user, "password": WRONG_PASSWORD}
+        )
+    )
+    other = _client(second_ip).post(
+        f"{AUTH}/login", json={"username": second_user, "password": WRONG_PASSWORD}
+    )
+    assert other.status_code == 401
+
+
+def test_login_failures_with_padded_username_do_not_lock_real_account(names):
+    alice = names["alice"]
+    assert _register("10.0.0.2", alice).status_code == 201
+    for _ in range(3):
+        assert _login("10.0.0.1", f" {alice} ", WRONG_PASSWORD).status_code == 401
+    # The account lookup uses username.lower() without stripping; the limiter
+    # uses the same normalization, so the real key remains untouched.
+    assert _login("10.0.0.1", alice, PASSWORD).status_code == 200
+
+
+def test_non_positive_rate_limit_settings_are_rejected():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, FLUXCV_LOGIN_MAX_FAILURES=0)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, FLUXCV_REGISTER_WINDOW_SECONDS=0)

@@ -75,11 +75,12 @@ class Settings(BaseSettings):
     FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS: int = Field(default=7, alias="FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS")
 
     # Auth rate limiting (in-process sliding window, single worker before PostgreSQL).
-    FLUXCV_LOGIN_MAX_FAILURES: int = Field(default=5, alias="FLUXCV_LOGIN_MAX_FAILURES")
-    FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS: int = Field(default=900, alias="FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS")
-    FLUXCV_LOGIN_LOCKOUT_SECONDS: int = Field(default=900, alias="FLUXCV_LOGIN_LOCKOUT_SECONDS")
-    FLUXCV_REGISTER_MAX_ATTEMPTS: int = Field(default=10, alias="FLUXCV_REGISTER_MAX_ATTEMPTS")
-    FLUXCV_REGISTER_WINDOW_SECONDS: int = Field(default=600, alias="FLUXCV_REGISTER_WINDOW_SECONDS")
+    # All thresholds are positive integers; invalid values fail at startup.
+    FLUXCV_LOGIN_MAX_FAILURES: int = Field(default=5, gt=0, alias="FLUXCV_LOGIN_MAX_FAILURES")
+    FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS: int = Field(default=900, gt=0, alias="FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS")
+    FLUXCV_LOGIN_LOCKOUT_SECONDS: int = Field(default=900, gt=0, alias="FLUXCV_LOGIN_LOCKOUT_SECONDS")
+    FLUXCV_REGISTER_MAX_ATTEMPTS: int = Field(default=10, gt=0, alias="FLUXCV_REGISTER_MAX_ATTEMPTS")
+    FLUXCV_REGISTER_WINDOW_SECONDS: int = Field(default=600, gt=0, alias="FLUXCV_REGISTER_WINDOW_SECONDS")
 
     # Demo account (username `demo`, data key `user_demo_showcase`). Created on
     # startup only when FLUXCV_DEMO_ACCOUNT_ENABLED is true AND the password is

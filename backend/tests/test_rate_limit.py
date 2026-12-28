@@ -97,3 +97,44 @@ def test_sliding_window_reset_and_clear():
     limiter.clear()
     entries = getattr(limiter, "_events")
     assert entries == {}
+
+
+def test_sliding_window_purges_expired_keys():
+    clock = FakeClock()
+    limiter = SlidingWindowLimiter(clock=clock)
+    assert limiter.acquire("ip-old", limit=3, window_seconds=60) == 0
+    clock.now += 61
+    # A request from another key triggers the lazy purge of "ip-old".
+    assert limiter.acquire("ip-new", limit=3, window_seconds=60) == 0
+    assert list(getattr(limiter, "_events")) == ["ip-new"]
+
+
+def test_sliding_window_non_positive_limit_does_not_crash():
+    clock = FakeClock()
+    limiter = SlidingWindowLimiter(clock=clock)
+    # Defensive clamp: a bad runtime override behaves like limit=1, never IndexError.
+    assert limiter.acquire("ip-a", limit=0, window_seconds=60) == 0
+    assert limiter.acquire("ip-a", limit=0, window_seconds=60) > 0
+
+
+def test_login_limiter_purges_expired_keys_when_other_keys_record():
+    clock = FakeClock()
+    limiter = LoginLockoutLimiter(clock=clock, prune_interval_seconds=60)
+    limiter.record_failure("ip-old:alice", 5, 900, 900)
+    clock.now += 901
+    limiter.record_failure("ip-new:alice", 5, 900, 900)
+    state = getattr(limiter, "_state")
+    assert "ip-old:alice" not in state
+    assert "ip-new:alice" in state
+
+
+def test_login_limiter_bounds_entry_count():
+    clock = FakeClock()
+    limiter = LoginLockoutLimiter(clock=clock, max_entries=2, prune_interval_seconds=0)
+    for index in range(5):
+        clock.now += 1
+        limiter.record_failure(f"random-{index}", 5, 900, 900)
+    state = getattr(limiter, "_state")
+    assert len(state) <= 2
+    # The newest entries are retained.
+    assert "random-4" in state and "random-0" not in state

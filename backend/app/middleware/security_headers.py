@@ -48,6 +48,14 @@ def _is_https(scope: Scope) -> bool:
     return False
 
 
+def security_headers_for_scope(scope: Scope) -> List[Tuple[str, str]]:
+    """Headers every HTTP response must carry for this request scope."""
+    headers = list(BASE_HEADERS)
+    if _is_https(scope):
+        headers.append(("strict-transport-security", HSTS_VALUE))
+    return headers
+
+
 class SecurityHeadersMiddleware:
     """Pure ASGI middleware adding security headers without duplicating existing ones."""
 
@@ -59,9 +67,7 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        headers = list(BASE_HEADERS)
-        if _is_https(scope):
-            headers.append(("strict-transport-security", HSTS_VALUE))
+        headers = security_headers_for_scope(scope)
 
         async def send_with_headers(message: Message) -> None:
             if message.get("type") == "http.response.start":

@@ -33,8 +33,9 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ARCHIVE_NAME="fluxcv-data-$STAMP.tar.gz"
 ARCHIVE_PATH="$BACKUP_DIR/$ARCHIVE_NAME"
 TMP_PATH="$ARCHIVE_PATH.tmp.$$"
-trap 'rm -f "$TMP_PATH"' EXIT
-trap 'rm -f "$TMP_PATH"; exit 130' INT TERM
+TMP_CHECKSUM="$ARCHIVE_PATH.sha256.tmp.$$"
+trap 'rm -f "$TMP_PATH" "$TMP_CHECKSUM"' EXIT
+trap 'rm -f "$TMP_PATH" "$TMP_CHECKSUM"; exit 130' INT TERM
 
 if [ -e "$ARCHIVE_PATH" ]; then
   echo "backup-data: archive already exists: $ARCHIVE_PATH" >&2
@@ -67,9 +68,16 @@ sha256_hex() {
 }
 
 HASH="$(sha256_hex "$TMP_PATH")"
+printf '%s  %s\n' "$HASH" "$ARCHIVE_NAME" > "$TMP_CHECKSUM"
 mv "$TMP_PATH" "$ARCHIVE_PATH"
+# Publish the archive/checksum pair together: if the checksum rename fails,
+# remove the archive so no half pair is left behind.
+if ! mv "$TMP_CHECKSUM" "$ARCHIVE_PATH.sha256"; then
+  rm -f "$ARCHIVE_PATH"
+  echo "backup-data: failed to write checksum file; removed archive" >&2
+  exit 1
+fi
 trap - EXIT INT TERM
-printf '%s  %s\n' "$HASH" "$ARCHIVE_NAME" > "$ARCHIVE_PATH.sha256"
 
 echo "archive:  $ARCHIVE_PATH"
 echo "checksum: $ARCHIVE_PATH.sha256"

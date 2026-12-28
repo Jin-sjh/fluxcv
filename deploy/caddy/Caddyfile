@@ -14,7 +14,7 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	}
 
-	@backend path /api/* /uploads/* /health /docs /docs/* /redoc /openapi.json
+	@backend path /api /api/* /uploads /uploads/* /health /docs /docs/* /redoc /openapi.json
 	reverse_proxy @backend backend:8000
 
 	root * /srv/frontend

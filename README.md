@@ -147,7 +147,7 @@ curl -I https://resume.example.com/     # 应有 CSP、X-Content-Type-Options、
 
 ### 4. 备份与恢复
 
-`tools/backup-data.sh` 只打包 `DATA_DIR` 内容（排除 `.env*`、`*.tmp`、`.git`），输出 `fluxcv-data-<UTC时间戳>.tar.gz` 与 `.sha256` 校验文件；`tools/restore-data.sh` 先校验校验和，拒绝写入已存在且非空的目录，并拒绝含绝对路径或 `..` 的归档条目。备份包含账号与用户数据，请限制 `backups/` 目录访问权限（归档未加密，依赖宿主盘加密与目录权限）。
+`tools/backup-data.sh` 只打包 `DATA_DIR` 内容（排除 `.env*`、`*.tmp`、`.git`），输出 `fluxcv-data-<UTC时间戳>.tar.gz` 与 `.sha256` 校验文件；`tools/restore-data.sh` 先校验校验和，拒绝写入已存在且非空的目录，并拒绝含绝对路径、`..`、符号链接/硬链接或特殊文件的归档条目（只接受普通文件与目录）。备份包含账号与用户数据，请限制 `backups/` 目录访问权限（归档未加密，依赖宿主盘加密与目录权限）。
 
 本地或可直接访问 `DATA_DIR` 的部署：
 
@@ -231,7 +231,7 @@ sh tools/check-commit-msg.sh --range <起点>..HEAD
 ```
 
 - `frontend/dist` 是构建产物，已从 Git 跟踪中移除并被 `.gitignore` 忽略（**BREAKING**：不再依赖仓库内旧 `dist` 的部署方式）。本地静态托管前先执行 `npm run build`；标准部署使用 `docker compose up -d --build` 在 Caddy 镜像内构建。
-- GitHub Actions 在 push/PR 上运行三个 job：后端（依赖安装、`pip-audit`、全量 pytest）、前端（`npm ci`、`tsc`、Lint、静态构建、`npm audit`）与提交信息格式检查（`fetch-depth: 0`，push 用 `before..after`，新分支回退 `HEAD~1..HEAD`，PR 用 `base..head`）。
+- GitHub Actions 在 push/PR 上运行三个 job：后端（依赖安装、`pip-audit`、全量 pytest）、前端（`npm ci`、`tsc`、Lint、静态构建、`npm audit`）与提交信息格式检查（`fetch-depth: 0`，push 用 `before..after`，新分支在 `HEAD~1` 可用时用 `HEAD~1..HEAD`、否则只查 `HEAD`，PR 用 `base..head`）；Actions 固定到核实的 commit SHA。
 - 本机没有 Docker/Caddy 时，可用等价检查：Python 解析 `docker-compose.yml`/CI YAML、检查 Caddyfile 头与代理路径、以相同 uvicorn 参数在本地启动并请求健康检查与安全头；容器构建、`caddy validate`、证书签发与公网部署需在具备 Docker 的环境复核。
 
 ## 文档

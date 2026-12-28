@@ -6,7 +6,8 @@
 # Safety rules:
 # - when <ARCHIVE>.sha256 exists, the archive hash is verified first;
 # - a target directory that exists and is not empty is refused (never overwritten);
-# - archive entries with absolute paths or '..' segments are refused.
+# - archive entries with absolute paths or '..' segments are refused;
+# - only regular files and directories are accepted (links/specials are refused).
 #
 # Stop the backend before restoring.
 
@@ -66,6 +67,13 @@ if tar -tzf "$ARCHIVE" | grep -Eq '(^/|^[A-Za-z]:|(^|/)\.\.(/|$))'; then
   exit 1
 fi
 
+# tar -tv lines start with the entry type: '-' regular file, 'd' directory.
+# Symlinks ('l'), hard links ('h'), devices, fifos and other types are refused.
+if tar -tvzf "$ARCHIVE" | grep -Eq '^[^d-]'; then
+  echo "restore-data: archive contains links or special entries; refusing" >&2
+  exit 1
+fi
+
 if [ -e "$TARGET_DIR" ]; then
   if [ ! -d "$TARGET_DIR" ]; then
     echo "restore-data: target exists and is not a directory: $TARGET_DIR" >&2
@@ -79,5 +87,5 @@ else
   mkdir -p "$TARGET_DIR"
 fi
 
-tar -xzf "$ARCHIVE" -C "$TARGET_DIR"
+tar -xzf "$ARCHIVE" -C "$TARGET_DIR" --no-same-owner --no-same-permissions
 echo "restored: $TARGET_DIR"

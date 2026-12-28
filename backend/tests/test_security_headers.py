@@ -60,15 +60,41 @@ def test_auth_not_configured_503_keeps_headers(monkeypatch):
     _assert_base_headers(response)
 
 
-def test_validation_422_and_404_keep_headers():
-    client = TestClient(app)
-    invalid = client.post("/api/auth/register", json={"username": "x", "password": "y"})
+def test_validation_422_and_404_keep_headers(auth_user):
+    invalid = TestClient(app).post(
+        "/api/auth/register", json={"username": "x", "password": "y"}
+    )
     assert invalid.status_code == 422
     _assert_base_headers(invalid)
 
-    missing = client.get("/api/health")
-    assert missing.status_code == 200
+    # Unknown paths under /api pass AuthGate first; a real session gets to the 404.
+    authed = TestClient(app, headers={"Authorization": f"Bearer {auth_user['token']}"})
+    missing = authed.get("/api/route-that-does-not-exist")
+    assert missing.status_code == 404
     _assert_base_headers(missing)
+
+    missing_public = authed.get("/health-not-found")
+    assert missing_public.status_code == 404
+    _assert_base_headers(missing_public)
+
+
+def test_unhandled_exception_500_keeps_headers(auth_user):
+    async def boom():
+        raise RuntimeError("boom")
+
+    app.add_api_route("/api/_test_boom", boom)
+    try:
+        client = TestClient(
+            app,
+            headers={"Authorization": f"Bearer {auth_user['token']}"},
+            raise_server_exceptions=False,
+        )
+        response = client.get("/api/_test_boom")
+        assert response.status_code == 500
+        assert response.json()["code"] == "INTERNAL_ERROR"
+        _assert_base_headers(response)
+    finally:
+        app.router.routes.pop()
 
 
 def test_forwarded_https_adds_hsts():

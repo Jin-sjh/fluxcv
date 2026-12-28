@@ -39,7 +39,7 @@
 
 - **Direct changes**:
   - 后端：`backend/app/main.py`（安全头中间件、异常响应头、生产启动说明）、`backend/app/config.py`（限流配置项）、`backend/app/services/rate_limit.py`（新增内存限流器）、`backend/app/routes/auth.py`（登录/注册限流）、`backend/app/exceptions.py`（`RATE_LIMITED` 与响应头支持）、`backend/.env.example`、`backend/requirements.txt`（若审计需要调整）、后端新测试与 `backend/tests/conftest.py`（测试间清空限流器）、`backend/API.md`。
-  - 前端：`frontend/package.json`/`package-lock.json`（Next 16、React 19、ESLint 9、PostCSS 修复）、`frontend/next.config.mjs`、`frontend/eslint.config.mjs`（若 Next 16 不再提供 `next lint`）、`frontend/src/lib/api-client.ts`（显式空变量同源）、`frontend/src/app/login/page.tsx` 与 `register/page.tsx`（429 内联提示，保留输入）、`frontend/.env.example`、必要的类型/依赖兼容修复；移除已跟踪的 `frontend/dist`。
+  - 前端：`frontend/package.json`/`package-lock.json`（Next 16、React 19、ESLint 9、PostCSS 修复）、`frontend/next.config.mjs`、`frontend/eslint.config.mjs`（若 Next 16 不再提供 `next lint`）、`frontend/src/lib/api-client.ts`（显式空变量同源）、`frontend/src/lib/api-base.ts` 与 `api-base.test.ts`（基地址解析纯函数与测试）、`frontend/src/lib/api-error.ts` 与 `api-error.test.ts`（429 等待提示格式化与测试）、`frontend/src/app/login/page.tsx` 与 `register/page.tsx`（429 内联提示，保留输入）、`frontend/.env.example`、必要的类型/依赖兼容修复；移除已跟踪的 `frontend/dist`。
   - 工程与部署：`.gitignore`、`.dockerignore`、`backend/Dockerfile`、`deploy/caddy/Dockerfile`、`deploy/caddy/Caddyfile`、`docker-compose.yml`、`deploy/config.env.example`、`tools/backup-data.sh`、`tools/restore-data.sh`、`.github/workflows/ci.yml`、`README.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`.viberigor/rules/project.md` 与 `scopes/frontend.md` 的过期描述。
 - **Upstream / downstream and interfaces**:
   - 新增公开行为：登录/注册在限流时返回 HTTP 429、`{"status":"error","code":"RATE_LIMITED","message":...}`、`Retry-After` 响应头与 `details.retry_after`；正常成功/401/422/409/503 契约不变。
@@ -64,20 +64,25 @@
 
 3. **登录/注册限流：单进程滑动窗口 + 成功重置**
    - 新增 `app/services/rate_limit.py`：
-     - `SlidingWindowLimiter`：`check(key)` 返回剩余等待秒数或 0；`record(key)` 记录一次事件并返回是否达到上限；`reset(key)`；基于 `threading.Lock`，记录 `time.monotonic()`，惰性清理过期键。时钟可注入，便于测试。
-     - 登录使用 `login:login:{ip}:{username_lower}` 失败限流：窗口内失败达到 `FLUXCV_LOGIN_MAX_FAILURES`（默认 5）后进入锁定 `FLUXCV_LOGIN_LOCKOUT_SECONDS`（默认 900）；锁定期间任何请求（即使密码正确）返回 429；成功登录后清空该键；失败记录时重置/延长锁定起点。`FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS` 默认 900。同一 IP 的不同用户名、或不同 IP 的同一用户名互不影响；不存在的用户名同样计数且返回统一文案，不泄露存在性。
-     - 注册使用 `register:{ip}` 滑动窗口尝试计数：`FLUXCV_REGISTER_MAX_ATTEMPTS`（默认 10）每 `FLUXCV_REGISTER_WINDOW_SECONDS`（默认 600）；每次进入业务处理（含重名 409 等失败）计数一次，达到后后续请求 429；不做成功重置，防止批量注册。阈值均可通过环境变量和 `settings` 覆盖，配置同时写入 `backend/.env.example`。
+     - `SlidingWindowLimiter`：`acquire(key, limit, window_seconds)` 记录一次事件并返回 0 或剩余等待秒数；`reset(key)`、`clear()`；基于 `threading.Lock`，记录 `time.monotonic()`，惰性清理过期键（按窗口周期批量清除旧键）；时钟可注入，便于测试；`limit` 非正时防御性钳制为 1，不抛 `IndexError`。
+     - `LoginLockoutLimiter`：`retry_after(key)` 返回剩余锁定秒数或 0，`record_failure(key, max_failures, window_seconds, lockout_seconds)` 记录失败并在达到阈值时返回锁定时长；`reset(key)`、`clear()`；达到阈值时清空失败列表并写入 `locked_until`；过期键在再次访问同键、定期（默认 60s）及写入新键前清理，并设 `max_entries`（默认 10000）上限防止攻击者用随机用户名造成内存无界增长。
+     - 键使用结构化值而非字符串拼接：登录键为 `(client_ip, username_lower)`，注册键为 `("register", client_ip)`，避免 IPv6 地址中的 `:` 与用户名拼接碰撞；用户名归一化与账号查找一致使用 `username.lower()`（不 strip），首尾空白的登录名只计入其自身键、不影响真实账号。时钟可注入，便于测试。
+     - 登录失败限流：窗口内失败达到 `FLUXCV_LOGIN_MAX_FAILURES`（默认 5）后进入锁定 `FLUXCV_LOGIN_LOCKOUT_SECONDS`（默认 900）；达到阈值的那次失败仍返回 401，下一次请求返回 429；锁定期间任何请求（即使密码正确）返回 429；成功登录后清空该键。`FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS` 默认 900。同一 IP 的不同用户名、或不同 IP 的同一用户名互不影响；不存在的用户名同样计数且返回统一文案，不泄露存在性。
+     - 注册使用 IP 滑动窗口尝试计数：`FLUXCV_REGISTER_MAX_ATTEMPTS`（默认 10）每 `FLUXCV_REGISTER_WINDOW_SECONDS`（默认 600）；每次进入业务处理（含重名 409 等失败）计数一次，达到后后续请求 429；不做成功重置，防止批量注册。阈值均可通过环境变量和 `settings` 覆盖（`Field(gt=0)` 拒绝非正数），配置同时写入 `backend/.env.example`。
    - 路由层在 `require_secret()` 后、账号读写/密码校验前检查限流；客户端 IP 从 `request.client.host` 取（生产由 Uvicorn `--proxy-headers --forwarded-allow-ips=*` 从 Caddy 的 `X-Forwarded-For` 还原，后端端口不直接暴露到公网）。测试通过 `TestClient(client=(ip, port))` 或 monkeypatch 区分来源，`conftest.py` 每个测试前后清空全局限流器避免跨用例污染。
    - 新增 `RateLimited(FluxCVException)`：状态码 429、错误码 `RATE_LIMITED`、统一消息“尝试过于频繁，请稍后再试”、`Retry-After` 头与 `details.retry_after`；异常处理器输出可选的 `headers`。日志只记事件与限流结果，不记密码、令牌或账号存在性。
    - 放弃：Redis/数据库限流——变更 B 才引入 PostgreSQL，单机首发无需新组件；固定 IP 全局限流——会误伤同公司/校园网用户，按 IP+用户名更有针对性；失败不重置——正常用户偶发输错后改对仍被累计不友好；登录成功重置符合预期。
    - 前端登录/注册页：沿用 `APIError` 内联错误展示，429 时显示后端统一文案（可含等待秒数提示），不跳转、不清空输入；`api-client` 对 auth 面 429 不触发全局登出/令牌框（现有逻辑仅在 401 处理，确认保持）。
 
 4. **同源地址：显式区分“未设置”和“显式为空”**
-   - `api-client.ts` 改为：
+   - `api-client.ts` 改为调用 `api-base.ts` 的 `resolveApiBase(process.env.NEXT_PUBLIC_API_URL)`（纯函数与 node 单测）：
      ```ts
-     const rawApiUrl = process.env.NEXT_PUBLIC_API_URL;
-     const API_BASE = rawApiUrl === undefined ? "http://localhost:8000" : rawApiUrl.replace(/\/+$/, "");
+     export function resolveApiBase(configured: string | undefined): string {
+       if (configured === undefined) return "http://localhost:8000";
+       return configured.replace(/\/+$/, "");
+     }
      ```
+     新增 `api-error.ts` 的 `formatRateLimitMessage(message, retryAfter)` 把 429 的 `details.retry_after` 格式化为“尝试过于频繁，请稍后再试（约 N 秒后可重试）”并配单元测试；登录/注册页在 429 时调用它展示内联提示且保留输入。
      生产构建通过 Compose 构建参数 `NEXT_PUBLIC_API_URL=` 显式注入空字符串，Next 内联为 `""`，所有 `${API_BASE}${path}` 变为同源 `/api/...` 等。导出/上传/Logo/配置/连接测试共用同一 API_BASE。保留 `NEXT_PUBLIC_API_BASE_URL` 不读取。
    - 放弃：把默认值改成空字符串让开发也同源——本地 `next dev` + 8000 端口会失效；在运行时读 `window.location` 判断——静态导出可做但增加分支且难以分别测试未设置/空值；改用 Next rewrites——静态导出且生产用 Caddy 反代，无需引入 Node 运行时。
    - 验证：本地分别以未设置变量与显式空变量构建静态产物，检查产物中 API 基地址；Playwright 在本地以同源代理（Caddy 或测试代理）访问页面验证请求路径。
@@ -88,12 +93,12 @@
    - `docker-compose.yml`：
      - `backend`：只 `expose` 8000，不 `ports` 到宿主；数据卷 `backend-data:/app/data`（首次从镜像演示数据初始化）；配置目录绑定 `./deploy/config:/app/config`，`FLUXCV_ENV_FILE=/app/config/.env`、`DATA_DIR=/app/data`；`restart: unless-stopped`；`logging` json-file `max-size: 10m`、`max-file: 3`。密钥与 LLM 配置放 `deploy/config/.env`（由 `deploy/config.env.example` 复制并填写），不通过环境变量固定，保持模型配置接口写 `.env` 后可热生效的既有语义；目录需容器用户可写（README 说明权限）。
      - `caddy`：构建上述镜像，`ports` 80/443/443-udp，环境 `DOMAIN=${DOMAIN:-localhost}`，持久化 `caddy-data`/`caddy-config`；依赖 backend 健康；同样日志轮转。
-   - `Caddyfile`：`{$DOMAIN:localhost}` 自动 HTTPS（非 localhost 走 ACME，localhost 用内部 CA）；HTTP 自动跳转由 Caddy 默认行为处理；`/api/*`、`/uploads/*`、`/health`、`/docs`、`/docs/*`、`/redoc`、`/openapi.json` 反向代理到 `backend:8000`；其余静态文件 `root /srv/frontend` + `try_files {path} {path}.html {path}/index.html` + `file_server`。全局响应头在下一决定列出，HTTP 响应允许 HSTS 仅在 HTTPS 响应出现（Caddy 对 HTTPS 站点加头，HTTP 跳转响应不需要 HSTS）。`/api/*` 代理保留原始 Host/X-Forwarded-*，Caddy 默认设置 `X-Forwarded-For`/`X-Forwarded-Proto`。
+   - `Caddyfile`：`{$DOMAIN:localhost}` 自动 HTTPS（非 localhost 走 ACME，localhost 用内部 CA）；HTTP 自动跳转由 Caddy 默认行为处理；`/api`、`/api/*`、`/uploads`、`/uploads/*`、`/health`、`/docs`、`/docs/*`、`/redoc`、`/openapi.json` 反向代理到 `backend:8000`（含精确路径 `/api`、`/uploads`，避免落入静态回退）；其余静态文件 `root /srv/frontend` + `try_files {path} {path}.html {path}/index.html` + `file_server`。全局响应头在下一决定列出，HTTP 响应允许 HSTS 仅在 HTTPS 响应出现（Caddy 对 HTTPS 站点加头，HTTP 跳转响应不需要 HSTS）。`/api/*` 代理保留原始 Host/X-Forwarded-*，Caddy 默认设置 `X-Forwarded-For`/`X-Forwarded-Proto`。
    - 放弃：Nginx + Certbot——需要额外证书续期容器；把后端 8000 暴露宿主——绕过 TLS/代理且扩大攻击面；在宿主机维护 `frontend/dist`——容易与 dev 输出竞态且破坏可重现构建；CORS 跨域部署——同源后更简单，CORS 默认仍仅本地来源。
    - 本机无 Docker/Caddy，验收中的容器启动验证无法在本机执行；阶段 5 尽量通过下载/其他方式验证 Caddyfile 语法与后端生产启动，并在 `verification.md` 如实记录 `docker compose up` 未验证及原因，不伪造通过。
 
 6. **安全响应头：后端 ASGI 中间件 + Caddy 静态页统一头**
-   - 后端新增纯 ASGI `SecurityHeadersMiddleware`（最后注册成为最外层，覆盖 AuthGate 401/503、CORS 预检与业务响应）：无条件加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()` 与 CSP；当 `scope["scheme"] == "https"` 或请求头 `X-Forwarded-Proto` 首个值为 `https` 时加 `Strict-Transport-Security: max-age=31536000; includeSubDomains`。若响应已含同名头不重复追加。
+   - 后端新增纯 ASGI `SecurityHeadersMiddleware`（最后注册成为最外层，覆盖 AuthGate 401/503、CORS 预检与业务响应；未捕获异常 500 由 Starlette 最外层 `ServerErrorMiddleware` 生成、绕过用户中间件，因此在 `general_exception_handler` 中通过 `security_headers_for_scope(request.scope)` 显式补上同一组安全头）：无条件加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()` 与 CSP；当 `scope["scheme"] == "https"` 或请求头 `X-Forwarded-Proto` 首个值为 `https` 时加 `Strict-Transport-Security: max-age=31536000; includeSubDomains`。若响应已含同名头不重复追加。
    - CSP（原样用于 Caddy 静态页与后端 API）：
      `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:`
      `'unsafe-inline'` 是静态导出的 Next.js 页面包含内联 hydration 脚本与 React 内联样式的必要折衷；仍禁止外部脚本、object、被嵌入 iframe，并限制连接为同源。若发现现有功能需外部资源（如公司 Logo 远程地址），用 `img-src https:` 覆盖，不放开脚本/连接。
@@ -102,8 +107,8 @@
    - 测试：pytest 断言 `/api/health`、受保护业务 401、`/health` 响应含全部安全头；带 `X-Forwarded-Proto: https` 时含 HSTS、纯 HTTP 不含；Playwright 在带 CSP 的本地代理下走查核心页面无 CSP violation 与 console/pageerror。
 
 7. **备份与恢复：DATA_DIR 归档 + SHA-256 校验 + 不覆盖恢复**
-   - `tools/backup-data.sh [DATA_DIR] [BACKUP_DIR]`：默认 `backend/data` 与 `backups`；只打包 `DATA_DIR` 内容，显式排除 `.env*`、`*.tmp`、`.git*`；先写临时归档再原子改名；文件名 `fluxcv-data-<UTC时间戳>.tar.gz`，同目录生成 `.sha256`（sha256sum 格式，相对文件名便于移动后校验）；归档前检查源目录存在且非空（允许仅演示但至少目录存在）。
-   - `tools/restore-data.sh <archive> <TARGET_DIR>`：若同名 `.sha256` 存在先校验；拒绝写入已存在且非空的目录（防误覆盖）；解压到目标目录并检查不存在绝对路径/`..` 条目；默认要求先停后端（README 写）。
+   - `tools/backup-data.sh [DATA_DIR] [BACKUP_DIR]`：默认 `backend/data` 与 `backups`；只打包 `DATA_DIR` 内容，显式排除 `.env*`、`*.tmp`、`.git*`；先写临时归档与临时校验和，成对改名发布（校验和改名失败则删除归档不留半对）；文件名 `fluxcv-data-<UTC时间戳>.tar.gz`，同目录生成 `.sha256`（sha256sum 格式，相对文件名便于移动后校验）；归档前检查源目录存在且非空（允许仅演示但至少目录存在）。
+   - `tools/restore-data.sh <archive> <TARGET_DIR>`：若同名 `.sha256` 存在先校验；拒绝写入已存在且非空的目录（防误覆盖）；解压前检查不存在绝对路径/`..` 条目，且只接受普通文件与目录（拒绝符号链接、硬链接与特殊文件，防写穿目标目录）；解压加 `--no-same-owner --no-same-permissions`；默认要求先停后端（README 写）。
    - 放弃：仅复制 JSON——会漏掉 `point_library/`、`resumes/`、`uploads/` 与嵌套目录；备份整仓库——可能带入 `.env` 与开发产物；加密备份——密钥管理超出本变更，依赖宿主盘加密与备份目录权限并在 README 提醒。
    - 测试：用临时 DATA_DIR（含 accounts.json、resumes、point_library、uploads、llm_usage.jsonl 与一个诱饵 `.env`）执行备份，确认归档不含 `.env`、校验和匹配、恢复到新目录后与源文件哈希一致，启动后端读取恢复目录数据（或 pytest 验证数据库可读）。
 
@@ -111,7 +116,8 @@
    - `.github/workflows/ci.yml` 在 `push` 与 `pull_request` 触发，最小权限 `contents: read`：
      - `backend`：Ubuntu + Python 3.12，`pip install -r requirements.txt pytest pip-audit`，运行 `pip-audit -r requirements.txt`（任何忽略项写入 `pyproject`/命令并记录理由）与 `python -m pytest -q tests`。
      - `frontend`：Ubuntu + Node 22，`npm ci`（用锁文件），`npx tsc --noEmit`、`npm run lint`、`npm run build`、`npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org`。
-     - `commit-messages`：`fetch-depth: 0`，PR 检查 `base.sha..head.sha`，push 检查 `before..after`（新分支 before 全零时退回 `HEAD~1..HEAD`），执行 `sh tools/check-commit-msg.sh --range`。
+     - `commit-messages`：`fetch-depth: 0`，PR 检查 `base.sha..head.sha`，push 检查 `before..after`（新分支 before 全零时若 `HEAD~1` 存在用 `HEAD~1..HEAD`，否则只检查 `HEAD`），执行 `sh tools/check-commit-msg.sh --range`。
+      - GitHub Actions 固定到经 GitHub API 核实的 commit SHA（`actions/checkout` v4、`actions/setup-python` v5、`actions/setup-node` v4，行内注释版本号），避免浮动主标签被改写。
      - 不使用服务容器；测试全程用临时 DATA_DIR 与桩 LLM，无需外部网络（依赖安装除外）。
    - 放弃：在 CI 里跑 Playwright——阶段 5 真实浏览器 QA 在本地执行，CI 只做确定性门禁；提交构建产物——`frontend/dist` 不再入库；在 CI 生成 `backend/.env`——不需要，conftest 隔离。
 
