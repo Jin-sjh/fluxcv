@@ -2241,7 +2241,7 @@
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S67-1 | 1. 需求与分级 | 调查账号/会话/门禁/迁移/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/account-governance/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3，10 条 AC，New `account-governance`，Modified `user-auth`/`api-access-control`/`data-storage`）；用户确认按推荐默认一口气完成，范围与 10 条验收按提案执行 | 本地提交阶段 1 产物并进阶段 2 |
-| S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 待开始 | — | 用户确认方案后进阶段 3 |
+| S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 已完成 | `.viberigor/changes/account-governance/design.md`（迁移 v2 DDL、账号服务事务与幂等、登录/令牌拒绝、6 个运维面接口契约、前端 `/admin/accounts` 状态与入口、兼容/回退/CP1–CP4/风险）；独立只读评审结论“通过：0 必须 / 5 建议 / 1 可不管”，5 条建议全部落实（S1 迁移/隔离/启动/备份测试硬编码与种子/快照计数同步、S2 停用或无会话账号撤销 `changed=false` 不写事件语义、S3 动作响应取更新后行、S4 页面直接监听 `storage` 覆盖跨标签令牌变化、S5 回退旧版应用会重新放行停用账号的安全后果与处置）、N1 422 两种形状记录为可接受；本地提交见 `git log` | 写阶段 3 规格增量与任务清单并提交 |
 | S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 待开始 | — | 用户确认后进阶段 4 |
 | S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 待开始 | — | 阶段 5 |
 | S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | — | 阶段 6 |
@@ -2258,3 +2258,10 @@
 - 验证：本阶段仅文档规划与只读代码/规格调查，未改业务代码、未跑测试（工作区仅新增需求目录与执行记录）。已核实 `accounts.py`、`tokens.py`、`routes/auth.py`、`security.py`、`routes/__init__.py`、`db/migrations.py`、`database.py`、`test_admin_auth.py` 与正式规格 `user-auth`/`api-access-control`/`data-storage`。
 - 未解决：阶段 1 门禁尚待用户确认范围与验收条件，确认前不提交规划产物；变更 B 已登记的 Docker/Compose/Caddy/远端 CI/生产备份恢复演练未验证项仍属发布前检查，不得算作本变更已通过项；本阶段未新记范围外问题。
 - 下一阶段：用户确认后本地提交阶段 1 产物，进入阶段 2 写 `design.md` 并按 L3 做独立工程评审。
+
+### 本次小结（阶段 2）
+
+- 产物：`.viberigor/changes/account-governance/design.md`（D1 迁移 v2 增量 DDL 与 `account_events`、D2 账号服务视图/四动作单事务 `FOR UPDATE`/幂等/输入校验、D3 登录与会话拒绝语义、D4 6 个运维面接口契约与错误码、D5 前端 `/admin/accounts` 状态/组件/入口/数据层、D6 测试与验证设计、兼容/回退/CP1–CP4/风险/开放问题）；同步在 `workflow-state.md` 登记 S67-2 完成。
+- 验证：L3 独立只读工程评审（子 agent `ses_d427d6cb7ffeZGCWdiNk9xGDR1`）结论“通过”；0 条必须解决、5 条建议解决、1 条可以不管。5 条建议全部处理：S1 补齐 `test_db_migrations`/`test_db_isolation`/`test_database_startup`/`test_backup_db_scripts` 硬编码版本、broken 迁移版本改 3、种子插入 `account_events` 与停用列、快照计数 2 与 PG18 真实往返；S2 明确停用/无会话账号撤销返回 `changed=false` 不递增版本不写事件并在规格/前端加提示；S3 四动作 `UPDATE ... RETURNING` 后以更新行构造响应并在测试断言与列表一致；S4 现有 `AdminTokenGate` 的 `storage` 监听不派发变更事件，改为页面自行监听 `storage`（`fluxcv_admin_token`）；S5 回退旧版应用不识别 `status` 会重新放行停用账号，写入 Rollback 与发布前检查；N1 422 两种响应形状（Pydantic `detail` 与服务层 `VALIDATION_ERROR`）记录为可接受沿用现状。评审代码事实核实覆盖迁移/事务/账号/令牌/登录/网关/测试硬编码/前端门禁组件与弹窗。
+- 未解决：无阻塞项；治理事件是否记录操作人/来源 IP 与生产主机备份恢复演练作为非阻塞默认决定/发布前检查留档。
+- 下一阶段：提交阶段 2 产物后写阶段 3 规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md`。
