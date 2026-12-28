@@ -209,8 +209,8 @@ LLM 未配置（所选 provider 需要密钥但未配置）、调用失败、超
 - **THEN** 这一项被丢弃并告警 `MALFORMED_ITEM`，请求仍返回 200
 
 ### Requirement: 选择只读
-选择接口 MUST NOT 写入任何文件，也 MUST NOT 保存选择结果。调用前后，用户的数据文件和点库文件的内容必须完全相同。
+选择接口 MUST NOT 写入档案、点库、简历快照或点库备份等业务数据，也 MUST NOT 保存选择结果（`llm_usage_events` 的用量记录除外）。调用前后，该用户的档案、点库与简历快照数据 MUST 完全相同。
 
-#### Scenario: 调用不改文件
+#### Scenario: 调用不改业务数据
 - **WHEN** 对一个用户调用选择接口，成功一次，再让 LLM 失败一次
-- **THEN** 每次调用前后，数据目录下所有文件的哈希都不变
+- **THEN** 每次调用前后，`user_profiles`、`point_libraries`、`resume_snapshots` 与 `point_library_backups` 的行内容与行摘要都不变

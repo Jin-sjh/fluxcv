@@ -141,23 +141,23 @@ API 密钥 MUST 只保存在服务端 `.env`（或仅用于单次测试的临时
 - **THEN** 分类为 `upstream_error` 且只请求一次
 
 ### Requirement: 用量记录
-每次调用（成功、失败或超时）SHALL 追加一行 JSON 到 `DATA_DIR` 下的 `llm_usage.jsonl`，保留时间、用途、模型、尝试次数、结果类别、提示和回答的 token 数以及 token 数是否为估算这些既有字段；同时 SHALL 补充总 token 数、reasoning token 数、cached token 数、耗时毫秒、解析后的 provider、失败细分原因（成功时为空）以及按本地价格表估算的费用与币种。响应没有 usage 时 token 数按字数估算并标记为估算。价格表缺失、非法或没有对应 provider/模型时费用与币种为空且不影响调用。旧用量行 MUST 可继续读取，`summarize` 返回结构保持不变。写入失败 MUST NOT 影响业务结果；提示词、回答内容与密钥 MUST NOT 写入用量文件。
+每次调用（成功、失败或超时）SHALL 向 PostgreSQL 的 `llm_usage_events` 表写入一行，保留时间、用途、模型、尝试次数、结果类别、提示和回答的 token 数以及 token 数是否为估算这些既有字段；同时 SHALL 补充总 token 数、reasoning token 数、cached token 数、耗时毫秒、解析后的 provider、失败细分原因（成功时为空）以及按本地价格表估算的费用与币种。响应没有 usage 时 token 数按字数估算并标记为估算。价格表缺失、非法或没有对应 provider/模型时费用与币种为空且不影响调用。已写入数据库的旧用量行 MUST 可继续被 `summarize` 读取，旧本地 `llm_usage.jsonl` MUST NOT 被读取；`summarize` 返回结构保持不变。写入失败 MUST NOT 影响业务结果；提示词、回答内容与密钥 MUST NOT 写入用量表。
 
 #### Scenario: 超时也记录
 - **WHEN** 一次调用因超时被取消
-- **THEN** 用量文件里多一行，结果类别为 `timeout`
+- **THEN** `llm_usage_events` 表中多一行该调用的记录，结果类别为 `timeout`
 
 #### Scenario: 估算标记
 - **WHEN** 响应里没有 usage
 - **THEN** 记录的 token 数被标记为估算
 
 #### Scenario: 写入失败不影响结果
-- **WHEN** 用量文件不可写
-- **THEN** 业务调用仍返回正常结果，只记录一条日志
+- **WHEN** 数据库用量写入失败（如写入注入错误）
+- **THEN** 业务调用仍返回正常结果，只记录一条日志且日志不含连接串或凭据
 
 #### Scenario: 新增用量字段
 - **WHEN** 一次调用成功且上游 usage 含 reasoning 与 cached token 明细
-- **THEN** 用量行包含 `total_tokens`、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`、`cost`、`currency`，旧字段仍在，旧用量行仍可读取且 `summarize` 结构不变
+- **THEN** 用量行包含 `total_tokens`、`reasoning_tokens`、`cached_tokens`、`latency_ms`、`provider`、`outcome_reason`、`cost`、`currency`，旧字段仍在，旧数据库行仍可读取且 `summarize` 结构不变
 
 #### Scenario: 费用估算
 - **WHEN** 本地价格表为当前 provider 与模型配置了每百万 token 的输入、输出费率且调用发生 token 消耗
@@ -166,6 +166,10 @@ API 密钥 MUST 只保存在服务端 `.env`（或仅用于单次测试的临时
 #### Scenario: 失败记录细分原因
 - **WHEN** 一次调用因结构化输出无效重试耗尽而失败
 - **THEN** 用量行的结果类别为 `invalid_output`、`outcome_reason` 为 `invalid_output`、尝试次数正确且不含上游原文与密钥
+
+#### Scenario: 不读取本地旧用量文件
+- **WHEN** `DATA_DIR` 中保留旧 `llm_usage.jsonl` 行后调用 `summarize`
+- **THEN** 统计只包含数据库中已写入的事件行，不包含旧本地文件内容，旧文件不被改写
 
 ### Requirement: 现有行为不变
 保留业务接口（核心工作区、工作区 AI、点库与标签、场景模板与结构、选点、缺口追问、快照、导出、用户档案以及模型配置与连接测试）的请求、响应、错误码和测试断言 SHALL 保持不变；旧流程接口（resume-gen、optimization 及旧 `/api/jd/analyze`、`/api/match/*`、`/api/chat*`、`/api/gap/*`）已删除，不再属于本需求的承诺范围。`POST /api/experience/structure` 按 `workspace-ai` 契约改为 JSON `{raw_input}` 并返回项目信息与多条点草稿；`call_llm` 的签名不变，只改为调用网关。密钥边界、模型用途配置机制保持；`GET /api/config` 既有字段不变并新增 `provider`、`requires_api_key`、`llm_available`；业务接口本地免 Key 模型可正常调用，其余错误契约不变。

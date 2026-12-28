@@ -7,10 +7,10 @@ To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，
 ## Requirements
 
 ### Requirement: 仓库运行产物隔离
-仓库 SHALL 只跟踪源码、测试、规格与演示数据，MUST NOT 跟踪运行数据（`backend/data/accounts.json*`、`backend/data/resumes/`、`backend/data/point_library/`、`backend/data/uploads/`、`backend/data/llm_usage.jsonl`、非演示的 `backend/data/user_*.json`）、日志、`.env` 与 `frontend/dist/`。`.gitignore` SHALL 忽略这些路径，同时保留现有演示数据文件被跟踪的能力；`backend/data/` 中现有演示数据 MUST NOT 被修改或删除。
+仓库 SHALL 只跟踪源码、测试、规格与演示数据，MUST NOT 跟踪运行数据（旧的 `backend/data/accounts.json*`、`backend/data/resumes/`、`backend/data/point_library/`、`backend/data/uploads/`、`backend/data/llm_usage.jsonl`、非演示的 `backend/data/user_*.json`）、数据库备份归档与校验文件（`backups/`）、日志、`.env` 与 `frontend/dist/`。`.gitignore` SHALL 忽略这些路径，同时保留现有演示数据文件被跟踪的能力；`backend/data/` 中现有演示数据 MUST NOT 被修改或删除。
 
 #### Scenario: 运行文件不会进入版本库
-- **WHEN** 在工作区创建 `backend/data/accounts.json`、`backend/data/resumes/` 下的文件、根目录 `frontend.log` 或执行 `npm run build` 生成 `frontend/dist/`
+- **WHEN** 在工作区创建 `backend/data/accounts.json`、`backend/data/resumes/` 下的文件、`backups/fluxcv-db-test.dump` 与校验文件、根目录 `frontend.log` 或执行 `npm run build` 生成 `frontend/dist/`
 - **THEN** `git status --short` 不显示这些文件，`git ls-files` 不包含它们
 
 #### Scenario: 演示数据仍被跟踪
@@ -33,11 +33,11 @@ To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，
 - **THEN** 安装成功且 `package-lock.json` 不发生变更
 
 ### Requirement: 单机同源 HTTPS 容器部署
-系统 SHALL 提供单机 `docker-compose` 编排与 Caddy 反向代理，Caddy 终止 TLS、将 HTTP 自动跳转到 HTTPS、托管由容器构建的前端静态页并转发 `/api`、`/uploads`、健康检查与文档路径到后端；前端构建 MUST 使用显式空 `NEXT_PUBLIC_API_URL` 生成同源请求。后端 MUST 以生产模式（无 `reload`、单 worker）启动，且不向宿主公网直接暴露后端端口；数据目录 SHALL 持久化，日志 SHALL 配置大小轮转。
+系统 SHALL 提供单机 `docker-compose` 编排与 Caddy 反向代理，Caddy 终止 TLS、将 HTTP 自动跳转到 HTTPS、托管由容器构建的前端静态页并转发 `/api`、`/uploads`、健康检查与文档路径到后端；前端构建 MUST 使用显式空 `NEXT_PUBLIC_API_URL` 生成同源请求。数据库 SHALL 由 Compose 内的 PostgreSQL 服务提供（使用 `postgres:18-alpine` 或兼容的固定版本镜像、带健康检查、命名卷挂载到 `/var/lib/postgresql`、不向宿主发布端口），后端 MUST 等待其健康后启动并注入数据库连接串与演示数据 seed 开关。后端 MUST 以生产模式（无 `reload`、单 worker）启动，且不向宿主公网直接暴露后端端口；`DATA_DIR` 文件产物与 PostgreSQL 数据 SHALL 分别持久化，日志 SHALL 配置大小轮转。
 
 #### Scenario: 一次构建启动全部服务
-- **WHEN** 在具备域名/DNS 与 Docker 的环境按 README 配置 `DOMAIN` 与 `deploy/config/.env` 后执行 `docker compose up -d --build`
-- **THEN** 后端与 Caddy 服务健康，`https://<DOMAIN>/` 返回前端静态页，HTTP 请求跳转 HTTPS
+- **WHEN** 在具备域名/DNS 与 Docker 的环境按 README 配置 `DOMAIN`、根目录 `.env` 的 `POSTGRES_PASSWORD` 与 `deploy/config/.env` 后执行 `docker compose up -d --build`
+- **THEN** PostgreSQL 健康检查通过，后端与 Caddy 服务健康，`https://<DOMAIN>/` 返回前端静态页，HTTP 请求跳转 HTTPS
 
 #### Scenario: 同源 API 经代理可用
 - **WHEN** 浏览器访问 `https://<DOMAIN>/api/health`，或页面通过相对路径调用注册、登录及业务接口
@@ -45,7 +45,11 @@ To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，
 
 #### Scenario: 后端不直接暴露且无开发热重载
 - **WHEN** 检查编排文件与后端进程命令
-- **THEN** 后端仅 `expose` 内部端口，启动命令包含 `--workers 1`，不包含 `reload`
+- **THEN** 后端仅 `expose` 内部端口，启动命令包含 `--workers 1`，不包含 `reload`；PostgreSQL 不发布宿主端口
+
+#### Scenario: PostgreSQL 数据持久化与装配
+- **WHEN** 检查 `docker-compose.yml` 的 postgres 服务、卷与 backend 环境
+- **THEN** postgres 使用命名卷挂载 `/var/lib/postgresql`，带 `pg_isready` 健康检查；backend 的 `depends_on` 等待 postgres 健康，并设置指向 `postgres:5432` 的 `FLUXCV_DATABASE_URL` 与 `FLUXCV_SEED_DEMO_DATA=true`
 
 ### Requirement: 生产健康检查
 后端 SHALL 提供无需凭据的 `GET /health` 与 `GET /api/health` 健康检查，返回 HTTP 200 与包含 `status: "healthy"` 的 JSON；容器健康检查 SHALL 使用该接口判断后端就绪。
@@ -66,10 +70,10 @@ To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，
 - **THEN** 静态页响应包含安全头与 HSTS，浏览器无 CSP 违规、无新增 console error 或 pageerror
 
 ### Requirement: 数据备份与恢复
-系统 SHALL 提供备份脚本，将指定 `DATA_DIR` 内容打包为带 UTC 时间戳的 `tar.gz` 归档并生成 SHA-256 校验文件；归档 MUST NOT 包含 `.env*`、临时文件或 `.git` 内容。恢复脚本 SHALL 在校验文件存在时验证校验和，拒绝写入非空目录，并解压到指定目录；README SHALL 给出备份、恢复步骤与一次恢复演练结果。
+系统 SHALL 保留 `tools/backup-data.sh` 与 `tools/restore-data.sh` 对 `DATA_DIR` 文件产物的备份恢复：打包带 UTC 时间戳的 `tar.gz` 与 SHA-256 校验文件，归档 MUST NOT 包含 `.env*`、临时文件或 `.git`，恢复拒绝非空目录。另提供 `tools/backup-db.sh [BACKUP_DIR]`（custom dump + SHA-256 成对原子发布、拒绝覆盖；`FLUXCV_DATABASE_URL` 非空用本地 `pg_dump`，否则在仓库根用 `docker compose exec -T postgres`）与 `tools/restore-db.sh <DUMP> <TARGET_URL>`（校验和匹配、目标 public schema 无表、单事务恢复，失败不留半恢复）。脚本输出 MUST NOT 含连接串或密码；README SHALL 给出备份恢复步骤、Compose 步骤与恢复演练结果。
 
 #### Scenario: 备份排除环境配置并生成校验和
-- **WHEN** 对包含账号、简历、点库、上传文件与一个 `.env` 诱饵文件的测试 `DATA_DIR` 运行 `tools/backup-data.sh`
+- **WHEN** 对包含上传文件与一个 `.env` 诱饵文件的测试 `DATA_DIR` 运行 `tools/backup-data.sh`
 - **THEN** 生成 `fluxcv-data-<时间戳>.tar.gz` 与对应 `.sha256`，归档列表不包含 `.env`，校验和校验通过
 
 #### Scenario: 恢复到全新目录
@@ -80,12 +84,24 @@ To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，
 - **WHEN** 目标恢复目录已存在且非空
 - **THEN** 恢复脚本返回非零退出码，不删除或覆盖该目录
 
+#### Scenario: 数据库备份生成成对归档和校验
+- **WHEN** 对含数据的测试数据库以 URL 模式运行 `tools/backup-db.sh <临时目录>`
+- **THEN** 生成 `fluxcv-db-<时间戳>.dump` 与匹配的 `.sha256`，stdout 输出路径且退出码为 0，不输出连接串或密码
+
+#### Scenario: 数据库恢复到空库并拒绝不安全输入
+- **WHEN** 将有效 dump 恢复到空数据库，再分别用缺失/不匹配校验和、非空目标库与损坏 dump 重试
+- **THEN** 空库恢复成功且行数/抽样数据与源库一致；其余情况均返回非零退出码且不改变目标库、不留半恢复状态
+
 ### Requirement: 持续集成门禁
-仓库 SHALL 提供 GitHub Actions 工作流，在 push 与 pull request 上运行后端 pytest、前端 `tsc`/Lint/构建、前后端依赖安全审计与提交信息检查；工作流 MUST NOT 把构建产物提交回仓库。
+仓库 SHALL 提供 GitHub Actions 工作流，在 push 与 pull request 上运行后端 pytest、前端 `tsc`/Lint/构建、前后端依赖安全审计与提交信息检查；后端测试 job MUST 提供 PostgreSQL service（固定版本镜像、健康检查、测试用户与 `_test` 数据库）并设置 `FLUXCV_TEST_DATABASE_URL` 连接该 service；工作流 MUST NOT 把构建产物提交回仓库。
 
 #### Scenario: 工作流包含全部门禁
 - **WHEN** 检查 `.github/workflows/ci.yml`
 - **THEN** 存在后端测试与 `pip-audit`、前端 `tsc --noEmit`/`npm run lint`/`npm run build`/`npm audit`、提交信息 `tools/check-commit-msg.sh --range` 检查步骤
+
+#### Scenario: 后端 job 连接 PostgreSQL service
+- **WHEN** 检查 `.github/workflows/ci.yml` 的后端 job
+- **THEN** 定义了带健康检查的 PostgreSQL service，job 环境变量 `FLUXCV_TEST_DATABASE_URL` 指向库名以 `_test` 结尾的该 service，且未设置生产 `FLUXCV_DATABASE_URL`
 
 #### Scenario: 提交信息格式被远程门禁拒绝
 - **WHEN** push 或 PR 中存在不符合 `<type>[(scope)][!]: <description>` 格式的提交标题

@@ -19,7 +19,7 @@
 
 #### Scenario: 请求体不合法
 - **WHEN** 提供了 `jd` 且 `jd.text` 为空白或超过 10000 个字符，或某项的 `point_ids` 为空、`selection` 超过 50 项、缺 `selection`、出现多余字段、`scenario` 为 `gov`、或任何 id 超过 64 个字符
-- **THEN** 返回 422，用户的简历文件不变
+- **THEN** 返回 422，该用户的 `resume_snapshots` 行不变
 
 #### Scenario: 不带 JD 保存
 - **WHEN** 请求没有 `jd`，`selection` 合法且只含已确认或已锁定的点
@@ -91,7 +91,7 @@
 - **THEN** 响应里的 `markup` 是保存的源码，`modules` 与保存源码前完全一致
 
 ### Requirement: 列表与读取
-`GET /api/resumes/{user_id}` SHALL 返回该用户的简历摘要列表，最新保存的在前，每项含 `id`、`title`、`status`、`scenario`、`jd.company`、`jd.position`、`applied_to`、`created_at`、`updated_at`，不含模块内容与 `markup`；可用 `?status=` 按 `draft`、`submitted`、`archived` 筛选，其他取值返回 422；没有简历时返回空列表。`GET /api/resumes/{user_id}/{resume_id}` SHALL 返回完整快照，含可空字段 `markup`（保存过的源码字符串或 null），不存在返回 404 `RESUME_NOT_FOUND`（`details` 里回显的 id 截断到 64 个字符）。仅大小写不同的用户 id 视为不同用户，简历文件 MUST 分开存放；一个用户 MUST NOT 读到另一个用户的简历。（仅大小写不同的用户隔离是本次新增的行为。）
+`GET /api/resumes/{user_id}` SHALL 返回该用户的简历摘要列表，最新保存的在前，每项含 `id`、`title`、`status`、`scenario`、`jd.company`、`jd.position`、`applied_to`、`created_at`、`updated_at`，不含模块内容与 `markup`；可用 `?status=` 按 `draft`、`submitted`、`archived` 筛选，其他取值返回 422；没有简历时返回空列表。`GET /api/resumes/{user_id}/{resume_id}` SHALL 返回完整快照，含可空字段 `markup`（保存过的源码字符串或 null），不存在返回 404 `RESUME_NOT_FOUND`（`details` 里回显的 id 截断到 64 个字符）。简历数据 MUST 以 `user_id` 为键存储在独立的 `resume_snapshots` 行中；仅大小写不同的用户 id 视为不同用户，一个用户 MUST NOT 读到另一个用户的简历。
 
 #### Scenario: 列表顺序与筛选
 - **WHEN** 先后保存 A、B 两份，再把 A 标记已投递
@@ -114,7 +114,7 @@
 - **THEN** 完整快照包含 `markup` 且为 null；列表摘要不含 `markup`
 
 ### Requirement: 修改草稿
-`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title`、`jd`（`company`、`position`、`text` 各自可选，限制同保存）和 `scenario`，只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit`；只有空白草稿（`modules` 里没有任何经历模块）可以改 `scenario`，改后只更新 `scenario` 与 `updated_at`，MUST NOT 重算 `modules`、清空 `markup` 或改动 JD 与标题；带 `scenario` 但与当前值相同时不写文件，也不校验是否空白草稿；非空白草稿把 `scenario` 改成别的值返回 409 `SCENARIO_NOT_CHANGEABLE`，`details` 带当前状态、`action` 为 `scenario`、`reason` 为 `has_selection`，且同一次请求里的其他字段也不写入。`PATCH` MUST NOT 改变快照已保存的源码 `markup`。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
+`PATCH /api/resumes/{user_id}/{resume_id}` SHALL 只修改请求里给出的字段，可改 `title`、`jd`（`company`、`position`、`text` 各自可选，限制同保存）和 `scenario`，只允许状态为 `draft` 的简历；修改后 `updated_at` 更新，标题不因 JD 的变化自动重算；显式给空标题返回 422。`scenario` 只能是 `internship`、`campus_recruit`、`social_recruit`；只有空白草稿（`modules` 里没有任何经历模块）可以改 `scenario`，改后只更新 `scenario` 与 `updated_at`，MUST NOT 重算 `modules`、清空 `markup` 或改动 JD 与标题；带 `scenario` 但与当前值相同时不写数据库，也不校验是否空白草稿；非空白草稿把 `scenario` 改成别的值返回 409 `SCENARIO_NOT_CHANGEABLE`，`details` 带当前状态、`action` 为 `scenario`、`reason` 为 `has_selection`，且同一次请求里的其他字段也不写入。`PATCH` MUST NOT 改变快照已保存的源码 `markup`。状态是 `submitted` 或 `archived` 时 MUST 返回 409 `RESUME_STATUS_CONFLICT`，`details` 带当前状态和被拒绝的动作，内容不变。
 
 #### Scenario: 只改给出的字段
 - **WHEN** 草稿只提交 `{"jd": {"company": "美团"}}`
@@ -134,7 +134,7 @@
 
 #### Scenario: 已选点的草稿改场景
 - **WHEN** 含有经历模块的草稿提交 `{"scenario": "social_recruit"}`
-- **THEN** 返回 409 `SCENARIO_NOT_CHANGEABLE`，`details.reason` 为 `has_selection`，简历文件不变
+- **THEN** 返回 409 `SCENARIO_NOT_CHANGEABLE`，`details.reason` 为 `has_selection`，该用户的 `resume_snapshots` 行不变
 
 ### Requirement: 标记已投递
 `POST /api/resumes/{user_id}/{resume_id}/submit` SHALL 把草稿变为 `submitted` 并写入 `applied_to`：`company`、`position`、`applied_at`、`channel`。请求体可以不带；`company`、`position` 没给时各自取 `jd` 里的，任何一个最后仍为空时返回 422 `APPLICATION_INCOMPLETE`；`applied_at` 没给取当前时间（UTC），没带时区按 UTC；`channel` 默认为空，不超过 100 个字符。只有草稿可以投递，其他状态返回 409 `RESUME_STATUS_CONFLICT`。已投递的简历整份冻结：除标记已淘汰和删除外，没有任何写操作。
@@ -220,15 +220,15 @@
 - **THEN** 返回 200，之后读取它返回 404，该用户的其他简历仍在
 
 ### Requirement: 写入安全与不触及其他数据
-保存、修改、保存源码、投递、淘汰、同步、复制、删除每次 SHALL 要么完全生效，要么什么都不改：校验失败、状态冲突、简历不存在时简历文件内容 MUST 不变，写入用整文件原子替换。简历数据 MUST 存在独立于 `user_*.json` 和点库的文件里；所有操作 MUST NOT 修改 `user_*.json` 和点库文件；列表和读取 MUST NOT 写任何文件。这些接口 MUST NOT 调用 LLM，不需要 API Key。
+保存、修改、保存源码、投递、淘汰、同步、复制、删除每次 SHALL 要么完全生效，要么什么都不改：校验失败、状态冲突、简历不存在时 `resume_snapshots` 行内容 MUST 不变，写入 MUST 用单事务原子完成。简历数据 MUST 存在独立的 `resume_snapshots` 表中；所有操作 MUST NOT 修改 `user_profiles` 和 `point_libraries` 行；列表和读取 MUST NOT 写入任何数据库业务表。这些接口 MUST NOT 调用 LLM，不需要 API Key。
 
 #### Scenario: 失败不留痕
 - **WHEN** 保存时选择无效，或对已投递的简历调用修改或保存源码
-- **THEN** 该用户的简历文件内容与操作前完全一致
+- **THEN** 该用户的 `resume_snapshots` 行内容与操作前完全一致
 
 #### Scenario: 不动档案和点库
 - **WHEN** 依次执行保存、修改、保存源码、投递、同步、复制、删除
-- **THEN** `user_*.json` 和点库文件的内容与操作前完全一致
+- **THEN** `user_profiles` 和 `point_libraries` 行内容与操作前完全一致
 
 #### Scenario: 状态检查在读取内容之后
 - **WHEN** 同步时在读取点库和档案的过程中，同一份简历被并发地标记为已投递

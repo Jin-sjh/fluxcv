@@ -41,7 +41,7 @@
 
 #### Scenario: 录入一条经历
 - **WHEN** 用户选择一个已有项目，填写一条描述
-- **THEN** 点库中新增一个 `confirmed` 状态的点，属于该项目；旧的档案文件不变
+- **THEN** 点库中新增一个 `confirmed` 状态的点，属于该项目；旧的档案数据（`user_profiles` 行）不变
 
 #### Scenario: 项目不存在
 - **WHEN** 用户提交的点的 `project_id` 不存在

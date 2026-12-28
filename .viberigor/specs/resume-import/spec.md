@@ -46,7 +46,7 @@
 
 #### Scenario: 提取不落库不调模型
 - **WHEN** 调用 `extract` 成功
-- **THEN** 不创建快照、不写入点库、不调用 LLM，`DATA_DIR` 无新增文件
+- **THEN** 不创建快照、不写入点库、不调用 LLM，全部业务数据表与 `DATA_DIR` 均无新增或变更
 
 #### Scenario: 无 AI 时提取仍可用
 - **WHEN** `llm_available=false` 时用户上传文件
@@ -104,7 +104,7 @@
 
 #### Scenario: 保存失败不留快照
 - **WHEN** `source` 请求文本为空、超过 100000 字、标题超长或场景非法
-- **THEN** 返回对应 4xx 中文错误，快照列表与 `DATA_DIR` 不变
+- **THEN** 返回对应 4xx 中文错误，快照列表与所有业务数据表不变
 
 #### Scenario: 既有同步行为（已知限制）
 - **WHEN** 用户对导入快照执行同步
@@ -277,7 +277,7 @@ AI 可用时 `POST /api/import/{user_id}/extract-experience` SHALL 读取本人�
 
 #### Scenario: 无可建议点直接成功
 - **WHEN** 本人点库没有来源为 `ai` 且状态为 `draft`/`suggested`/`confirmed` 的点
-- **THEN** 建议任务直接以成功空列表结束，不调用模型，不新增 `llm_usage.jsonl` 用量行
+- **THEN** 建议任务直接以成功空列表结束，不调用模型，不向 `llm_usage_events` 表新增用量行
 
 #### Scenario: 未确认不写入
 - **WHEN** 用户未勾选任何建议更新并确认保存
@@ -328,7 +328,7 @@ AI 可用时 `POST /api/import/{user_id}/extract-experience` SHALL 读取本人�
 
 #### Scenario: 空提交无操作
 - **WHEN** `projects` 与 `updates` 均为空
-- **THEN** 返回 200 空结果且不写任何文件
+- **THEN** 返回 200 空结果且不写任何数据库记录
 
 #### Scenario: resume_id 非本人或不存在
 - **WHEN** `resume_id` 不存在或不属于当前用户
@@ -404,7 +404,7 @@ AI 增强入口下的「单条经历导入」模式 MUST 通过统一输入框�
 
 #### Scenario: 未登录被拒绝
 - **WHEN** 未登录调用任一导入接口
-- **THEN** 返回 401，不读写任何文件
+- **THEN** 返回 401，不读写任何数据库记录
 
 #### Scenario: 跨用户被拒绝
 - **WHEN** 已登录用户以他人的 `user_id` 调用任一导入接口
@@ -477,7 +477,7 @@ AI 增强入口下的「单条经历导入」模式 MUST 通过统一输入框�
 - **THEN** 原文输入框内容保留，界面显示中文错误与「重新抽取」按钮
 
 ### Requirement: 现有点建议后台任务
-系统 SHALL 提供进程内后台现有点建议任务：`POST /api/import/{user_id}/suggestion-tasks`（请求体 `{"text": "..."}`，认证会话，仅本人 `user_id`）校验文本后创建任务并返回 202 `{"task_id": "...", "status": "pending"}`，不等待模型、不创建快照、不写点库或档案；`GET /api/import/{user_id}/suggestion-tasks/{task_id}` 返回 200 且按状态只输出已设置键：`pending`/`running` 仅 `task_id` 与 `status`；`succeeded` 加 `suggested_updates`；`failed` 加 `reason`（`not_configured`、`timeout`、`upstream_error`、`invalid_output` 之一）。未登录 401，路径 `user_id` 非本人 403 `ACCESS_DENIED`，本人路径查询他人/不存在/已过期任务统一 404 `SUGGESTION_TASK_NOT_FOUND`（固定中文「建议分析任务不存在或已过期」）。任务状态只保存在当前后端进程内存，按 `task_id` 与 `user_id` 双键匹配；终态记录保留 30 分钟后过期清理，重启后旧任务查询 404；要求后端以单 worker/单进程运行。任务运行调用 `resume_import_suggestions` 用途且每次实际调用记一条该用途用量行；模型异常映射为固定失败原因，响应、错误详情与日志 MUST NOT 包含上游原文、密钥、模型名或简历原文；取消/关闭时不得留下悬挂的 `pending`/`running` 记录；任务运行 MUST NOT 写入除用量追加外的任何数据文件，快照、点库与档案保持不变。
+系统 SHALL 提供进程内后台现有点建议任务：`POST /api/import/{user_id}/suggestion-tasks`（请求体 `{"text": "..."}`，认证会话，仅本人 `user_id`）校验文本后创建任务并返回 202 `{"task_id": "...", "status": "pending"}`，不等待模型、不创建快照、不写点库或档案；`GET /api/import/{user_id}/suggestion-tasks/{task_id}` 返回 200 且按状态只输出已设置键：`pending`/`running` 仅 `task_id` 与 `status`；`succeeded` 加 `suggested_updates`；`failed` 加 `reason`（`not_configured`、`timeout`、`upstream_error`、`invalid_output` 之一）。未登录 401，路径 `user_id` 非本人 403 `ACCESS_DENIED`，本人路径查询他人/不存在/已过期任务统一 404 `SUGGESTION_TASK_NOT_FOUND`（固定中文「建议分析任务不存在或已过期」）。任务状态只保存在当前后端进程内存，按 `task_id` 与 `user_id` 双键匹配；终态记录保留 30 分钟后过期清理，重启后旧任务查询 404；要求后端以单 worker/单进程运行。任务运行调用 `resume_import_suggestions` 用途且每次实际调用记一条该用途用量行；模型异常映射为固定失败原因，响应、错误详情与日志 MUST NOT 包含上游原文、密钥、模型名或简历原文；取消/关闭时不得留下悬挂的 `pending`/`running` 记录；任务运行 MUST NOT 写入除 `llm_usage_events` 追加一行外的任何数据库业务数据，快照、点库与档案保持不变。
 
 #### Scenario: 创建并轮询到成功
 - **GIVEN** 本人点库存在可建议的 `ai` 点，模型对其中一条给出有效修改
@@ -502,7 +502,7 @@ AI 增强入口下的「单条经历导入」模式 MUST 通过统一输入框�
 
 #### Scenario: 只读与用量
 - **WHEN** 建议任务从创建到终态完成一次实际模型调用
-- **THEN** 除 `llm_usage.jsonl` 追加一条 `purpose=resume_import_suggestions` 外，快照、点库与档案文件内容不变；未调用模型时不新增用量行
+- **THEN** 除 `llm_usage_events` 追加一条 `purpose=resume_import_suggestions` 外，`user_profiles`、`point_libraries` 与 `resume_snapshots` 行内容不变；未调用模型时不新增用量行
 
 ### Requirement: 界面建议分析状态与陈旧结果防护
 AI 可用时，主抽取成功后前端 SHALL 自动创建建议任务并递归轮询（间隔 2 秒）到终态，主结果立即展示、可编辑并可在建议未完成时确认保存；建议区域在有抽取结果时始终存在：分析中显示独立计时，成功后追加建议卡片（默认不勾选「确认更新」，空结果提示「未发现需要更新的现有点建议」），失败时用独立 `role="alert"` 显示固定中文错误与「重试分析建议」按钮（分析中不显示）。重试 MUST 只新建建议任务，使用与本次抽取绑定的原文，不重新调用主抽取、不新建快照。重新抽取、重试、保存成功失效或组件卸载后，旧任务/迟到响应 MUST 被忽略；创建任务失败显示固定「建议分析失败，请稍后重试」，查询 404/任务中断显示固定「建议分析已中断，请重试」；保存按钮在存在项目行或建议更新时即可显示，`busy` 不含建议分析；AI 不可用时不发起主抽取与建议任务，既有保存原文、统一输入与附件路径不变。

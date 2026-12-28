@@ -164,9 +164,40 @@
 3. **远端 GitHub Actions 首跑未验证**：未推送（需用户当次明确同意），`ci.yml` 的 `services.postgres` 与 `FLUXCV_TEST_DATABASE_URL` 仅由 `test_deployment_config.py` 静态断言验证；CI runner 无 PostgreSQL 18 客户端工具时 `test_backup_db_scripts.py` 的 3 处显式 `pytest.skip` 路径未在远端实跑（本机工具齐全无跳过，需在 `baseline.md` 登记该条件跳过）。
 4. **目标主机生产备份恢复演练未验证**：本机演练为单机临时 PG 18.6 URL 模式；生产 Compose 环境的备份 → 恢复新库 → 行数/抽样核对 → 重启持久化 → 切回正式库硬门禁须在放量前执行。
 5. **备份脚本 TOCTOU 已知取舍**：`backup-db.sh` 先检查同名归档/校验文件不存在再 `mv` 发布，同一目录同一秒并发执行不在当前单机运维形态内，未改为 `mv -n`/硬链接原子发布（GNU/BSD 行为差异）；见“审查”表。
-6. **正式规格未同步**：阶段 5 结束时 `.viberigor/specs/` 仍为旧 JSON 存储语义，这是独立审查唯一未关闭的阻断项，由阶段 6 `vr-spec-sync` 完成（新建 `data-storage` + 同步 15 个能力）。
+6. **正式规格同步（阶段 6 已关闭）**：阶段 5 结束时 `.viberigor/specs/` 仍为旧 JSON 存储语义，是独立审查唯一未关闭的阻断项；阶段 6 `vr-spec-sync` 已新建 `data-storage` 并同步 15 个能力（见“规格同步报告”），该阻断项已解除。
 7. **既有 Windows 跳过项**：`test_atomic_write_uses_restricted_temp_permissions` 因 POSIX 文件权限位在 Windows 跳过（原基线即有，非本次引入）。
 8. **未调用真实外部 LLM 上游**：QA 以 `llm_usage.record` 与测试桩验证用量落库/调用点行为，真实上游调用不在本存储变更验证范围；LLM 网关/调用点逻辑由全量测试覆盖。
+
+## 规格同步报告
+
+阶段 6 按 `vr-spec-sync` 完成；只修改 `.viberigor/specs/` 正式规格，未改动需求目录 `.viberigor/changes/postgres-storage/`（本记录与状态文件除外）；改动留在工作区由阶段 6 本地提交，未归档。
+
+### 一、门禁前要用户处理的
+
+无。16 个能力均无阻塞：15 个修改能力的规格增量需求标题与正式规格一一匹配、无同名重复、无标题仅差大小写/标点；新建的 `data-storage` Purpose 取自规格变更原文（非 `TBD`），无退役能力、无删除正式规格，也无 `change.yaml` 与规格变更矛盾。同步后 16 个能力逐条与增量比较均判定“已同步”。
+
+自检中有一项**既有格式偏差（非本次同步引入，未改动）**须如实记录：`.viberigor/specs/resume-editor/spec.md` 的既有需求 `编辑模式优化（P0+P1）`（本次规格变更未点名，同步前即存在）正文不含 `SHALL`/`MUST` 且子场景使用 `##### Scenario:` 层级；按“规格变更没提到的内容和同步前一致”保留原样，本次新增/修改的需求（源码读取、草稿保存源码）均通过格式自检。建议后续单独以文档修正或变更提案处理。
+
+### 二、本次同步的明细
+
+全部 16 个能力的合并后自检均通过：无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 变更标题、每份规格唯一 `## Requirements`、无重复需求标题、无空 `## Requirements`；修改/新增的每条需求均含 `SHALL`/`MUST`、至少一个 `#### Scenario:` 且每个场景有 `WHEN`/`GIVEN` 与 `THEN`；规格变更未点名的需求块与顺序逐字未变；改动后的每条增量需求块与正式规格逐字节一致。对全部 21 份正式规格重新扫描旧 JSON 存储表述（`accounts.json`、`user_*.json`、`point_library/`、`resumes/`、`llm_usage.jsonl`、数据文件/数据目录/磁盘/落盘/原子写/整文件等），残留仅限合法语境：导出 `.md`/`.txt` 文件内容、上传文件与日志等文件产物、`DATA_DIR` 作为上传产物与演示 seed 源、仓库不跟踪旧路径、`data-storage` 中“不创建旧文件/旧文件不被读取”的禁止性描述与 `resume-import` 中“`DATA_DIR` 无新增或变更”的只读断言。
+
+- `core-workspace` → `.viberigor/specs/core-workspace/spec.md`：**合并**（6 需求/19 场景）。修改（1 条）：录入写入点库。无新增/删除/改名。
+- `data-storage` → `.viberigor/specs/data-storage/spec.md`：**新建**（8 需求/27 场景）。新增（8 条）：PostgreSQL 唯一运行时存储、数据库连接配置与快速失败、数据库表与写入原子性、数据库迁移与版本记录、演示数据 seed 白名单与幂等、测试数据库隔离、数据库备份脚本、数据库恢复脚本。Purpose 沿用 delta 原文：“定义后端 PostgreSQL 持久化基线：唯一运行时存储、连接与迁移、演示数据 seed、测试数据库隔离以及数据库备份恢复脚本，确保账号与业务数据可持久、可升级、可安全测试和恢复。本能力面向系统运维与测试验证者，不改变既有 HTTP API 语义。”无删除/改名。
+- `experience-point-library` → `.viberigor/specs/experience-point-library/spec.md`：**合并**（10 需求/36 场景）。修改（2 条）：用户标识校验、持久化（新增场景“写入失败保留旧点库”）。无新增/删除/改名。
+- `gap-fill` → `.viberigor/specs/gap-fill/spec.md`：**合并**（8 需求/35 场景）。修改（4 条）：追问接口、回答接口、写入点库、LLM 失败。无新增/删除/改名。
+- `llm-management` → `.viberigor/specs/llm-management/spec.md`：**合并**（11 需求/57 场景）。修改（1 条）：用量记录（新增场景“不读取本地旧用量文件”）。无新增/删除/改名。
+- `production-deployment` → `.viberigor/specs/production-deployment/spec.md`：**合并**（7 需求/20 场景）。修改（4 条）：仓库运行产物隔离、单机同源 HTTPS 容器部署（新增场景“PostgreSQL 数据持久化与装配”）、数据备份与恢复（改写并新增场景“数据库备份生成成对归档和校验”“数据库恢复到空库并拒绝不安全输入”）、持续集成门禁（新增场景“后端 job 连接 PostgreSQL service”）。无新增/删除/改名。
+- `resume-editor` → `.viberigor/specs/resume-editor/spec.md`：**合并**（16 需求/67 场景）。修改（2 条）：源码读取、草稿保存源码。无新增/删除/改名。既有未点名需求 `编辑模式优化（P0+P1）` 未改动（见第一部分说明）。
+- `resume-export` → `.viberigor/specs/resume-export/spec.md`：**合并**（8 需求/29 场景）。修改（1 条）：只读与冻结。场景“不写文件”有意改名为“不写数据库”（语义同为只读不写存储）。无新增/删除。
+- `resume-import` → `.viberigor/specs/resume-import/spec.md`：**合并**（22 需求/114 场景）。修改（6 条）：输入方式与文本提取、原文逐字保存为草稿快照、建议更新、确认保存与写入点库、现有点建议后台任务、鉴权与错误口径。无新增/删除/改名。
+- `resume-selection` → `.viberigor/specs/resume-selection/spec.md`：**合并**（9 需求/46 场景）。修改（1 条）：选择只读。场景“调用不改文件”有意改名为“调用不改业务数据”。无新增/删除。
+- `resume-snapshot` → `.viberigor/specs/resume-snapshot/spec.md`：**合并**（12 需求/48 场景）。修改（4 条）：保存简历、列表与读取、修改草稿、写入安全与不触及其他数据。无新增/删除/改名。
+- `resume-structure` → `.viberigor/specs/resume-structure/spec.md`：**合并**（8 需求/22 场景）。修改（2 条）：点库为空时提示、简历结构只读。场景“调用前后文件不变”有意改名为“调用前后数据不变”。无新增/删除。
+- `tag-vocabulary` → `.viberigor/specs/tag-vocabulary/spec.md`：**合并**（7 需求/21 场景）。修改（1 条）：现有点的标签迁移。无新增/删除/改名。
+- `user-auth` → `.viberigor/specs/user-auth/spec.md`：**合并**（10 需求/30 场景）。修改（1 条）：账号存储与凭据安全。场景“删除账号文件回到无账号状态”有意改名为“清空账号表回到无账号状态”。无新增/删除。
+- `user-profile` → `.viberigor/specs/user-profile/spec.md`：**合并**（4 需求/22 场景）。修改（3 条）：删除用户及其数据、读取档案、保存档案只更新发来的字段。场景有意改写/删除：读取档案——`旧文件缺少新字段`→`旧档案缺少新字段`、`数据文件里的值不合法`→`档案里的值不合法`，删除数据库化后无意义的场景“旧文件名与新编码文件并存”；保存档案只更新发来的字段——`结构异常的旧文件之后保存档案`→`结构异常的旧档案之后保存档案`。无新增需求。
+- `workspace-ai` → `.viberigor/specs/workspace-ai/spec.md`：**合并**（12 需求/61 场景）。修改（1 条）：缺口追问补点。无新增/删除/改名。
 
 ## 交付
 
