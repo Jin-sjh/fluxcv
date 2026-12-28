@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：65（任务：To C 小规模公网首发的生产发布底座 `prod-foundation`；L4，阶段 1 提案已写，待用户确认范围与验收）
-- 分支：main；任务起点提交：`7b3d56e`（执行段 64 归档后；阶段 4 第一个代码任务提交前再记录该起点）
-- 当前需求及其目录：`.viberigor/changes/prod-foundation/`（进行中，阶段 1）
-- 正式规格：本阶段尚未修改；计划新增 `production-deployment`，修改 `user-auth`、`api-access-control`
-- 本任务起点提交与最近一次提交：`7b3d56e` → `7b3d56e`（当前 HEAD，阶段 1 提案尚未提交）
-- 阻塞与所需输入：无；下一动作：等待用户确认阶段 1 提案的范围与验收条件，确认后提交提案并进入阶段 2
+- 活跃执行段：65（任务：To C 小规模公网首发的生产发布底座 `prod-foundation`；L4，阶段 2/3 已写，进入阶段 4）
+- 分支：main；任务起点提交：`7b3d56e`（执行段 64 归档后）
+- 当前需求及其目录：`.viberigor/changes/prod-foundation/`（进行中，阶段 4）
+- 正式规格：本阶段尚未合并；已写 delta `production-deployment`（新增）、`user-auth`、`api-access-control`
+- 本任务起点提交与最近一次提交：`7b3d56e` → 阶段 1 提案提交 `d6277b4`（阶段 2/3 产物待本轮提交）
+- 阻塞与所需输入：无；用户已指示“一口气完成，默认按照推荐”，按推荐方案连续执行并在各阶段记录证据；不推送/PR/合并/发布
 - 最后更新时间：2026-12-28
 
 ## 安装结果
@@ -2139,15 +2139,18 @@
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S65-1 | 1. 需求与分级 | 依据已确认的 To C 小规模首发方向与总体六变更路线，写阶段 1 提案和 `change.yaml`，明确范围、保留行为、验收条件与涉及能力 | vr-spec-propose | 已完成（待用户确认） | 用户确认 To C 单租户小规模首发、用户名密码、自管积分+new-api 上游、PostgreSQL、先做变更 A；清理工作区完成；`.viberigor/changes/prod-foundation/change.yaml`、`proposal.md` 已写（L4，10 条验收，新增 production-deployment，修改 user-auth/api-access-control） | 等待用户确认阶段 1 范围与验收 |
+| S65-1 | 1. 需求与分级 | 依据已确认的 To C 小规模首发方向与总体六变更路线，写阶段 1 提案和 `change.yaml`，明确范围、保留行为、验收条件与涉及能力 | vr-spec-propose | 已完成 | 用户确认 To C 单租户小规模首发、用户名密码、自管积分+new-api 上游、PostgreSQL、先做变更 A；清理工作区完成；`.viberigor/changes/prod-foundation/change.yaml`、`proposal.md` 已写（L4，10 条验收，新增 production-deployment，修改 user-auth/api-access-control）；提交 `d6277b4` | 进入阶段 2 |
+| S65-2 | 2. 方案 | 依据已确认提案与代码调查写 `design.md`：仓库卫生白名单、Next 16.5.3 升级、单 worker 内存滑动窗口限流、显式空值同源、Compose+Caddy 多阶段镜像、统一安全头、备份恢复、CI 与兼容/回退/停止条件 | vr-spec-propose | 已完成 | `.viberigor/changes/prod-foundation/design.md`；10 个 Decision、L4 迁移顺序/兼容窗口/停止条件、Checkpoints 与 Risks | 写阶段 3 规格增量与任务清单 |
+| S65-3 | 3. 规格与任务 | 写三份规格增量与 `tasks.md`（4 组 11 项任务，含 Files/Steps/Verify/Depends） | vr-spec-propose | 已完成 | `specs/production-deployment/spec.md`（新增 7 项需求）、`specs/user-auth/spec.md`（2 新增 + 1 修改）、`specs/api-access-control/spec.md`（1 修改）；`tasks.md` | 进入阶段 4 实现 |
 
 ### 事件历史
 
 - `2026-12-28` `S65-1`：用户要求设计企业级优化方案并处理，经澄清确定为 To C 公开上线、小规模首发（单机+反代 HTTPS+单实例 DB+定时备份）；C 端先用户名+密码并补安全与管理；商业模式为软件免费、按处理积分收 token 差价，采用「自管积分 + new-api 做上游」，首发以 Demo + 低价体验套餐、后续简历数量与投递管理解锁（未来接在线支付）；存储选 PostgreSQL 并重新导入演示数据，不保留当前本地 JSON 真实数据。总体方案拆为 A 生产底座 → B PostgreSQL 存储 → C 用户管理治理 → D 积分套餐计费 → E Demo → F 投递管理，用户确认「同意，从变更 A 开始」。
-- `2026-12-28` `S65-1`：开工前发现工作区脏且本地 3000/8000 服务运行；用户选择清理工作区。已停止服务（含 reload 子进程）、备份运行数据与日志到临时目录、还原 `frontend/dist`；随后建立 `prod-foundation` 需求目录并写阶段 1 `proposal.md`（仓库卫生、Next 依赖安全升级、登录/注册限流、同源 HTTPS Compose+Caddy、安全响应头、备份恢复、GitHub Actions CI、文档与规格同步），待用户确认。
+- `2026-12-28` `S65-1`：开工前发现工作区脏且本地 3000/8000 服务运行；用户选择清理工作区。已停止服务（含 reload 子进程）、备份运行数据与日志到临时目录、还原 `frontend/dist`；随后建立 `prod-foundation` 需求目录并写阶段 1 `proposal.md`（仓库卫生、Next 依赖安全升级、登录/注册限流、同源 HTTPS Compose+Caddy、安全响应头、备份恢复、GitHub Actions CI、文档与规格同步），提交 `d6277b4`。
+- `2026-12-28` `S65-2/3`：用户指示“一口气完成，默认按照推荐”。完成阶段 2 `design.md` 与阶段 3 三份规格增量、`tasks.md`；调查确认 Next 14.2.35 审计 1 critical/3 high/1 moderate（修复指向 `next@16.5.3`）、后端无限流/安全头、本机无 Docker/Caddy 可执行文件。
 
-### 本次交付（阶段 1）
+### 本次交付（阶段 2–3）
 
-- 已交付范围与证据：见步骤表 S65-1、事件历史。
-- 剩余事项：阶段 1 提案待确认；后续阶段尚未开始；不推送/PR/合并/发布。
-- 下次从哪里开始：用户确认阶段 1 范围与验收后，提交阶段 1 产物并进入阶段 2（方案设计 + 工程评审 + 高风险取舍逐项确认）。
+- 已交付范围与证据：见步骤表 S65-2、S65-3。L4 设计已包含 10 个决定、迁移顺序/兼容窗口/停止条件/回退路径、内部检查点与风险应对。
+- 剩余事项：阶段 4 尚未开始；不推送/PR/合并/发布。
+- 下次从哪里开始：按 `tasks.md` 先写失败测试，依次完成任务 1.1–4.2，并执行全量回归与 QA。
