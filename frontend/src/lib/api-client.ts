@@ -1,4 +1,7 @@
 import type {
+  AdminAccountActionResponse,
+  AdminAccountEventListResponse,
+  AdminAccountListResponse,
   ClearApiKeyResponse,
   ExperiencePoint,
   ExperienceStructureRequest,
@@ -132,6 +135,15 @@ export interface AuthSessionResponse {
   username: string;
 }
 
+/** Governance action body: only include a non-blank reason (change account-governance). */
+function adminAccountActionBody(userId: string, reason?: string): {
+  user_id: string;
+  reason?: string;
+} {
+  const trimmed = reason?.trim();
+  return trimmed ? { user_id: userId, reason: trimmed } : { user_id: userId };
+}
+
 export const apiClient = {
   // Health
   health: () => request<{ status: string }>("/health"),
@@ -185,6 +197,57 @@ export const apiClient = {
       params === undefined
         ? { method: "POST" }
         : { method: "POST", body: JSON.stringify(params) },
+      "admin"
+    ),
+
+  // Admin account governance (ops face: admin token, change account-governance)
+  listAdminAccounts: () =>
+    request<AdminAccountListResponse>("/api/admin/accounts", undefined, "admin"),
+
+  listAdminAccountEvents: (limit = 50) =>
+    request<AdminAccountEventListResponse>(
+      `/api/admin/account-events?limit=${encodeURIComponent(String(limit))}`,
+      undefined,
+      "admin"
+    ),
+
+  disableAdminAccount: (userId: string, reason?: string) =>
+    request<AdminAccountActionResponse>(
+      "/api/admin/accounts/disable",
+      {
+        method: "POST",
+        body: JSON.stringify(adminAccountActionBody(userId, reason)),
+      },
+      "admin"
+    ),
+
+  enableAdminAccount: (userId: string, reason?: string) =>
+    request<AdminAccountActionResponse>(
+      "/api/admin/accounts/enable",
+      {
+        method: "POST",
+        body: JSON.stringify(adminAccountActionBody(userId, reason)),
+      },
+      "admin"
+    ),
+
+  revokeAdminAccountSessions: (userId: string, reason?: string) =>
+    request<AdminAccountActionResponse>(
+      "/api/admin/accounts/revoke-sessions",
+      {
+        method: "POST",
+        body: JSON.stringify(adminAccountActionBody(userId, reason)),
+      },
+      "admin"
+    ),
+
+  deleteAdminAccount: (userId: string, reason?: string) =>
+    request<AdminAccountActionResponse>(
+      "/api/admin/accounts/delete",
+      {
+        method: "POST",
+        body: JSON.stringify(adminAccountActionBody(userId, reason)),
+      },
       "admin"
     ),
 

@@ -685,3 +685,51 @@ export interface ImportCommitResult {
   updated_points: ExperiencePoint[];
   failed_items: ImportFailedItem[];
 }
+
+// ============================================
+// 运维面账号治理（对照 backend/app/routes/admin_accounts.py）
+// ============================================
+
+export type AdminAccountStatus = "active" | "disabled";
+
+export interface AdminAccount {
+  user_id: string;
+  username: string;
+  status: AdminAccountStatus;
+  is_demo: boolean;
+  created_at: string;
+  disabled_at: string | null;
+  disabled_reason: string | null;
+  active_session_count: number;
+}
+
+export type AdminAccountEventAction =
+  | "disable"
+  | "enable"
+  | "revoke_sessions"
+  | "delete";
+
+export interface AdminAccountEvent {
+  id: number;
+  user_id: string;
+  username: string;
+  action: AdminAccountEventAction;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface AdminAccountListResponse {
+  accounts: AdminAccount[];
+  total: number;
+}
+
+export interface AdminAccountEventListResponse {
+  events: AdminAccountEvent[];
+  count: number;
+}
+
+export interface AdminAccountActionResponse {
+  success: boolean;
+  changed: boolean;
+  account: AdminAccount | null;
+}

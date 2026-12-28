@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
@@ -334,6 +335,12 @@ export function ModelConfigModal({
           <DialogDescription>
             配置 AI 模型名称、API 密钥与端点，支持 OpenAI 兼容的 API 服务
           </DialogDescription>
+          <Link
+            href="/admin/accounts"
+            className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2"
+          >
+            账号管理
+          </Link>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
