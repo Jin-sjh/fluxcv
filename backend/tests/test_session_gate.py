@@ -204,9 +204,33 @@ def test_ops_face_without_admin_token_is_401(raw_client):
         ("DELETE", "/api/config/api-key"),
         ("POST", "/api/test-connection"),
         ("GET", "/api/profiles"),
+        ("GET", "/api/admin/accounts"),
+        ("GET", "/api/admin/account-events"),
+        ("POST", "/api/admin/accounts/disable"),
+        ("POST", "/api/admin/accounts/enable"),
+        ("POST", "/api/admin/accounts/revoke-sessions"),
+        ("POST", "/api/admin/accounts/delete"),
     ):
         resp = raw_client.request(method, url)
         assert resp.status_code == 401, f"{method} {url} -> {resp.status_code}"
+
+
+def test_valid_session_does_not_open_admin_governance_routes(raw_client):
+    token, _ = _register(raw_client)
+    headers = _bearer(token)
+
+    assert raw_client.get("/api/admin/accounts", headers=headers).status_code == 401
+    assert (
+        raw_client.get("/api/admin/account-events", headers=headers).status_code
+        == 401
+    )
+    for action in ("disable", "enable", "revoke-sessions", "delete"):
+        resp = raw_client.post(
+            f"/api/admin/accounts/{action}",
+            headers=headers,
+            json={"user_id": "probe"},
+        )
+        assert resp.status_code == 401, action
 
 
 def test_ops_face_with_admin_token_passes_gate(raw_client):
@@ -215,8 +239,22 @@ def test_ops_face_with_admin_token_passes_gate(raw_client):
     post_config = raw_client.post("/api/config", headers={"X-Admin-Token": ADMIN_TOKEN})
     delete_key = raw_client.delete("/api/config/api-key", headers={"X-Admin-Token": ADMIN_TOKEN})
     test_conn = raw_client.post("/api/test-connection", headers={"X-Admin-Token": ADMIN_TOKEN})
+    accounts = raw_client.get(
+        "/api/admin/accounts", headers={"X-Admin-Token": ADMIN_TOKEN}
+    )
+    events = raw_client.get(
+        "/api/admin/account-events", headers={"X-Admin-Token": ADMIN_TOKEN}
+    )
+    disable = raw_client.post(
+        "/api/admin/accounts/disable",
+        headers={"X-Admin-Token": ADMIN_TOKEN},
+        json={"user_id": "user_missing"},
+    )
 
     assert ok.status_code == 200
     assert profiles.status_code == 200
+    assert accounts.status_code == 200
+    assert events.status_code == 200
+    assert disable.status_code == 404
     for resp in (post_config, delete_key, test_conn):
         assert resp.status_code != 401, "admin token must pass the gate"

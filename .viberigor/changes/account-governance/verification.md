@@ -12,6 +12,7 @@
 | 1.2 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_accounts.py tests/test_demo_account.py`（真实 PostgreSQL 测试库；先写 `test_account_governance.py` 并确认红：`AccountNotFound` 导入失败） | 51 passed in 36.53s | 账号状态/视图白名单、列表排序与字段白名单、事件倒序/默认 50/上限/422、四动作单事务与幂等（停用/解封/无会话撤销 `changed=false` 不写事件不递增版本）、动作响应与列表一致、删除清 5 张表并保留事件、业务表删除/事件写入失败整体回滚、演示账号 409 禁删、`ensure_demo_account` 保持停用状态、非法 user_id/reason 422 |
 | 1.3 | CP1 小结写入 `workflow-state.md`；确认 1.1/1.2 测试记录，`git status --short` 提交前仅含本次检查点记录 | 通过 | 恢复点提交见 `git log`（`7fbf5b7` 后本次 CP1 提交）；未改业务代码 |
 | 2.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_token_service.py tests/test_auth_api.py tests/test_session_gate.py tests/test_demo_account.py`（真实 PostgreSQL 测试库；先写测试确认红：仅改 status=disabled 时 `verify_token` 未拒绝） | 67 passed in 42.64s | 停用账号状态即使版本/sid 匹配也 401、治理停用/解封后旧 JWT 仍 401 且新登录有效、删除账号旧 JWT 401；停用账号正确密码登录统一 401 `INVALID_CREDENTIALS` 不签发不改变会话、同用户名注册 409、失败计入限流并触发 429、解封成功后重置计数；网关业务接口拒绝停用/删除旧会话；演示账号重启保留停用、停用登录 401、解封后可登录 |
+| 2.2 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_admin_auth.py tests/test_session_gate.py`（真实 PostgreSQL 测试库；先写 API 测试确认红：仅会话访问新路由得到 404 而非 401） | 72 passed in 24.80s | 6 个运维面路由：缺失/错误/仅登录会话 401 且畸形 JSON 先 401、未配置管理令牌 503、`OPS_REQUESTS` 既有 5 条+新 6 条精确集合；账号列表排序与白名单（不含哈希/版本/会话标识/管理令牌）、事件倒序与 limit 0/201/-1/abc 422；停用/解封/撤销响应与列表一致且重复/无会话撤销 `changed=false` 不写事件；404/409 演示账号禁删/422 两种形状；删除清业务表、事件保留、旧 JWT 401、用户名释放可重注册；既有 `GET /api/profiles` 不变 |
 
 ## 规格一致性
 

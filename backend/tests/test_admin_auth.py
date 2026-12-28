@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, settings
 from app.main import app
+from app.security import OPS_REQUESTS
 
 TOKEN = "test-admin-token-123"
 
@@ -79,6 +80,22 @@ def _fill_params(path):
 def test_route_table_is_discovered():
     pairs = _all_api_routes()
     assert len(pairs) >= 47, "route discovery found too few routes"
+
+
+def test_ops_requests_lists_existing_and_governance_routes_exactly():
+    assert OPS_REQUESTS == {
+        ("GET", "/api/config"),
+        ("POST", "/api/config"),
+        ("DELETE", "/api/config/api-key"),
+        ("POST", "/api/test-connection"),
+        ("GET", "/api/profiles"),
+        ("GET", "/api/admin/accounts"),
+        ("GET", "/api/admin/account-events"),
+        ("POST", "/api/admin/accounts/disable"),
+        ("POST", "/api/admin/accounts/enable"),
+        ("POST", "/api/admin/accounts/revoke-sessions"),
+        ("POST", "/api/admin/accounts/delete"),
+    }
 
 
 def test_every_api_route_requires_token_except_open_list(token_set, raw_client):

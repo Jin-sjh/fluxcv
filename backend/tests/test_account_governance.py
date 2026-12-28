@@ -3,16 +3,21 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.db.connection import get_connection, jsonb
 from app.exceptions import (
     AccountNotFound,
     DemoAccountProtected,
     FluxCVException,
 )
+from app.main import app
 from app.services import accounts
 
 PASSWORD = "super-secret-1"
+ADMIN_TOKEN = "test-admin-token-fixture"
+ADMIN = "/api/admin"
 
 
 def _account_row(user_id):
@@ -621,3 +626,321 @@ def test_delete_account_rejects_invalid_input_without_changes():
     assert _account_row(user["user_id"]) == row_before
     assert _business_rows_for(user["user_id"]) == business_before
     assert _events(user["user_id"]) == []
+
+
+# ---- admin governance API (task 2.2) --------------------------------------
+
+ADMIN_ROUTES = (
+    ("GET", f"{ADMIN}/accounts", None),
+    ("GET", f"{ADMIN}/account-events", None),
+    ("POST", f"{ADMIN}/accounts/disable", {"user_id": "user_x"}),
+    ("POST", f"{ADMIN}/accounts/enable", {"user_id": "user_x"}),
+    ("POST", f"{ADMIN}/accounts/revoke-sessions", {"user_id": "user_x"}),
+    ("POST", f"{ADMIN}/accounts/delete", {"user_id": "user_x"}),
+)
+
+
+def test_admin_governance_routes_refuse_missing_wrong_and_session_credentials():
+    raw_client = TestClient(app)
+    registered = raw_client.post(
+        "/api/auth/register", json={"username": "alice_dev", "password": PASSWORD}
+    )
+    assert registered.status_code == 201
+    session_token = registered.json()["token"]
+
+    for method, url, payload in ADMIN_ROUTES:
+        kwargs = {"json": payload} if payload is not None else {}
+        missing = raw_client.request(method, url, **kwargs)
+        assert missing.status_code == 401, f"{method} {url}"
+        assert missing.json()["code"] == "UNAUTHORIZED"
+        wrong = raw_client.request(
+            method, url, headers={"X-Admin-Token": "wrong-token"}, **kwargs
+        )
+        assert wrong.status_code == 401, f"{method} {url}"
+        session = raw_client.request(
+            method, url, headers={"Authorization": f"Bearer {session_token}"}, **kwargs
+        )
+        assert session.status_code == 401, f"{method} {url}"
+        assert session.json()["code"] == "UNAUTHORIZED"
+
+    for headers in ({}, {"X-Admin-Token": "wrong-token"}):
+        malformed = raw_client.post(
+            f"{ADMIN}/accounts/disable",
+            content=b"{bad",
+            headers={"Content-Type": "application/json", **headers},
+        )
+        assert malformed.status_code == 401
+        assert malformed.json()["code"] == "UNAUTHORIZED"
+
+
+def test_admin_governance_routes_return_503_when_admin_token_unset(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_ADMIN_TOKEN", None)
+    raw_client = TestClient(app)
+    for method, url, payload in ADMIN_ROUTES:
+        kwargs = {"json": payload} if payload is not None else {}
+        resp = raw_client.request(
+            method, url, headers={"X-Admin-Token": ADMIN_TOKEN}, **kwargs
+        )
+        assert resp.status_code == 503, f"{method} {url}"
+        assert resp.json()["code"] == "ADMIN_TOKEN_NOT_CONFIGURED"
+
+
+def test_admin_accounts_api_returns_sorted_whitelisted_accounts(client):
+    first = accounts.create_account("alice", PASSWORD, user_id="user_alpha")
+    second = accounts.create_account("bob", PASSWORD, user_id="user_beta")
+    third = accounts.create_account("carol", PASSWORD, user_id="user_gamma")
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    _set_account_row(first["user_id"], created_at=base)
+    _set_account_row(second["user_id"], created_at=base + timedelta(days=2))
+    _set_account_row(third["user_id"], created_at=base + timedelta(days=1))
+    accounts.record_session("alice", "sid-a1")
+    accounts.record_session("alice", "sid-a2")
+    disabled = accounts.disable_account(second["user_id"], "policy violation")
+
+    resp = client.get(f"{ADMIN}/accounts")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"accounts", "total"}
+    assert body["total"] == 3
+    assert [item["user_id"] for item in body["accounts"]] == [
+        "user_beta",
+        "user_gamma",
+        "user_alpha",
+    ]
+    assert body["accounts"] == accounts.list_accounts()
+    beta = body["accounts"][0]
+    assert beta == disabled["account"]
+    assert beta["status"] == "disabled"
+    assert beta["disabled_reason"] == "policy violation"
+    assert beta["active_session_count"] == 0
+    alpha = body["accounts"][2]
+    assert alpha["status"] == "active"
+    assert alpha["active_session_count"] == 2
+    assert "password_hash" not in resp.text
+    assert "password_version" not in resp.text
+    assert "active_sessions" not in resp.text
+    assert "sid-a1" not in resp.text and "sid-a2" not in resp.text
+    assert ADMIN_TOKEN not in resp.text
+    assert _account_row(second["user_id"])["password_hash"] not in resp.text
+
+
+def test_admin_account_events_api_orders_limits_and_validates_limit(client):
+    with get_connection() as connection:
+        connection.execute(
+            "INSERT INTO account_events "
+            "(user_id, username, action, reason, created_at) VALUES "
+            "('user_tie', 'Tie', 'enable', 'first', '2026-01-01T00:00:00+00:00'), "
+            "('user_tie', 'Tie', 'disable', 'second', '2026-01-01T00:00:00+00:00'), "
+            "('user_late', 'Late', 'delete', NULL, '2026-01-02T00:00:00+00:00')"
+        )
+
+    resp = client.get(f"{ADMIN}/account-events")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"events", "count"}
+    assert body["count"] == 3
+    assert [event["reason"] for event in body["events"]] == [None, "second", "first"]
+    assert all(
+        set(event) == {"id", "user_id", "username", "action", "reason", "created_at"}
+        for event in body["events"]
+    )
+    assert "password" not in resp.text.lower()
+    assert datetime.fromisoformat(body["events"][0]["created_at"]).tzinfo is not None
+
+    limited = client.get(f"{ADMIN}/account-events", params={"limit": 2})
+    assert limited.status_code == 200
+    assert limited.json()["count"] == 2
+    assert [event["reason"] for event in limited.json()["events"]] == [None, "second"]
+
+    for invalid in (0, 201, -1, "abc"):
+        bad = client.get(f"{ADMIN}/account-events", params={"limit": invalid})
+        assert bad.status_code == 422
+
+
+def test_admin_account_action_endpoints_match_list_and_are_idempotent(client):
+    user = accounts.create_account("alice", PASSWORD)
+    accounts.record_session("alice", "sid-1")
+
+    disabled = client.post(
+        f"{ADMIN}/accounts/disable",
+        json={"user_id": user["user_id"], "reason": "  spam account  "},
+    )
+    assert disabled.status_code == 200
+    disabled_body = disabled.json()
+    assert set(disabled_body) == {"success", "changed", "account"}
+    assert disabled_body["success"] is True
+    assert disabled_body["changed"] is True
+    view = disabled_body["account"]
+    assert view["status"] == "disabled"
+    assert view["disabled_reason"] == "spam account"
+    assert view["disabled_at"] is not None
+    assert view["active_session_count"] == 0
+    listed = client.get(f"{ADMIN}/accounts").json()
+    assert listed["accounts"] == [view]
+
+    repeated_disable = client.post(
+        f"{ADMIN}/accounts/disable", json={"user_id": user["user_id"]}
+    )
+    assert repeated_disable.status_code == 200
+    assert repeated_disable.json() == {
+        "success": True,
+        "changed": False,
+        "account": view,
+    }
+
+    enabled = client.post(
+        f"{ADMIN}/accounts/enable",
+        json={"user_id": user["user_id"], "reason": "appeal accepted"},
+    )
+    assert enabled.status_code == 200
+    enabled_body = enabled.json()
+    assert enabled_body["changed"] is True
+    enabled_view = enabled_body["account"]
+    assert enabled_view["status"] == "active"
+    assert enabled_view["disabled_at"] is None
+    assert enabled_view["disabled_reason"] is None
+    assert enabled_view["active_session_count"] == 0
+    assert client.get(f"{ADMIN}/accounts").json()["accounts"] == [enabled_view]
+
+    repeated_enable = client.post(
+        f"{ADMIN}/accounts/enable", json={"user_id": user["user_id"]}
+    )
+    assert repeated_enable.json() == {
+        "success": True,
+        "changed": False,
+        "account": enabled_view,
+    }
+
+    accounts.record_session("alice", "sid-2")
+    revoked = client.post(
+        f"{ADMIN}/accounts/revoke-sessions",
+        json={"user_id": user["user_id"], "reason": "lost laptop"},
+    )
+    assert revoked.status_code == 200
+    revoked_body = revoked.json()
+    assert revoked_body["changed"] is True
+    revoked_view = revoked_body["account"]
+    assert revoked_view["status"] == "active"
+    assert revoked_view["active_session_count"] == 0
+    assert client.get(f"{ADMIN}/accounts").json()["accounts"] == [revoked_view]
+
+    repeated_revoke = client.post(
+        f"{ADMIN}/accounts/revoke-sessions", json={"user_id": user["user_id"]}
+    )
+    assert repeated_revoke.json() == {
+        "success": True,
+        "changed": False,
+        "account": revoked_view,
+    }
+
+    events = client.get(f"{ADMIN}/account-events").json()
+    assert events["count"] == len(_events()) == 3
+    assert [event["action"] for event in events["events"]] == [
+        "revoke_sessions",
+        "enable",
+        "disable",
+    ]
+    assert events["events"][2]["reason"] == "spam account"
+
+
+def test_admin_account_action_errors_404_409_422(client):
+    user = accounts.create_account("alice", PASSWORD)
+    accounts.create_account(
+        "demo", PASSWORD, user_id=accounts.DEMO_USER_ID, is_demo=True
+    )
+
+    for action in ("disable", "enable", "revoke-sessions", "delete"):
+        missing = client.post(
+            f"{ADMIN}/accounts/{action}", json={"user_id": "user_missing"}
+        )
+        assert missing.status_code == 404, action
+        missing_body = missing.json()
+        assert missing_body["code"] == "ACCOUNT_NOT_FOUND"
+        assert "user_missing" in missing_body["message"]
+
+    protected = client.post(
+        f"{ADMIN}/accounts/delete", json={"user_id": accounts.DEMO_USER_ID}
+    )
+    assert protected.status_code == 409
+    assert protected.json()["code"] == "DEMO_ACCOUNT_PROTECTED"
+    assert _account_row(accounts.DEMO_USER_ID)["status"] == "active"
+    assert _account_row(accounts.DEMO_USER_ID)["is_demo"] is True
+
+    bad_id = client.post(
+        f"{ADMIN}/accounts/disable", json={"user_id": "bad id"}
+    )
+    assert bad_id.status_code == 422
+    assert bad_id.json()["code"] == "VALIDATION_ERROR"
+    assert bad_id.json()["details"] == {"field": "user_id"}
+
+    long_reason = client.post(
+        f"{ADMIN}/accounts/disable",
+        json={"user_id": user["user_id"], "reason": "x" * 201},
+    )
+    assert long_reason.status_code == 422
+    assert long_reason.json()["code"] == "VALIDATION_ERROR"
+    assert long_reason.json()["details"] == {"field": "reason"}
+
+    for payload in ({}, {"user_id": 123}, {"user_id": user["user_id"], "reason": 123}):
+        pydantic_error = client.post(f"{ADMIN}/accounts/disable", json=payload)
+        assert pydantic_error.status_code == 422
+        assert "detail" in pydantic_error.json()
+
+    assert _account_row(user["user_id"])["status"] == "active"
+    assert _events() == []
+
+
+def test_admin_delete_api_cleans_business_rows_frees_username_and_rejects_old_jwt(client):
+    raw_client = TestClient(app)
+    registered = raw_client.post(
+        "/api/auth/register", json={"username": "Alice_Dev", "password": PASSWORD}
+    )
+    assert registered.status_code == 201
+    user_id = registered.json()["user_id"]
+    token = registered.json()["token"]
+    _seed_business_rows(user_id, "alice")
+
+    deleted = client.post(
+        f"{ADMIN}/accounts/delete",
+        json={"user_id": user_id, "reason": "user request"},
+    )
+
+    assert deleted.status_code == 200
+    assert deleted.json() == {"success": True, "changed": True, "account": None}
+    assert _account_row(user_id) is None
+    assert _business_rows_for(user_id) == {
+        "user_profiles": [],
+        "point_libraries": [],
+        "point_library_backups": [],
+        "resume_snapshots": [],
+    }
+    assert client.get(f"{ADMIN}/accounts").json() == {"accounts": [], "total": 0}
+    events = client.get(f"{ADMIN}/account-events").json()
+    assert events["count"] == 1
+    assert events["events"][0]["action"] == "delete"
+    assert events["events"][0]["username"] == "Alice_Dev"
+    assert events["events"][0]["reason"] == "user request"
+
+    old_session = raw_client.get(
+        f"/api/points/{user_id}", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert old_session.status_code == 401
+    assert old_session.json()["code"] == "UNAUTHORIZED"
+
+    again = raw_client.post(
+        "/api/auth/register", json={"username": "alice_dev", "password": PASSWORD}
+    )
+    assert again.status_code == 201
+    assert again.json()["user_id"] != user_id
+
+
+def test_existing_profiles_ops_endpoint_unchanged(client):
+    user = accounts.create_account("alice", PASSWORD)
+    _seed_business_rows(user["user_id"], "alice")
+
+    resp = client.get("/api/profiles")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"users": [{"user_id": user["user_id"]}]}

@@ -24,7 +24,7 @@
   - Steps: 先写失败测试：停用/删除账号既有 JWT 访问业务接口 401 `UNAUTHORIZED`、解封后旧 JWT 仍 401 而重新登录有效；停用账号正确密码登录 401 `INVALID_CREDENTIALS` 统一提示、不签发令牌、计入登录失败阈值后 429、解封后成功登录重置计数；停用账号注册仍 409 `USERNAME_TAKEN`；人工停用演示账号后 `TestClient(app)` 启动不自动解封；实现 `verify_token` 状态检查与 `routes/auth.py` 停用拒绝分支（并入 `record_failure`）；运行该组测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_token_service.py tests/test_auth_api.py tests/test_session_gate.py tests/test_demo_account.py`
   - Depends on: 1.2
-- [ ] 2.2 新增运维面账号治理路由并登记网关 `OPS_REQUESTS`
+- [x] 2.2 新增运维面账号治理路由并登记网关 `OPS_REQUESTS`
   - Files: `backend/app/models/account_admin.py`、`backend/app/routes/admin_accounts.py`、`backend/app/routes/__init__.py`、`backend/app/security.py`、`backend/tests/test_account_governance.py`、`backend/tests/test_admin_auth.py`、`backend/tests/test_session_gate.py`
   - Steps: 先写失败 API 测试：6 个路由无令牌/错误令牌/仅登录会话 401、未配置管理令牌 503、畸形 JSON 先 401、`GET /api/admin/accounts` 返回排序与字段白名单、`GET /api/admin/account-events?limit=` 排序与 0/201/abc 422、4 个动作路由的 200/404/409/422 与响应字段（动作响应状态/停用信息/活跃会话数与随后列表一致，重复/无会话撤销 `changed=false` 无事件）、既有 `GET /api/profiles` 不变；实现 `AdminAccountActionRequest`、路由模块（`/api/admin` 前缀、`_admin` 依赖）、在 `routes/__init__.py` 挂载、在 `OPS_REQUESTS` 精确登记 6 条；运行账号治理/管理令牌/会话门测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_admin_auth.py tests/test_session_gate.py`

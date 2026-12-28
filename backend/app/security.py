@@ -122,6 +122,12 @@ OPS_REQUESTS = {
     ("DELETE", "/api/config/api-key"),
     ("POST", "/api/test-connection"),
     ("GET", "/api/profiles"),
+    ("GET", "/api/admin/accounts"),
+    ("GET", "/api/admin/account-events"),
+    ("POST", "/api/admin/accounts/disable"),
+    ("POST", "/api/admin/accounts/enable"),
+    ("POST", "/api/admin/accounts/revoke-sessions"),
+    ("POST", "/api/admin/accounts/delete"),
 }
 
 
