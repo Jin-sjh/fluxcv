@@ -2,7 +2,7 @@
 
 ## 1. 仓库卫生与前端依赖升级
 
-- [ ] 1.1 清理仓库跟踪的运行产物与构建产物
+- [x] 1.1 清理仓库跟踪的运行产物与构建产物
   - Files: `.gitignore`、`frontend/dist/`（从索引移除）
   - Steps: 更新 `.gitignore` 覆盖运行数据/日志/env/`frontend/dist` 并保留演示数据白名单；`git rm -r --cached frontend/dist`（保留工作区文件）；确认未跟踪运行文件不再显示
   - Verify: `git ls-files frontend/dist` 输出为空；`git check-ignore -v backend/data/accounts.json backend/data/resumes/x.json backend/data/point_library/x.json backend/data/uploads/x.png backend/data/user_random.json frontend/dist/index.html frontend.log backend/data/llm_usage.jsonl` 全部命中；`git status --short` 不含这些运行文件
