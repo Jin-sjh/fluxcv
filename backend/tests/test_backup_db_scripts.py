@@ -502,6 +502,129 @@ def test_backup_db_compose_mode_pipes_docker_stdout_without_password(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# restore-db.sh contract tests (no real PostgreSQL tools needed)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("arg_count", [0, 1, 3])
+def test_restore_db_rejects_wrong_argument_count(tmp_path, arg_count):
+    empty_path = tmp_path / "empty-path"
+    empty_path.mkdir()
+    env = _base_env([empty_path])
+    args = [f"arg{index}" for index in range(arg_count)]
+
+    result = _run_script(RESTORE_DB_SCRIPT, args, env)
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "usage:" in result.stderr
+
+
+@pytest.mark.parametrize("problem", ["missing", "mismatch"])
+def test_restore_db_rejects_bad_checksum_without_connecting(tmp_path, problem):
+    fake_bin = tmp_path / "fake-bin"
+    marker = tmp_path / "psql-called"
+    _write_tool(
+        fake_bin,
+        "psql",
+        f'printf invoked > "{marker.as_posix()}"\nexit 0\n',
+    )
+    dump_path = tmp_path / "sample.dump"
+    dump_path.write_bytes(b"dump payload")
+    if problem == "mismatch":
+        _write_checksum(dump_path, digest="0" * 64)
+    target_url = "postgresql://postgres:target-secret-pass@127.0.0.1:1/fluxcv"
+    env = _base_env([fake_bin, _bash_utils_dir()])
+
+    result = _run_script(
+        RESTORE_DB_SCRIPT,
+        [dump_path.as_posix(), target_url],
+        env,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith("restore-db:")
+    assert "checksum" in result.stderr
+    assert not marker.exists()
+    _assert_no_leak(result.stdout + result.stderr, "target-secret-pass")
+
+
+@pytest.mark.parametrize("missing_tool", ["psql", "pg_restore"])
+def test_restore_db_reports_missing_tools_without_leaking_url(
+    tmp_path, missing_tool
+):
+    fake_bin = tmp_path / "fake-bin"
+    psql_marker = tmp_path / "psql-called"
+    dump_path = tmp_path / "sample.dump"
+    dump_path.write_bytes(b"dump payload")
+    _write_checksum(dump_path)
+    extra = {
+        "PG_RESTORE": "definitely_missing_fluxcv_pg_restore_binary",
+    }
+    if missing_tool == "pg_restore":
+        _write_tool(
+            fake_bin,
+            "psql",
+            f'printf invoked > "{psql_marker.as_posix()}"\nprintf "0\\n"\n',
+        )
+    else:
+        extra["PSQL"] = "definitely_missing_fluxcv_psql_binary"
+    target_url = "postgresql://postgres:target-secret-pass@127.0.0.1:1/fluxcv"
+    env = _base_env([fake_bin, _bash_utils_dir()], extra=extra)
+
+    result = _run_script(
+        RESTORE_DB_SCRIPT,
+        [dump_path.as_posix(), target_url],
+        env,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith("restore-db:")
+    assert f"{missing_tool} not found" in result.stderr
+    assert not psql_marker.exists()
+    _assert_no_leak(result.stdout + result.stderr, "target-secret-pass")
+
+
+def test_restore_db_psql_failure_is_sanitized(tmp_path):
+    fake_bin = tmp_path / "fake-bin"
+    psql_marker = tmp_path / "psql-called"
+    pg_restore_marker = tmp_path / "pg_restore-called"
+    _write_tool(
+        fake_bin,
+        "psql",
+        f'printf invoked > "{psql_marker.as_posix()}"\n'
+        'echo "psql error: postgresql://postgres:target-secret-pass@127.0.0.1:1/fluxcv" >&2\n'
+        "exit 1\n",
+    )
+    _write_tool(
+        fake_bin,
+        "pg_restore",
+        f'printf invoked > "{pg_restore_marker.as_posix()}"\nexit 0\n',
+    )
+    dump_path = tmp_path / "sample.dump"
+    dump_path.write_bytes(b"dump payload")
+    _write_checksum(dump_path)
+    target_url = "postgresql://postgres:target-secret-pass@127.0.0.1:1/fluxcv"
+    env = _base_env([fake_bin, _bash_utils_dir()])
+
+    result = _run_script(
+        RESTORE_DB_SCRIPT,
+        [dump_path.as_posix(), target_url],
+        env,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith("restore-db:")
+    assert "target check failed" in result.stderr
+    assert psql_marker.exists()
+    assert not pg_restore_marker.exists()
+    _assert_no_leak(result.stdout + result.stderr, "target-secret-pass")
+
+
+# ---------------------------------------------------------------------------
 # Real PostgreSQL 18 client round-trips (skip explicitly when unavailable)
 # ---------------------------------------------------------------------------
 
@@ -533,3 +656,284 @@ def test_backup_db_real_pg_dump_produces_verified_archive(tmp_path):
     )
     _assert_no_temp_files(backup_dir)
 
+
+def test_restore_db_rejects_non_empty_target_and_keeps_existing_data(tmp_path):
+    tools = _require_pg18_tools()
+    source_url, source_secret = _script_url_and_password(
+        conftest.TEST_DATABASE_URL
+    )
+    backup_dir = tmp_path / "backups"
+    backup_env = _real_env(tools, extra={"FLUXCV_DATABASE_URL": source_url})
+    backup_result = _run_script(
+        BACKUP_DB_SCRIPT, [backup_dir.as_posix()], backup_env
+    )
+    assert backup_result.returncode == 0, backup_result.stderr
+    dump_path = next(backup_dir.glob("*.dump"))
+
+    with _temporary_database(tools) as (_, target_url):
+        setup = _psql_exec(
+            tools["psql"], target_url, "CREATE TABLE keep_me (id integer)"
+        )
+        assert setup.returncode == 0, setup.stderr
+        insert = _psql_exec(
+            tools["psql"], target_url, "INSERT INTO keep_me VALUES (7)"
+        )
+        assert insert.returncode == 0, insert.stderr
+
+        restore_env = _real_env(tools)
+        result = _run_script(
+            RESTORE_DB_SCRIPT,
+            [dump_path.as_posix(), target_url],
+            restore_env,
+        )
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr.startswith("restore-db:")
+        assert "not empty" in result.stderr
+        _assert_no_leak(
+            result.stdout + result.stderr,
+            source_secret,
+            _url_password(target_url),
+        )
+
+        keep_rows = _psql_exec(
+            tools["psql"], target_url, "SELECT id FROM keep_me ORDER BY id",
+            tuples=True,
+        )
+        assert keep_rows.returncode == 0, keep_rows.stderr
+        assert keep_rows.stdout.strip() == "7"
+        table_count = _psql_exec(
+            tools["psql"],
+            target_url,
+            "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+            tuples=True,
+        )
+        assert table_count.returncode == 0, table_count.stderr
+        assert table_count.stdout.strip() == "1"
+
+
+def test_restore_db_corrupt_dump_fails_and_leaves_target_empty(tmp_path):
+    tools = _require_pg18_tools()
+    dump_path = tmp_path / "corrupt.dump"
+    dump_path.write_bytes(b"this is not a PostgreSQL custom-format dump")
+    _write_checksum(dump_path)
+
+    with _temporary_database(tools) as (_, target_url):
+        result = _run_script(
+            RESTORE_DB_SCRIPT,
+            [dump_path.as_posix(), target_url],
+            _real_env(tools),
+        )
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr.startswith("restore-db:")
+        assert "pg_restore failed" in result.stderr
+        _assert_no_leak(
+            result.stdout + result.stderr,
+            _url_password(target_url),
+        )
+
+        table_count = _psql_exec(
+            tools["psql"],
+            target_url,
+            "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+            tuples=True,
+        )
+        assert table_count.returncode == 0, table_count.stderr
+        assert table_count.stdout.strip() == "0"
+
+
+def _snapshot_from_connection(connection) -> dict:
+    snapshot = {}
+    for table in SNAPSHOT_TABLES:
+        rows = connection.execute(
+            f"SELECT * FROM {table} ORDER BY 1"
+        ).fetchall()
+        snapshot[table] = [dict(row) for row in rows]
+    return snapshot
+
+
+def _seed_sample_database_rows():
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO accounts (
+                username_lower, username, user_id, password_hash,
+                password_version, active_sessions, is_demo, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "sample_user",
+                "Sample_User",
+                "user_backup_sample",
+                "$2b$12$samplehashnotplaintextplaceholder",
+                3,
+                jsonb(["session-one"]),
+                False,
+                "2026-01-02T03:04:05+00:00",
+            ),
+        )
+        connection.execute(
+            "INSERT INTO user_profiles (user_id, profile, updated_at) VALUES (%s, %s, %s)",
+            (
+                "user_backup_sample",
+                jsonb(
+                    {
+                        "basic_info": {
+                            "name": "备份样本",
+                            "email": "sample@example.com",
+                        },
+                        "skills": ["Python", "PostgreSQL"],
+                        "version": 2,
+                    }
+                ),
+                "2026-01-02T03:05:06+00:00",
+            ),
+        )
+        connection.execute(
+            "INSERT INTO point_libraries (user_id, data, updated_at) VALUES (%s, %s, %s)",
+            (
+                "user_backup_sample",
+                jsonb(
+                    {
+                        "projects": {
+                            "p1": {
+                                "name": "项目一",
+                                "created_at": "2026-01-02T03:04:05+00:00",
+                                "points": [],
+                            }
+                        }
+                    }
+                ),
+                "2026-01-02T03:06:07+00:00",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO point_library_backups (user_id, name, data, created_at)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                "encoded-user-backup.json",
+                jsonb({"projects": {}}),
+                "2026-01-02T03:07:08+00:00",
+            ),
+        )
+        connection.execute(
+            "INSERT INTO resume_snapshots (user_id, data, updated_at) VALUES (%s, %s, %s)",
+            (
+                "user_backup_sample",
+                jsonb(
+                    {
+                        "meta": {"scenario": "demo"},
+                        "resumes": {
+                            "r1": {
+                                "markup": "<p>中文内容</p>",
+                                "modules": [],
+                            }
+                        },
+                    }
+                ),
+                "2026-01-02T03:08:09+00:00",
+            ),
+        )
+        connection.execute(
+            "INSERT INTO chat_sessions (session_id, data, updated_at) VALUES (%s, %s, %s)",
+            (
+                "user_backup_sample",
+                jsonb([{"role": "user", "content": "hello"}]),
+                "2026-01-02T03:09:10+00:00",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO llm_usage_events (
+                "time", purpose, model, attempts, outcome,
+                prompt_tokens, completion_tokens, tokens_estimated,
+                total_tokens, provider, cost, currency
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "2026-01-02T03:10:11+00:00",
+                "sample_purpose",
+                "sample-model",
+                1,
+                "success",
+                10,
+                5,
+                False,
+                15,
+                "sample-provider",
+                0.25,
+                "USD",
+            ),
+        )
+
+
+def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
+    tools = _require_pg18_tools()
+    _seed_sample_database_rows()
+    with get_connection() as connection:
+        source_snapshot = _snapshot_from_connection(connection)
+    expected_counts = {table: 1 for table in SNAPSHOT_TABLES}
+    assert {
+        table: len(rows) for table, rows in source_snapshot.items()
+    } == expected_counts
+
+    source_url, source_secret = _script_url_and_password(
+        conftest.TEST_DATABASE_URL
+    )
+    backup_dir = tmp_path / "backups"
+    backup_env = _real_env(tools, extra={"FLUXCV_DATABASE_URL": source_url})
+    backup_result = _run_script(
+        BACKUP_DB_SCRIPT, [backup_dir.as_posix()], backup_env
+    )
+    assert backup_result.returncode == 0, backup_result.stderr
+    _assert_no_leak(backup_result.stdout + backup_result.stderr, source_secret)
+    dump_path = next(backup_dir.glob("*.dump"))
+    checksum_path = Path(str(dump_path) + ".sha256")
+    assert checksum_path.is_file()
+
+    with _temporary_database(tools) as (_, target_url):
+        restore_env = _real_env(tools)
+        result = _run_script(
+            RESTORE_DB_SCRIPT,
+            [dump_path.as_posix(), target_url],
+            restore_env,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == f"restored {dump_path.name}\n"
+        assert result.stderr == ""
+        _assert_no_leak(
+            result.stdout + result.stderr,
+            source_secret,
+            _url_password(target_url),
+        )
+
+        with psycopg.connect(
+            target_url, row_factory=dict_row, connect_timeout=5
+        ) as connection:
+            target_snapshot = _snapshot_from_connection(connection)
+
+        assert {
+            table: len(rows) for table, rows in target_snapshot.items()
+        } == expected_counts
+        assert target_snapshot == source_snapshot
+        assert (
+            target_snapshot["user_profiles"][0]["profile"]["basic_info"]["name"]
+            == "备份样本"
+        )
+        assert (
+            target_snapshot["resume_snapshots"][0]["data"]["resumes"]["r1"][
+                "markup"
+            ]
+            == "<p>中文内容</p>"
+        )
+
+        # Source data is untouched by backup/restore verification.
+        with get_connection() as connection:
+            assert _snapshot_from_connection(connection) == source_snapshot
