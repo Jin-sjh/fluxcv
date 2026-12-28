@@ -54,11 +54,14 @@ def _reset_schema():
 
 
 @pytest.fixture(autouse=True)
-def _database(monkeypatch):
+def _database(_clean_database, monkeypatch):
+    original_migrations = migrations.MIGRATIONS
     monkeypatch.setattr(settings, "FLUXCV_DATABASE_URL", TEST_DATABASE_URL)
     _reset_schema()
     yield
+    migrations.MIGRATIONS = original_migrations
     _reset_schema()
+    apply_migrations()
 
 
 def _subprocess_env(tmp_path: Path, extra: dict = None) -> dict:

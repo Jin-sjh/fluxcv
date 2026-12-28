@@ -15,26 +15,50 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
+DEFAULT_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:5432/fluxcv_test"
+
+
+def _resolve_test_database_url(environ=None) -> str:
+    """Use only FLUXCV_TEST_DATABASE_URL and require a database ending in _test."""
+    env = os.environ if environ is None else environ
+    url = env.get("FLUXCV_TEST_DATABASE_URL") or DEFAULT_TEST_DATABASE_URL
+    database_name = urlsplit(url).path.lstrip("/")
+    if not database_name.endswith("_test"):
+        raise RuntimeError(
+            "FLUXCV_TEST_DATABASE_URL database name must end with _test"
+        )
+    return url
+
+
+TEST_DATABASE_URL = _resolve_test_database_url()
+
 _TMP_ROOT = Path(tempfile.mkdtemp(prefix="fluxcv-tests-"))
 os.environ["DATA_DIR"] = str(_TMP_ROOT / "data")
 _TEST_ENV_FILE = _TMP_ROOT / "test.env"
 _TEST_ENV_FILE.write_text("", encoding="utf-8")
 os.environ["FLUXCV_ENV_FILE"] = str(_TEST_ENV_FILE)
+os.environ["FLUXCV_DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["FLUXCV_SEED_DEMO_DATA"] = "false"
 
 from app.config import settings  # noqa: E402
 
 settings.DATA_DIR = _TMP_ROOT / "data"
 settings.FLUXCV_API_KEY = None
+settings.FLUXCV_SEED_DEMO_DATA = False
 
 from app import database  # noqa: E402
 
 assert database.DATA_DIR == _TMP_ROOT / "data", "tests must not touch backend/data"
+
+from app.db.connection import close_database, get_connection  # noqa: E402
+from app.db.migrations import apply_migrations  # noqa: E402
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -50,6 +74,8 @@ _CONFIG_FIELDS = (
     "FLUXCV_PROVIDER",
     "FLUXCV_PRICING_FILE",
     "FLUXCV_ADMIN_TOKEN",
+    "FLUXCV_DATABASE_URL",
+    "FLUXCV_SEED_DEMO_DATA",
     "DATA_DIR",
 )
 _ENV_VARS = (
@@ -60,7 +86,36 @@ _ENV_VARS = (
     "FLUXCV_PROVIDER",
     "FLUXCV_PRICING_FILE",
     "FLUXCV_ENV_FILE",
+    "FLUXCV_DATABASE_URL",
+    "FLUXCV_SEED_DEMO_DATA",
 )
+
+_BUSINESS_TABLES = (
+    "accounts",
+    "user_profiles",
+    "point_libraries",
+    "point_library_backups",
+    "resume_snapshots",
+    "chat_sessions",
+    "llm_usage_events",
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _prepare_database():
+    """Apply migrations once for the whole test session against the _test database."""
+    try:
+        apply_migrations()
+    except Exception as exc:
+        raise RuntimeError(
+            "test PostgreSQL database is not ready; set FLUXCV_TEST_DATABASE_URL "
+            "or start the default local test instance described in README"
+        ) from exc
+    yield
+
+
+def pytest_sessionfinish(session, exitstatus):
+    close_database()
 
 
 @pytest.fixture(autouse=True)
@@ -85,6 +140,15 @@ def _restore_config():
     app_config._ENV_SIGNATURE = saved_env_signature
     app_config._ENV_SNAPSHOT = saved_env_snapshot
     reset_clients()
+
+
+@pytest.fixture(autouse=True)
+def _clean_database(_restore_config):
+    """Start each test from empty business tables, keeping schema_migrations."""
+    tables = ", ".join(_BUSINESS_TABLES)
+    with get_connection() as conn:
+        conn.execute(f"TRUNCATE TABLE {tables} RESTART IDENTITY")
+    yield
 
 
 @pytest.fixture(autouse=True)
