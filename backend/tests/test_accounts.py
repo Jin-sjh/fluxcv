@@ -2,98 +2,143 @@
 
 Scenarios from .viberigor/changes/user-auth/specs/user-auth/spec.md,
 Requirement: 账号存储与凭据安全 / 账号注册（存储与校验部分）.
+Storage moved to PostgreSQL in change postgres-storage (task 2.2).
 """
 
-import json
+from datetime import datetime
 
 import bcrypt
 import pytest
 
 from app.config import settings
+from app.db.connection import get_connection
 from app.exceptions import FluxCVException, UsernameTaken
 from app.services import accounts
+from db_helpers import account_rows
+
+PASSWORD = "super-secret-1"
 
 
-def _write_accounts(data):
-    path = settings.DATA_DIR / "accounts.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data), encoding="utf-8")
-
-
-@pytest.fixture(autouse=True)
-def _clean_accounts():
-    """conftest gives the whole session one DATA_DIR; start each test clean."""
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
-
-
-def _read_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if not path.exists():
-        return {}
-    return json.loads(path.read_text(encoding="utf-8"))
+def test_accounts_module_has_no_file_storage_helpers():
+    for name in (
+        "ACCOUNTS_FILENAME",
+        "_accounts_path",
+        "_load_accounts",
+        "_save_accounts",
+    ):
+        assert not hasattr(accounts, name), name
 
 
 def test_create_account_stores_original_case_and_lowercase_key():
-    account = accounts.create_account("Alice_Dev", "super-secret-1")
+    account = accounts.create_account("Alice_Dev", PASSWORD)
 
-    stored = _read_accounts()
-    assert list(stored.keys()) == ["alice_dev"]
-    assert stored["alice_dev"]["username"] == "Alice_Dev"
-    assert stored["alice_dev"]["username_lower"] == "alice_dev"
-    assert stored["alice_dev"]["user_id"] == account["user_id"]
+    rows = account_rows()
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["username_lower"] == "alice_dev"
+    assert row["username"] == "Alice_Dev"
+    assert row["user_id"] == account["user_id"]
+    assert row["username"] == account["username"]
+    assert row["password_version"] == 1 == account["password_version"]
+    assert row["active_sessions"] == [] == account["active_sessions"]
+    assert row["is_demo"] is False is account["is_demo"]
     assert account["user_id"].startswith("user_")
-    assert account["password_version"] == 1
-    assert account["active_sessions"] == []
-    assert account["is_demo"] is False
-    assert account["created_at"]
+    assert isinstance(row["created_at"], datetime)
+    assert datetime.fromisoformat(account["created_at"]).tzinfo is not None
 
 
 def test_create_account_stores_bcrypt_hash_not_plaintext():
-    accounts.create_account("bob", "super-secret-1")
+    accounts.create_account("bob", PASSWORD)
 
-    stored = _read_accounts()
-    assert "super-secret-1" not in json.dumps(stored)
-    password_hash = stored["bob"]["password_hash"]
-    assert bcrypt.checkpw(b"super-secret-1", password_hash.encode("utf-8"))
+    row = account_rows()[0]
+    assert PASSWORD not in str(row)
+    assert row["password_hash"] != PASSWORD
+    assert bcrypt.checkpw(PASSWORD.encode("utf-8"), row["password_hash"].encode("utf-8"))
 
 
 def test_duplicate_username_case_folded_raises_taken():
-    accounts.create_account("Alice", "super-secret-1")
+    first = accounts.create_account("Alice", PASSWORD)
 
     with pytest.raises(UsernameTaken) as exc_info:
         accounts.create_account("alice", "another-secret-1")
 
     assert exc_info.value.status_code == 409
     assert exc_info.value.code == "USERNAME_TAKEN"
-    assert list(_read_accounts().keys()) == ["alice"]
+    rows = account_rows()
+    assert [row["username_lower"] for row in rows] == ["alice"]
+    assert rows[0]["user_id"] == first["user_id"]
 
 
 def test_user_ids_are_unique_across_accounts():
-    first = accounts.create_account("alice", "super-secret-1")
-    second = accounts.create_account("Bob", "super-secret-1")
+    first = accounts.create_account("alice", PASSWORD)
+    second = accounts.create_account("Bob", PASSWORD)
 
     assert first["user_id"] != second["user_id"]
+    assert {row["user_id"] for row in account_rows()} == {
+        first["user_id"],
+        second["user_id"],
+    }
 
 
 def test_custom_user_id_and_demo_flag_are_stored():
     account = accounts.create_account(
-        "demo", "super-secret-1", user_id="user_demo_showcase", is_demo=True
+        "demo", PASSWORD, user_id="user_demo_showcase", is_demo=True
     )
 
     assert account["user_id"] == "user_demo_showcase"
     assert account["is_demo"] is True
+    row = account_rows()[0]
+    assert row["user_id"] == "user_demo_showcase"
+    assert row["is_demo"] is True
+
+
+def test_explicit_user_id_collision_raises_internal_error_not_409():
+    first = accounts.create_account("alice", PASSWORD, user_id="user_fixed")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        accounts.create_account("Bob", PASSWORD, user_id="user_fixed")
+
+    assert not isinstance(exc_info.value, UsernameTaken)
+    assert not isinstance(exc_info.value, FluxCVException)
+    rows = account_rows()
+    assert [row["username_lower"] for row in rows] == ["alice"]
+    assert rows[0]["user_id"] == first["user_id"]
+
+
+def test_generated_user_id_collision_retries_once_and_succeeds(monkeypatch):
+    accounts.create_account("alice", PASSWORD, user_id="user_collision")
+    generated = iter(["user_collision", "user_fresh"])
+    monkeypatch.setattr(accounts, "_generate_user_id", lambda: next(generated))
+
+    second = accounts.create_account("Bob", PASSWORD)
+
+    assert second["user_id"] == "user_fresh"
+    assert len(account_rows()) == 2
+    assert {row["user_id"] for row in account_rows()} == {
+        "user_collision",
+        "user_fresh",
+    }
+
+
+def test_generated_user_id_collision_twice_raises_internal_error(monkeypatch):
+    accounts.create_account("alice", PASSWORD, user_id="user_collision")
+    monkeypatch.setattr(accounts, "_generate_user_id", lambda: "user_collision")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        accounts.create_account("Bob", PASSWORD)
+
+    assert not isinstance(exc_info.value, UsernameTaken)
+    rows = account_rows()
+    assert [row["username_lower"] for row in rows] == ["alice"]
 
 
 @pytest.mark.parametrize("username", ["", "a", "ab", "ab-cd", "中文用户名", "a" * 33])
 def test_invalid_username_rejected_with_422(username):
     with pytest.raises(FluxCVException) as exc_info:
-        accounts.create_account(username, "super-secret-1")
+        accounts.create_account(username, PASSWORD)
 
     assert exc_info.value.status_code == 422
-    assert _read_accounts() == {}
+    assert account_rows() == []
 
 
 @pytest.mark.parametrize("password", ["short1!", "a" * 73])
@@ -102,7 +147,7 @@ def test_invalid_password_rejected_with_422(password):
         accounts.create_account("alice", password)
 
     assert exc_info.value.status_code == 422
-    assert _read_accounts() == {}
+    assert account_rows() == []
 
 
 def test_password_boundary_72_bytes_ok_and_75_bytes_rejected():
@@ -114,33 +159,36 @@ def test_password_boundary_72_bytes_ok_and_75_bytes_rejected():
         accounts.create_account("bob", "密" * 25)  # 75 bytes in UTF-8
 
     assert exc_info.value.status_code == 422
+    assert [row["username_lower"] for row in account_rows()] == ["alice"]
 
 
 def test_verify_password_correct_and_wrong():
-    accounts.create_account("alice", "super-secret-1")
+    accounts.create_account("alice", PASSWORD)
     account = accounts.find_account_by_username("Alice")
 
-    assert accounts.verify_password(account, "super-secret-1") is True
+    assert accounts.verify_password(account, PASSWORD) is True
     assert accounts.verify_password(account, "wrong-password") is False
 
 
 def test_find_account_by_username_case_insensitive_and_missing():
-    accounts.create_account("Alice_Dev", "super-secret-1")
+    accounts.create_account("Alice_Dev", PASSWORD)
 
     assert accounts.find_account_by_username("alice_dev") is not None
     assert accounts.find_account_by_username("ALICE_DEV") is not None
     assert accounts.find_account_by_username("nobody") is None
+    assert accounts.find_account_by_username(None) is None
 
 
 def test_find_account_by_user_id_existing_and_missing():
-    account = accounts.create_account("alice", "super-secret-1")
+    account = accounts.create_account("alice", PASSWORD)
 
     assert accounts.find_account_by_user_id(account["user_id"]) is not None
     assert accounts.find_account_by_user_id("user_missing") is None
+    assert accounts.find_account_by_user_id(None) is None
 
 
 def test_set_password_bumps_version_and_clears_sessions():
-    accounts.create_account("alice", "super-secret-1")
+    accounts.create_account("alice", PASSWORD)
     accounts.record_session("alice", "sid-1")
     accounts.record_session("alice", "sid-2")
 
@@ -150,19 +198,81 @@ def test_set_password_bumps_version_and_clears_sessions():
     assert account["password_version"] == 2
     assert account["active_sessions"] == []
     assert accounts.verify_password(account, "new-secret-22") is True
-    assert accounts.verify_password(account, "super-secret-1") is False
+    assert accounts.verify_password(account, PASSWORD) is False
+    row = account_rows()[0]
+    assert row["password_version"] == 2
+    assert row["active_sessions"] == []
+
+
+def test_set_password_missing_account_returns_none():
+    assert accounts.set_password("nobody", "new-secret-22") is None
+    assert account_rows() == []
 
 
 def test_record_and_remove_session():
-    accounts.create_account("alice", "super-secret-1")
+    accounts.create_account("alice", PASSWORD)
 
     accounts.record_session("alice", "sid-1")
+    accounts.record_session("alice", "sid-1")
+    accounts.record_session("nobody", "sid-x")
     assert accounts.find_account_by_username("alice")["active_sessions"] == ["sid-1"]
+    assert account_rows()[0]["active_sessions"] == ["sid-1"]
+
+    accounts.record_session("alice", "sid-2")
+    assert accounts.find_account_by_username("alice")["active_sessions"] == [
+        "sid-1",
+        "sid-2",
+    ]
 
     accounts.remove_session("alice", "sid-1")
-    assert accounts.find_account_by_username("alice")["active_sessions"] == []
+    accounts.remove_session("alice", "sid-1")
+    accounts.remove_session("nobody", "sid-2")
+    assert accounts.find_account_by_username("alice")["active_sessions"] == ["sid-2"]
+    assert account_rows()[0]["active_sessions"] == ["sid-2"]
 
 
-def test_missing_accounts_file_means_no_accounts():
+def test_empty_accounts_table_means_no_accounts():
     assert accounts.find_account_by_username("alice") is None
     assert accounts.find_account_by_user_id("user_x") is None
+
+
+def test_ensure_demo_account_idempotent_syncs_only_demo_flag_and_hash(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-1")
+    accounts.ensure_demo_account()
+    accounts.ensure_demo_account()
+
+    row = account_rows()[0]
+    assert row["username_lower"] == "demo"
+    assert row["username"] == "demo"
+    assert row["user_id"] == accounts.DEMO_USER_ID
+    assert row["is_demo"] is True
+    original_hash = row["password_hash"]
+    assert accounts.verify_password(
+        accounts.find_account_by_username("demo"), "demo-pass-1"
+    )
+
+    accounts.record_session("demo", "sid-keep")
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE accounts SET is_demo = false WHERE username_lower = 'demo'"
+        )
+    accounts.ensure_demo_account()
+    row = account_rows()[0]
+    assert row["is_demo"] is True
+    assert row["password_hash"] == original_hash
+    assert row["user_id"] == accounts.DEMO_USER_ID
+    assert row["password_version"] == 1
+    assert row["active_sessions"] == ["sid-keep"]
+
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-2")
+    accounts.ensure_demo_account()
+    row = account_rows()[0]
+    assert row["password_hash"] != original_hash
+    assert row["user_id"] == accounts.DEMO_USER_ID
+    assert row["username_lower"] == "demo"
+    assert row["password_version"] == 1
+    assert row["active_sessions"] == ["sid-keep"]
+    account = accounts.find_account_by_username("demo")
+    assert accounts.verify_password(account, "demo-pass-2") is True
+    assert accounts.verify_password(account, "demo-pass-1") is False

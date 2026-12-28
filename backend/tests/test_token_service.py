@@ -19,14 +19,6 @@ SEVEN_DAYS = 7 * 24 * 3600
 
 
 @pytest.fixture(autouse=True)
-def _clean_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
-
-
-@pytest.fixture(autouse=True)
 def _jwt_secret(monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_JWT_SECRET", SECRET)
 

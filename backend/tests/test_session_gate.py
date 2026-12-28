@@ -24,14 +24,6 @@ PASSWORD = "super-secret-1"
 
 
 @pytest.fixture(autouse=True)
-def _clean_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
-
-
-@pytest.fixture(autouse=True)
 def _gate_secrets(monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_JWT_SECRET", SECRET)
     monkeypatch.setattr(settings, "FLUXCV_ADMIN_TOKEN", ADMIN_TOKEN)

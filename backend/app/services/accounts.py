@@ -1,16 +1,14 @@
 """
 Account storage and credential service.
 
-Accounts live in ``DATA_DIR/accounts.json``, a single JSON object keyed by
-``username_lower`` (the unique key). Every record keeps the original-case
-username plus an immutable ``user_id`` that owns all business data. Passwords
-are stored as bcrypt hashes only — never plaintext.
+Accounts live in the PostgreSQL ``accounts`` table keyed by ``username_lower``
+with a unique immutable ``user_id``. Every record keeps the original-case
+username plus the ``user_id`` that owns all business data. Passwords are
+stored as bcrypt hashes only — never plaintext.
 
-Change: user-auth (design Decisions 3, 5, 6).
+Change: user-auth (design Decisions 3, 5, 6); postgres-storage (Decision 4).
 """
 
-import json
-import os
 import re
 import secrets
 import string
@@ -21,12 +19,11 @@ from typing import Any, Dict, Optional
 import bcrypt
 
 from app.config import settings
+from app.db.connection import get_connection, unique_violation_constraint
 from app.exceptions import FluxCVException, UsernameTaken
 from app.utils import get_logger
 
 logger = get_logger(__name__)
-
-ACCOUNTS_FILENAME = "accounts.json"
 
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 32
@@ -44,33 +41,32 @@ _USER_ID_ALPHABET = string.ascii_lowercase + string.digits
 DEMO_USERNAME = "demo"
 DEMO_USER_ID = "user_demo_showcase"
 
-
-def _accounts_path():
-    return settings.DATA_DIR / ACCOUNTS_FILENAME
-
-
-def _load_accounts() -> Dict[str, Dict[str, Any]]:
-    """Read accounts.json; a missing (or unreadable) file means no accounts."""
-    path = _accounts_path()
-    if not path.exists():
-        return {}
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as exc:
-        logger.error(f"Failed to read {ACCOUNTS_FILENAME}: {exc}")
-        return {}
-    return data if isinstance(data, dict) else {}
+_COLUMNS = (
+    "username_lower, username, user_id, password_hash, password_version, "
+    "active_sessions, is_demo, created_at"
+)
 
 
-def _save_accounts(accounts_store: Dict[str, Dict[str, Any]]) -> None:
-    """Atomic write: temp file in the same directory, then os.replace."""
-    path = _accounts_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(path.name + ".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(accounts_store, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, path)
+def _iso_timestamp(value: Any) -> Any:
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()
+
+
+def _row_to_account(row: Dict[str, Any]) -> Dict[str, Any]:
+    sessions = row.get("active_sessions")
+    return {
+        "username": row["username"],
+        "username_lower": row["username_lower"],
+        "user_id": row["user_id"],
+        "password_hash": row["password_hash"],
+        "password_version": int(row["password_version"]),
+        "active_sessions": list(sessions) if isinstance(sessions, list) else [],
+        "is_demo": bool(row["is_demo"]),
+        "created_at": _iso_timestamp(row["created_at"]),
+    }
 
 
 def _generate_user_id() -> str:
@@ -110,6 +106,33 @@ def validate_password(password: str) -> None:
         )
 
 
+def _insert_account(
+    *,
+    username: str,
+    username_lower: str,
+    user_id: str,
+    password_hash: str,
+    is_demo: bool,
+) -> Dict[str, Any]:
+    with get_connection() as connection:
+        row = connection.execute(
+            f"""
+            INSERT INTO accounts ({_COLUMNS})
+            VALUES (%s, %s, %s, %s, %s, '[]'::jsonb, %s, now())
+            RETURNING {_COLUMNS}
+            """,
+            (
+                username_lower,
+                username,
+                user_id,
+                password_hash,
+                _INITIAL_PASSWORD_VERSION,
+                is_demo,
+            ),
+        ).fetchone()
+    return _row_to_account(row)
+
+
 def create_account(
     username: str,
     password: str,
@@ -122,40 +145,56 @@ def create_account(
     validate_password(password)
 
     username_lower = username.lower()
-    accounts_store = _load_accounts()
-    if username_lower in accounts_store:
-        raise UsernameTaken(details={"username": username})
+    password_hash = bcrypt.hashpw(
+        password.encode("utf-8"), bcrypt.gensalt()
+    ).decode("utf-8")
+    auto_id = user_id is None
+    assigned_user_id = user_id if user_id is not None else _generate_user_id()
+    attempts = 2 if auto_id else 1
 
-    record = {
-        "username": username,
-        "username_lower": username_lower,
-        "user_id": user_id or _generate_user_id(),
-        "password_hash": bcrypt.hashpw(
-            password.encode("utf-8"), bcrypt.gensalt()
-        ).decode("utf-8"),
-        "password_version": _INITIAL_PASSWORD_VERSION,
-        "active_sessions": [],
-        "is_demo": is_demo,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    accounts_store[username_lower] = record
-    _save_accounts(accounts_store)
-    return dict(record)
+    for attempt in range(attempts):
+        try:
+            return _insert_account(
+                username=username,
+                username_lower=username_lower,
+                user_id=assigned_user_id,
+                password_hash=password_hash,
+                is_demo=is_demo,
+            )
+        except Exception as exc:
+            constraint = unique_violation_constraint(exc)
+            if constraint in {"accounts_pkey", "username_lower"}:
+                raise UsernameTaken(details={"username": username}) from exc
+            if constraint == "accounts_user_id_key":
+                if attempt + 1 < attempts:
+                    assigned_user_id = _generate_user_id()
+                    continue
+                raise RuntimeError("Could not allocate a unique user id") from exc
+            raise
+    raise AssertionError("unreachable")
 
 
 def find_account_by_username(username: str) -> Optional[Dict[str, Any]]:
     """Case-folded lookup by username; None when absent."""
     if not isinstance(username, str):
         return None
-    record = _load_accounts().get(username.lower())
-    return dict(record) if record else None
+    with get_connection() as connection:
+        row = connection.execute(
+            f"SELECT {_COLUMNS} FROM accounts WHERE username_lower = %s",
+            (username.lower(),),
+        ).fetchone()
+    return _row_to_account(row) if row is not None else None
 
 
 def find_account_by_user_id(user_id: str) -> Optional[Dict[str, Any]]:
-    for record in _load_accounts().values():
-        if record.get("user_id") == user_id:
-            return dict(record)
-    return None
+    if not isinstance(user_id, str):
+        return None
+    with get_connection() as connection:
+        row = connection.execute(
+            f"SELECT {_COLUMNS} FROM accounts WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
+    return _row_to_account(row) if row is not None else None
 
 
 def verify_password(account: Optional[Dict[str, Any]], password: str) -> bool:
@@ -171,42 +210,51 @@ def verify_password(account: Optional[Dict[str, Any]], password: str) -> bool:
 
 def record_session(username_lower: str, session_id: str) -> None:
     """Append a session id to the account's active sessions (no-op if absent)."""
-    accounts_store = _load_accounts()
-    record = accounts_store.get(username_lower)
-    if record is None:
-        return
-    if session_id not in record["active_sessions"]:
-        record["active_sessions"].append(session_id)
-        _save_accounts(accounts_store)
+    with get_connection() as connection:
+        connection.execute(
+            """
+            UPDATE accounts
+            SET active_sessions = active_sessions || jsonb_build_array(%s::text)
+            WHERE username_lower = %s
+              AND NOT (active_sessions @> jsonb_build_array(%s::text))
+            """,
+            (session_id, username_lower, session_id),
+        )
 
 
 def remove_session(username_lower: str, session_id: str) -> None:
     """Drop a session id from the account's active sessions (logout)."""
-    accounts_store = _load_accounts()
-    record = accounts_store.get(username_lower)
-    if record is None:
-        return
-    if session_id in record["active_sessions"]:
-        record["active_sessions"].remove(session_id)
-        _save_accounts(accounts_store)
+    with get_connection() as connection:
+        connection.execute(
+            """
+            UPDATE accounts
+            SET active_sessions = active_sessions - %s::text
+            WHERE username_lower = %s
+              AND active_sessions @> jsonb_build_array(%s::text)
+            """,
+            (session_id, username_lower, session_id),
+        )
 
 
 def set_password(username_lower: str, new_password: str) -> Optional[Dict[str, Any]]:
     """Change password: new hash, password_version + 1, every session revoked."""
     validate_password(new_password)
-    accounts_store = _load_accounts()
-    record = accounts_store.get(username_lower)
-    if record is None:
-        return None
-    record["password_hash"] = bcrypt.hashpw(
+    password_hash = bcrypt.hashpw(
         new_password.encode("utf-8"), bcrypt.gensalt()
     ).decode("utf-8")
-    record["password_version"] = (
-        int(record.get("password_version", _INITIAL_PASSWORD_VERSION)) + 1
-    )
-    record["active_sessions"] = []
-    _save_accounts(accounts_store)
-    return dict(record)
+    with get_connection() as connection:
+        row = connection.execute(
+            f"""
+            UPDATE accounts
+            SET password_hash = %s,
+                password_version = password_version + 1,
+                active_sessions = '[]'::jsonb
+            WHERE username_lower = %s
+            RETURNING {_COLUMNS}
+            """,
+            (password_hash, username_lower),
+        ).fetchone()
+    return _row_to_account(row) if row is not None else None
 
 
 def ensure_demo_account() -> None:
@@ -227,14 +275,42 @@ def ensure_demo_account() -> None:
             "is blank: demo account stays disabled"
         )
         return
-    if find_account_by_username(DEMO_USERNAME) is None:
-        create_account(DEMO_USERNAME, password, user_id=DEMO_USER_ID, is_demo=True)
-        return
-    accounts_store = _load_accounts()
-    record = accounts_store[DEMO_USERNAME]
-    record["is_demo"] = True
-    if not verify_password(record, password):
-        record["password_hash"] = bcrypt.hashpw(
-            password.encode("utf-8"), bcrypt.gensalt()
-        ).decode("utf-8")
-    _save_accounts(accounts_store)
+
+    with get_connection() as connection:
+        row = connection.execute(
+            f"SELECT {_COLUMNS} FROM accounts WHERE username_lower = %s FOR UPDATE",
+            (DEMO_USERNAME,),
+        ).fetchone()
+        if row is None:
+            password_hash = bcrypt.hashpw(
+                password.encode("utf-8"), bcrypt.gensalt()
+            ).decode("utf-8")
+            connection.execute(
+                f"""
+                INSERT INTO accounts ({_COLUMNS})
+                VALUES (%s, %s, %s, %s, %s, '[]'::jsonb, true, now())
+                """,
+                (
+                    DEMO_USERNAME,
+                    DEMO_USERNAME,
+                    DEMO_USER_ID,
+                    password_hash,
+                    _INITIAL_PASSWORD_VERSION,
+                ),
+            )
+            return
+
+        account = _row_to_account(row)
+        if not account["is_demo"]:
+            connection.execute(
+                "UPDATE accounts SET is_demo = true WHERE username_lower = %s",
+                (DEMO_USERNAME,),
+            )
+        if not verify_password(account, password):
+            password_hash = bcrypt.hashpw(
+                password.encode("utf-8"), bcrypt.gensalt()
+            ).decode("utf-8")
+            connection.execute(
+                "UPDATE accounts SET password_hash = %s WHERE username_lower = %s",
+                (password_hash, DEMO_USERNAME),
+            )

@@ -16,16 +16,9 @@ from app.services.accounts import (
     find_account_by_username,
     record_session,
 )
+from db_helpers import account_rows
 
 PASSWORD = "demo-pass-1"
-
-
-@pytest.fixture(autouse=True)
-def _clean_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
 
 
 def _startup(**demo_settings):
@@ -49,6 +42,11 @@ def test_enabled_creates_loginable_demo(client, monkeypatch):
     assert account is not None
     assert account["is_demo"] is True
     assert account["user_id"] == DEMO_USER_ID
+    rows = account_rows()
+    assert len(rows) == 1
+    assert rows[0]["username_lower"] == "demo"
+    assert rows[0]["user_id"] == DEMO_USER_ID
+    assert rows[0]["is_demo"] is True
 
     response = client.post(
         "/api/auth/login", json={"username": "demo", "password": PASSWORD}
@@ -75,6 +73,10 @@ def test_rerun_syncs_password_without_touching_sessions_or_version(
     after = find_account_by_username("demo")
     assert after["password_version"] == before["password_version"]
     assert after["active_sessions"] == ["sid-keep"]
+    row = account_rows()[0]
+    assert row["user_id"] == DEMO_USER_ID
+    assert row["password_version"] == before["password_version"]
+    assert row["active_sessions"] == ["sid-keep"]
     response = client.post(
         "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
     )

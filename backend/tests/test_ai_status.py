@@ -14,14 +14,6 @@ from app.services import llm_gateway
 PASSWORD = "super-secret-1"
 
 
-@pytest.fixture(autouse=True)
-def _clean_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
-
-
 @pytest.fixture()
 def raw_client():
     return TestClient(app)

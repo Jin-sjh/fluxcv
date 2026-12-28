@@ -15,8 +15,10 @@ import jwt as pyjwt
 import pytest
 
 from app.config import settings
+from app.db.connection import get_connection
 from app.exceptions import FluxCVException
 from app.services import accounts, tokens
+from db_helpers import account_rows
 
 SECRET = "test-secret-for-auth-api-0123456789"
 
@@ -25,14 +27,6 @@ WRONG_PASSWORD = "wrong-password-1"
 NEW_PASSWORD = "brand-new-secret-2"
 
 AUTH = "/api/auth"
-
-
-@pytest.fixture(autouse=True)
-def _clean_accounts():
-    path = settings.DATA_DIR / "accounts.json"
-    if path.exists():
-        path.unlink()
-    yield
 
 
 @pytest.fixture(autouse=True)
@@ -59,8 +53,16 @@ def test_register_returns_session_and_stores_account(client):
 
     stored = accounts.find_account_by_username("alice_dev")
     assert stored["user_id"] == body["user_id"]
+    rows = account_rows()
+    assert len(rows) == 1
+    assert rows[0]["username_lower"] == "alice_dev"
+    assert rows[0]["username"] == "Alice_Dev"
+    assert rows[0]["user_id"] == body["user_id"]
+    assert rows[0]["password_hash"].startswith("$2")
+    assert rows[0]["password_version"] == 1
     payload = pyjwt.decode(body["token"], SECRET, algorithms=["HS256"])
     assert payload["sub"] == body["user_id"]
+    assert payload["sid"] in rows[0]["active_sessions"]
 
 
 def test_login_after_register_with_case_variant(client):
@@ -145,6 +147,22 @@ def test_login_failures_are_uniform_401(client, username):
     body = response.json()
     assert body["code"] == "INVALID_CREDENTIALS"
     assert body["message"] == "用户名或密码不正确"
+
+
+def test_login_after_account_row_deleted_is_401(client):
+    _register(client)
+    with get_connection() as connection:
+        connection.execute(
+            "DELETE FROM accounts WHERE username_lower = %s", ("alice_dev",)
+        )
+    assert account_rows() == []
+
+    response = client.post(
+        f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "INVALID_CREDENTIALS"
 
 
 def test_login_without_secret_is_503(monkeypatch, client):
