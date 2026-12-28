@@ -122,7 +122,7 @@
 | AC7 治理事件 | `test_account_governance.py` 四动作各写一条、重复无变化不写、倒序与 limit 0/201/abc 422、白名单；API QA 事件列表与响应不含敏感值；浏览器 QA 事件区刷新 | 通过 |
 | AC8 前端管理页 | `npm run lint`/`npx tsc --noEmit`/`npm run build` 通过；浏览器 QA 44 项覆盖加载/空/错误/重试/提交中/刷新/内联错误/401/503/演示禁删/键盘/390px；截图 5 张 | 通过（完整 WCAG 专项未做，见未覆盖范围） |
 | AC9 后端回归与安全 | 全量 pytest `1706 passed, 1 skipped`（既有条件 skip）；`pip-audit` 无已知漏洞、未新增依赖；响应/日志敏感串断言与 diff 扫描；QA 日志检查 | 通过 |
-| AC10 真实服务 QA 与文档 | 真实 PG18 v1→v2 + 单 worker API QA 85 项；真实浏览器 QA 44 项；`backend/API.md`/`README.md`/架构/术语/规格同步为阶段 6 交付项，当前尚未完成，阶段 6 完成后在此补记并关闭 | 阶段 5 部分通过；文档/规格同步在阶段 6 完成（见交付状态） |
+| AC10 真实服务 QA 与文档 | 真实 PG18 v1→v2 + 单 worker API QA 85 项；真实浏览器 QA 44 项；阶段 6 已同步正式规格（新建 `account-governance`、合并 `user-auth`/`api-access-control`/`data-storage`）与 `backend/API.md`/`README.md`/架构/术语/环境变量示例/规则 | 通过（阶段 6 完成，见交付状态与规格同步报告） |
 
 ## 未覆盖的范围
 
@@ -138,7 +138,7 @@
 - 停用账号后其旧 JWT 立即 401，正确密码登录也返回统一 401 `INVALID_CREDENTIALS` 并计入限流；解封不恢复旧会话，用户需重新登录；撤销全部会话保留密码；删除账号在单事务中清理账号与 4 张业务表并保留治理事件，演示账号禁止删除。
 - 数据库启动自动从版本 1 迁移到版本 2（纯增量列/表，旧账号全部 `active`、原有字段不变）；升级前建议先运行 `tools/backup-db.sh`。回退到不识别 `status` 的旧应用会重新放行已停用账号（保留原密码哈希），需先确认是否存在停用账号并按 `design.md` Rollback 处置。
 - 新增前端 `/admin/accounts` 页面，从首页模型配置弹窗进入；使用管理令牌，401/503 沿用既有提示，不影响普通用户登录流程。无新增环境变量、依赖或第三方服务。
-- 规格同步：新增正式规格 `account-governance`，同步 `user-auth`、`api-access-control`、`data-storage`（阶段 6 完成后更新正式规格与文档）。
+- 规格同步（阶段 6 已完成）：新增正式规格 `.viberigor/specs/account-governance/spec.md`（8 需求 / 29 场景），同步 `user-auth`（6 修改，10 需求 / 38 场景）、`api-access-control`（5 修改，14 需求 / 48 场景）、`data-storage`（5 修改，8 需求 / 31 场景）；文档同步 `backend/API.md`（运维面 11 条路径、新增第 11 节账号治理、环境变量注释、9 张表与账号新列）、`README.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（账号与治理术语）、`backend/.env.example`、`deploy/config.env.example`、`.viberigor/rules/project.md` 与 `rules/scopes/backend.md`。详见下文“阶段 6 规格同步报告”。
 
 ### PR 描述草稿（按 `.viberigor/workflow/templates/pr-template.md`）
 
@@ -149,15 +149,34 @@
 - **5. 测试与验证**：见本文件“回归验证”“QA”“任务验证”；全量 pytest `1706 passed, 1 skipped in 604.58s`、`pip-audit` 无已知漏洞、`npm audit` 0 vulnerabilities、前端 lint/tsc/build 通过、真实 PG18 v1→v2 单 worker API QA 85 项通过、真实浏览器 QA 44 项通过；对照基线无新增失败（1 个 skip 为既有 Windows/POSIX 条件跳过）；CI 远端尚未运行（未推送），本地等价命令与 hook 已通过。
 - **6. 影响与风险**：`accounts` 增 3 列、新增 `account_events`（共 9 表），旧账号升级后全部 `active` 且原字段不变；既有认证/门禁/接口契约不变；停用/删除后旧 JWT 立即失效；回退旧版代码会重新放行停用账号，需先评估停用账号并按 Rollback 处置；生产迁移前建议备份；单 worker 限流前提不变。
 - **7. 效果展示**：截图路径见 `## QA`（`01-loaded.png`、`02-after-actions.png`、`03-390px.png`、`04-final-1280.png`、`05-503-unconfigured.png`）。
-- **8. 其他说明**：未覆盖的真实 Docker/Caddy/远端 CI/生产主机演练与 WCAG 专项见“未覆盖的范围”；审查 W1/S1/S2 已修复并复盘；阶段 6 规格与文档同步及阶段 7 归档完成后更新交付状态。
-- **9. 提交前自检**：只勾已实际做到项——PR 仅含本任务改动（待推送前复核）；Lint/类型/测试已在最终提交运行；AC 逐条有证据（AC10 文档部分待阶段 6）；文档更新将在阶段 6 推送前完成，当前尚未勾；第 6 节已写明影响与回退；diff 无密钥/凭证/个人数据/本机路径（Stage 5 扫描通过）。
+- **8. 其他说明**：未覆盖的真实 Docker/Caddy/远端 CI/生产主机演练与 WCAG 专项见“未覆盖的范围”；审查 W1/S1/S2 已修复并复盘；阶段 6 规格与文档同步已完成；阶段 7 归档完成后更新交付状态。
+- **9. 提交前自检**：只勾已实际做到项——PR 仅含本任务改动（待推送前复核）；Lint/类型/测试已在最终提交运行；AC 逐条有证据（AC10 已随阶段 6 关闭）；文档已随阶段 6 更新；第 6 节已写明影响与回退；diff 无密钥/凭证/个人数据/本机路径（Stage 5 与阶段 6 扫描通过）。
+
+### 阶段 6 规格同步报告
+
+#### 一、门禁前要用户处理的
+
+无（全部能力合并/新建成功，无阻塞、无 `TBD` Purpose、无退役能力）。
+
+#### 二、本次同步明细
+
+- `.viberigor/specs/account-governance/spec.md`：**新建**（8 需求 / 29 场景，Purpose 取自规格变更原文）。
+  - 新增（8 条）：账号列表、治理事件查询、停用账号、解封账号、撤销全部会话、删除账号与数据、演示账号治理约束、前端账号管理页。
+- `.viberigor/specs/user-auth/spec.md`：**合并**（10 需求 / 38 场景）。
+  - 修改（6 条）：账号注册（3→5 场景）、登录（3→4 场景）、登录会话的构成与校验（2→5 场景）、账号存储与凭据安全（2→2 场景）、预置演示账号（3→4 场景）、登录失败限流与临时锁定（5→6 场景）。无新增/删除/改名。
+- `.viberigor/specs/api-access-control/spec.md`：**合并**（14 需求 / 48 场景）。
+  - 修改（5 条）：受保护接口需要管理令牌（8→9 场景）、前端保存并附带凭据（3→4 场景）、前端在 401 时请求输入令牌（2→3 场景）、前端在 503 时显示配置提示（2→3 场景）、业务接口 401 回到登录页（3→4 场景）。无新增/删除/改名。
+- `.viberigor/specs/data-storage/spec.md`：**合并**（8 需求 / 31 场景）。
+  - 修改（5 条）：PostgreSQL 唯一运行时存储（3→4 场景）、数据库表与写入原子性（3→5 场景）、数据库迁移与版本记录（3→4 场景，场景“空库自动迁移到版本 1”有意改写为“空库自动迁移到版本 2”）、测试数据库隔离（3→3 场景）、数据库恢复脚本（4→4 场景）。无新增/删除/改名。
+
+自检：4 份正式规格均无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 标题，所有需求位于唯一 `## Requirements` 下且含 SHALL/MUST、至少一个符合 WHEN/GIVEN+THEN 的场景；修改块与规格增量逐字节一致，未提及的需求块与改前逐字节一致且顺序不变；无同名需求；四份均判定为已同步。同步脚本：`C:\Users\ThinkPad\AppData\Local\Temp\opencode\sync_account_governance_specs.py`，自检脚本：`C:\Users\ThinkPad\AppData\Local\Temp\opencode\check_synced_specs.py`。
 
 ### 交付状态
 
-- **本地提交**：已完成（阶段 1–5 提交见 `git log`；审查修复 `8602243`）。
+- **本地提交**：已完成（阶段 1–5 提交见 `git log`；审查修复 `8602243`；阶段 6 规格与文档同步本地提交）。
 - **推送**：未做（未获用户当次明确同意）。
 - **创建 PR**：未做（未获用户当次明确同意；PR 描述草稿见上）。
 - **合并**：未做（未获用户当次明确同意）。
 - **发布**：未做（未获用户当次明确同意）。
-- **阶段 6（规格与文档同步）**：待做，`backend/API.md`、`README.md`、架构/术语文档、环境变量示例与正式规格尚未同步；完成后在本节补记。
+- **阶段 6（规格与文档同步）**：已完成——正式规格 4 份已更新（见上报告）；`backend/API.md`、`README.md`、架构/领域模型、环境变量示例、`.viberigor/rules/project.md` 与 `rules/scopes/backend.md` 已同步并本地提交；未改动需求目录内的规格增量原文。
 - **范围外问题**：`.viberigor/issues.md` 既有条目未变，本变更未新增范围外问题条目。

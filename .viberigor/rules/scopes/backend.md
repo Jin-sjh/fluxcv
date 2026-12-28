@@ -24,11 +24,11 @@
 ## 接口
 
 - 改动 `/api` 下已有接口的路径、参数或响应结构，属于公共契约变更，同步核对 `frontend/src/types/`、api-client 和调用方。`backend/API.md` 对应后端接口文档，改到的接口顺带更新该文件；与代码冲突时以代码为准。
-- 鉴权（管理令牌）：`/api` 默认需要管理令牌，只有 `app/security.py` 的 `PUBLIC_REQUESTS` 列出的 (方法, 路径) 可以不带令牌。鉴权必须在请求体解析之前完成：`AdminTokenGate` 是 ASGI 外层网关，默认拒绝，路由上的 `require_admin_token` 依赖只作为声明。不要只靠路由依赖做访问控制（依赖在请求体解析之后执行，畸形 JSON 会先得到 422）。新增开放接口时，同时更新 `PUBLIC_REQUESTS`、开放路由器和 `backend/API.md`；新增路由时，测试应覆盖无令牌、畸形请求体和不存在的路径三种情况。
+- 鉴权（两层门）：`/api` 默认拒绝，只有 `app/security.py` 的 `PUBLIC_REQUESTS` 列出的 (方法, 路径) 可以不带令牌；其余路径按运维面（`OPS_REQUESTS` 中精确登记的 11 条管理令牌路由）与会话面（登录会话 JWT）分流，管理令牌不能访问业务路由、会话令牌不能访问运维面。鉴权必须在请求体解析之前完成：`AuthGate` 是 ASGI 外层网关，默认拒绝，路由上的 `require_admin_token` 依赖只作为声明。不要只靠路由依赖做访问控制（依赖在请求体解析之后执行，畸形 JSON 会先得到 422）。新增开放接口时，同时更新 `PUBLIC_REQUESTS`、开放路由器和 `backend/API.md`；新增运维面接口时，同时更新 `OPS_REQUESTS`、路由声明、前端 `api-client` 与 `backend/API.md`；新增路由时，测试应覆盖无令牌、畸形请求体和不存在的路径三种情况。
 
 ## 测试
 
-- 测试放在 `backend/tests/`，用 pytest + FastAPI `TestClient`，共用 `tests/conftest.py`：它在导入 app 前只读取 `FLUXCV_TEST_DATABASE_URL`（未设置默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`；库名必须以 `_test` 结尾否则拒绝运行；绝不读取 `FLUXCV_DATABASE_URL`），把 `FLUXCV_DATABASE_URL` 指向该测试库、`FLUXCV_SEED_DEMO_DATA=false`，把 `DATA_DIR` 指向临时目录并清空 LLM Key；会话开始应用迁移，每个测试前 `TRUNCATE` 7 张业务表（保留 `schema_migrations`），会话结束关闭连接池。
+- 测试放在 `backend/tests/`，用 pytest + FastAPI `TestClient`，共用 `tests/conftest.py`：它在导入 app 前只读取 `FLUXCV_TEST_DATABASE_URL`（未设置默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`；库名必须以 `_test` 结尾否则拒绝运行；绝不读取 `FLUXCV_DATABASE_URL`），把 `FLUXCV_DATABASE_URL` 指向该测试库、`FLUXCV_SEED_DEMO_DATA=false`，把 `DATA_DIR` 指向临时目录并清空 LLM Key；会话开始应用迁移，每个测试前 `TRUNCATE` 8 张业务表（含 `account_events`，保留 `schema_migrations`），会话结束关闭连接池。
 - 新测试不得读写 `backend/data/`（seed 测试只读复制演示文件到临时目录），不得调用真实 LLM，LLM 一律打桩（参考 `test_experience_structure.py`）。需要 PG 18 `pg_dump`/`pg_restore`/`psql` 的测试在工具缺失时显式 `pytest.skip` 并说明原因，不得伪装通过；测试不得清空或依赖 `_test` 之外的库。
 - `tests/test_characterization.py` 固定的是现有行为。它失败时先判断行为变化是否有意：有意的在变更的 `proposal.md` 里写明后再改测试，无意的是回归。
 

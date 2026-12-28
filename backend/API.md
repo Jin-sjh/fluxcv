@@ -14,7 +14,7 @@
 
 | 门 | 保护范围 | 凭据 | 服务端未配置时 |
 |---|---|---|---|
-| 运维面（管理令牌） | 模型配置读写（GET/POST `/api/config`）、清除 API Key（DELETE `/api/config/api-key`）、连接测试（POST `/api/test-connection`）、用户列表（GET `/api/profiles`） | `X-Admin-Token: <管理令牌>` 或 `Authorization: Bearer <管理令牌>` | HTTP 503 `ADMIN_TOKEN_NOT_CONFIGURED` |
+| 运维面（管理令牌） | 模型配置读写（GET/POST `/api/config`）、清除 API Key（DELETE `/api/config/api-key`）、连接测试（POST `/api/test-connection`）、用户列表（GET `/api/profiles`）、账号治理（GET `/api/admin/accounts`、GET `/api/admin/account-events`、POST `/api/admin/accounts/{disable,enable,revoke-sessions,delete}`） | `X-Admin-Token: <管理令牌>` 或 `Authorization: Bearer <管理令牌>` | HTTP 503 `ADMIN_TOKEN_NOT_CONFIGURED` |
 | 会话面（登录会话） | 其余全部 `/api` 业务路由（档案、经历、点库、选点、快照、导出、标签、AI 状态等） | `Authorization: Bearer <会话令牌>`（见下文「登录会话」） | HTTP 503 `AUTH_NOT_CONFIGURED` |
 
 ### 管理令牌（运维面）
@@ -791,6 +791,26 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 已知限制：对导入快照执行 `sync` 会清空逐字原文（`markup = None`），当前前端无触发该操作的路径。
 
+## 11. 账号治理（运维面）
+
+以下 6 个接口全部属于运维面（管理令牌保护，见前文“鉴权（两层门）”）：未配置 `FLUXCV_ADMIN_TOKEN` 返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`，缺失或不匹配返回 401 `UNAUTHORIZED`；鉴权发生在请求体解析之前。响应均不包含 `password_hash`、`password_version`、会话令牌、管理令牌或数据库连接串。治理动作在单个事务中执行并写审计事件，任一失败整体回滚，无变化时不写重复事件。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/admin/accounts` | 列出全部账号的公开元数据，按 `created_at` 倒序、`user_id` 升序；响应 `{"accounts": [...], "total": N}` |
+| GET | `/api/admin/account-events` | 最近治理事件，按 `created_at` 倒序、`id` 倒序；查询参数 `limit` 默认 50、范围 1–200，越界或非整数返回 422；响应 `{"events": [...], "count": N}` |
+| POST | `/api/admin/accounts/disable` | 停用账号：置为 `disabled`、记录停用时间与原因、递增 `password_version`、清空活跃会话并写 `disable` 事件 |
+| POST | `/api/admin/accounts/enable` | 解封账号：恢复 `active` 并清空停用信息，不修改密码哈希与 `password_version`、不恢复旧会话；写 `enable` 事件 |
+| POST | `/api/admin/accounts/revoke-sessions` | 撤销全部会话：递增 `password_version` 并清空活跃会话，保留密码与账号状态；写 `revoke_sessions` 事件 |
+| POST | `/api/admin/accounts/delete` | 删除账号及 `user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots` 中该用户的全部行；治理事件保留；演示账号禁止删除 |
+
+- 账号视图字段：`user_id`、`username`、`status`（`active`/`disabled`）、`is_demo`、`created_at`、`disabled_at`、`disabled_reason`、`active_session_count`。
+- 治理事件字段：`id`、`user_id`、`username`、`action`（`disable`/`enable`/`revoke_sessions`/`delete`）、`reason`、`created_at`。
+- 四个动作的请求体相同：`{"user_id": "<1-64 位字母/数字/下划线/连字符>", "reason": "<可选，去掉首尾空白后不超过 200 字符>"}`。成功响应 `{"success": true, "changed": true|false, "account": {...}|null}`（删除成功时 `account` 为 `null`；`changed: false` 表示账号已处于目标状态或无活跃会话可撤销，未修改任何字段且不写事件）。
+- 停用或删除后，该账号此前签发的所有 JWT 访问业务接口立即返回 401 `UNAUTHORIZED`；停用账号用正确密码登录返回 401 `INVALID_CREDENTIALS` 并计入登录失败限流；停用账号仍占用用户名（注册返回 409 `USERNAME_TAKEN`），删除后用户名可重新注册。解封不恢复旧会话，需重新登录。启动时 `ensure_demo_account` 不会把人工停用的演示账号重新置为 `active`。
+- 错误：账号不存在返回 404 `ACCOUNT_NOT_FOUND`；删除演示账号返回 409 `DEMO_ACCOUNT_PROTECTED`；`user_id` 格式非法或 `reason` 非字符串/超过 200 字符返回 422 `VALIDATION_ERROR`（`details.field` 标明字段）；请求体缺字段、类型错误等模型校验错误按 FastAPI 422 校验响应返回。
+- 前端管理页位于 `/admin/accounts`（从首页模型配置弹窗进入），使用同一管理令牌；详见 `README.md`。
+
 ## 环境变量配置
 
 创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）；同名进程环境变量优先于 `.env`。PostgreSQL 为必需存储：`FLUXCV_DATABASE_URL` 必填（缺失、空白或不可连时启动、迁移与存储路由快速失败，错误与日志不输出连接串/密码）；`python -m app.db.migrate` 执行版本化迁移，`python -m app.db.seed` 或 `FLUXCV_SEED_DEMO_DATA=true` 从 `DATA_DIR` 白名单幂等导入演示数据：
@@ -823,8 +843,8 @@ INSTRUCTOR_MODEL=gpt-4o-mini
 # FLUXCV_ENV_FILE=C:/path/to/your/.env
 
 # Admin token for the operations surface only (model config read/write,
-# clear API key, connection test, user list). Business /api routes use Bearer
-# login sessions instead (see the "鉴权（两层门）" section).
+# clear API key, connection test, user list, account governance). Business
+# /api routes use Bearer login sessions instead (see the "鉴权（两层门）" section).
 # Unset = operations routes return 503.
 FLUXCV_ADMIN_TOKEN=
 
@@ -884,13 +904,13 @@ python -m app.main
 
 - **框架**: FastAPI + Pydantic 2（Python 3.12）
 - **AI**: OpenAI 兼容接口（`openai` SDK ≥1.3），经统一 LLM 网关与用途表调用，不使用 Instructor
-- **存储**: PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填）；JSONB 保存档案、点库、点库备份、简历快照与会话文档，结构化表保存账号与 LLM 用量；启动时版本化迁移（advisory lock + `schema_migrations`）；`DATA_DIR` 仅保存上传 Logo 等文件产物与演示 seed 来源
+- **存储**: PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填）；JSONB 保存档案、点库、点库备份、简历快照与会话文档，结构化表保存账号、账号治理事件与 LLM 用量；启动时版本化迁移（advisory lock + `schema_migrations`，当前版本 2）；`DATA_DIR` 仅保存上传 Logo 等文件产物与演示 seed 来源
 - **导出**: 从简历快照渲染 Markdown 协议文本与纯文本，不生成 PDF（`playwright` 等依赖未在业务代码中使用）
-- **鉴权**: 管理令牌（见前文“鉴权”一节）
+- **鉴权**: 两层门：业务面登录会话 JWT + 运维面管理令牌（见前文“鉴权（两层门）”一节）
 
 ## 数据模型
 
-各接口请求与响应模型定义在 `backend/app/models/`；持久化在 PostgreSQL（表 `accounts`、`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`chat_sessions`、`llm_usage_events`、`schema_migrations`），字段以对应模型和 `.viberigor/specs/` 为准；`DATA_DIR` 只保存文件产物与演示 seed 源。
+各接口请求与响应模型定义在 `backend/app/models/`；持久化在 PostgreSQL（表 `accounts`、`account_events`、`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`chat_sessions`、`llm_usage_events`、`schema_migrations`，共 9 张），字段以对应模型和 `.viberigor/specs/` 为准；`DATA_DIR` 只保存文件产物与演示 seed 源。
 
 ### 档案
 - 表：`user_profiles`（`user_id` 主键、`profile` JSONB 文档、`updated_at`），字段见第 1 节 `/api/profile/{user_id}` 响应。
@@ -905,6 +925,7 @@ python -m app.main
 - 保存时冻结所选项目与经历点副本、档案模块、标题、场景、职位描述、状态（`draft/submitted/archived`）和投递记录；之后点库和档案变化不影响已保存的快照。完整字段见 `backend/app/models/resume_snapshot.py`。
 
 ### 账号、标签词表与运行记录
-- 账号：`accounts`（`username_lower` 主键、`user_id` 唯一、`username`、bcrypt `password_hash`、`password_version`、`active_sessions` JSONB、`is_demo`、`created_at`）；账号与用户数据按 `user_id` 关联，删除用户不删除账号与点库备份。
+- 账号：`accounts`（`username_lower` 主键、`user_id` 唯一、`username`、bcrypt `password_hash`、`password_version`、`active_sessions` JSONB、`is_demo`、`created_at`、`status` 默认 `active`、`disabled_at`、`disabled_reason`）；账号与用户数据按 `user_id` 关联，`DELETE /api/profile/{user_id}` 只删档案/点库/简历快照，不删除账号与点库备份；运维面删除账号会清理该账号与四张业务表行并保留治理事件。
+- 账号治理事件：`account_events`（`id` 自增主键、`user_id`、`username`、`action`、`reason`、`created_at`），无外键，账号删除后事件保留供追溯。
 - 内置词表：`backend/app/modules/tag_vocabulary/vocabulary.json`，能力域、标准标签与别名随代码发布。
 - LLM 用量：`llm_usage_events`（结构化列）；标签迁移备份：`point_library_backups`；旧辅助会话：`chat_sessions`（`session_id` 主键、`data` JSONB）；迁移状态：`schema_migrations`。
