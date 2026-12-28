@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：66（To C 小规模公网首发第二个变更 `postgres-storage`：阶段 1–7 本地完成并归档，待用户当次明确同意推送/PR/合并/发布）
-- 分支：main；任务起点提交：`a5a3cdb`（执行段 65 `prod-foundation` 归档后）
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-28-postgres-storage/`（已归档关闭）
-- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/data-storage/spec.md`，合并 15 个受影响能力，自检 16 个能力均判定已同步；同步报告见归档 `verification.md`）；旧 JSON 存储表述已清理，残留“文件”表述仅限导出/上传/日志/仓库隔离/旧文件禁止读取等合法语境
-- 本任务起点提交与最近一次提交：`a5a3cdb` → `989f7fb`（阶段 6 规格同步），阶段 7 归档与基线提交见 `git log`
-- 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；阶段 6 唯一审查阻断项（正式规格未同步）已关闭；`resume-editor` 既有需求 `编辑模式优化（P0+P1）` 格式偏差为同步前遗留、未改动并记录；不推送/PR/合并/发布
-- 最后更新时间：2026-12-28
+- 活跃执行段：67（To C 小规模公网首发第三个变更 `account-governance`：阶段 1–7 本地完成并归档，待用户当次明确同意推送/PR/合并/发布；下一步可进入变更 D `credits-billing`）
+- 分支：main；任务起点提交：`7434f6e`（阶段 7 归档与基线更新见 `git log`）
+- 当前需求及其目录：`.viberigor/changes/archive/2026-12-29-account-governance/`（已归档关闭）
+- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/account-governance/spec.md` 8 需求/29 场景，合并 `user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31；自检 4 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
+- 本任务起点提交与最近一次提交：`7434f6e` → `b79ee20`（阶段 6 规格与文档同步），阶段 7 归档与基线提交见 `git log`
+- 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；本变更完整 WCAG 2.2 AA 专项未做（仅 headless Chromium 桌面与 390px 模拟视口）；变更 B/C 未推送、未开 PR，不得自动推送/PR/合并/发布
+- 最后更新时间：2026-12-29
 
 ## 安装结果
 
@@ -2246,7 +2246,7 @@
 | S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 已完成 | 任务起点 `7434f6e`；1.1–1.3、2.1–2.3、3.1–3.3、4.1 均已完成（后端相关 190 passed；后端全量 1706 passed, 1 skipped；前端 lint/tsc/build 通过；核心实现回退/移除失败证据已记录） | 阶段 5 |
 | S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 已完成 | 规格一致性 10/10 任务、24/24 需求、98/98 场景、6/6 设计决定符合；全量 pytest `1706 passed, 1 skipped in 604.58s`（既有 Windows skip）；pip-audit/npm audit 无漏洞、diff 与日志无敏感串；前端 lint/tsc/build 通过；真实 PG18.6 v1→v2 单 worker API QA 85 项通过、真实 Chromium 浏览器 QA 44 项通过（5 张截图）；独立审查 0 CRITICAL/1 WARNING/2 SUGGESTION，W1/S1/S2 已在 `8602243` 修复并验证；提交信息检查 `7434f6e..HEAD` 退出 0；`verification.md` 阶段 5 各节与“交付”已填 | 阶段 6 规格同步与交付 |
 | S67-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构文档，记录未验证项 | vr-spec-sync、vr-git | 已完成 | 正式规格 4 份：新建 `account-governance`（8 需求/29 场景），合并 `user-auth`（6 修改，10 需求/38 场景）、`api-access-control`（5 修改，14 需求/48 场景）、`data-storage`（5 修改，8 需求/31 场景），自检脚本全部 OK、无 TBD Purpose、无退役；文档同步 `backend/API.md`（运维面 11 路径、新增第 11 节、环境变量、9 表与账号新列）、`README.md`、`architecture.md`、`domain-model.md`（账号与治理术语）、`backend/.env.example`、`deploy/config.env.example`、`rules/project.md`、`rules/scopes/backend.md`；`verification.md` AC10 关闭、补“阶段 6 规格同步报告”与交付状态；本地提交 `docs(admin): 同步 account-governance 规格与文档`，提交信息检查退出 0 | 阶段 7 |
-| S67-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | — | 完成 |
+| S67-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 写 `.viberigor/changes/account-governance/knowledge.md`（modules/tags 已填，现象/根因/失败尝试/有效方案/验证证据/预防）；正式规格最终判断 4 份全部“已一致”；`git mv` 归档到 `.viberigor/changes/archive/2026-12-29-account-governance/`（10 文件齐全，原位置已不存在）；`baseline.md` 更新为 2026-12-29 基于 `b79ee20`、1706 passed/1 skipped、新测试/PG18 API QA 85/浏览器 QA 44/审查修复与未覆盖项；更新当前摘要与基线/归档提交（`docs(admin): 归档 account-governance 并更新测试基线`） | 完成（关闭执行段 67） |
 
 ### 事件历史
 
@@ -2255,6 +2255,8 @@
 - `2026-12-29` `S67-5`：阶段 5 回归、QA 与验证完成。规格一致性（第 2 轮复查 `7434f6e..8602243`，30 文件）任务 10/10、需求新增 8 + 修改 16 = 24/24、场景 98/98（`account-governance` 29/29、`user-auth` 26/26、`api-access-control` 23/23、`data-storage` 20/20）、设计决定 D1–D6 6/6 符合，0 CRITICAL/WARNING/SUGGESTION、0 未核实、无规格外行为。六类验证：全量 pytest `1706 passed, 1 skipped in 604.58s`（既有 Windows/POSIX 条件 skip `test_model_config_service.py:191`，无新增失败）；pip-audit `No known vulnerabilities found`、npm audit `found 0 vulnerabilities`、diff 敏感串扫描与 QA 日志仅命中预期字段/常量且无凭据/连接串；前端 lint/tsc/build 通过（静态导出含 `/admin/accounts`）；真实 PostgreSQL 18.6 v1→v2 单 worker API QA `85` 项全通过（脚本 `s68_pg_api_qa.py`，DB `fluxcv_qa_c`）；真实 Chromium 1260 浏览器 QA `44` 项全通过（脚本 `s68_browser_qa.py`，DB `fluxcv_qa_browser`，5 张截图）；独立只读审查（子 agent `ses_d42440710ffeFlNiXgzwu6xfAb`，范围 `7434f6e..487e094` 10 提交/30 文件）0 CRITICAL/1 WARNING（W1 加载失败残留）/2 SUGGESTION（S1 提交中禁用与未用变量、S2 令牌变更清对话框），全部在 `8602243` 修复并重跑 lint/tsc/build 与浏览器 QA 验证；提交信息检查 `bash tools/check-commit-msg.sh --range 7434f6e..HEAD` 退出 0（11 提交合规），本地 commit-msg hook 生效；`verification.md` 补齐规格一致性、回归验证、审查、QA、验收条件、未覆盖范围、交付。未覆盖仍如实记录：变更 B 遗留 Docker/Compose/`postgres:18-alpine`、Caddy/ACME 与 A 镜像回退、远端 GitHub Actions 首跑、生产主机备份恢复演练、CI 无 PG 客户端条件 skip 远端实跑；本变更完整 WCAG 2.2 AA 专项未做、仅 headless Chromium 桌面与 390px 模拟视口。未推送/未创建 PR/未合并/未发布（未获用户当次明确同意）。
 
 - `2026-12-29` `S67-6`：阶段 6 规格与文档同步完成。按 `vr-spec-sync` 合并判定表：新建正式规格 `account-governance`（8 需求/29 场景，Purpose 取自变更原文），合并 `user-auth`（6 修改，10 需求/38 场景）、`api-access-control`（5 修改，14 需求/48 场景）、`data-storage`（5 修改，8 需求/31 场景，含“空库自动迁移到版本 1”有意改写为版本 2），无删除/改名/退役、无 TBD Purpose、无阻塞；自检脚本 4 份全部 OK。文档同步 `backend/API.md`、`README.md`、`architecture.md`、`domain-model.md`、`backend/.env.example`、`deploy/config.env.example`、`.viberigor/rules/project.md`、`.viberigor/rules/scopes/backend.md`，`verification.md` 关闭 AC10 并写入阶段 6 规格同步报告与交付状态。本地提交 `docs(admin): 同步 account-governance 规格与文档`；提交信息检查 `7434f6e..HEAD` 退出 0。未改业务代码、未推送/PR/合并/发布。
+
+- `2026-12-29` `S67-7`：阶段 7 归档完成。写 `knowledge.md`（modules/tags/problem_type 已填）；归档前复核正式规格 4 份全部已一致、`tasks.md` 10/10 勾选、目录齐全、目标不存在；`git mv` 到 `.viberigor/changes/archive/2026-12-29-account-governance/`（10 文件齐全，原位置已不存在，目录内容未改）；更新 `baseline.md`（2026-12-29，基于 `b79ee20`，1706 passed/1 skipped、PG18 API QA 85/浏览器 QA 44、审查修复与未覆盖项）与执行记录当前摘要；本地提交 `docs(admin): 归档 account-governance 并更新测试基线`；执行段 67 关闭。未推送/PR/合并/发布。
 
 ### 本次小结（阶段 1）
 
@@ -2315,3 +2317,10 @@
 - 验证：规格同步自检 `check_synced_specs.py` 4 份全部 OK（`user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31、`account-governance` 8/29 且 Purpose present）；未点名需求与顺序逐字节未变、无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 标题、无同名需求；`git diff --check` 通过；提交信息检查 `bash tools/check-commit-msg.sh --range 7434f6e..HEAD` 退出 0。
 - 未解决：无阻塞；阶段 6 未改动业务代码与需求目录内的规格增量原文，不重跑后端测试（阶段 5 全量 1706 passed / 1 skipped 仍有效）；推送/PR/合并/发布仍待用户当次明确同意。
 - 下一阶段：阶段 7 写 `knowledge.md`，归档需求目录到 `.viberigor/changes/archive/2026-12-29-account-governance/`，更新 `baseline.md` 与执行记录当前摘要并本地提交。
+
+### 本次小结（阶段 7：归档与提交）
+
+- 产物：`.viberigor/changes/account-governance/knowledge.md`（modules/tags/problem_type 已填、正文六节完整）；需求目录经 `git mv` 归档到 `.viberigor/changes/archive/2026-12-29-account-governance/`（`change.yaml`、`design.md`、`knowledge.md`、`proposal.md`、`tasks.md`、`verification.md`、`specs/` 4 文件齐全，原位置已不存在）；`.viberigor/artifacts/project/context/baseline.md` 更新为 2026-12-29（基于提交 `b79ee20`），记录迁移 v2/9 表、账号治理、1706 passed/1 skipped、真实 PG18 API QA 85 项/浏览器 QA 44 项、审查修复、规格同步与未覆盖项；执行记录当前摘要与 S67-7 更新。
+- 验证：归档前 `check_synced_specs.py` 复核 4 份正式规格全部 OK（`user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31、`account-governance` 8/29），第 5 步最终判断全部“已一致”；`tasks.md` 10/10 勾选；目录文件齐全；归档目标事先确认不存在；归档未修改目录内任何文件内容；`git diff --check` 与提交信息检查（`7434f6e..HEAD`）退出 0。
+- 未解决：目录齐全、任务全部完成，无归档警告；未覆盖的真实 Docker/Caddy/远端 CI/生产主机备份恢复演练与完整 WCAG 专项仍列入未覆盖范围；未推送/未创建 PR/未合并/未发布（未获用户当次明确同意）。
+- 下一阶段：执行段 67 关闭；路线下一变更 D `credits-billing` 待用户指示进入阶段 1。
