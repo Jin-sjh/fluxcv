@@ -2242,7 +2242,7 @@
 |---|---|---|---|---|---|---|
 | S67-1 | 1. 需求与分级 | 调查账号/会话/门禁/迁移/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/account-governance/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3，10 条 AC，New `account-governance`，Modified `user-auth`/`api-access-control`/`data-storage`）；用户确认按推荐默认一口气完成，范围与 10 条验收按提案执行 | 本地提交阶段 1 产物并进阶段 2 |
 | S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 已完成 | `.viberigor/changes/account-governance/design.md`（迁移 v2 DDL、账号服务事务与幂等、登录/令牌拒绝、6 个运维面接口契约、前端 `/admin/accounts` 状态与入口、兼容/回退/CP1–CP4/风险）；独立只读评审结论“通过：0 必须 / 5 建议 / 1 可不管”，5 条建议全部落实（S1 迁移/隔离/启动/备份测试硬编码与种子/快照计数同步、S2 停用或无会话账号撤销 `changed=false` 不写事件语义、S3 动作响应取更新后行、S4 页面直接监听 `storage` 覆盖跨标签令牌变化、S5 回退旧版应用会重新放行停用账号的安全后果与处置）、N1 422 两种形状记录为可接受；本地提交见 `git log` | 写阶段 3 规格增量与任务清单并提交 |
-| S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 待开始 | — | 用户确认后进阶段 4 |
+| S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 已完成 | `specs/account-governance/spec.md`（`## Purpose` + 8 条 ADDED 需求/29 场景）、`specs/user-auth/spec.md`（6 条 MODIFIED 需求，保留原场景并新增停用/删除/解封/限流场景）、`specs/api-access-control/spec.md`（5 条 MODIFIED 需求，治理接口归运维面与前端 401/503 不跳业务登录）、`specs/data-storage/spec.md`（5 条 MODIFIED 需求，迁移 v2/9 表/测试隔离/恢复）、`tasks.md`（4 组 10 任务，Files/Steps/Verify 与依赖先行）；校验所有 MODIFIED 需求标题存在于正式规格、原场景无意外丢失（仅 data-storage 迁移场景按版本 2 有意改写）；本地提交见 `git log` | 进入阶段 4 实现 |
 | S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 待开始 | — | 阶段 5 |
 | S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | — | 阶段 6 |
 | S67-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构文档，记录未验证项 | vr-spec-sync、vr-git | 待开始 | — | 阶段 7 |
@@ -2265,3 +2265,10 @@
 - 验证：L3 独立只读工程评审（子 agent `ses_d427d6cb7ffeZGCWdiNk9xGDR1`）结论“通过”；0 条必须解决、5 条建议解决、1 条可以不管。5 条建议全部处理：S1 补齐 `test_db_migrations`/`test_db_isolation`/`test_database_startup`/`test_backup_db_scripts` 硬编码版本、broken 迁移版本改 3、种子插入 `account_events` 与停用列、快照计数 2 与 PG18 真实往返；S2 明确停用/无会话账号撤销返回 `changed=false` 不递增版本不写事件并在规格/前端加提示；S3 四动作 `UPDATE ... RETURNING` 后以更新行构造响应并在测试断言与列表一致；S4 现有 `AdminTokenGate` 的 `storage` 监听不派发变更事件，改为页面自行监听 `storage`（`fluxcv_admin_token`）；S5 回退旧版应用不识别 `status` 会重新放行停用账号，写入 Rollback 与发布前检查；N1 422 两种响应形状（Pydantic `detail` 与服务层 `VALIDATION_ERROR`）记录为可接受沿用现状。评审代码事实核实覆盖迁移/事务/账号/令牌/登录/网关/测试硬编码/前端门禁组件与弹窗。
 - 未解决：无阻塞项；治理事件是否记录操作人/来源 IP 与生产主机备份恢复演练作为非阻塞默认决定/发布前检查留档。
 - 下一阶段：提交阶段 2 产物后写阶段 3 规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md`。
+
+### 本次小结（阶段 3）
+
+- 产物：`.viberigor/changes/account-governance/specs/account-governance/spec.md`、`specs/user-auth/spec.md`、`specs/api-access-control/spec.md`、`specs/data-storage/spec.md`、`tasks.md`；同步登记 S67-3 完成。
+- 验证：按 `change-format.md` 自检：新增能力含 `## Purpose`（≥50 字符）与 `## ADDED Requirements` 8 条需求/29 场景；`user-auth` 6 条 MODIFIED、`api-access-control` 5 条 MODIFIED、`data-storage` 5 条 MODIFIED 的需求标题均与正式规格同名，原场景除 data-storage「空库自动迁移到版本 1」按版本 2 有意改为「空库自动迁移到版本 2」外全部保留并新增对应场景；未点名需求与顺序未改；`tasks.md` 4 组 10 任务（CP1 迁移+账号服务、CP2 鉴权+运维面接口、CP3 前端管理页、4.1 集成自检），每项含 Files/Steps/Verify，依赖 1.1→1.2→1.3、1.2→2.1→2.2→2.3、2.2→3.1→3.2→3.3、4.1 依赖三个检查点，无循环；评审 S1–S5 建议已落入规格与任务。
+- 未解决：无；L3 用户已授权连续完成，阶段 3 门禁按推荐默认通过。
+- 下一阶段：本地提交阶段 3 产物后进入阶段 4，从任务 1.1 开始按先写失败测试再实现，逐任务记录 `verification.md` 与打勾，按 CP1–CP3 保留恢复点，阶段 5–7 依次完成。
