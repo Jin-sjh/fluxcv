@@ -37,17 +37,17 @@
 
 ## 3. 前端账号管理页（CP3）
 
-- [ ] 3.1 前端治理类型、运维面 API 方法与首页入口链接
+- [x] 3.1 前端治理类型、运维面 API 方法与首页入口链接
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`、`frontend/src/components/model-config-modal.tsx`
   - Steps: 新增 `AdminAccountStatus`、`AdminAccount`、`AdminAccountEvent`、列表/动作响应类型；在 `apiClient` 增加 `listAdminAccounts`、`listAdminAccountEvents(limit)`、`disableAdminAccount`、`enableAdminAccount`、`revokeAdminAccountSessions`、`deleteAdminAccount`（全部 `face="admin"`，动作体携带 `user_id` 与可选非空 `reason`）；在模型配置弹窗增加「账号管理」`Link` 指向 `/admin/accounts`；运行 lint 与类型检查
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`
   - Depends on: 2.2
-- [ ] 3.2 新增 `/admin/accounts` 页面与账号治理视图组件
+- [x] 3.2 新增 `/admin/accounts` 页面与账号治理视图组件
   - Files: `frontend/src/app/admin/accounts/page.tsx`、`frontend/src/components/admin-accounts-view.tsx`
   - Steps: 实现静态导出客户端页面（不包 `SessionGate`）与视图组件：加载账号与最近事件、加载中/空列表/错误重试状态、账号状态/演示徽标/时间/停用原因/活跃会话数展示、停用原因对话框、解封、撤销会话、删除二次确认、演示账号禁删说明、提交中禁用与成功后刷新（`changed=false` 显示无变化提示）、内联错误、监听 `ADMIN_TOKEN_CHANGED_EVENT` 与 `window.storage`（`fluxcv_admin_token`）重载、`admin` 面 401/503 复用 `AdminTokenGate` 且不跳业务登录页、键盘可操作与 390px 无横向溢出；运行 lint、类型检查与构建（确保无 `next dev` 同时运行）
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`、`cd frontend && npm run build`
   - Depends on: 3.1
-- [ ] 3.3 检查点 CP3 小结与恢复点
+- [x] 3.3 检查点 CP3 小结与恢复点
   - Files: `.viberigor/state/workflow-state.md`、`frontend/` 相关改动
   - Steps: 确认 3.1/3.2 的 lint/tsc/build 通过，记录 CP3 小结并本地提交作为恢复点
   - Verify: `git status --short`（`frontend/dist` 被忽略，不提交构建产物）
