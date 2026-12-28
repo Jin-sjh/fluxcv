@@ -93,6 +93,27 @@ def test_seed_imports_demo_profiles_and_chat_sessions_without_touching_source(tm
     assert {path.name: path.read_bytes() for path in source.iterdir()} == before
 
 
+def test_seed_without_argument_uses_settings_data_dir(tmp_path, monkeypatch):
+    source = _copy_demo_source(tmp_path)
+    monkeypatch.setattr(settings, "DATA_DIR", source)
+
+    result = seed_demo_data()
+
+    assert result == {
+        "profiles_inserted": 6,
+        "profiles_skipped": 0,
+        "chat_sessions_inserted": 4,
+    }
+    assert set(profile_documents()) == {
+        "user_demo_001",
+        "user_demo_002",
+        "user_demo_003",
+        "user_demo_showcase",
+        "user_fullstack_001",
+        "user_foauujth",
+    }
+
+
 def test_repeated_seed_inserts_nothing_and_keeps_modified_profile(tmp_path):
     source = _copy_demo_source(tmp_path)
     assert seed_demo_data(source)["profiles_inserted"] == 6

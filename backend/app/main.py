@@ -9,6 +9,10 @@ from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
 from app.config import settings
+from app.db.connection import close_database
+from app.db.migrations import ensure_schema
+from app.db.seed import seed_demo_data
+from app.services.accounts import ensure_demo_account
 from app.utils import setup_logging, get_logger
 from app.exceptions import FluxCVException
 from app.services.llm_profiles import (
@@ -37,7 +41,6 @@ async def lifespan(app: FastAPI):
     logger.info(
         f"LLM provider: {profile.id}, requires API key: {requires_key}, available: {llm_available}"
     )
-    logger.info(f"Supabase configured: {settings.has_supabase}")
     # 场景模板配置无效时在这里抛出，服务不带着坏模板启动
     from app.modules.resume_structure.templates import get_templates
     logger.info(f"Scenario templates loaded: {', '.join(get_templates())}")
@@ -49,16 +52,29 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "FLUXCV_JWT_SECRET is not set: register/login and session checks will return 503"
         )
-    # 演示账号预置（Decision 8）：开关+密码齐备才创建/同步，幂等。
-    from app.services.accounts import ensure_demo_account
-    ensure_demo_account()
     from app.modules.resume_import.suggestion_tasks import suggestion_task_manager
-    suggestion_task_manager.clear()
 
-    yield
-
-    await suggestion_task_manager.shutdown()
-    logger.info("Shutting down application")
+    try:
+        schema_version = ensure_schema()
+        logger.info("Database schema ready at version %s", schema_version)
+        if settings.FLUXCV_SEED_DEMO_DATA:
+            seeded = seed_demo_data()
+            logger.info(
+                "Demo data seeded: profiles inserted=%s skipped=%s chat_sessions inserted=%s",
+                seeded["profiles_inserted"],
+                seeded["profiles_skipped"],
+                seeded["chat_sessions_inserted"],
+            )
+        # 演示账号预置（Decision 8）：开关+密码齐备才创建/同步，幂等。
+        ensure_demo_account()
+        suggestion_task_manager.clear()
+        yield
+    finally:
+        try:
+            await suggestion_task_manager.shutdown()
+        finally:
+            close_database()
+            logger.info("Shutting down application")
 
 
 app = FastAPI(

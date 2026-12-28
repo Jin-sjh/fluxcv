@@ -130,6 +130,10 @@ def test_refresh_same_path_applies_changes_and_returns_true(tmp_path, monkeypatc
         "OTHER_CONFIG_KEY=new\n",
         encoding="utf-8",
     )
+    # Same-size immediate rewrites can share an NTFS mtime tick; make the
+    # signature change deterministic without relying on mtime resolution.
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     assert app_config.refresh_settings_from_env_file() is True
     assert settings.DEFAULT_MODEL == "new-default"
     assert settings.FLUXCV_BASE_URL == "https://new.example/v1"
@@ -234,6 +238,21 @@ def test_database_settings_defaults_and_parsing(monkeypatch):
     blank = Settings(_env_file=None, FLUXCV_DATABASE_URL="   ", FLUXCV_SEED_DEMO_DATA="false")
     assert blank.fluxcv_database_url is None
     assert blank.FLUXCV_SEED_DEMO_DATA is False
+
+
+def test_supabase_settings_and_legacy_env_vars_are_removed(monkeypatch):
+    assert "SUPABASE_URL" not in Settings.model_fields
+    assert "SUPABASE_KEY" not in Settings.model_fields
+    assert not hasattr(Settings, "has_supabase")
+
+    monkeypatch.setenv("SUPABASE_URL", "https://legacy-project.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "legacy-service-role-key")
+    configured = Settings(_env_file=None)
+    assert not hasattr(configured, "SUPABASE_URL")
+    assert not hasattr(configured, "SUPABASE_KEY")
+    assert not hasattr(configured, "has_supabase")
+    assert "legacy-project.supabase.co" not in configured.model_dump_json()
+    assert "legacy-service-role-key" not in configured.model_dump_json()
 
 
 def test_refresh_coerces_env_values_to_setting_types(tmp_path, monkeypatch):

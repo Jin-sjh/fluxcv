@@ -63,7 +63,7 @@
 
 ## 3. 应用配置、启动与依赖收敛
 
-- [ ] 3.1 移除 Supabase，接入启动迁移/seed/关池并更新依赖与配置测试
+- [x] 3.1 移除 Supabase，接入启动迁移/seed/关池并更新依赖与配置测试
   - Files: `backend/app/config.py`, `backend/app/main.py`, `backend/requirements.txt`, `backend/tests/test_config_loading.py`, `backend/tests/test_database_startup.py`, `backend/tests/test_demo_seed.py`
   - Steps: 先写失败测试：`config.py` 不再有 `SUPABASE_URL`/`SUPABASE_KEY`/`has_supabase`、旧环境变量不再影响配置；`with TestClient(app)` 在 `FLUXCV_SEED_DEMO_DATA=False`（默认）时只幂等迁移/不 seed、`=true` 时从临时 `DATA_DIR` 白名单 seed、退出调用 `close_database()` 后下次请求自动重建连接池；启动时缺 URL/不可达快速失败且日志不含连接串；`database_startup` 仍验证导入不连库、迁移重复调用幂等；`test_config_loading.py` 保留 `.env` 优先级/运行时覆盖等既有断言并补新字段。实现：从 `config.py` 删除 Supabase 字段/property，删除 `database.py` 已无引用的 Supabase 遗留（如有），`main.py` 生命周期按 `ensure_schema()` → 开关 true 时 `seed_demo_data()` → `ensure_demo_account()`，`finally` 调 `close_database()`，移除 Supabase 日志与导入；`requirements.txt` 删除 `supabase` 行并加 `psycopg[binary,pool]>=3.2,<4.0`；运行 `pip install -r requirements.txt` 更新 venv 并以 `pip-audit -r requirements.txt` 确认无已知漏洞。
   - Verify: `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_config_loading.py tests/test_database_startup.py tests/test_demo_seed.py tests/test_db_migrations.py` 全部 passed；`.\venv\Scripts\python -m pip-audit -r requirements.txt` 退出码 0；`git grep -n "SUPABASE\|has_supabase" -- backend/app` 无输出

@@ -67,9 +67,6 @@ class Settings(BaseSettings):
     # Seed tracked demo JSON from DATA_DIR at startup (off by default).
     FLUXCV_SEED_DEMO_DATA: bool = Field(default=False, alias="FLUXCV_SEED_DEMO_DATA")
 
-    SUPABASE_URL: Optional[str] = Field(default=None, alias="SUPABASE_URL")
-    SUPABASE_KEY: Optional[str] = Field(default=None, alias="SUPABASE_KEY")
-
     # Admin token for every /api route except the open list (see app/security.py).
     # Empty or whitespace-only means unset: protected routes then return 503.
     FLUXCV_ADMIN_TOKEN: Optional[str] = Field(default=None, alias="FLUXCV_ADMIN_TOKEN")
@@ -136,11 +133,6 @@ class Settings(BaseSettings):
         """Demo account password trimmed; blank counts as unset"""
         value = (self.FLUXCV_DEMO_ACCOUNT_PASSWORD or "").strip()
         return value or None
-
-    @property
-    def has_supabase(self) -> bool:
-        """Check if Supabase is configured"""
-        return bool(self.SUPABASE_URL and self.SUPABASE_KEY)
 
     model_config = SettingsConfigDict(
         env_file=str(ENV_PATH),
