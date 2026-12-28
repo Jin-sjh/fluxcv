@@ -11,7 +11,7 @@
   - Steps: 先写会失败的服务层测试覆盖 `_COLUMNS`/`_row_to_account` 新字段与 `accounts` 建表默认状态、`list_accounts` 排序与字段白名单、`list_account_events` 倒序与 limit、`disable_account`（状态/停用信息/版本递增/会话清空/事件/重复幂等/响应取更新后行）、`enable_account`（恢复状态/清空停用信息/不动密码版本/重复幂等/响应取更新后行）、`revoke_account_sessions`（多会话失效/保留密码/仍残留会话的停用账号可撤销/无会话含已停用账号无操作不写事件不递增版本/响应取更新后行）、`delete_account`（清理 5 张表+账号+事件保留/重复不存在 404/演示账号 409 不变/事务任一步失败整体回滚）、非法 `user_id` 与超长原因 422；实现 `AccountNotFound`/`DemoAccountProtected` 与 `accounts.py` 函数，调整 `ensure_demo_account` 不改停用状态并补启动保留状态测试；运行服务层与账号既有测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_accounts.py tests/test_demo_account.py`
   - Depends on: 1.1
-- [ ] 1.3 检查点 CP1 小结与恢复点
+- [x] 1.3 检查点 CP1 小结与恢复点
   - Files: `.viberigor/state/workflow-state.md`、`backend/` 相关改动
   - Steps: 确认 1.1/1.2 测试通过，记录 CP1 小结（迁移与服务事务已验证），本地提交作为恢复点
   - Verify: `git status --short` 检查工作区干净；提交信息检查通过
