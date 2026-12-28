@@ -88,6 +88,16 @@ def _restore_config():
 
 
 @pytest.fixture(autouse=True)
+def _reset_rate_limiters():
+    """Auth rate-limit counters live in a process singleton; isolate per test."""
+    from app.services.rate_limit import clear_limiters
+
+    clear_limiters()
+    yield
+    clear_limiters()
+
+
+@pytest.fixture(autouse=True)
 def _reset_suggestion_tasks():
     """Background suggestion tasks live in a module singleton; isolate per test."""
     from app.modules.resume_import.suggestion_tasks import suggestion_task_manager

@@ -14,12 +14,14 @@ class FluxCVException(Exception):
         message: str,
         code: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
-        status_code: int = 400
+        status_code: int = 400,
+        headers: Optional[Dict[str, str]] = None
     ):
         self.message = message
         self.code = code or "INTERNAL_ERROR"
         self.details = details or {}
         self.status_code = status_code
+        self.headers = headers or {}
         super().__init__(self.message)
     
     def to_dict(self) -> Dict[str, Any]:
@@ -130,6 +132,22 @@ class AuthNotConfigured(FluxCVException):
             message=message,
             code="AUTH_NOT_CONFIGURED",
             status_code=503,
+        )
+
+
+class RateLimited(FluxCVException):
+    """Auth endpoint refused because a rate-limit window is exhausted."""
+
+    log_level = "warning"
+
+    def __init__(self, retry_after: int, message: str = "尝试过于频繁，请稍后再试"):
+        seconds = max(1, int(retry_after))
+        super().__init__(
+            message=message,
+            code="RATE_LIMITED",
+            details={"retry_after": seconds},
+            status_code=429,
+            headers={"Retry-After": str(seconds)},
         )
 
 

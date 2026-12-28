@@ -74,6 +74,13 @@ class Settings(BaseSettings):
     FLUXCV_JWT_SECRET: Optional[str] = Field(default=None, alias="FLUXCV_JWT_SECRET")
     FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS: int = Field(default=7, alias="FLUXCV_ACCESS_TOKEN_EXPIRE_DAYS")
 
+    # Auth rate limiting (in-process sliding window, single worker before PostgreSQL).
+    FLUXCV_LOGIN_MAX_FAILURES: int = Field(default=5, alias="FLUXCV_LOGIN_MAX_FAILURES")
+    FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS: int = Field(default=900, alias="FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS")
+    FLUXCV_LOGIN_LOCKOUT_SECONDS: int = Field(default=900, alias="FLUXCV_LOGIN_LOCKOUT_SECONDS")
+    FLUXCV_REGISTER_MAX_ATTEMPTS: int = Field(default=10, alias="FLUXCV_REGISTER_MAX_ATTEMPTS")
+    FLUXCV_REGISTER_WINDOW_SECONDS: int = Field(default=600, alias="FLUXCV_REGISTER_WINDOW_SECONDS")
+
     # Demo account (username `demo`, data key `user_demo_showcase`). Created on
     # startup only when FLUXCV_DEMO_ACCOUNT_ENABLED is true AND the password is
     # non-blank; login re-checks the runtime switch.

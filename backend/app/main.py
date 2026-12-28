@@ -18,6 +18,7 @@ from app.services.llm_profiles import (
 )
 from app.routes import api_router, uploads_public_router
 from app.security import AuthGate
+from app.middleware.security_headers import SecurityHeadersMiddleware
 
 setup_logging(level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
@@ -87,6 +88,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Outermost layer: every response (CORS preflight, AuthGate 401/503, business payloads) carries security headers.
+app.add_middleware(SecurityHeadersMiddleware)
+
 
 @app.exception_handler(FluxCVException)
 async def fluxcv_exception_handler(request: Request, exc: FluxCVException):
@@ -96,7 +100,8 @@ async def fluxcv_exception_handler(request: Request, exc: FluxCVException):
     log(f"FluxCVException: {exc.message}")
     return JSONResponse(
         status_code=getattr(exc, "status_code", 400),
-        content=exc.to_dict()
+        content=exc.to_dict(),
+        headers=exc.headers or None,
     )
 
 
@@ -150,5 +155,5 @@ if __name__ == "__main__":
         "app.main:app",
         host="0.0.0.0",
         port=8000,
-        reload=True,
+        reload=settings.DEBUG,
     )

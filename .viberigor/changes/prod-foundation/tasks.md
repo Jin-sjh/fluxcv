@@ -19,16 +19,16 @@
 
 ## 2. 后端限流与安全响应头
 
-- [ ] 2.1 实现内存限流器服务与单元测试
+- [x] 2.1 实现内存限流器服务与单元测试
   - Files: `backend/app/services/rate_limit.py`、`backend/tests/test_rate_limit.py`
   - Steps: 先写失败测试覆盖滑动窗口、达到上限返回等待秒数、过期键清理、reset、不同键隔离、可注入时钟；实现线程安全的 `SlidingWindowLimiter` 与全局实例/清理函数
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_rate_limit.py` 全部通过
-- [ ] 2.2 接入登录/注册限流与 429 契约
+- [x] 2.2 接入登录/注册限流与 429 契约
   - Files: `backend/app/config.py`、`backend/app/exceptions.py`、`backend/app/routes/auth.py`、`backend/app/main.py`（异常处理器 headers）、`backend/tests/conftest.py`、`backend/tests/test_auth_rate_limit.py`、`backend/tests/test_auth_api.py`
   - Steps: 先写失败测试覆盖：达到阈值后 429 `RATE_LIMITED` + 正数 `Retry-After`；锁定期正确密码仍 429；其他 IP/用户名不受影响；成功登录重置计数；注册按 IP 限流；不同 IP 注册不受影响；响应/日志不泄露密码或账号存在性；在 `Settings` 增加 5 个限流配置项；实现 `RateLimited` 异常与响应头支持；路由在凭据校验前检查并在失败/注册尝试计数；`conftest.py` 测试前后清空限流器
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_rate_limit.py tests/test_auth_rate_limit.py tests/test_auth_api.py tests/test_accounts.py tests/test_demo_account.py` 全部通过
   - Depends on: 2.1
-- [ ] 2.3 增加安全响应头中间件与生产启动默认值
+- [x] 2.3 增加安全响应头中间件与生产启动默认值
   - Files: `backend/app/main.py`、`backend/tests/test_security_headers.py`
   - Steps: 先写失败测试覆盖 `/api/health`、无凭据业务 401、`/health` 的 CSP/nosniff/X-Frame-Options/Referrer-Policy/Permissions-Policy，`X-Forwarded-Proto: https` 才带 HSTS，已有响应头不重复；实现纯 ASGI `SecurityHeadersMiddleware` 并最后注册为最外层；把 `__main__` 的 `reload` 改为仅在 `settings.DEBUG` 时开启
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_security_headers.py tests/test_session_gate.py tests/test_admin_auth.py` 全部通过；`python -m pytest -q tests` 全量通过
