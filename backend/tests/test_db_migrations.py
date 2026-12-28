@@ -1,0 +1,293 @@
+"""Schema migration runner, connection errors and migrate CLI contracts."""
+
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pytest
+
+from app.config import settings
+from app.db import migrations
+from app.db.connection import close_database, get_connection
+from app.db.migrations import MIGRATION_LOCK_KEY, apply_migrations
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+TEST_DATABASE_URL = os.environ.get(
+    "FLUXCV_TEST_DATABASE_URL",
+    "postgresql://postgres@127.0.0.1:5432/fluxcv_test",
+)
+assert urlsplit(TEST_DATABASE_URL).path.lstrip("/").endswith("_test")
+
+_ALL_TABLES = (
+    "accounts",
+    "user_profiles",
+    "point_libraries",
+    "point_library_backups",
+    "resume_snapshots",
+    "chat_sessions",
+    "llm_usage_events",
+    "schema_migrations",
+)
+_EXPECTED_TABLES = {
+    "accounts",
+    "user_profiles",
+    "point_libraries",
+    "point_library_backups",
+    "resume_snapshots",
+    "chat_sessions",
+    "llm_usage_events",
+    "schema_migrations",
+}
+
+
+def _reset_schema():
+    close_database()
+    settings.FLUXCV_DATABASE_URL = TEST_DATABASE_URL
+    with get_connection() as conn:
+        for table in _ALL_TABLES:
+            conn.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
+
+
+@pytest.fixture(autouse=True)
+def _database(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DATABASE_URL", TEST_DATABASE_URL)
+    _reset_schema()
+    yield
+    _reset_schema()
+
+
+def _subprocess_env(tmp_path: Path, extra: dict = None) -> dict:
+    env = dict(os.environ)
+    for key in (
+        "FLUXCV_DATABASE_URL",
+        "FLUXCV_SEED_DEMO_DATA",
+        "FLUXCV_ENV_FILE",
+        "DATA_DIR",
+    ):
+        env.pop(key, None)
+    env_file = tmp_path / "empty.env"
+    env_file.write_text("", encoding="utf-8")
+    env["FLUXCV_ENV_FILE"] = str(env_file)
+    env["DATA_DIR"] = str(tmp_path / "data")
+    env.update(extra or {})
+    return env
+
+
+def test_apply_migrations_creates_all_tables_and_records_version():
+    assert apply_migrations() == 1
+    with get_connection() as conn:
+        tables = {
+            row["tablename"]
+            for row in conn.execute(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+            ).fetchall()
+        }
+        assert tables == _EXPECTED_TABLES
+
+        versions = conn.execute(
+            "SELECT version, name FROM schema_migrations ORDER BY version"
+        ).fetchall()
+        assert [(row["version"], row["name"]) for row in versions] == [
+            (1, "create_storage_tables")
+        ]
+
+        constraints = {
+            row["conname"]
+            for row in conn.execute(
+                "SELECT conname FROM pg_constraint "
+                "WHERE conrelid = 'accounts'::regclass"
+            ).fetchall()
+        }
+        assert {"accounts_pkey", "accounts_user_id_key"} <= constraints
+
+        usage_columns = {
+            row["column_name"]
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'llm_usage_events'"
+            ).fetchall()
+        }
+        assert {
+            "id",
+            "time",
+            "purpose",
+            "model",
+            "attempts",
+            "outcome",
+            "prompt_tokens",
+            "completion_tokens",
+            "tokens_estimated",
+            "total_tokens",
+            "reasoning_tokens",
+            "cached_tokens",
+            "latency_ms",
+            "provider",
+            "outcome_reason",
+            "cost",
+            "currency",
+        } <= usage_columns
+
+
+def test_apply_migrations_is_idempotent():
+    assert apply_migrations() == 1
+    with get_connection() as conn:
+        applied_before = conn.execute(
+            "SELECT version, applied_at FROM schema_migrations ORDER BY version"
+        ).fetchall()
+    assert apply_migrations() == 1
+    with get_connection() as conn:
+        applied_after = conn.execute(
+            "SELECT version, applied_at FROM schema_migrations ORDER BY version"
+        ).fetchall()
+    assert [(r["version"], r["applied_at"]) for r in applied_after] == [
+        (r["version"], r["applied_at"]) for r in applied_before
+    ]
+
+
+def test_apply_migrations_waits_for_advisory_lock():
+    result = {}
+    started = threading.Event()
+
+    def run_migrations():
+        started.set()
+        try:
+            result["version"] = apply_migrations()
+        except Exception as exc:  # pragma: no cover - surfaced by assertion below
+            result["error"] = repr(exc)
+
+    with get_connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (MIGRATION_LOCK_KEY,))
+        thread = threading.Thread(target=run_migrations, daemon=True)
+        thread.start()
+        assert started.wait(2)
+        thread.join(0.3)
+        assert thread.is_alive(), "migration must wait for the advisory lock"
+    thread.join(5)
+    assert not thread.is_alive()
+    assert result == {"version": 1}
+
+
+def test_failed_migration_rolls_back_new_tables_and_versions(monkeypatch):
+    assert apply_migrations() == 1
+    broken = list(migrations.MIGRATIONS) + [
+        (
+            2,
+            "broken_migration",
+            [
+                "CREATE TABLE half_done (id integer PRIMARY KEY)",
+                "INSERT INTO missing_table_xyz (id) VALUES (1)",
+            ],
+        )
+    ]
+    monkeypatch.setattr(migrations, "MIGRATIONS", broken)
+    with pytest.raises(RuntimeError) as info:
+        apply_migrations()
+    assert str(info.value) == "PostgreSQL migration failed; see server logs for details"
+    with get_connection() as conn:
+        half_done = conn.execute(
+            "SELECT to_regclass('public.half_done') AS table_name"
+        ).fetchone()["table_name"]
+        assert half_done is None
+        versions = [
+            row["version"]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall()
+        ]
+        assert versions == [1]
+
+
+def test_missing_database_url_fails_fast(monkeypatch):
+    close_database()
+    monkeypatch.setattr(settings, "FLUXCV_DATABASE_URL", "   ")
+    with pytest.raises(RuntimeError) as info:
+        apply_migrations()
+    message = str(info.value)
+    assert message.startswith("FLUXCV_DATABASE_URL is not set")
+    assert "postgresql://" not in message
+    assert info.value.__cause__ is None
+
+
+def test_unreachable_database_error_hides_credentials(monkeypatch):
+    close_database()
+    secret = "super-secret-password-value"
+    monkeypatch.setattr(
+        settings,
+        "FLUXCV_DATABASE_URL",
+        f"postgresql://fluxcv:{secret}@127.0.0.1:1/fluxcv_test?connect_timeout=1",
+    )
+    with pytest.raises(RuntimeError) as info:
+        apply_migrations()
+    message = str(info.value)
+    assert message == (
+        "PostgreSQL is not reachable; check FLUXCV_DATABASE_URL and database availability"
+    )
+    assert secret not in message
+    assert "postgresql://" not in message
+
+
+def test_importing_connection_module_does_not_connect(tmp_path):
+    secret = "super-secret-password-value"
+    env = _subprocess_env(
+        tmp_path,
+        {
+            "FLUXCV_DATABASE_URL": (
+                f"postgresql://fluxcv:{secret}@127.0.0.1:1/fluxcv_test"
+            )
+        },
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.db.connection; print('ok')"],
+        cwd=BACKEND_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ok"
+
+
+def test_migrate_cli_reports_version_and_is_idempotent(tmp_path):
+    env = _subprocess_env(tmp_path, {"FLUXCV_DATABASE_URL": TEST_DATABASE_URL})
+    for _ in range(2):
+        result = subprocess.run(
+            [sys.executable, "-m", "app.db.migrate"],
+            cwd=BACKEND_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "schema version: 1"
+        assert result.stderr == ""
+    with get_connection() as conn:
+        assert conn.execute(
+            "SELECT count(*) AS count FROM schema_migrations"
+        ).fetchone()["count"] == 1
+
+
+def test_migrate_cli_missing_url_fails_with_fixed_error(tmp_path):
+    env = _subprocess_env(tmp_path)
+    started = time.monotonic()
+    result = subprocess.run(
+        [sys.executable, "-m", "app.db.migrate"],
+        cwd=BACKEND_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert time.monotonic() - started < 5
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.strip() == (
+        "migrate failed: FLUXCV_DATABASE_URL is not set"
+    )
+    assert "postgresql://" not in result.stderr

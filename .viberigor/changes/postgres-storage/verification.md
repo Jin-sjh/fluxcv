@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | `.\venv\Scripts\python.exe -m pytest -q tests/test_postgres_storage.py tests/test_config_loading.py`；`git diff --check` | 通过 | 27 passed；覆盖 ID 校验/编码、旧档案转换全分支、配置默认/解析与导入边界；无空白问题 |
+| 1.2 | `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python.exe -m pytest -q tests/test_db_migrations.py` | 通过 | 9 passed；覆盖建 8 表/版本记录、重复幂等、advisory lock、失败回滚、缺 URL/不可达固定错误脱敏、导入不连库与 migrate CLI 契约 |
 
 ## 审查
 
