@@ -11,6 +11,7 @@
 | 1.1 | `.\venv\Scripts\python.exe -m pytest -q tests/test_postgres_storage.py tests/test_config_loading.py`；`git diff --check` | 通过 | 27 passed；覆盖 ID 校验/编码、旧档案转换全分支、配置默认/解析与导入边界；无空白问题 |
 | 1.2 | `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python.exe -m pytest -q tests/test_db_migrations.py` | 通过 | 9 passed；覆盖建 8 表/版本记录、重复幂等、advisory lock、失败回滚、缺 URL/不可达固定错误脱敏、导入不连库与 migrate CLI 契约 |
 | 1.3 | `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python.exe -m pytest -q tests/test_db_isolation.py tests/test_db_migrations.py tests/test_accounts.py` | 通过 | 34 passed；逐测试 TRUNCATE 业务表并保留 `schema_migrations`；解析测试拒绝非 `_test` 库且不读取生产 URL；迁移测试统一依赖夹具；旧账号测试仍通过 |
+| 1.4 | `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python.exe -m pytest -q tests/test_demo_seed.py` | 通过 | 9 passed；真实演示文件只读复制后导入 6 档案 4 会话；重复 seed 不覆盖已改档案；白名单忽略随机文件；id 解析顺序/非法跳过/坏文件 warning；缺失源目录与 CLI 契约/脱敏均通过 |
 
 ## 审查
 
