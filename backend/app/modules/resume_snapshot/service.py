@@ -6,7 +6,7 @@
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from app.database import Database
@@ -29,8 +29,32 @@ from app.modules.resume_structure.service import build_structure
 SCHEMA_VERSION = 1
 
 
+_last_now: Optional[datetime] = None
+
+
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    global _last_now
+    now = datetime.now(timezone.utc)
+    if _last_now is not None and now <= _last_now:
+        now = _last_now + timedelta(microseconds=1)
+    _last_now = now
+    return now
+
+
+def _created_at_key(record: object) -> datetime:
+    raw = record.get("created_at") if isinstance(record, dict) else None
+    if isinstance(raw, datetime):
+        value = raw
+    elif isinstance(raw, str):
+        try:
+            value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+    else:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
 
 
 def _empty(user_id: str) -> dict:
@@ -92,7 +116,14 @@ async def create(user_id: str, request: ResumeCreateRequest) -> ResumeSnapshot:
 def list_resumes(user_id: str, status: Optional[str] = None) -> List[ResumeSummary]:
     """最新保存的在前（按文件里的插入顺序倒序）；可按状态筛选。只读。"""
     data = _load(user_id)
-    summaries = [_summary(ResumeSnapshot(**record)) for record in reversed(list(data["resumes"].values()))]
+    # JSONB canonicalises object keys, so order by creation time (newest first)
+    # instead of relying on map insertion order.
+    records = sorted(
+        data["resumes"].values(),
+        key=_created_at_key,
+        reverse=True,
+    )
+    summaries = [_summary(ResumeSnapshot(**record)) for record in records]
     return [s for s in summaries if status is None or s.status == status]
 
 

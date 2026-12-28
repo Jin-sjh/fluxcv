@@ -7,7 +7,7 @@ with no await in between: under a single-process asyncio server, writes for one 
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 
 from app.database import Database
@@ -44,8 +44,39 @@ def line_key(line: str) -> str:
     return " ".join(line.casefold().split())
 
 
+_last_now: Optional[datetime] = None
+
+
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    global _last_now
+    now = datetime.now(timezone.utc)
+    if _last_now is not None and now <= _last_now:
+        now = _last_now + timedelta(microseconds=1)
+    _last_now = now
+    return now
+
+
+def _created_at_key(record: object) -> datetime:
+    """Sort JSONB maps back into creation order (JSONB does not keep key order)."""
+    raw = record.get("created_at") if isinstance(record, dict) else None
+    if isinstance(raw, datetime):
+        value = raw
+    elif isinstance(raw, str):
+        try:
+            value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return datetime.min.replace(tzinfo=timezone.utc)
+    else:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _in_creation_order(items: object) -> dict:
+    if not isinstance(items, dict):
+        return {}
+    return dict(sorted(items.items(), key=lambda item: _created_at_key(item[1])))
 
 
 def _new_id() -> str:
@@ -90,6 +121,9 @@ class PointLibraryService:
         # 旧经历迁移已移除：存量文件里的迁移痕迹键在加载时丢弃，写回时收敛消失
         data.pop("migrated_experience_ids", None)
         ensure_tag_state(data)
+        # JSONB canonicalises object keys; restore creation order for projects/points.
+        data["projects"] = _in_creation_order(data.get("projects"))
+        data["points"] = _in_creation_order(data.get("points"))
         return data
 
     @staticmethod

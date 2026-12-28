@@ -2,7 +2,7 @@
 Resume export (source markup and plain text), change resume-editor.
 
 The renderer is a pure function over a ResumeSnapshot, so most tests build snapshots in code.
-No test reaches an LLM; all data goes into the temporary DATA_DIR set up by conftest.py.
+No test reaches an LLM; all data goes into the PostgreSQL test database set up by conftest.py.
 """
 
 import pytest

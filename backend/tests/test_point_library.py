@@ -470,21 +470,10 @@ def test_snapshot_returns_all_projects_and_points(svc, uid):
     svc.change_status(uid, archived.id, StatusChange(action="archive"))
 
     projects, points = svc.snapshot(uid)
-    stored = Database.load_point_library(uid)
-    # JSONB canonicalises object keys, so read order is the stored document order.
-    assert {p.name for p in projects} == {"项目一", "项目二"}
-    assert [p.name for p in projects] == [
-        stored["projects"][pid]["name"] for pid in stored["projects"]
-    ]
-    assert {p.line for p in points} == {
-        "draft 点", "confirmed 点", "locked 点", "AI 建议", "将被归档"
-    }
-    assert [p.line for p in points] == [
-        stored["points"][pid]["line"] for pid in stored["points"]
-    ]
-    assert sorted(p.status for p in points) == sorted(
-        ["draft", "confirmed", "locked", "suggested", "archived"]
-    )
+    # JSONB canonicalises object keys; the service restores creation order.
+    assert [p.name for p in projects] == ["项目一", "项目二"]
+    assert [p.line for p in points] == ["draft 点", "confirmed 点", "locked 点", "AI 建议", "将被归档"]
+    assert [p.status for p in points] == ["draft", "confirmed", "locked", "suggested", "archived"]
 
 
 def test_snapshot_does_not_write(svc, uid):

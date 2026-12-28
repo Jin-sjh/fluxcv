@@ -2,7 +2,7 @@
 Resume snapshot (save, freeze, status, sync, copy, delete), change resume-snapshot.
 
 No test here reaches an LLM: the snapshot code never calls one. All data goes into the
-temporary DATA_DIR set up by conftest.py, never backend/data.
+PostgreSQL test database set up by conftest.py, never backend/data.
 """
 
 import pytest
@@ -183,10 +183,7 @@ def test_exception_is_turned_into_http_response(auth_client, uid):
 from app import database  # noqa: E402
 from app.database import Database  # noqa: E402
 from app.exceptions import PointLibraryException  # noqa: E402
-
-
-def _resume_file(uid):
-    return database.DATA_DIR / "resumes" / f"{uid}.json"
+from db_helpers import business_digest, profile_documents, resume_row  # noqa: E402
 
 
 def test_storage_roundtrip_and_location():
@@ -194,8 +191,9 @@ def test_storage_roundtrip_and_location():
     assert Database.load_resumes(uid) is None
     data = {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {"title": "简历"}}}
     Database.save_resumes(uid, data)
-    assert _resume_file(uid).exists()
-    assert not list(_resume_file(uid).parent.glob("*.tmp"))
+    row = resume_row(uid)
+    assert row is not None and row["data"] == data
+    assert not (database.DATA_DIR / "resumes").exists()
     assert Database.load_resumes(uid) == data
 
 
@@ -203,37 +201,37 @@ def test_storage_delete():
     uid = "u_rs_storage_del"
     Database.save_resumes(uid, {"schema_version": 1, "resumes": {}})
     assert Database.delete_resumes(uid) is True
-    assert Database.load_resumes(uid) is None and not _resume_file(uid).exists()
+    assert Database.load_resumes(uid) is None and resume_row(uid) is None
+    assert not (database.DATA_DIR / "resumes").exists()
     assert Database.delete_resumes(uid) is False
 
 
 @pytest.mark.parametrize("bad", ["", "a/b", "..", "a b", "x" * 65, "用户", "a.b"])
 def test_storage_invalid_user_id_is_400_and_creates_nothing(bad):
-    before = sorted(p.name for p in (database.DATA_DIR / "resumes").glob("*")) if (database.DATA_DIR / "resumes").exists() else []
+    before = business_digest()
     for call in (lambda: Database.load_resumes(bad), lambda: Database.save_resumes(bad, {}),
                  lambda: Database.delete_resumes(bad)):
         with pytest.raises(PointLibraryException) as info:
             call()
         assert (info.value.status_code, info.value.code) == (400, "INVALID_USER_ID")
-    after = sorted(p.name for p in (database.DATA_DIR / "resumes").glob("*")) if (database.DATA_DIR / "resumes").exists() else []
-    assert after == before
+    assert business_digest() == before
+    assert not (database.DATA_DIR / "resumes").exists()
 
 
-def test_storage_failed_write_keeps_previous_file(monkeypatch):
+def test_storage_failed_write_keeps_previous_row(monkeypatch):
     uid = "u_rs_storage_crash"
     Database.save_resumes(uid, {"schema_version": 1, "resumes": {"a": 1}})
-    path = _resume_file(uid)
-    before = path.read_bytes()
+    before = resume_row(uid)
+    assert before is not None
 
     def crash(*args, **kwargs):
-        raise OSError("disk full")
+        raise OSError("database down")
 
-    monkeypatch.setattr(database.os, "replace", crash)
+    monkeypatch.setattr(database, "get_connection", crash)
     with pytest.raises(OSError):
         Database.save_resumes(uid, {"schema_version": 1, "resumes": {"b": 2}})
     monkeypatch.undo()
-    assert path.read_bytes() == before
-    assert not list(path.parent.glob("*.tmp"))
+    assert resume_row(uid) == before
     assert Database.load_resumes(uid) == {"schema_version": 1, "resumes": {"a": 1}}
 
 
@@ -241,24 +239,28 @@ def test_storage_users_do_not_affect_each_other():
     Database.save_resumes("u_rs_a", {"resumes": {"a": 1}})
     Database.save_resumes("u_rs_b", {"resumes": {"b": 2}})
     Database.delete_resumes("u_rs_a")
+    assert resume_row("u_rs_a") is None
     assert Database.load_resumes("u_rs_b") == {"resumes": {"b": 2}}
 
 
-def test_storage_does_not_touch_user_or_point_library_files():
+def test_storage_does_not_touch_user_or_point_library_rows():
     uid = "u_rs_storage_iso"
     Database.save_point_library(uid, {"schema_version": 1, "points": {}})
-    user_file = database.DATA_DIR / f"user_{uid}.json"
-    before = (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes()
+    Database.store_profile_document(uid, {"user_id": uid, "name": "保留"})
+    point_before = database.Database.load_point_library(uid)
+    profile_before = profile_documents()[uid]
     Database.save_resumes(uid, {"resumes": {}})
     Database.delete_resumes(uid)
-    assert (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes() == before
-    assert not user_file.exists()
+    assert Database.load_point_library(uid) == point_before
+    assert profile_documents()[uid] == profile_before
+    assert not (database.DATA_DIR / "point_library").exists()
+    assert not (database.DATA_DIR / f"user_{uid}.json").exists()
 
 
 def test_storage_folder_is_not_loaded_as_user_files():
     Database.save_resumes("user_rs_ghost", {"user_id": "user_rs_ghost", "resumes": {}})
-    database._load_all_data()
-    assert "user_rs_ghost" not in database._memory_storage["profiles"]
+    assert profile_documents() == {}
+    assert not (database.DATA_DIR / "resumes").exists()
 
 
 # ---------------------------------------------------------------- 1.4 freeze
@@ -417,7 +419,6 @@ def test_default_title():
 # ---------------------------------------------------------------- 1.5 service: create, list, get
 
 import asyncio  # noqa: E402
-import hashlib  # noqa: E402
 import uuid  # noqa: E402
 
 from app.models import JDInput, ResumeCreateRequest as CreateRequest  # noqa: E402,F401
@@ -433,8 +434,11 @@ def _run(coro):
 
 
 def _digest():
-    return {str(p.relative_to(database.DATA_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(database.DATA_DIR.rglob("*")) if p.is_file()}
+    return business_digest()
+
+
+def _non_resume_digest():
+    return business_digest(exclude=("resume_snapshots",))
 
 
 def _user(auth_client, uid, projects, default_scenario=None, skills=None):
@@ -491,7 +495,8 @@ def test_create_returns_a_draft_snapshot(auth_client, uid):
     assert [m.key for m in snap.modules] == ["basic_info", "education", "internship_experience", "project_experience"]
     assert _lines(snap, "internship_experience") == [["清洗数据", "搭建看板"]]
     assert _lines(snap, "project_experience") == [["写论文"]]
-    assert (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
+    row = resume_row(uid)
+    assert row is not None and snap.id in row["data"]["resumes"]
 
 
 def test_create_assigns_new_ids_and_uses_given_title(auth_client, uid):
@@ -510,7 +515,7 @@ def test_create_scenario_comes_from_request_then_default_then_error(auth_client,
     with pytest.raises(Exception) as err:
         _run(snapshot_service.create(uid2, _request(made2, [(0, [0])])))
     assert getattr(err.value, "code", None) == "SCENARIO_REQUIRED"
-    assert not (database.DATA_DIR / "resumes" / f"{uid2}.json").exists()
+    assert resume_row(uid2) is None
 
 
 def test_create_invalid_user_id_is_400_and_writes_nothing():
@@ -524,14 +529,14 @@ def test_create_invalid_user_id_is_400_and_writes_nothing():
 
 def test_create_invalid_selection_saves_nothing(auth_client, uid):
     uid, made, snap = _create_resume(auth_client, uid)
-    path = database.DATA_DIR / "resumes" / f"{uid}.json"
-    before = path.read_bytes()
+    before = resume_row(uid)
+    assert before is not None
     bad = _request(made, [(0, [0])], scenario="campus_recruit")
     bad.selection[0].point_ids = [made[1]["points"][0]]
     with pytest.raises(ResumeSnapshotException) as err:
         _run(snapshot_service.create(uid, bad))
     assert err.value.details["reason"] == "point_not_in_project"
-    assert path.read_bytes() == before
+    assert resume_row(uid) == before
 
 
 def test_create_hidden_type_and_draft_points_are_rejected(auth_client, uid):
@@ -618,12 +623,11 @@ def test_list_and_get_write_nothing(auth_client, uid):
     assert _digest() == before
 
 
-def test_create_does_not_touch_user_or_point_library_files(auth_client, uid):
+def test_create_does_not_touch_user_or_point_library_rows(auth_client, uid):
     made = _user(auth_client, uid, _PROJECTS)
-    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    before = _non_resume_digest()
     _run(snapshot_service.create(uid, _request(made, [(0, [0])], scenario="campus_recruit")))
-    after = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
-    assert after == before
+    assert _non_resume_digest() == before
 
 
 # ---------------------------------------------------------------- 2.1 update, submit, archive
@@ -911,10 +915,10 @@ def test_delete_removes_in_any_status_and_leaves_others(auth_client, uid):
 
 def test_delete_does_not_touch_library_or_profile(auth_client, uid):
     uid, made, snap = _create_resume(auth_client, uid)
-    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    before = _non_resume_digest()
     snapshot_service.copy(uid, snap.id)
     snapshot_service.delete(uid, snap.id)
-    assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before
+    assert _non_resume_digest() == before
 
 
 # ---------------------------------------------------------------- 2.4 HTTP
@@ -987,25 +991,24 @@ def test_http_does_not_break_existing_resume_routes(auth_client, uid):
 def test_http_routes_never_write_the_library_or_profile(auth_client, uid):
     uid, made, snap = _http_create(auth_client, uid)
     base = f"/api/resumes/{uid}"
-    before = {k: v for k, v in _digest().items() if not k.startswith("resumes")}
+    before = _non_resume_digest()
     for call in (lambda: auth_client.get(base), lambda: auth_client.get(f"{base}/{snap['id']}"),
                  lambda: auth_client.patch(f"{base}/{snap['id']}", json={"title": "t"}),
                  lambda: auth_client.post(f"{base}/{snap['id']}/sync"), lambda: auth_client.post(f"{base}/{snap['id']}/copy"),
                  lambda: auth_client.post(f"{base}/{snap['id']}/submit"), lambda: auth_client.post(f"{base}/{snap['id']}/archive"),
                  lambda: auth_client.delete(f"{base}/{snap['id']}")):
         call()
-    assert {k: v for k, v in _digest().items() if not k.startswith("resumes")} == before
+    assert _non_resume_digest() == before
 
 
-# ---------------------------------------------------------------- review fix: malformed file is never overwritten
+# ---------------------------------------------------------------- review fix: malformed document is never overwritten
 
 def test_malformed_top_level_file_is_not_treated_as_empty_or_overwritten(auth_client, uid):
     uid, made, snap = _create_resume(auth_client, uid)
-    path = _resume_file(uid)
-    path.write_text("[]", encoding="utf-8")
+    Database.save_resumes(uid, [])
     with pytest.raises(Exception):
         _run(snapshot_service.create(uid, _request(made, [(1, [0])], scenario="internship")))
-    assert path.read_text(encoding="utf-8") == "[]"
+    assert resume_row(uid)["data"] == []
 
 
 # ---------------------------------------------------------------- 无 JD 保存（change core-workspace）
@@ -1075,7 +1078,7 @@ def test_create_blank_draft_still_follows_the_scenario_rules(auth_client, uid, m
     _user(other_client, uid2, _PROJECTS)
     resp = other_client.post(f"/api/resumes/{uid2}", json={"selection": []})
     assert resp.status_code == 400 and resp.json()["code"] == "SCENARIO_REQUIRED"
-    assert not _resume_file(uid2).exists()
+    assert resume_row(uid2) is None
 
 
 def _blank_draft(auth_client, uid=None, scenario="campus_recruit"):
@@ -1110,12 +1113,13 @@ def test_update_scenario_to_the_same_value_on_a_draft_with_points_is_not_a_write
 
 def test_update_scenario_on_a_draft_with_points_is_409_and_writes_nothing(auth_client, uid):
     uid, made, snap = _create_resume(auth_client, uid)
-    before = _resume_file(uid).read_bytes()
+    before = resume_row(uid)
+    assert before is not None
     with pytest.raises(ResumeSnapshotException) as err:
         snapshot_service.update(uid, snap.id, UpdateRequest(scenario="social_recruit", title="不该写进去"))
     assert (err.value.status_code, err.value.code) == (409, "SCENARIO_NOT_CHANGEABLE")
     assert err.value.details == {"status": "draft", "action": "scenario", "reason": "has_selection"}
-    assert _resume_file(uid).read_bytes() == before
+    assert resume_row(uid) == before
     assert snapshot_service.get(uid, snap.id).title == snap.title
 
 

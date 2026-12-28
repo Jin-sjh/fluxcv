@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from app.db.connection import get_connection
 
@@ -78,11 +78,14 @@ def table_counts() -> Dict[str, int]:
     return counts
 
 
-def business_digest() -> str:
-    """Stable SHA-256 over all business table rows (schema version excluded)."""
+def business_digest(exclude: Iterable[str] = ()) -> str:
+    """Stable SHA-256 over business table rows (schema version excluded)."""
+    excluded = set(exclude)
     snapshot: Dict[str, Any] = {}
     with get_connection() as conn:
         for table in BUSINESS_TABLES:
+            if table in excluded:
+                continue
             rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
             snapshot[table] = [
                 {key: value for key, value in row.items()} for row in rows

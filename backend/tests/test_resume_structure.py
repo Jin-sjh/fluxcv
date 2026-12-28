@@ -266,9 +266,7 @@ def test_assemble_experience_sorted_by_time():
 
 # ---------------------------------------------------------------- 2.6 GET /api/resume-structure/{user_id}
 
-import hashlib  # noqa: E402
-
-from app.config import settings  # noqa: E402
+from db_helpers import business_digest  # noqa: E402
 
 RS = "/api/resume-structure"
 
@@ -329,9 +327,7 @@ def test_structure_api_new_user(auth_client, uid):
 
 
 def _tree_digest():
-    root = settings.DATA_DIR
-    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*")) if p.is_file()}
+    return business_digest()
 
 
 def test_structure_api_is_read_only(auth_client, uid):

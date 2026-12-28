@@ -928,7 +928,7 @@ def test_service_invalid_user_id_calls_nothing(monkeypatch):
 
 # ---------------------------------------------------------------- 2.3 route (HTTP)
 
-import hashlib  # noqa: E402
+from db_helpers import business_digest  # noqa: E402
 
 SEL = "/api/resume-selection"
 
@@ -938,8 +938,7 @@ def _post(auth_client, uid, body):
 
 
 def _digest():
-    return {str(p.relative_to(settings.DATA_DIR)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(settings.DATA_DIR.rglob("*")) if p.is_file()}
+    return business_digest()
 
 
 @pytest.mark.parametrize("body", [

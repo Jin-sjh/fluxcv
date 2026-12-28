@@ -43,7 +43,7 @@
   - Verify: `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_point_library.py tests/test_point_api.py tests/test_point_library_import.py tests/test_tag_migration.py tests/test_tag_vocabulary.py tests/test_tag_library_writes.py tests/test_tag_routes.py` 全部 passed
   - Depends on: 2.1, 2.2
 
-- [ ] 2.4 改造简历快照、源码、导出、选点与结构测试为数据库断言
+- [x] 2.4 改造简历快照、源码、导出、选点与结构测试为数据库断言
   - Files: `backend/tests/test_resume_snapshot.py`, `backend/tests/test_resume_source_api.py`, `backend/tests/test_resume_selection.py`, `backend/tests/test_resume_structure.py`, `backend/tests/test_resume_export.py`
   - Steps: 把 `test_resume_snapshot.py` 的 `_digest`/文件存在断言改为 `db_helpers.business_digest()` 或 `resume_row(uid)` 摘要，更新 `_request`/`_user` 等共用助手以继续被其他文件导入；`test_resume_source_api.py` 改用业务表行摘要（删除按 `resumes/` 前缀过滤的旧逻辑），保留 403/404/401、只读不改行、旧快照无 `markup` 不改写、保存源码更新 `updated_at` 不改 `modules`/不碰 `point_libraries`/`user_profiles`、非草稿 409、422 失败不改行等断言；`test_resume_selection.py` 的 `_digest` 改为业务表摘要并保留成功/LLM 失败前后档案/点库/快照/备份均不变；`test_resume_structure.py` 的 `_tree_digest` 改为档案/点库行摘要并保留点库空提示与只读断言；`test_resume_export.py` 的导出前后摘要改为业务表摘要并保留黄金文本/冻结语义；`test_resume_source.py` 作为纯单元回归一并验证。
   - Verify: `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_resume_snapshot.py tests/test_resume_source_api.py tests/test_resume_selection.py tests/test_resume_structure.py tests/test_resume_export.py tests/test_resume_source.py` 全部 passed
