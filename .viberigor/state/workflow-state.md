@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：64（任务：修复完整简历导入「并入已有项目」目标项目下拉为空并细化同项目不同版本描述的匹配与选择体验；L2，前后端局部修复，阶段 1–7 已完成并归档，未推送/PR/合并/发布）
-- 分支：main；任务起点提交 `6a9cef0`（执行段 63 归档后），本轮提交见 `git log`
-- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`（阶段 1–7 完成）
-- 正式规格：`.viberigor/specs/resume-import/spec.md`「去重标注与逐项选择」已同步
-- 本任务起点提交与最近一次提交：`6a9cef0` → 最终提交见 `git log`（导入并入项目匹配与选择器修复，本地提交）
-- 阻塞与所需输入：无；下一动作：等待用户当次明确同意后再推送/PR/合并/发布，或开始下一个任务（回到阶段 1）
+- 活跃执行段：65（任务：To C 小规模公网首发的生产发布底座 `prod-foundation`；L4，阶段 1 提案已写，待用户确认范围与验收）
+- 分支：main；任务起点提交：`7b3d56e`（执行段 64 归档后；阶段 4 第一个代码任务提交前再记录该起点）
+- 当前需求及其目录：`.viberigor/changes/prod-foundation/`（进行中，阶段 1）
+- 正式规格：本阶段尚未修改；计划新增 `production-deployment`，修改 `user-auth`、`api-access-control`
+- 本任务起点提交与最近一次提交：`7b3d56e` → `7b3d56e`（当前 HEAD，阶段 1 提案尚未提交）
+- 阻塞与所需输入：无；下一动作：等待用户确认阶段 1 提案的范围与验收条件，确认后提交提案并进入阶段 2
 - 最后更新时间：2026-12-28
 
 ## 安装结果
@@ -2123,3 +2123,31 @@
 - 已交付范围与证据：后端匹配新增 `name_contains`/`name_prefix`/`same_org_time` 与加权排序（5 个新测试、全量 `1518 passed, 1 skipped`）；前端可搜索分组 `ProjectTargetPicker`（推荐匹配 + 全部项目 + 精细元信息 + 并入对照摘要 + 键盘/Esc 防护）及两个父面板传参；`npx tsc --noEmit` 0、`npm run lint` 0 错 0 警告、`npm run build` 成功并还原 `frontend/dist`；Playwright QA `30 checks passed, 0 failed`；正式规格与 `backend/API.md` 已同步；归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`。
 - 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；无新增范围外问题；本地 dev server 在构建前已停止，`frontend/dist` 已还原为仓库已提交旧 dev 产物。
 - 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1（前端预览可重新启动 `frontend` dev server）。
+
+## 执行段 65
+
+- 类型：生产化加固与部署基线（To C 小规模公网首发底座），L4（C4 系统级跨后端鉴权/配置、前端依赖与构建、部署编排、CI 与仓库卫生；R3 涉及公网鉴权行为与发布稳定性）
+- 目标与范围：先完成发布底座 `prod-foundation`——仓库发布卫生（运行数据/日志/dist 不入库）、前端依赖安全升级、登录/注册限流防爆破、同源 HTTPS 容器部署、安全响应头、数据备份恢复、CI 门禁、部署与架构文档更新；不含 PostgreSQL、用户管理后台、积分/套餐/new-api、Demo、投递管理、找回密码与支付
+- 关联需求或任务编号、需求目录：`.viberigor/changes/prod-foundation/`（阶段 1 进行中）
+- 任务等级（L0–L4）：L4
+- 任务起点提交：`7b3d56e`
+- 开始时间：2026-12-28
+- 结束时间：
+- 工作区既有情况：经用户同意已清理完成——停止本地 3000/8000 服务（含 11824 的 reload 子进程 14904）；运行数据（`backend/data/accounts.json`、`resumes/`、`point_library/`、`user_1798036151206_c5n1pm.json`）与日志/`start-frontend.bat` 已移至 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-cleanup-20261228` 备份；`frontend/dist` 已还原；仅保留未跟踪的归档遗漏文件 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 待提交。本机 5432 端口有 PostgreSQL 在运行（留给变更 B 复用）。
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S65-1 | 1. 需求与分级 | 依据已确认的 To C 小规模首发方向与总体六变更路线，写阶段 1 提案和 `change.yaml`，明确范围、保留行为、验收条件与涉及能力 | vr-spec-propose | 已完成（待用户确认） | 用户确认 To C 单租户小规模首发、用户名密码、自管积分+new-api 上游、PostgreSQL、先做变更 A；清理工作区完成；`.viberigor/changes/prod-foundation/change.yaml`、`proposal.md` 已写（L4，10 条验收，新增 production-deployment，修改 user-auth/api-access-control） | 等待用户确认阶段 1 范围与验收 |
+
+### 事件历史
+
+- `2026-12-28` `S65-1`：用户要求设计企业级优化方案并处理，经澄清确定为 To C 公开上线、小规模首发（单机+反代 HTTPS+单实例 DB+定时备份）；C 端先用户名+密码并补安全与管理；商业模式为软件免费、按处理积分收 token 差价，采用「自管积分 + new-api 做上游」，首发以 Demo + 低价体验套餐、后续简历数量与投递管理解锁（未来接在线支付）；存储选 PostgreSQL 并重新导入演示数据，不保留当前本地 JSON 真实数据。总体方案拆为 A 生产底座 → B PostgreSQL 存储 → C 用户管理治理 → D 积分套餐计费 → E Demo → F 投递管理，用户确认「同意，从变更 A 开始」。
+- `2026-12-28` `S65-1`：开工前发现工作区脏且本地 3000/8000 服务运行；用户选择清理工作区。已停止服务（含 reload 子进程）、备份运行数据与日志到临时目录、还原 `frontend/dist`；随后建立 `prod-foundation` 需求目录并写阶段 1 `proposal.md`（仓库卫生、Next 依赖安全升级、登录/注册限流、同源 HTTPS Compose+Caddy、安全响应头、备份恢复、GitHub Actions CI、文档与规格同步），待用户确认。
+
+### 本次交付（阶段 1）
+
+- 已交付范围与证据：见步骤表 S65-1、事件历史。
+- 剩余事项：阶段 1 提案待确认；后续阶段尚未开始；不推送/PR/合并/发布。
+- 下次从哪里开始：用户确认阶段 1 范围与验收后，提交阶段 1 产物并进入阶段 2（方案设计 + 工程评审 + 高风险取舍逐项确认）。
