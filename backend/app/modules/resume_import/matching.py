@@ -12,6 +12,7 @@ from app.modules.point_library.service import line_key
 from app.modules.resume_import import cleaning
 
 PROJECT_SIMILAR_THRESHOLD = 0.75
+PROJECT_NAME_KEY_MIN_CHARS = 4
 POINT_SIMILAR_THRESHOLD = 0.85
 MAX_PROJECT_CANDIDATES = 3
 
@@ -29,49 +30,86 @@ def similarity(a: Any, b: Any) -> float:
     return SequenceMatcher(None, na, nb).ratio()
 
 
-def _project_reasons(candidate: Dict[str, Any], existing: Project) -> List[str]:
+def _name_reasons(candidate_name: Any, existing_name: Any) -> List[str]:
+    na, nb = norm(candidate_name), norm(existing_name)
+    if not na or not nb:
+        return []
+    if na == nb:
+        return ["same_name"]
     reasons: List[str] = []
-    if norm(candidate.get("name")) == norm(existing.name):
-        reasons.append("same_name")
-    elif similarity(candidate.get("name"), existing.name) >= PROJECT_SIMILAR_THRESHOLD:
+    if SequenceMatcher(None, na, nb).ratio() >= PROJECT_SIMILAR_THRESHOLD:
         reasons.append("similar_name")
-    org, role, tm = (norm(candidate.get(k)) for k in ("organization", "role", "time"))
-    if org and org == norm(existing.organization) and role == norm(existing.role) and tm == norm(existing.time):
-        reasons.append("same_org_role_time")
+    shorter, longer = sorted((na, nb), key=len)
+    if len(shorter) >= PROJECT_NAME_KEY_MIN_CHARS and shorter in longer:
+        reasons.append("name_contains")
+    else:
+        prefix = 0
+        for left, right in zip(na, nb):
+            if left != right:
+                break
+            prefix += 1
+        if prefix >= PROJECT_NAME_KEY_MIN_CHARS:
+            reasons.append("name_prefix")
     return reasons
 
 
-def _candidate_entry(existing: Project, reasons: List[str], sim: float) -> Dict[str, Any]:
+def _project_reasons(candidate: Dict[str, Any], existing: Project) -> List[str]:
+    reasons = _name_reasons(candidate.get("name"), existing.name)
+    org, role, tm = (norm(candidate.get(k)) for k in ("organization", "role", "time"))
+    org_same = bool(org) and org == norm(existing.organization)
+    time_same = bool(tm) and tm == norm(existing.time)
+    role_same = role == norm(existing.role)
+    if org_same and role_same and time_same:
+        reasons.append("same_org_role_time")
+    elif org_same and time_same:
+        reasons.append("same_org_time")
+    return reasons
+
+
+def _candidate_entry(
+    existing: Project, reasons: List[str], kind: str, score: float
+) -> Dict[str, Any]:
     return {
         "project_id": existing.id,
         "name": existing.name,
         "organization": existing.organization,
         "role": existing.role,
         "time": existing.time,
-        "kind": "reasons_kind",
+        "kind": kind,
         "reasons": reasons,
-        "_sim": sim,
+        "_score": score,
     }
+
+
+def _match_score(reasons: Iterable[str], sim: float) -> float:
+    score = sim
+    if "name_contains" in reasons:
+        score += 0.5
+    if "name_prefix" in reasons:
+        score += 0.25
+    if "same_org_time" in reasons:
+        score += 0.6
+    return score
 
 
 def match_project(candidate: Dict[str, Any], projects: Sequence[Project]) -> Dict[str, Any]:
     """Match a cleaned project candidate against existing point-library projects."""
-    hits: List[Tuple[float, Dict[str, Any]]] = []
+    hits: List[Tuple[Tuple[int, float], Dict[str, Any]]] = []
     for existing in projects:
         reasons = _project_reasons(candidate, existing)
         if not reasons:
             continue
         sim = similarity(candidate.get("name"), existing.name)
-        entry = _candidate_entry(existing, reasons, sim)
+        score = _match_score(reasons, sim)
         kind = "existing" if ("same_name" in reasons or "same_org_role_time" in reasons) else "possible_duplicate"
-        entry["kind"] = kind
-        # Sort key: kind priority (existing first), then similarity descending.
+        entry = _candidate_entry(existing, reasons, kind, score)
+        # Sort key: kind priority (existing first), then weighted match score descending.
         priority = 2 if kind == "existing" else 1
-        hits.append((priority + sim, entry))
+        hits.append(((priority, score), entry))
     hits.sort(key=lambda pair: pair[0], reverse=True)
     candidates = [entry for _, entry in hits[:MAX_PROJECT_CANDIDATES]]
     for entry in candidates:
-        entry.pop("_sim", None)
+        entry.pop("_score", None)
     if not candidates:
         return {"kind": "new", "candidates": []}
     kind = "existing" if any(c["kind"] == "existing" for c in candidates) else "possible_duplicate"

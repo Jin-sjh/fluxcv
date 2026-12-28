@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：63（任务：按 Geist/Vercel 设计系统优化全部前端界面；L2，只改视觉系统，保留现有布局与全部交互；阶段 1–7 已完成并归档，未推送/PR/合并/发布）
-- 分支：main；任务起点提交 `40aa1e1`（执行段 62 归档后），本轮提交见 `git log`
-- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`（阶段 1–7 完成）
-- 正式规格：不变（纯视觉样式调整，`skip_specs: true`）
-- 本任务起点提交与最近一次提交：`40aa1e1` → 最终提交见 `git log`（Geist 视觉重构，本地提交）
+- 活跃执行段：64（任务：修复完整简历导入「并入已有项目」目标项目下拉为空并细化同项目不同版本描述的匹配与选择体验；L2，前后端局部修复，阶段 1–7 已完成并归档，未推送/PR/合并/发布）
+- 分支：main；任务起点提交 `6a9cef0`（执行段 63 归档后），本轮提交见 `git log`
+- 当前需求及其目录：已归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`（阶段 1–7 完成）
+- 正式规格：`.viberigor/specs/resume-import/spec.md`「去重标注与逐项选择」已同步
+- 本任务起点提交与最近一次提交：`6a9cef0` → 最终提交见 `git log`（导入并入项目匹配与选择器修复，本地提交）
 - 阻塞与所需输入：无；下一动作：等待用户当次明确同意后再推送/PR/合并/发布，或开始下一个任务（回到阶段 1）
 - 最后更新时间：2026-12-28
 
@@ -2089,3 +2089,37 @@
 - 已交付范围与证据：Geist 设计令牌与本地 Geist Sans/Mono 字体；共享 UI 基础组件重做；首页、登录、注册、我的简历、工作区/编辑器/弹窗全部页面视觉统一；旧硬编码蓝色/灰蓝/阴影 0 残留（简历预览文档色与主题预设按设计保留）；`npx tsc --noEmit` 0、`npm run lint` 0 错 0 警告、`npm run build` 成功并还原 `frontend/dist`；Playwright 390/768/1440/1920 共 21 页无溢出、0 console/pageerror/失败请求；独立只读审查意见全部处理（见 `verification.md`）；归档 `.viberigor/changes/archive/2026-12-28-geist-design-system/`。
 - 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；`frontend/dist` 仍为仓库已提交的旧 dev 产物，部署静态导出需另行 `npm run build` 并按规则单独提交；无新增范围外问题。
 - 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1。
+
+## 执行段 64
+
+- 类型：缺陷修复 + 交互增强（完整简历导入「并入已有项目」目标项目下拉为空；细化同一项目的不同版本描述匹配与目标选择器），L2（C2 跨前后端局部改动；R2 仅匹配标注与界面交互，不写数据、不改保存契约）
+- 目标与范围：后端增强项目匹配原因与排序；前端新增可搜索分组目标项目选择器（推荐匹配 + 全部项目 + 精细元信息 + 并入对照摘要）并从两个父面板传入 `projects`/`points`；同步规格与 API 文档
+- 需求目录与归档：`.viberigor/changes/refine-import-project-merge/` → 归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`（含 `proposal.md`/`design.md`/`specs/resume-import/spec.md`/`tasks.md`/`verification.md`/`knowledge.md`）
+- 任务起点提交：`6a9cef0`（执行段 63 归档后）
+- 本地提交：已完成（见 `git log`；不推送/PR/合并/发布，需用户当次明确同意）
+
+### 步骤
+
+| 步骤 ID | 阶段 | 做了什么 | Skill | 状态 | 结果与验证证据 | 下一步 |
+|---|---|---|---|---|---|---|
+| S64-1 | 1–2. 需求与方案 | 定位下拉为空根因（界面只渲染 `match.candidates`；截图案例名称相似度约 0.27、组织同角色异 → `new`/空候选），确认前端兜底 + 后端匹配优化与下拉分组搜索方案，写提案与设计 D1–D6 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/refine-import-project-merge/`（归档后）`proposal.md`、`design.md`、`specs/resume-import/spec.md`；L2 | 实现与测试 |
+| S64-2 | 4. 后端匹配 | 先写 5 个失败测试，再在 `matching.py` 增加 `name_contains`/`name_prefix`/`same_org_time` 与加权分排序 | vr-implement | 已完成 | `test_resume_import_matching.py` 新增 5 用例先失败后通过；`pytest -q tests/test_resume_import_matching.py tests/test_resume_import_extract.py tests/test_resume_import_flow.py` → `48 passed`；`existing` 判定与点匹配不变 | 前端选择器 |
+| S64-3 | 4. 前端选择器 | 新增 `ProjectTargetPicker` 与 `REASON_LABELS`，面板替换旧 `Select` 并渲染 `MergeTargetSummary`，两个父面板传入 `projects`/`points` | vr-implement、vr-frontend | 已完成 | `project-target-picker.tsx`、`resume-import-panel.tsx`、`ai-panel.tsx`、`library-panel.tsx`；`npx tsc --noEmit` 退出码 0、`npm run lint` 0 错 0 警告 | 回归与 QA |
+| S64-4 | 5. 回归、QA 与规格核对 | 跑 lint/tsc/build 并还原 `frontend/dist`；后端全量 pytest；Playwright 拦截导入接口走截图场景 QA；核对规格 delta 与正式规格一致 | vr-verify-done、vr-browser-qa、vr-spec-verify | 已完成 | lint 0 错 0 警告、tsc 0、build 成功（9/9 静态页）；全量 `pytest -q tests` → `1518 passed, 1 skipped in 359.75s`（基线 1513 passed, 1 skipped）；QA `%TEMP%\opencode\s64-qa\qa.py` → `30 checks passed, 0 failed`；修复 Esc 连带关外层弹窗、React `KeyboardEvent` 类型冲突与推荐去重 fixture 项目 id；证据见 `verification.md` | 同步文档与归档 |
+| S64-5 | 6. 交付 | 同步正式规格「去重标注与逐项选择」与 `backend/API.md` 10.3 匹配原因说明；记录未推送/未 PR/未合并/未发布原因 | vr-spec-sync、vr-git | 已完成 | `.viberigor/specs/resume-import/spec.md`、`backend/API.md` 已更新；无范围外问题 | 归档与提交 |
+| S64-6 | 7. 归档与提交 | 归档需求目录，更新 `verification.md`/`knowledge.md`/`baseline.md`/执行记录，本地提交并检查提交信息 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`；`baseline.md` 更新（基于 `6a9cef0`）；本地提交（不推送）；`sh tools/check-commit-msg.sh --range 6a9cef0..HEAD` 通过；`git status --short` 仅剩既有运行时产物 | 交付 |
+
+### 事件历史
+
+- `2026-12-28` `S64-1`：用户反馈完整简历导入切「并入已有项目」后目标项目下拉为空，并要求按“同一项目的不同版本描述”更精细匹配与进一步设计选择体验。定位 `ResumeImportPanel` 目标项目 `Select` 只渲染 `row.match.candidates`；截图案例名称相似度约 0.27、组织同但角色不同，`match.kind=new`、候选为空。用户确认「前端兜底始终可选全部项目 + 搜索精细展示」+「后端优化名称/组织匹配」，交互采用下拉内推荐/全部项目分组与搜索；创建需求目录与 D1–D6。
+- `2026-12-28` `S64-2`：先写 5 个失败测试（截图案例 `name_prefix`+`same_org_time`、名称包含 `name_contains`、空时间不命中、2 字短名称不命中、加权分排序），实现 `PROJECT_NAME_KEY_MIN_CHARS=4`、`_name_reasons`、`_project_reasons`、`_match_score` 与 `(priority, score)` 排序；`existing` 仍仅 `same_name`/`same_org_role_time`，最多 3 候选；相关测试 `48 passed`。
+- `2026-12-28` `S64-3`：新增 `project-target-picker.tsx`（推荐匹配+全部项目去重、无推荐提示、空库/无结果提示、名称/类型/组织/角色/时间/经历点描述搜索、元信息与点数、对照摘要、`aria-*` 与上下键、Esc 用 `window` 捕获阶段防 Radix Dialog 连带关闭）；`ResumeImportPanel` 接收 `projects`/`points` 并替换旧 `Select`；`ai-panel.tsx`/`library-panel.tsx` 传入已有列表。
+- `2026-12-28` `S64-4`：QA 首跑发现 Esc 连带关闭外层「工作区功能」弹窗（Radix `useEscapeKeydown` 在 document 捕获阶段监听）并修复、React `KeyboardEvent` 与 DOM 全局类型冲突改别名、推荐去重 fixture 改用真实项目 id；最终 lint 0 错 0 警告、tsc 0、build 成功并还原 `frontend/dist`；后端全量 `1518 passed, 1 skipped`；QA `30 checks passed, 0 failed`（含提交请求 `action="merge"`/`existing_project_id` 与无 console/pageerror）。
+- `2026-12-28` `S64-5`：同步 `.viberigor/specs/resume-import/spec.md`「去重标注与逐项选择」新匹配原因/排序/选择器行为与 9 个场景；`backend/API.md` 10.3 补 6 个原因与排序说明；不推送/PR/合并/发布并写明原因。
+- `2026-12-28` `S64-6`：归档需求目录至 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`；更新 `baseline.md`（基于提交 `6a9cef0`）与执行记录；提交源码、测试、规格与 API 文档及归档文档，不提交 `frontend/dist` 与既有运行时产物；提交信息检查通过；未推送/PR/合并/发布。
+
+### 本次交付
+
+- 已交付范围与证据：后端匹配新增 `name_contains`/`name_prefix`/`same_org_time` 与加权排序（5 个新测试、全量 `1518 passed, 1 skipped`）；前端可搜索分组 `ProjectTargetPicker`（推荐匹配 + 全部项目 + 精细元信息 + 并入对照摘要 + 键盘/Esc 防护）及两个父面板传参；`npx tsc --noEmit` 0、`npm run lint` 0 错 0 警告、`npm run build` 成功并还原 `frontend/dist`；Playwright QA `30 checks passed, 0 failed`；正式规格与 `backend/API.md` 已同步；归档 `.viberigor/changes/archive/2026-12-28-refine-import-project-merge/`。
+- 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；无新增范围外问题；本地 dev server 在构建前已停止，`frontend/dist` 已还原为仓库已提交旧 dev 产物。
+- 下次从哪里开始：用户当次同意后推送/PR/合并/发布；或开始下一个任务回到阶段 1（前端预览可重新启动 `frontend` dev server）。

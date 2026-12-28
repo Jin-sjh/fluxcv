@@ -61,6 +61,67 @@ class TestMatchProject:
         assert m["kind"] == "new"
         assert m["candidates"] == []
 
+    def test_name_prefix_and_same_org_time_marks_possible_duplicate(self):
+        projects = [_project(
+            "p1", "香港钱包（WeChat Pay HK）", org="腾讯科技（深圳）有限公司",
+            role="前端开发实习生", time="2026.05 ‒ 2026.09",
+        )]
+        m = matching.match_project({
+            "name": "香港钱包前端基础设施、AI Coding 研发提效",
+            "organization": "腾讯科技（深圳）有限公司",
+            "role": "前端开发工程师",
+            "time": "2026.05 - 2026.09",
+        }, projects)
+        assert m["kind"] == "possible_duplicate"
+        assert m["candidates"][0]["project_id"] == "p1"
+        assert "name_prefix" in m["candidates"][0]["reasons"]
+        assert "same_org_time" in m["candidates"][0]["reasons"]
+        assert "same_org_role_time" not in m["candidates"][0]["reasons"]
+
+    def test_name_contains_marks_possible_duplicate(self):
+        projects = [_project("p1", "数据可视化平台", org="某公司")]
+        m = matching.match_project({
+            "name": "数据可视化平台（二期）", "organization": "", "role": "", "time": "",
+        }, projects)
+        assert m["kind"] == "possible_duplicate"
+        assert "name_contains" in m["candidates"][0]["reasons"]
+
+    def test_same_org_time_requires_nonempty_time(self):
+        projects = [_project("p1", "完全不相关", org="腾讯科技", role="前端开发实习生", time="")]
+        m = matching.match_project({
+            "name": "另一个名字", "organization": "腾讯科技", "role": "前端开发工程师", "time": "",
+        }, projects)
+        assert m["kind"] == "new"
+        assert m["candidates"] == []
+
+    def test_short_name_key_does_not_match(self):
+        projects = [_project("p1", "前端", org="")]
+        m = matching.match_project({
+            "name": "前端基础设施", "organization": "", "role": "", "time": "",
+        }, projects)
+        # 2 字名称不足以构成名称包含/前缀命中，且相似度低于阈值
+        assert m["kind"] == "new"
+        assert m["candidates"] == []
+
+    def test_shared_name_key_candidate_ranks_above_plain_similarity(self):
+        projects = [
+            _project("p1", "香港钱包（WeChat Pay KH）", org="某公司", role="", time=""),
+            _project("p2", "香港钱包", org="腾讯科技（深圳）有限公司", role="前端开发实习生", time="2026.05-2026.09"),
+        ]
+        m = matching.match_project({
+            "name": "香港钱包（WeChat Pay HK）",
+            "organization": "腾讯科技（深圳）有限公司",
+            "role": "前端开发",
+            "time": "2026.05-2026.09",
+        }, projects)
+        assert m["kind"] == "possible_duplicate"
+        assert m["candidates"][0]["project_id"] == "p2"
+        assert m["candidates"][0]["kind"] == "possible_duplicate"
+        assert "name_contains" in m["candidates"][0]["reasons"]
+        # 名称相似但无组织/时间加强的候选紧随其后
+        assert m["candidates"][1]["project_id"] == "p1"
+        assert "similar_name" in m["candidates"][1]["reasons"]
+
     def test_candidates_max_three_ordered(self):
         projects = [
             _project("p1", "腾讯实习A"),

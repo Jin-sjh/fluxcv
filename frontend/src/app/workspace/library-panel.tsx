@@ -260,6 +260,8 @@ export function LibraryPanel({
               userId={userId}
               state={importState}
               aiAvailable={aiAvailable}
+              projects={projects}
+              points={points}
               onRefreshLibrary={onLibraryChange}
               onGoSnapshot={onGoSnapshot}
             />

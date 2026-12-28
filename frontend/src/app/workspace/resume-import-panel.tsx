@@ -14,7 +14,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { EXPERIENCE_TYPE_OPTIONS } from "@/lib/experience-type";
 import { SCENARIO_LABELS } from "@/lib/resume-meta";
-import type { ProjectType, ScenarioKey } from "@/types";
+import type { ExperiencePoint, Project, ProjectType, ScenarioKey } from "@/types";
 import { ImportPanel, type ImportSourcePrefill } from "./import-panel";
 import {
   IMPORT_SOURCE_MAX_CHARS,
@@ -23,11 +23,14 @@ import {
   type ResumeImportState,
 } from "./use-resume-import";
 import { countEffectiveItems, type ProfileSelection } from "./import-profile-merge";
+import { ProjectTargetPicker, REASON_LABELS } from "./project-target-picker";
 
 interface ResumeImportPanelProps {
   userId: string;
   state: ResumeImportState;
   aiAvailable: boolean;
+  projects: Project[];
+  points: ExperiencePoint[];
   onRefreshLibrary: () => Promise<void> | void;
   onGoSnapshot: () => void;
   /** AI 增强入口：原文与标题由统一输入框/默认标题提供，隐藏本面板的原文文本域与标题输入框。 */
@@ -52,12 +55,6 @@ const DUPLICATE_LABELS: Record<string, string> = {
   existing: "已存在",
   possible_duplicate: "可能重复",
   none: "",
-};
-
-const REASON_LABELS: Record<string, string> = {
-  same_name: "名称相同",
-  similar_name: "名称相似",
-  same_org_role_time: "组织/角色/时间相同",
 };
 
 function updateRow(state: ResumeImportState, clientKey: string, patch: Partial<EditableProjectRow>) {
@@ -93,10 +90,47 @@ function updateProfileSelection(
   state.setProfileSelection((prev) => (prev ? updater(prev) : prev));
 }
 
+function MergeTargetSummary({
+  targetId,
+  projects,
+  points,
+  candidates,
+  row,
+}: {
+  targetId: string;
+  projects: Project[];
+  points: ExperiencePoint[];
+  candidates: EditableProjectRow["match"]["candidates"];
+  row: EditableProjectRow;
+}) {
+  const targetProject = projects.find((project) => project.id === targetId);
+  const targetCandidate = candidates.find((candidate) => candidate.project_id === targetId);
+  const targetName = targetProject?.name ?? targetCandidate?.name;
+  if (!targetName) return null;
+  const targetPointCount = targetProject
+    ? points.filter((point) => point.project_id === targetProject.id).length
+    : null;
+  const sourceMeta = [row.organization, row.role, row.time].filter(Boolean).join(" · ");
+  return (
+    <div className="space-y-1 rounded-md border border-hairline bg-hairline-soft p-2 text-xs text-mute">
+      <div>
+        将并入：<span className="font-medium text-ink">{targetName}</span>
+        {targetPointCount !== null && `（已有 ${targetPointCount} 条经历点）`}
+      </div>
+      <div className="truncate">
+        抽取项目：{row.name}
+        {sourceMeta && ` · ${sourceMeta}`}
+      </div>
+    </div>
+  );
+}
+
 export function ResumeImportPanel({
   userId,
   state,
   aiAvailable,
+  projects,
+  points,
   onRefreshLibrary,
   onGoSnapshot,
   sourceFromComposer = false,
@@ -693,24 +727,25 @@ export function ResumeImportPanel({
                         </SelectContent>
                       </Select>
                       {row.decision === "merge" && (
-                        <Select
-                          value={row.existingProjectId}
-                          onValueChange={(value) =>
-                            updateRow(state, row.client_key, { existingProjectId: value })
-                          }
-                          disabled={busy}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="选择目标项目" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {row.match.candidates.map((c) => (
-                              <SelectItem key={c.project_id} value={c.project_id}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <>
+                          <ProjectTargetPicker
+                            value={row.existingProjectId}
+                            onChange={(value) =>
+                              updateRow(state, row.client_key, { existingProjectId: value })
+                            }
+                            projects={projects}
+                            points={points}
+                            candidates={row.match.candidates}
+                            disabled={busy}
+                          />
+                          <MergeTargetSummary
+                            targetId={row.existingProjectId}
+                            projects={projects}
+                            points={points}
+                            candidates={row.match.candidates}
+                            row={row}
+                          />
+                        </>
                       )}
 
                       <div className="space-y-2">

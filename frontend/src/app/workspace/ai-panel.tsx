@@ -630,6 +630,8 @@ export function AiPanel({
               userId={userId}
               state={importState}
               aiAvailable
+              projects={projects}
+              points={points}
               onRefreshLibrary={onRefreshLibrary}
               onGoSnapshot={onGoSnapshot}
               sourceFromComposer
