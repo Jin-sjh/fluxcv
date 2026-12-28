@@ -1,14 +1,39 @@
 services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fluxcv
+      POSTGRES_DB: fluxcv
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env beside docker-compose.yml}"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxcv -d fluxcv"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
     image: fluxcv-backend:latest
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       FLUXCV_ENV_FILE: /app/config/.env
       DATA_DIR: /app/data
       BACKEND_URL: https://${DOMAIN:-localhost}
+      FLUXCV_DATABASE_URL: "postgresql://fluxcv:${POSTGRES_PASSWORD}@postgres:5432/fluxcv"
+      FLUXCV_SEED_DEMO_DATA: "true"
     volumes:
       - backend-data:/app/data
       - ./deploy/config:/app/config
@@ -55,6 +80,7 @@ services:
         max-file: "3"
 
 volumes:
+  postgres-data:
   backend-data:
   caddy-data:
   caddy-config:

@@ -71,7 +71,7 @@
 
 ## 4. 部署配置、运维脚本与文档
 
-- [ ] 4.1 为 Compose 增加 PostgreSQL 服务并更新环境变量示例与静态断言
+- [x] 4.1 为 Compose 增加 PostgreSQL 服务并更新环境变量示例与静态断言
   - Files: `docker-compose.yml`, `backend/.env.example`, `deploy/config.env.example`, `backend/tests/test_deployment_config.py`
   - Steps: 在 `test_deployment_config.py` 先写失败静态断言：解析 `docker-compose.yml` 存在 `postgres` 服务（`postgres:18-alpine`、`POSTGRES_USER/POSTGRES_DB/POSTGRES_PASSWORD`、`pg_isready -U fluxcv -d fluxcv` 健康检查、命名卷 `postgres-data` 挂载 `/var/lib/postgresql`、无 `ports` 映射、无 `deploy/config` 挂载、日志轮转）、`backend` 的 `depends_on.postgres.condition == service_healthy`、环境变量含指向 `postgres:5432` 的 `FLUXCV_DATABASE_URL` 与 `FLUXCV_SEED_DEMO_DATA: "true"`、顶层卷含 `postgres-data` 与 `backend-data`；`backend/.env.example`/`deploy/config.env.example` 无 Supabase 段、含 `FLUXCV_DATABASE_URL` 占位与 `FLUXCV_SEED_DEMO_DATA` 注释；`.gitignore` 忽略 `backups/` 并保留演示 JSON 跟踪；修改三份配置/示例文件，保持 backend 仍挂载 `backend-data`、`deploy/config`。
   - Verify: `.\venv\Scripts\python -m pytest -q tests/test_deployment_config.py` 全部 passed；`git diff --check`
