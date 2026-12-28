@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：66（To C 小规模公网首发第二个变更 `postgres-storage`：阶段 1–6 本地完成，阶段 7 待做）
+- 活跃执行段：66（To C 小规模公网首发第二个变更 `postgres-storage`：阶段 1–7 本地完成并归档，待用户当次明确同意推送/PR/合并/发布）
 - 分支：main；任务起点提交：`a5a3cdb`（执行段 65 `prod-foundation` 归档后）
-- 当前需求及其目录：`.viberigor/changes/postgres-storage/`（进行中，待阶段 7 归档）
-- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/data-storage/spec.md`，合并 15 个受影响能力，自检 16 个能力均判定已同步；同步报告见 `verification.md`）；旧 JSON 存储表述已清理，残留“文件”表述仅限导出/上传/日志/仓库隔离/旧文件禁止读取等合法语境
-- 本任务起点提交与最近一次提交：`a5a3cdb` → `3073df6`（阶段 5 验证记录），阶段 6 规格同步提交见 `git log`
+- 当前需求及其目录：`.viberigor/changes/archive/2026-12-28-postgres-storage/`（已归档关闭）
+- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/data-storage/spec.md`，合并 15 个受影响能力，自检 16 个能力均判定已同步；同步报告见归档 `verification.md`）；旧 JSON 存储表述已清理，残留“文件”表述仅限导出/上传/日志/仓库隔离/旧文件禁止读取等合法语境
+- 本任务起点提交与最近一次提交：`a5a3cdb` → `989f7fb`（阶段 6 规格同步），阶段 7 归档与基线提交见 `git log`
 - 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；阶段 6 唯一审查阻断项（正式规格未同步）已关闭；`resume-editor` 既有需求 `编辑模式优化（P0+P1）` 格式偏差为同步前遗留、未改动并记录；不推送/PR/合并/发布
 - 最后更新时间：2026-12-28
 
@@ -2173,11 +2173,11 @@
 
 - 类型：重构/存储迁移（后端持久化从本地 JSON/内存存储迁移到 PostgreSQL），L4（C4 系统级：账号、档案、点库及备份、简历快照、聊天会话、LLM 用量与部署/备份/CI；R3 涉及持久化结构与数据迁移风险）
 - 目标与范围：按既定 To C 小规模公网首发路线推进变更 B `postgres-storage`——PostgreSQL 连接与迁移、各业务数据入库（保留全部 API 与认证/鉴权行为契约）、演示数据重新导入（不迁移本地运行 JSON）、测试基线与文件依赖测试改造、Compose 增加 PostgreSQL、数据库备份恢复脚本与演练、CI 增加 PostgreSQL service、文档与正式规格同步
-- 关联需求或任务编号、需求目录：`.viberigor/changes/postgres-storage/`（进行中）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/archive/2026-12-28-postgres-storage/`（已归档关闭）
 - 任务等级（L0–L4）：L4
 - 任务起点提交：`a5a3cdb`
 - 开始时间：2026-12-28
-- 结束时间：待定
+- 结束时间：2026-12-28
 - 工作区既有情况：`## main...origin/main`，HEAD `a5a3cdb`，工作区干净；本地 PostgreSQL 18.6 服务 `postgresql-x64-18` 在 5432（scram，无已知密码、当前用户非管理员）；已用 `initdb --auth=trust` 在 `%TEMP%\opencode\fluxcv-pgdata` 启动临时实例（127.0.0.1:55600）并创建 `fluxcv_test` 库用于本地测试；`backend/venv` 已临时安装 `psycopg[binary,pool]`（3.3.11 / pool 3.3.4）以验证方案。
 
 ### 步骤表
@@ -2190,7 +2190,7 @@
 | S66-4 | 4. 实现 | 按 `tasks.md` 完成数据库层、业务存储迁移、seed、备份脚本、部署/CI 与测试改造 | vr-implement、vr-verify-done | 已完成 | `tasks.md` 1.1–4.5 全部勾选并有逐任务验证记录：`app/db/*`（connection/ids/documents/migrations/migrate/seed）+ `database.py` PostgreSQL 重写 + `accounts.py`/`llm_usage.py` SQL + JSONB 创建顺序恢复（`point_library._load`/`resume_snapshot.list_resumes`/`_now`）+ `config.py`/`main.py` 去 Supabase/启动迁移 seed/关池 + `requirements.txt` psycopg + Compose postgres + `tools/backup-db.sh`/`restore-db.sh` + CI service + README/API/架构/规则；本地提交 `1b5ed8e`→`b946037`（16 个任务提交）；`pip-audit` 无已知漏洞 | 任务 5.1 集成检查（全量 pytest 运行中）→ 阶段 5 |
 | S66-5 | 5. 回归、审查、QA 与验证记录 | 全量 pytest（真实 PostgreSQL）、pip-audit、部署静态检查、备份恢复演练、真实服务 QA、独立审查与 `verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done | 已完成 | 独立审查 0 CRITICAL（唯一阻断项为正式规格未同步，阶段 6 必办）/2 WARNING/4 SUGGESTION 全部处理于 `a98f100`；等价性 5 缺口修复；最终全量 pytest `1665 passed, 1 skipped in 558.90s`（唯一 skip 为原基线 Windows POSIX 权限位用例）；`pip-audit` 无漏洞；`frontend/` 与 `backend/data` 零改动；备份恢复演练正向 8 表完全一致 + 负例全部拒绝；单 worker uvicorn QA 64 项全通过且日志脱敏；`verification.md` 阶段 5 章节、README 占位与 `tasks.md` 5.1 已更新并本地提交 | 阶段 6 规格同步 |
 | S66-6 | 6. 交付与规格同步 | 同步正式规格 `data-storage` 与 `production-deployment`，记录交付状态 | vr-spec-sync | 已完成 | 按 `vr-spec-sync` 新建 `.viberigor/specs/data-storage/spec.md`（Purpose 取自 delta 原文，8 需求/27 场景）并合并 15 个能力（`core-workspace`、`experience-point-library`、`gap-fill`、`llm-management`、`production-deployment`、`resume-editor`、`resume-export`、`resume-import`、`resume-selection`、`resume-snapshot`、`resume-structure`、`tag-vocabulary`、`user-auth`、`user-profile`、`workspace-ai`）；自检通过（无变更标题、唯一 `## Requirements`、无重复/空需求、增量块逐字节一致、未点名需求与顺序不变）；旧 JSON 存储表述扫描残留均为合法语境；`verification.md` 新增“规格同步报告”并更新未覆盖项第 6 条；同步报告结论为 0 阻塞、Purpose 非 TBD、无退役；既有 `resume-editor` 未点名需求格式偏差如实记录未改；本地提交见 `git log`；未推送/PR/合并/发布 | 阶段 7 归档与提交 |
-| S66-7 | 7. 归档与提交 | 写 `knowledge.md`，归档需求目录，更新 `baseline.md` 与执行记录，本地提交并检查提交信息 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | 待执行 | 交付 |
+| S66-7 | 7. 归档与提交 | 写 `knowledge.md`，归档需求目录，更新 `baseline.md` 与执行记录，本地提交并检查提交信息 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 写 `knowledge.md`（frontmatter `modules`/`tags`/`problem_type: 架构`，现象/根因/失败尝试/有效方案/验证证据/预防），补填 `verification.md`「交付」；归档前复核 16 能力增量需求块与正式规格逐块一致 `ALL_SYNCED`、`tasks.md` 17/17 `[x]`、目录文件齐全、目标目录不存在；`git add knowledge.md` 后 `git mv .viberigor/changes/postgres-storage .viberigor/changes/archive/2026-12-28-postgres-storage`，旧路径已不存在、归档含 `proposal.md`/`design.md`/`specs/`/`tasks.md`/`verification.md`/`knowledge.md`/`change.yaml`；`baseline.md` 基于 `989f7fb` 更新（全量 `1665 passed, 1 skipped in 558.90s`、唯一 skip 原因、条件 skip 说明、PG 18.6 临时实例、存储特征测试与未验证项）；核实 `issues.md` I-013 追加 PostgreSQL 精确主键隔离说明、I-020 改已修复（`_legacy_user_path` 已移除、主键精确隔离）；本地提交见 `git log`；`git diff --check` 无空白问题、提交信息检查通过；未推送/PR/合并/发布 | 交付 |
 
 ### 事件历史
 
@@ -2200,6 +2200,7 @@
 - `2026-12-28` `S66-5`：独立只读代码审查（子 agent `ses_d43d45030ffezG5YGqQhqPRDw3`）结论 0 CRITICAL、1 流程阻断（正式规格未同步，阶段 6 必办）、2 WARNING、4 SUGGESTION，并完成测试改写等价性核对；代码/测试/design 措辞修复于 `a98f100`，README 占位、`verification.md` 阶段 5 记录与 `tasks.md` 5.1 在本阶段验证记录提交中补齐。最终全量 pytest（真实临时 PG 18.6）`1665 passed, 1 skipped in 558.90s`；备份恢复演练与负例全部通过；单 worker uvicorn QA 64 项通过；`pip-audit` 无漏洞；`verification.md` 阶段 5 各章节、README 占位与 `tasks.md` 5.1 更新并本地提交（不推送/PR/合并/发布）。
 - `2026-12-28` `S66-2`：写出 `design.md`（12 个 Decision、受影响规格与代码清单、测试/验证策略、L4 迁移顺序/兼容窗口/停止条件/回退路径、风险表）；独立只读评审返回 3 条必须解决（受影响正式规格能力清单漏 14 个与文件布局绑定的能力、`restore-db.sh` 参数/校验和/空库检查/Compose 分支自相矛盾、`postgres:18-alpine` 卷应挂 `/var/lib/postgresql`）、12 条建议、4 条无异议。修订 `design.md` 与 `proposal.md`：补全 `user-auth`/`llm-management`/`user-profile`/`experience-point-library`/`tag-vocabulary`/`resume-snapshot`/`resume-editor`/`resume-selection`/`resume-structure`/`gap-fill`/`resume-import`/`resume-export`/`core-workspace`/`workspace-ai` 同步方向与 Modified Capabilities；定稿命令契约表（migrate/seed/backup-db/restore-db 的语法、环境、stdout/stderr 与退出码），`restore-db.sh` 仅单一 URL 模式且强制 `.sha256` 存在匹配、`psql` 空库检查、`pg_restore --single-transaction`；Compose 卷改挂 `/var/lib/postgresql`；`app/db` 目录拆分与单向依赖/psycopg 导入边界；账号唯一冲突按约束名区分；点库备份名称冲突重试并移除 `list_point_library_backups`；测试夹具顺序/lifespan/默认连接提示/改写断言等价性与基准命令；回退 commit 更正为 `a5a3cdb` 并补目标主机放量前备份恢复演练门槛。修正 `user_demo_showcase` 事实（真实 6 档案均有顶层 `user_id`，旧加载器全部加载）与 `llm_usage` 行键数（16 键）。已交同一评审者复查修订。同一评审者复审结论通过（3 条必须项均关闭、12 条建议落实、无新必须项），采纳 2 条残留建议：`app/db/connection.py` 提供 `jsonb(value)` 包装函数（`database.py`/`seed.py` 不直接 import psycopg），备份名称冲突后缀加在 `.json` 前（`-2`..`-5`）耗尽统一转 `OSError`；`proposal.md` 同步阶段 2 修正（`user_demo_showcase` 事实、15 能力清单、备份恢复契约、`psycopg` 封装边界）。
 - `2026-12-28` `S66-6`：按 `vr-spec-sync` 做阶段 6 规格同步：新建 `.viberigor/specs/data-storage/spec.md`（Purpose 取自 delta 原文，8 需求/27 场景），合并 15 个能力（按改名→删除→修改→新增规则整块替换修改需求，未点名需求与顺序逐字不变）。自检 16 个能力：无变更标题、唯一 `## Requirements`、无重复/空需求、修改/新增需求含 SHALL/MUST 与 WHEN/GIVEN+THEN 场景、增量需求块逐字节一致，全部判定“已同步”；旧 JSON 存储表述扫描确认残留均为合法语境（导出 .md/.txt、上传/日志/DATA_DIR 产物与 seed 源、仓库不跟踪旧路径、禁止创建/读取旧文件）。既有 `resume-editor` 未点名需求 `编辑模式优化（P0+P1）` 格式偏差为同步前遗留，保留原样并在报告如实记录。`verification.md` 新增“规格同步报告”（一、门禁前要用户处理的：无；二、16 能力逐条明细）并更新未覆盖项第 6 条；同步报告交回调用方，本地提交阶段 6 文档（不推送/PR/合并/发布）。
+- `2026-12-28` `S66-7`：按 `vr-spec-archive` 归档前复核 16 个能力增量需求块与正式规格逐块一致（`ALL_SYNCED`）、`tasks.md` 17 项全部 `[x]`、需求目录文件齐全、目标归档目录不存在；写 `knowledge.md` 并补填 `verification.md`「交付」；`git add` 新文件后 `git mv` 将 `.viberigor/changes/postgres-storage/` 归档到 `.viberigor/changes/archive/2026-12-28-postgres-storage/`（原路径不存在、目录内容齐全且归档不改内容）；更新 `baseline.md`（基于 `989f7fb`：PostgreSQL 交付段、全量 `1665 passed, 1 skipped in 558.90s`、唯一 skip 为 Windows POSIX 权限位用例、`test_backup_db_scripts.py` 本机 14 passed、CI 条件 skip、存储特征测试与未验证项）、`issues.md`（I-013 追加 PostgreSQL 主键精确大小写隔离核实；I-020 改已修复：`_legacy_user_path` 已移除、`alice`/`user_alice` 不同主键行）与本执行记录；仅暂存阶段 7 相关文件本地提交（不推送/PR/合并/发布，需用户当次明确同意）；`git diff --check` 无空白问题、提交信息检查通过。
 
 ### 本次交付（阶段 1–3）
 
@@ -2219,3 +2220,9 @@
 - 阶段 6（`S66-6`）：按 `vr-spec-sync` 同步 16 个能力。新建 `.viberigor/specs/data-storage/spec.md`（8 需求/27 场景，Purpose 取自 delta 原文）；合并 15 个能力（各修改需求块整块替换，未点名需求与顺序逐字不变，新增/改写/删除场景均与增量一致）。合并后自检：16 份正式规格无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements`、唯一 `## Requirements`、无重复标题与空需求；修改/新增需求均含 `SHALL`/`MUST`、场景有 `WHEN`/`GIVEN` 与 `THEN`；每条增量需求块与正式规格逐字节一致，16 个能力全部判定“已同步”。全部正式规格旧 JSON 存储表述扫描：残留均为导出 `.md`/`.txt`、上传文件/日志/DATA_DIR 产物或 seed 源、仓库不跟踪旧路径、禁止创建/读取旧文件等合法语境。唯一自检异常为 `resume-editor` 既有未点名需求 `编辑模式优化（P0+P1）`（同步前即无 SHALL/MUST 且用 `##### Scenario:`），未改动并在报告如实记录。`verification.md` 新增“规格同步报告”并更新“未覆盖范围与未验证项”第 6 条（阻断项已关闭）；同步报告交回调用方。
 - 剩余事项：阶段 7（`knowledge.md`、归档需求目录、`baseline.md` 更新、核实 `issues.md` I-013/I-020、本地提交）；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练仍未验证（列入发布前检查）；未推送/PR/合并/发布（需用户当次明确同意）。
 - 下次从哪里开始：进入阶段 7 沉淀与归档（`vr-spec-archive`）。
+
+### 本次交付（阶段 7）
+
+- 已交付范围与证据：阶段 7（`S66-7`）归档前复核 16 个能力增量需求块与正式规格逐块一致（`ALL_SYNCED`）、`tasks.md` 17 项全部 `[x]`、需求目录文件齐全、目标归档目录不存在；写 `.viberigor/changes/postgres-storage/knowledge.md`（frontmatter `modules`/`tags`/`problem_type: 架构`，正文含现象/根因/失败的尝试/有效的方案/验证证据/预防，覆盖 PostgreSQL 连接池与迁移/seed、JSONB 键序与 `_now()`、`ensure_demo_account` 并发竞态、`OSError` 语义、备份恢复脚本与演练、测试库 `_test` 保护/逐测试 TRUNCATE、测试改写等价性 5 缺口、16 能力规格同步与遗留格式偏差、Windows 临时 PG 18.6 环境与未验证项），并补填 `verification.md`「交付」；`git add` 后 `git mv` 归档需求目录至 `.viberigor/changes/archive/2026-12-28-postgres-storage/`（含 `proposal.md`/`design.md`/`specs/`/`tasks.md`/`verification.md`/`knowledge.md`/`change.yaml`，原路径不存在且归档未改内容）；更新 `baseline.md`（基于 `989f7fb`：PostgreSQL 交付段、全量 `1665 passed, 1 skipped in 558.90s`、唯一 skip 原因、`test_backup_db_scripts.py` 本机 14 passed 与 CI 条件 skip 登记、存储特征测试与未验证项）、`issues.md`（I-013 追加 PostgreSQL 主键精确大小写隔离核实、I-020 改为已修复：`_legacy_user_path` 已移除且 `alice`/`user_alice` 不同主键行）与本执行记录；仅暂存阶段 7 相关文件本地提交，`git diff --check` 无空白问题、提交信息检查通过。
+- 剩余事项：未推送、未创建 PR、未合并、未发布（需用户当次明确同意）；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远端 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未验证（列入发布前检查，见归档 `verification.md`「未覆盖范围与未验证项」与 `baseline.md`）。
+- 下次从哪里开始：用户当次明确同意后推送/开 PR/合并/发布；或按路线开始变更 C `account-governance`（回到阶段 1）。

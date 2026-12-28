@@ -201,4 +201,7 @@
 
 ## 交付
 
-待阶段 7 填写。
+- 已交付范围与证据：后端持久化迁移到 PostgreSQL 18（唯一运行时存储、同步连接池、幂等 SQL 迁移 runner、演示数据 seed 白名单、账号/档案/点库及备份/简历快照/聊天会话/LLM 用量入库），保留全部 HTTP API、认证/鉴权/限流与业务容错语义，移除 Supabase 与旧 JSON 读写；测试改为真实 PostgreSQL 隔离（`_test` 库保护 + 逐测试 TRUNCATE）、文件断言改数据库行/摘要断言并补齐等价性缺口；Compose 增加 `postgres:18-alpine` 服务，新增 `tools/backup-db.sh`/`restore-db.sh` 并完成真实 PG 18.6 备份恢复演练与负例，CI 增加 PostgreSQL service；README/API/架构/规则与 16 个正式规格能力已同步。
+- 验证结论：最终全量 pytest `1665 passed, 1 skipped in 558.90s`（唯一 skip 为既有 Windows POSIX 权限位用例）；`pip-audit` 无已知漏洞；`frontend/` 与 7 个演示 JSON 零改动；独立审查代码/脚本 0 CRITICAL，唯一流程阻断项（正式规格未同步）已由阶段 6 关闭，WARNING/SUGGESTION 与 5 个等价性缺口全部处理；真实服务 QA 64 项全部通过；备份恢复 8 表行与内容完全一致、负例全部拒绝。
+- 未执行操作及原因：未推送、未创建 PR、未合并、未发布（按规则需用户当次明确同意）；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远端 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未验证（见“未覆盖范围与未验证项”，列入发布前检查）。
+- 归档：阶段 7 已归档至 `.viberigor/changes/archive/2026-12-28-postgres-storage/`（含 `proposal.md`、`design.md`、`specs/`、`tasks.md`、`verification.md`、`knowledge.md`、`change.yaml`）。

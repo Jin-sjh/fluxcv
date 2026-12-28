@@ -151,7 +151,7 @@
 
 ## I-013 存储：用户 id 区分大小写，但文件名在 Windows/macOS 上不区分，"Alice" 和 "alice" 会共用同一个文件
 
-- 状态：已修复（2026-12-18 执行段 27，任务 1.3）：文件名中的大写字母转义为 `%XX`（`Alice` → `%41lice`），全小写 id 路径不变；点库、简历、旧档案保存/删除与点库备份均使用编码后的文件名，大小写不同的用户互不读取、互不影响删除。回归测试 `backend/tests/test_known_issue_fixes.py`（related 189 passed，全量 1263 passed/1 skipped）
+- 状态：已修复（2026-12-18 执行段 27，任务 1.3）：文件名中的大写字母转义为 `%XX`（`Alice` → `%41lice`），全小写 id 路径不变；点库、简历、旧档案保存/删除与点库备份均使用编码后的文件名，大小写不同的用户互不读取、互不影响删除。回归测试 `backend/tests/test_known_issue_fixes.py`（related 189 passed，全量 1263 passed/1 skipped）。2026-12-28 执行段 66 `postgres-storage` 阶段 7 核实：存储迁移到 PostgreSQL 后，`user_profiles`/`point_libraries`/`resume_snapshots` 均以 `user_id text PRIMARY KEY` 精确区分大小写，`Alice` 与 `alice` 为不同主键行且互不读取/覆盖/影响删除，运行时不再生成旧数据文件；`_encoded_user_id` 保留用于点库备份名前缀编码。验证：`backend/tests/test_known_issue_fixes.py` 大小写隔离用例与 `backend/tests/test_postgres_storage.py` 随全量回归 `1665 passed, 1 skipped` 通过
 - 严重程度：中（仅限大小写不敏感的文件系统）
 - 发现于：2026-12-14，变更 resume-snapshot 阶段 5 独立代码审查，提交 6bfcb7b
 - 位置：`backend/app/database.py` 的 `validate_user_id`、`_resumes_path`、`_point_library_path`，以及 `user_{id}.json`
@@ -229,10 +229,10 @@
 
 ## I-020 后端存储：旧档案 `user_` 前缀别名共用文件（`alice` 与 `user_alice`）
 
-- 状态：待修复（2026-12-18 执行段 27 设计评审发现，用户确认不属本次 I-013 修复范围）
+- 状态：已修复（2026-12-28 执行段 66 `postgres-storage` 阶段 7 核实）：旧文件存储辅助函数 `_legacy_user_path` 已随 `backend/app/database.py` 的 PostgreSQL 重写移除，档案改存 `user_profiles` 并以 `user_id text PRIMARY KEY` 精确区分，`alice` 与 `user_alice` 是不同主键行，不再共用、互相覆盖、读取或删除；`backend/tests/test_postgres_storage.py` 断言 `Database` 不再存在 `_legacy_user_path` 属性（原发现时的待修复记录为 2026-12-18 执行段 27 设计评审、用户确认不属当次 I-013 范围）。验证：`backend/tests/test_postgres_storage.py`、`backend/tests/test_known_issue_fixes.py` 随全量回归 `1665 passed, 1 skipped` 通过
 - 严重程度：中
 - 发现于：2026-12-18，变更 known-issue-fixes 阶段 2 独立工程评审
-- 位置：`backend/app/database.py` 的 `_legacy_user_path`
+- 位置：`backend/app/database.py` 的 `_legacy_user_path`（已随执行段 66 移除）
 - 现象：旧档案文件名保留 `user_` 前缀归一逻辑：`user_id` 以 `user_` 开头时落为 `{id}.json`，否则为 `user_{id}.json`，因此 `alice` 与 `user_alice` 都落到 `user_alice.json`（`Alice` 与 `user_Alice` 都落到 `user_%41lice.json`），会互相覆盖、读取或删除对方档案。
 - 预期：不同用户 id 的档案文件互不共用（统一命名规则或校验前缀别名）。
 - 影响：只在有用户同时使用带与不带 `user_` 前缀的 id 时出现；点库与简历快照没有前缀归一，不受影响。
