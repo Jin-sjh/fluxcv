@@ -2243,7 +2243,7 @@
 | S67-1 | 1. 需求与分级 | 调查账号/会话/门禁/迁移/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/account-governance/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3，10 条 AC，New `account-governance`，Modified `user-auth`/`api-access-control`/`data-storage`）；用户确认按推荐默认一口气完成，范围与 10 条验收按提案执行 | 本地提交阶段 1 产物并进阶段 2 |
 | S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 已完成 | `.viberigor/changes/account-governance/design.md`（迁移 v2 DDL、账号服务事务与幂等、登录/令牌拒绝、6 个运维面接口契约、前端 `/admin/accounts` 状态与入口、兼容/回退/CP1–CP4/风险）；独立只读评审结论“通过：0 必须 / 5 建议 / 1 可不管”，5 条建议全部落实（S1 迁移/隔离/启动/备份测试硬编码与种子/快照计数同步、S2 停用或无会话账号撤销 `changed=false` 不写事件语义、S3 动作响应取更新后行、S4 页面直接监听 `storage` 覆盖跨标签令牌变化、S5 回退旧版应用会重新放行停用账号的安全后果与处置）、N1 422 两种形状记录为可接受；本地提交见 `git log` | 写阶段 3 规格增量与任务清单并提交 |
 | S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 已完成 | `specs/account-governance/spec.md`（`## Purpose` + 8 条 ADDED 需求/29 场景）、`specs/user-auth/spec.md`（6 条 MODIFIED 需求，保留原场景并新增停用/删除/解封/限流场景）、`specs/api-access-control/spec.md`（5 条 MODIFIED 需求，治理接口归运维面与前端 401/503 不跳业务登录）、`specs/data-storage/spec.md`（5 条 MODIFIED 需求，迁移 v2/9 表/测试隔离/恢复）、`tasks.md`（4 组 10 任务，Files/Steps/Verify 与依赖先行）；校验所有 MODIFIED 需求标题存在于正式规格、原场景无意外丢失（仅 data-storage 迁移场景按版本 2 有意改写）；本地提交见 `git log` | 进入阶段 4 实现 |
-| S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 进行中 | 任务起点 `7434f6e`；1.1 迁移 v2 已完成（`000ed8f`，42 passed）、1.2 账号治理服务/事务/错误类已完成（`7fbf5b7`，51 passed）、1.3 CP1 小结与恢复点；下一步 2.1 | 阶段 5 |
+| S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 进行中 | 任务起点 `7434f6e`；1.1 迁移 v2、1.2 账号治理服务/事务/错误类、1.3 CP1 检查点、2.1 登录与会话拒绝、2.2 运维面账号治理路由与网关登记、2.3 CP2 检查点均已完成（后端全量 1706 passed, 1 skipped）；下一步 3.1 前端类型/API/入口 | 阶段 5 |
 | S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | — | 阶段 6 |
 | S67-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构文档，记录未验证项 | vr-spec-sync、vr-git | 待开始 | — | 阶段 7 |
 | S67-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | — | 完成 |
@@ -2278,3 +2278,9 @@
 - 产物：迁移版本 2（`accounts.status/disabled_at/disabled_reason` + `account_events` 表与 `created_at,id` 索引）、同步清库/隔离/启动/备份快照表列表与版本断言；`exceptions.AccountNotFound`/`DemoAccountProtected`；`accounts.py` 新 `_INSERT_COLUMNS`/`_COLUMNS`/`_row_to_account` 状态字段、`list_accounts`/`list_account_events`、`disable_account`/`enable_account`/`revoke_account_sessions`/`delete_account` 单事务动作与事件、输入校验、`ensure_demo_account` 保持停用状态。本地提交 `000ed8f`、`7fbf5b7` 及本次检查点提交。
 - 验证：迁移/隔离/启动/备份脚本 42 passed（含真实 PG18 备份恢复往返、v1→v2 存量升级、v2 失败整体回滚）；治理服务/账号/演示账号 51 passed（先红后绿；覆盖停用/解封/撤销/删除、幂等 `changed=false`、响应与列表一致、删除 5 表与事件保留、注入删除/事件失败整体回滚、演示账号禁删、启动保留停用）。命令与结果见 `verification.md` 任务 1.1/1.2。
 - 未解决：无；下一步实现鉴权拒绝、登录拒绝与限流（2.1）及 6 个运维面路由与 `OPS_REQUESTS`（2.2）。
+
+### 本次小结（CP2：鉴权与运维面接口）
+
+- 产物：`tokens.verify_token` 增加 `status == 'active'` 检查；`routes/auth.py` 停用/未启用演示账号失败统一 401 `INVALID_CREDENTIALS` 并计限流；`models/account_admin.py`、`routes/admin_accounts.py`、`routes/__init__.py` 挂载 `/api/admin` 运维面路由；`security.OPS_REQUESTS` 登记 6 条（既有 5 条保留）。本地提交 `d0efe60`、`20ed273` 及本次检查点提交。
+- 验证：2.1 组 67 passed（先红后绿）；2.2 组 72 passed（先红后绿）；后端全量 `pytest` 1706 passed, 1 skipped（既有 Windows 条件 skip `test_model_config_service.py:191` POSIX mode bits），命令与证据见 `verification.md` 任务 2.1–2.3。
+- 未解决：无；下一步前端治理类型/API 方法/首页入口（3.1）、`/admin/accounts` 页面与视图（3.2）及 CP3 检查点（3.3）。

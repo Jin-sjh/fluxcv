@@ -29,7 +29,7 @@
   - Steps: 先写失败 API 测试：6 个路由无令牌/错误令牌/仅登录会话 401、未配置管理令牌 503、畸形 JSON 先 401、`GET /api/admin/accounts` 返回排序与字段白名单、`GET /api/admin/account-events?limit=` 排序与 0/201/abc 422、4 个动作路由的 200/404/409/422 与响应字段（动作响应状态/停用信息/活跃会话数与随后列表一致，重复/无会话撤销 `changed=false` 无事件）、既有 `GET /api/profiles` 不变；实现 `AdminAccountActionRequest`、路由模块（`/api/admin` 前缀、`_admin` 依赖）、在 `routes/__init__.py` 挂载、在 `OPS_REQUESTS` 精确登记 6 条；运行账号治理/管理令牌/会话门测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_admin_auth.py tests/test_session_gate.py`
   - Depends on: 2.1
-- [ ] 2.3 检查点 CP2 小结与恢复点
+- [x] 2.3 检查点 CP2 小结与恢复点
   - Files: `.viberigor/state/workflow-state.md`、`backend/` 相关改动
   - Steps: 确认 2.1/2.2 测试及后端全量 pytest 通过（条件 skip 如实记录），记录 CP2 小结并本地提交作为恢复点
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests`；`git status --short`
