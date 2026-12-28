@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：65（任务：To C 小规模公网首发的生产发布底座 `prod-foundation`；L4，阶段 2/3 已写，进入阶段 4）
+- 活跃执行段：65（已完成并归档：To C 小规模公网首发的生产发布底座 `prod-foundation`，阶段 1–7 本地完成）
 - 分支：main；任务起点提交：`7b3d56e`（执行段 64 归档后）
-- 当前需求及其目录：`.viberigor/changes/prod-foundation/`（进行中，阶段 4）
-- 正式规格：本阶段尚未合并；已写 delta `production-deployment`（新增）、`user-auth`、`api-access-control`
-- 本任务起点提交与最近一次提交：`7b3d56e` → 阶段 1 提案提交 `d6277b4`（阶段 2/3 产物待本轮提交）
-- 阻塞与所需输入：无；用户已指示“一口气完成，默认按照推荐”，按推荐方案连续执行并在各阶段记录证据；不推送/PR/合并/发布
+- 当前需求及其目录：已归档至 `.viberigor/changes/archive/2026-12-28-prod-foundation/`（已关闭）
+- 正式规格：已同步 `production-deployment`（新建，7 需求/16 场景）、`user-auth`（10 需求/30 场景）、`api-access-control`（14 需求/43 场景）
+- 本任务起点提交与最近一次提交：`7b3d56e` → `21643c6`（阶段 6 规格同步），阶段 7 归档提交见 `git log`
+- 阻塞与所需输入：无；用户已指示“一口气完成，默认按照推荐”，阶段 1–7 按推荐方案完成；真实 Docker/Caddy/ACME 与远程 GitHub Actions 未在本机/未推送验证；不推送/PR/合并/发布
 - 最后更新时间：2026-12-28
 
 ## 安装结果
@@ -2128,11 +2128,11 @@
 
 - 类型：生产化加固与部署基线（To C 小规模公网首发底座），L4（C4 系统级跨后端鉴权/配置、前端依赖与构建、部署编排、CI 与仓库卫生；R3 涉及公网鉴权行为与发布稳定性）
 - 目标与范围：先完成发布底座 `prod-foundation`——仓库发布卫生（运行数据/日志/dist 不入库）、前端依赖安全升级、登录/注册限流防爆破、同源 HTTPS 容器部署、安全响应头、数据备份恢复、CI 门禁、部署与架构文档更新；不含 PostgreSQL、用户管理后台、积分/套餐/new-api、Demo、投递管理、找回密码与支付
-- 关联需求或任务编号、需求目录：`.viberigor/changes/prod-foundation/`（阶段 1 进行中）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/prod-foundation/` → 已归档 `.viberigor/changes/archive/2026-12-28-prod-foundation/`（已完成并关闭）
 - 任务等级（L0–L4）：L4
 - 任务起点提交：`7b3d56e`
 - 开始时间：2026-12-28
-- 结束时间：
+- 结束时间：2026-12-28
 - 工作区既有情况：经用户同意已清理完成——停止本地 3000/8000 服务（含 11824 的 reload 子进程 14904）；运行数据（`backend/data/accounts.json`、`resumes/`、`point_library/`、`user_1798036151206_c5n1pm.json`）与日志/`start-frontend.bat` 已移至 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-cleanup-20261228` 备份；`frontend/dist` 已还原；仅保留未跟踪的归档遗漏文件 `.viberigor/changes/archive/2026-12-22-unified-library-panel/knowledge.md` 待提交。本机 5432 端口有 PostgreSQL 在运行（留给变更 B 复用）。
 
 ### 步骤表
@@ -2142,15 +2142,29 @@
 | S65-1 | 1. 需求与分级 | 依据已确认的 To C 小规模首发方向与总体六变更路线，写阶段 1 提案和 `change.yaml`，明确范围、保留行为、验收条件与涉及能力 | vr-spec-propose | 已完成 | 用户确认 To C 单租户小规模首发、用户名密码、自管积分+new-api 上游、PostgreSQL、先做变更 A；清理工作区完成；`.viberigor/changes/prod-foundation/change.yaml`、`proposal.md` 已写（L4，10 条验收，新增 production-deployment，修改 user-auth/api-access-control）；提交 `d6277b4` | 进入阶段 2 |
 | S65-2 | 2. 方案 | 依据已确认提案与代码调查写 `design.md`：仓库卫生白名单、Next 16.5.3 升级、单 worker 内存滑动窗口限流、显式空值同源、Compose+Caddy 多阶段镜像、统一安全头、备份恢复、CI 与兼容/回退/停止条件 | vr-spec-propose | 已完成 | `.viberigor/changes/prod-foundation/design.md`；10 个 Decision、L4 迁移顺序/兼容窗口/停止条件、Checkpoints 与 Risks | 写阶段 3 规格增量与任务清单 |
 | S65-3 | 3. 规格与任务 | 写三份规格增量与 `tasks.md`（4 组 11 项任务，含 Files/Steps/Verify/Depends） | vr-spec-propose | 已完成 | `specs/production-deployment/spec.md`（新增 7 项需求）、`specs/user-auth/spec.md`（2 新增 + 1 修改）、`specs/api-access-control/spec.md`（1 修改）；`tasks.md` | 进入阶段 4 实现 |
+| S65-4 | 4. 实现与审查修复 | 完成 `tasks.md` 1.1–4.1（仓库卫生与演示数据白名单、Next 16.5.3/React 19/ESLint 9 升级与漏洞修复、前后端限流/429、安全响应头/CSP/HSTS、同源 `NEXT_PUBLIC_API_URL` 显式空值、Compose+Caddy/Dockerfile、备份恢复脚本、CI 与文档/规则），再按第 1 轮独立只读审查修复 17 条意见 | vr-implement、vr-frontend、vr-code-review、vr-verify-done | 已完成 | 提交 `80f4ca3`、`7f5ebc4`、`c8fa68f`、`0793856`、`1fbee48`、`a130fde`；后端全量 `1549 passed, 1 skipped in 420.88s`、`pip-audit` 无已知漏洞；前端 `npm ci` 锁文件不变、`tsc` 0、`lint` 0/0、`build` 6 路由、`npm audit --omit=dev` 0 漏洞；部署静态断言、生产启动冒烟、备份恢复/恶意符号链接拒绝通过；审查 0 CRITICAL / 6 WARNING / 10 SUGGESTION 全部修复或记录理由 | 阶段 5 回归与 QA 记录 |
+| S65-5 | 5. 回归、QA 与验证记录 | 在隔离临时 `DATA_DIR` + 临时 ENV 启动真实单 worker uvicorn 与同源代理，Chromium 1260 走查 P1–P12；补齐 `verification.md` 审查表、规格一致性、回归验证、QA、AC1–AC10、未覆盖范围与交付草稿 | vr-spec-verify、vr-browser-qa、vr-verify-done | 已完成 | QA `12/12 passed`（`qa-prod-report.json`）；审查处理/规格一致性（改动范围 `7b3d56e..a130fde` 共 188 文件，9 项设计决定全符合，2 项未核实已列明）/回归/AC 证据写入 `verification.md`；`design.md` CI job 数同步；提交 `269b175` | 阶段 6 正式规格同步 |
+| S65-6 | 6. 交付与规格同步 | 新建 `production-deployment` 正式规格，合并 `user-auth` 限流与前端 429 行为、`api-access-control` 同源空值规则；写同步报告与交付状态 | vr-spec-sync | 已完成 | `.viberigor/specs/production-deployment/spec.md`（7 需求/16 场景）、`user-auth`（10 需求/30 场景）、`api-access-control`（14 需求/43 场景）；自检通过；同步报告写入 `verification.md`；提交 `21643c6` | 阶段 7 归档与提交 |
+| S65-7 | 7. 归档与提交 | 写 `knowledge.md`，勾选 `tasks.md` 4.2，归档需求目录，更新 `baseline.md` 与执行记录，本地提交并核对提交信息/工作区 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | 归档 `.viberigor/changes/archive/2026-12-28-prod-foundation/`（含 `proposal.md`/`design.md`/`specs/`/`tasks.md`/`verification.md`/`knowledge.md`/`change.yaml`）；`baseline.md` 更新本次基线段；执行段 65 补全；提交信息检查通过、`git status --short` 干净；未推送/PR/合并/发布 | 交付 |
 
 ### 事件历史
 
 - `2026-12-28` `S65-1`：用户要求设计企业级优化方案并处理，经澄清确定为 To C 公开上线、小规模首发（单机+反代 HTTPS+单实例 DB+定时备份）；C 端先用户名+密码并补安全与管理；商业模式为软件免费、按处理积分收 token 差价，采用「自管积分 + new-api 做上游」，首发以 Demo + 低价体验套餐、后续简历数量与投递管理解锁（未来接在线支付）；存储选 PostgreSQL 并重新导入演示数据，不保留当前本地 JSON 真实数据。总体方案拆为 A 生产底座 → B PostgreSQL 存储 → C 用户管理治理 → D 积分套餐计费 → E Demo → F 投递管理，用户确认「同意，从变更 A 开始」。
 - `2026-12-28` `S65-1`：开工前发现工作区脏且本地 3000/8000 服务运行；用户选择清理工作区。已停止服务（含 reload 子进程）、备份运行数据与日志到临时目录、还原 `frontend/dist`；随后建立 `prod-foundation` 需求目录并写阶段 1 `proposal.md`（仓库卫生、Next 依赖安全升级、登录/注册限流、同源 HTTPS Compose+Caddy、安全响应头、备份恢复、GitHub Actions CI、文档与规格同步），提交 `d6277b4`。
 - `2026-12-28` `S65-2/3`：用户指示“一口气完成，默认按照推荐”。完成阶段 2 `design.md` 与阶段 3 三份规格增量、`tasks.md`；调查确认 Next 14.2.35 审计 1 critical/3 high/1 moderate（修复指向 `next@16.5.3`）、后端无限流/安全头、本机无 Docker/Caddy 可执行文件。
+- `2026-12-28` `S65-4`：按 `tasks.md` 完成任务 1.1–4.1（提交 `80f4ca3`、`7f5ebc4`、`c8fa68f`、`0793856`、`1fbee48`），覆盖仓库卫生、Next 16 安全升级、限流/429、安全头、同源部署、备份恢复、CI 与文档规则；第 1 轮独立只读审查返回 0 CRITICAL / 6 WARNING / 10 SUGGESTION，修复 500 安全头、限流内存上限与元组键、配置校验、过期键测试、CI Action 固定 SHA 与新分支兜底、恢复脚本拒绝链接条目、校验和成对落盘、Caddy 精确路径并同步文档，提交 `a130fde`（#5 阶段 6 关闭、#6 QA 关闭、#15 保留内网 `X-Forwarded-Proto` 信任理由已记录）。
+- `2026-12-28` `S65-5`：在隔离临时 `DATA_DIR`/临时 ENV 下启动真实单 worker uvicorn 与同源代理，Chromium 1260 走查 P1–P12 全部通过（安全头/CSP、会话门、注册、刷新、信息库/导出、源码保存导出、简历列表、改密、登录/注册 429 保留输入、锁定期满登录、登出）；补齐 `verification.md` 的审查表、规格一致性、回归验证、QA、AC1–AC10、未覆盖范围与交付草稿，`design.md` CI job 数由四个更正为三个；提交 `269b175`。未验证项：真实 Docker/Caddy/ACME（本机无）与远程 CI（未推送）。
+- `2026-12-28` `S65-6`：按 `vr-spec-sync` 新建 `.viberigor/specs/production-deployment/spec.md`（7 需求/16 场景），合并 `user-auth`（登录失败限流与临时锁定、注册频率限制、前端 429 保留输入场景，10 需求/30 场景）与 `api-access-control`（显式空值同源规则，14 需求/43 场景）；自检无变更标题、每条需求含 SHALL/MUST 与场景、delta 需求/场景全部存在；同步报告写入 `verification.md`；提交 `21643c6`。
+- `2026-12-28` `S65-7`：写 `knowledge.md`，勾选 `tasks.md` 4.2，将需求目录归档至 `.viberigor/changes/archive/2026-12-28-prod-foundation/`，更新 `baseline.md` 本次基线段与执行段 65；提交阶段 7 文档归档产物（不推送/PR/合并/发布）；提交信息检查通过、`git status --short` 干净。
 
 ### 本次交付（阶段 2–3）
 
 - 已交付范围与证据：见步骤表 S65-2、S65-3。L4 设计已包含 10 个决定、迁移顺序/兼容窗口/停止条件/回退路径、内部检查点与风险应对。
 - 剩余事项：阶段 4 尚未开始；不推送/PR/合并/发布。
 - 下次从哪里开始：按 `tasks.md` 先写失败测试，依次完成任务 1.1–4.2，并执行全量回归与 QA。
+
+### 本次交付（阶段 4–7）
+
+- 已交付范围与证据：变更 A `prod-foundation` 阶段 1–7 本地完成——运行数据/日志/`.env`/`frontend/dist` 与 Git 索引隔离并保留演示数据；Next 16.5.3 + React 19.3.1 + ESLint 9 升级，前后端依赖审计 0 漏洞；登录按 IP+用户名失败锁定、注册按 IP 限流（429 `RATE_LIMITED`、`Retry-After`、前端内联提示保留输入）；安全响应头/CSP/HSTS（含 500 补头）；单 worker 无 reload 后端与 Caddy 多阶段同源部署、Compose 仅 expose、数据卷/日志轮转/健康检查；带 SHA-256 校验的备份与防覆盖/防链接写穿恢复脚本；固定 commit SHA 的 GitHub Actions CI；文档/API/架构/规则与正式规格同步。后端全量 `1549 passed, 1 skipped`，前端 `npm ci` 锁文件不变、`tsc` 0、`lint` 0/0、`build` 6 路由、`npm audit --omit=dev` 0 漏洞，`pip-audit` 无已知漏洞；部署静态断言、生产启动冒烟、备份恢复演练（含恶意链接归档拒绝）、Chromium 1260 隔离同源 QA P1–P12 全部通过；第 1 轮审查 0 CRITICAL / 6 WARNING / 10 SUGGESTION 全部处理或记录理由；规格同步自检通过；需求目录归档至 `.viberigor/changes/archive/2026-12-28-prod-foundation/`。
+- 剩余事项：未推送、未开 PR、未合并、未发布（需用户当次明确同意）；真实 `docker compose up -d --build`、`caddy validate`、ACME/HTTP→HTTPS 跳转因本机无 Docker/Caddy 未验证；远程 GitHub Actions 首次运行因未推送未验证；范围外既有现象（首页无会话 `GET /api/config` 401、Windows Next 16 静态导出 prefetch 404、历史 `plain-text-to-source.test.ts` 引用已清理数据）已记录在 `verification.md`/`baseline.md`，未改代码。
+- 下次从哪里开始：用户当次同意后推送/开 PR/合并，并在具备 Docker + 域名/DNS 的环境按 README 复核部署与证书；或开始变更 B `postgres-storage`（回到阶段 1）。

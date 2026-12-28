@@ -195,9 +195,9 @@
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 阶段 1–5（提案、设计、规格增量与任务、实现、回归/审查/QA） | 已完成 | 提交 `d6277b4`、`694e9ba`、`80f4ca3`、`7f5ebc4`、`c8fa68f`、`0793856`、`1fbee48`、`a130fde` 及阶段 5 文档提交 |
-| 阶段 6 正式规格同步 | 已完成 | `.viberigor/specs/production-deployment/spec.md` 新建（7 需求/16 场景）；`user-auth` 合并（10 需求/30 场景）；`api-access-control` 合并（14 需求/43 场景）；自检通过，同步报告见上一节 |
-| 阶段 7 归档与基线/执行记录 | 完成后见下 | `.viberigor/changes/archive/2026-12-28-prod-foundation/`；`knowledge.md`、`baseline.md`、`workflow-state.md` |
+| 阶段 1–5（提案、设计、规格增量与任务、实现、回归/审查/QA） | 已完成 | 提交 `d6277b4`、`694e9ba`、`80f4ca3`、`7f5ebc4`、`c8fa68f`、`0793856`、`1fbee48`、`a130fde`、`269b175` |
+| 阶段 6 正式规格同步 | 已完成 | 提交 `21643c6`；`.viberigor/specs/production-deployment/spec.md` 新建（7 需求/16 场景）；`user-auth` 合并（10 需求/30 场景）；`api-access-control` 合并（14 需求/43 场景）；自检通过，同步报告见上一节 |
+| 阶段 7 归档与基线/执行记录 | 已完成（阶段 7 归档提交） | 需求目录已归档至 `.viberigor/changes/archive/2026-12-28-prod-foundation/`（`proposal.md`、`design.md`、`specs/`、`tasks.md` 4.2 已勾选、`verification.md`、`knowledge.md`、`change.yaml`）；`baseline.md` 已更新本次基线段；`workflow-state.md` 执行段 65 已补 S65-4 至 S65-7、事件历史、本次交付与结束时间 |
 | 推送 | 未做 | 需用户当次明确同意 |
 | 创建 PR | 未做 | 需用户当次明确同意 |
 | 合并 | 未做 | 需用户当次明确同意 |

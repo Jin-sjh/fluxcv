@@ -59,7 +59,7 @@
   - Steps: README 写清单机 Compose + Caddy 部署、域名/配置目录/权限、单 worker 限流、备份恢复命令与演练结果、开发与验证命令、`frontend/dist` 不再入库；env 示例补 5 个限流变量与同源空值；API.md 补 429 契约；修正架构/规则里“无登录/仅管理令牌/部署待确认/dist 入库/旧测试数量”等过期内容
   - Verify: 全文检索确认不存在“实际部署方式待确认”、`frontend/dist` 入库说明或“无登录”等过期表述；人工核对 README 命令与脚本路径存在
   - Depends on: 2.2、3.1、3.2、3.3
-- [ ] 4.2 阶段 6 同步正式规格与阶段 7 归档
+- [x] 4.2 阶段 6 同步正式规格与阶段 7 归档
   - Files: `.viberigor/specs/production-deployment/spec.md`（新增）、`.viberigor/specs/user-auth/spec.md`、`.viberigor/specs/api-access-control/spec.md`、`.viberigor/changes/prod-foundation/verification.md`、`.viberigor/changes/prod-foundation/knowledge.md`、`.viberigor/artifacts/project/context/baseline.md`、`.viberigor/state/workflow-state.md`
   - Steps: 将规格增量合并进正式规格；写 `knowledge.md`；归档需求目录到 `.viberigor/changes/archive/2026-12-28-prod-foundation/`；更新基线/执行记录；按用户指令不推送/PR/合并/发布
   - Verify: 正式规格与 delta 逐条一致；归档目录结构完整；`git status --short` 干净（忽略运行产物）；提交信息检查通过
