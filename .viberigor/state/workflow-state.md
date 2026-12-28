@@ -2226,3 +2226,35 @@
 - 已交付范围与证据：阶段 7（`S66-7`）归档前复核 16 个能力增量需求块与正式规格逐块一致（`ALL_SYNCED`）、`tasks.md` 17 项全部 `[x]`、需求目录文件齐全、目标归档目录不存在；写 `.viberigor/changes/postgres-storage/knowledge.md`（frontmatter `modules`/`tags`/`problem_type: 架构`，正文含现象/根因/失败的尝试/有效的方案/验证证据/预防，覆盖 PostgreSQL 连接池与迁移/seed、JSONB 键序与 `_now()`、`ensure_demo_account` 并发竞态、`OSError` 语义、备份恢复脚本与演练、测试库 `_test` 保护/逐测试 TRUNCATE、测试改写等价性 5 缺口、16 能力规格同步与遗留格式偏差、Windows 临时 PG 18.6 环境与未验证项），并补填 `verification.md`「交付」；`git add` 后 `git mv` 归档需求目录至 `.viberigor/changes/archive/2026-12-28-postgres-storage/`（含 `proposal.md`/`design.md`/`specs/`/`tasks.md`/`verification.md`/`knowledge.md`/`change.yaml`，原路径不存在且归档未改内容）；更新 `baseline.md`（基于 `989f7fb`：PostgreSQL 交付段、全量 `1665 passed, 1 skipped in 558.90s`、唯一 skip 原因、`test_backup_db_scripts.py` 本机 14 passed 与 CI 条件 skip 登记、存储特征测试与未验证项）、`issues.md`（I-013 追加 PostgreSQL 主键精确大小写隔离核实、I-020 改为已修复：`_legacy_user_path` 已移除且 `alice`/`user_alice` 不同主键行）与本执行记录；仅暂存阶段 7 相关文件本地提交，`git diff --check` 无空白问题、提交信息检查通过。
 - 剩余事项：未推送、未创建 PR、未合并、未发布（需用户当次明确同意）；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远端 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未验证（列入发布前检查，见归档 `verification.md`「未覆盖范围与未验证项」与 `baseline.md`）。
 - 下次从哪里开始：用户当次明确同意后推送/开 PR/合并/发布；或按路线开始变更 C `account-governance`（回到阶段 1）。
+
+## 执行段 67
+
+- 类型：功能（账号管理治理层，L3；To C 小规模公网首发路线变更 C）
+- 目标与范围：在保留现有用户名 + 密码认证体系、JWT 格式与既有接口契约的前提下补齐账号治理：迁移 v2 增加账号状态/停用字段与治理事件表；运维面账号列表与停用/解封/撤销全部会话/删除账号及数据；停用/删除后登录与会话拒绝；演示账号保护；前端 `/admin/accounts` 管理页与治理记录。不含自助注销、多管理员角色、找回密码、积分计费、Demo 模式与投递管理
+- 关联需求或任务编号、需求目录：`.viberigor/changes/account-governance/`（进行中）
+- 任务等级（L0–L4）：L3（C3 跨数据库迁移/账号服务/会话鉴权/运维面/前端管理页；R3 涉及权限与用户数据、登录与会话拒绝语义、不可恢复的账号删除；取高 L3）
+- 开始时间：2026-12-29
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S67-1 | 1. 需求与分级 | 调查账号/会话/门禁/迁移/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/account-governance/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3，10 条 AC，New `account-governance`，Modified `user-auth`/`api-access-control`/`data-storage`）；用户确认按推荐默认一口气完成，范围与 10 条验收按提案执行 | 本地提交阶段 1 产物并进阶段 2 |
+| S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 待开始 | — | 用户确认方案后进阶段 3 |
+| S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 待开始 | — | 用户确认后进阶段 4 |
+| S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 待开始 | — | 阶段 5 |
+| S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | — | 阶段 6 |
+| S67-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构文档，记录未验证项 | vr-spec-sync、vr-git | 待开始 | — | 阶段 7 |
+| S67-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | — | 完成 |
+
+### 事件历史
+
+- `2026-12-29` `S67-1`：按用户指示进入变更 C `account-governance`（路线为 A→B→C→D→E→F，A/B 已归档并推送至 `2f68056`，工作区干净）。只读核实账号/会话/门禁/迁移/前端现状：`accounts` 表仅有认证字段（`username_lower` PK、`user_id` UNIQUE、`password_hash`、`password_version`、`active_sessions`、`is_demo`、`created_at`），无状态/停用/审计字段；`verify_token` 校验签名/过期/`password_version`/`active_sessions`，无账号状态检查；登录路由只对 `is_demo` 检查运行时开关，统一凭据错误 401 `INVALID_CREDENTIALS`；`OPS_REQUESTS` 为精确方法+路径集合（含 `GET /api/profiles`），新增运维面治理接口需同步登记；迁移版本 1 为全部 8 张表；`Database.delete_user` 仅删档案/点库/快照且各项独立事务，不删账号与点库备份；前端仅有 5 个页面，无用户管理页，`AdminTokenGate` 与模型配置弹窗可复用。写出阶段 1 `change.yaml` 与 `proposal.md`（L3，推荐范围：迁移 v2 账号状态+治理事件表、治理列表/事件查询与停用/解封/撤销全部会话/删除账号 4 个静态动作接口（便于网关精确匹配）、停用账号登录 401 统一提示并计限流、停用/删除即拒既有 JWT、演示账号可停用/解封但禁删且启动不自动解封、删除事务清理 5 张表、前端 `/admin/accounts` 管理页）。未改业务代码，未提交。用户随后确认“一口气干完，选择按推荐默认”，阶段 1 门禁通过。
+
+### 本次小结（阶段 1）
+
+- 已交付范围与证据：`.viberigor/changes/account-governance/change.yaml`、`proposal.md`（L3、C3/R3、10 条验收条件、New `account-governance` + Modified `user-auth`/`api-access-control`/`data-storage`）；范围与验收已写成可逐条测试/观察的形式，待用户确认。
+- 验证：本阶段仅文档规划与只读代码/规格调查，未改业务代码、未跑测试（工作区仅新增需求目录与执行记录）。已核实 `accounts.py`、`tokens.py`、`routes/auth.py`、`security.py`、`routes/__init__.py`、`db/migrations.py`、`database.py`、`test_admin_auth.py` 与正式规格 `user-auth`/`api-access-control`/`data-storage`。
+- 未解决：阶段 1 门禁尚待用户确认范围与验收条件，确认前不提交规划产物；变更 B 已登记的 Docker/Compose/Caddy/远端 CI/生产备份恢复演练未验证项仍属发布前检查，不得算作本变更已通过项；本阶段未新记范围外问题。
+- 下一阶段：用户确认后本地提交阶段 1 产物，进入阶段 2 写 `design.md` 并按 L3 做独立工程评审。
