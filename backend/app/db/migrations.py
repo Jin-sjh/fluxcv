@@ -98,6 +98,34 @@ MIGRATIONS = [
             """,
         ],
     ),
+    (
+        2,
+        "account_governance",
+        [
+            """
+            ALTER TABLE accounts
+                ADD COLUMN status text NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'disabled')),
+                ADD COLUMN disabled_at timestamptz,
+                ADD COLUMN disabled_reason text
+            """,
+            """
+            CREATE TABLE account_events (
+                id bigserial PRIMARY KEY,
+                user_id text NOT NULL,
+                username text NOT NULL,
+                action text NOT NULL
+                    CHECK (action IN ('disable', 'enable', 'revoke_sessions', 'delete')),
+                reason text,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+            """,
+            """
+            CREATE INDEX account_events_created_at_idx
+            ON account_events (created_at, id)
+            """,
+        ],
+    ),
 ]
 
 

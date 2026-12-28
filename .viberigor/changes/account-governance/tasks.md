@@ -2,7 +2,7 @@
 
 ## 1. 数据库迁移与账号服务（CP1）
 
-- [ ] 1.1 追加迁移版本 2（账号治理列、`account_events` 表与索引），并同步测试清库/迁移/备份表列表
+- [x] 1.1 追加迁移版本 2（账号治理列、`account_events` 表与索引），并同步测试清库/迁移/备份表列表
   - Files: `backend/app/db/migrations.py`、`backend/tests/conftest.py`、`backend/tests/db_helpers.py`、`backend/tests/test_db_migrations.py`、`backend/tests/test_db_isolation.py`、`backend/tests/test_database_startup.py`、`backend/tests/test_backup_db_scripts.py`
   - Steps: 先改 `test_db_migrations.py` 写会失败的断言与场景（空库到版本 2、9 张表、`accounts` 新列与约束、`account_events` 列与索引、版本 1 数据库原地升级保留存量账号字段、重复迁移幂等、失败整次回滚且不留下新增列/表），把该文件硬编码版本断言更新为版本 2/`[1,2]`/计数 2 并把失败回滚注入的 broken 迁移版本从 2 改为 3；同步 `_ALL_TABLES`/`_EXPECTED_TABLES`、`conftest._BUSINESS_TABLES`、`db_helpers.BUSINESS_TABLES`；更新 `test_db_isolation.py` 种子插入 `account_events` 一行并改版本断言，更新 `test_database_startup.py` 启动输出与版本列表断言；`test_backup_db_scripts.py` 的 `SNAPSHOT_TABLES` 加入 `account_events`、`schema_migrations` 期望 2 行、种子写入 `account_events` 与停用状态账号的新列值并断言恢复一致；在 `migrations.py` 追加 `(2, "account_governance", ...)`；运行迁移、隔离、启动、备份脚本相关测试（具备 PG18 工具时真实备份恢复往返）
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_db_migrations.py tests/test_db_isolation.py tests/test_database_startup.py tests/test_backup_db_scripts.py`（真实 PostgreSQL 测试库；本机无 PG 客户端时备份脚本真实工具用例按基线条件 skip 并记录）

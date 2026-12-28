@@ -92,6 +92,7 @@ _ENV_VARS = (
 
 _BUSINESS_TABLES = (
     "accounts",
+    "account_events",
     "user_profiles",
     "point_libraries",
     "point_library_backups",

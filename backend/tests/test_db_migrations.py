@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+from datetime import timezone
 import sys
 import threading
 import time
@@ -25,6 +26,7 @@ assert urlsplit(TEST_DATABASE_URL).path.lstrip("/").endswith("_test")
 
 _ALL_TABLES = (
     "accounts",
+    "account_events",
     "user_profiles",
     "point_libraries",
     "point_library_backups",
@@ -35,6 +37,7 @@ _ALL_TABLES = (
 )
 _EXPECTED_TABLES = {
     "accounts",
+    "account_events",
     "user_profiles",
     "point_libraries",
     "point_library_backups",
@@ -82,7 +85,7 @@ def _subprocess_env(tmp_path: Path, extra: dict = None) -> dict:
 
 
 def test_apply_migrations_creates_all_tables_and_records_version():
-    assert apply_migrations() == 1
+    assert apply_migrations() == 2
     with get_connection() as conn:
         tables = {
             row["tablename"]
@@ -96,7 +99,8 @@ def test_apply_migrations_creates_all_tables_and_records_version():
             "SELECT version, name FROM schema_migrations ORDER BY version"
         ).fetchall()
         assert [(row["version"], row["name"]) for row in versions] == [
-            (1, "create_storage_tables")
+            (1, "create_storage_tables"),
+            (2, "account_governance"),
         ]
 
         constraints = {
@@ -107,6 +111,87 @@ def test_apply_migrations_creates_all_tables_and_records_version():
             ).fetchall()
         }
         assert {"accounts_pkey", "accounts_user_id_key"} <= constraints
+
+        account_columns = {
+            row["column_name"]: {
+                "nullable": row["is_nullable"],
+                "default": row["column_default"],
+            }
+            for row in conn.execute(
+                "SELECT column_name, is_nullable, column_default "
+                "FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'accounts'"
+            ).fetchall()
+        }
+        assert account_columns["status"] == {
+            "nullable": "NO",
+            "default": "'active'::text",
+        }
+        assert account_columns["disabled_at"]["nullable"] == "YES"
+        assert account_columns["disabled_reason"]["nullable"] == "YES"
+
+        status_checks = [
+            row["pg_get_constraintdef"]
+            for row in conn.execute(
+                "SELECT pg_get_constraintdef(oid) AS pg_get_constraintdef "
+                "FROM pg_constraint "
+                "WHERE conrelid = 'accounts'::regclass AND contype = 'c'"
+            ).fetchall()
+        ]
+        assert any(
+            "status" in definition
+            and "active" in definition
+            and "disabled" in definition
+            for definition in status_checks
+        ), status_checks
+
+        event_columns = {
+            row["column_name"]
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'account_events'"
+            ).fetchall()
+        }
+        assert {
+            "id",
+            "user_id",
+            "username",
+            "action",
+            "reason",
+            "created_at",
+        } <= event_columns
+
+        event_checks = [
+            row["pg_get_constraintdef"]
+            for row in conn.execute(
+                "SELECT pg_get_constraintdef(oid) AS pg_get_constraintdef "
+                "FROM pg_constraint "
+                "WHERE conrelid = 'account_events'::regclass AND contype = 'c'"
+            ).fetchall()
+        ]
+        assert any(
+            "action" in definition
+            and all(
+                action in definition
+                for action in ("disable", "enable", "revoke_sessions", "delete")
+            )
+            for definition in event_checks
+        ), event_checks
+
+        event_fks = conn.execute(
+            "SELECT count(*) AS count FROM pg_constraint "
+            "WHERE conrelid = 'account_events'::regclass AND contype = 'f'"
+        ).fetchone()["count"]
+        assert event_fks == 0
+
+        event_indexes = {
+            row["indexname"]
+            for row in conn.execute(
+                "SELECT indexname FROM pg_indexes "
+                "WHERE schemaname = 'public' AND tablename = 'account_events'"
+            ).fetchall()
+        }
+        assert "account_events_created_at_idx" in event_indexes
 
         usage_columns = {
             row["column_name"]
@@ -137,12 +222,12 @@ def test_apply_migrations_creates_all_tables_and_records_version():
 
 
 def test_apply_migrations_is_idempotent():
-    assert apply_migrations() == 1
+    assert apply_migrations() == 2
     with get_connection() as conn:
         applied_before = conn.execute(
             "SELECT version, applied_at FROM schema_migrations ORDER BY version"
         ).fetchall()
-    assert apply_migrations() == 1
+    assert apply_migrations() == 2
     with get_connection() as conn:
         applied_after = conn.execute(
             "SELECT version, applied_at FROM schema_migrations ORDER BY version"
@@ -172,14 +257,126 @@ def test_apply_migrations_waits_for_advisory_lock():
         assert thread.is_alive(), "migration must wait for the advisory lock"
     thread.join(5)
     assert not thread.is_alive()
-    assert result == {"version": 1}
+    assert result == {"version": 2}
+
+
+def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
+    original = list(migrations.MIGRATIONS)
+    v1_only = [item for item in original if item[0] == 1]
+    monkeypatch.setattr(migrations, "MIGRATIONS", v1_only)
+    assert apply_migrations() == 1
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO accounts (
+                username_lower, username, user_id, password_hash,
+                password_version, active_sessions, is_demo, created_at
+            ) VALUES (
+                'legacy_user', 'Legacy_User', 'user_legacy', '$2b$12$legacyhash',
+                4, '["legacy-session"]'::jsonb, true, '2026-01-02T03:04:05+00:00'
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO user_profiles (user_id, profile) "
+            "VALUES ('user_legacy', '{\"user_id\": \"user_legacy\"}'::jsonb)"
+        )
+        conn.execute(
+            "INSERT INTO point_libraries (user_id, data) "
+            "VALUES ('user_legacy', '{\"points\": []}'::jsonb)"
+        )
+
+    monkeypatch.setattr(migrations, "MIGRATIONS", original)
+    assert apply_migrations() == 2
+    with get_connection() as conn:
+        account = conn.execute(
+            "SELECT * FROM accounts WHERE user_id = 'user_legacy'"
+        ).fetchone()
+        assert account["username_lower"] == "legacy_user"
+        assert account["username"] == "Legacy_User"
+        assert account["password_hash"] == "$2b$12$legacyhash"
+        assert account["password_version"] == 4
+        assert account["active_sessions"] == ["legacy-session"]
+        assert account["is_demo"] is True
+        assert account["created_at"].astimezone(timezone.utc).isoformat() == (
+            "2026-01-02T03:04:05+00:00"
+        )
+        assert account["status"] == "active"
+        assert account["disabled_at"] is None
+        assert account["disabled_reason"] is None
+        assert conn.execute(
+            "SELECT count(*) AS count FROM account_events"
+        ).fetchone()["count"] == 0
+        assert conn.execute(
+            "SELECT count(*) AS count FROM user_profiles WHERE user_id = 'user_legacy'"
+        ).fetchone()["count"] == 1
+        assert conn.execute(
+            "SELECT count(*) AS count FROM point_libraries WHERE user_id = 'user_legacy'"
+        ).fetchone()["count"] == 1
+        versions = [
+            row["version"]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall()
+        ]
+        assert versions == [1, 2]
+
+    assert apply_migrations() == 2
+    with get_connection() as conn:
+        versions = [
+            row["version"]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall()
+        ]
+        assert versions == [1, 2]
+
+
+def test_failed_account_governance_migration_rolls_back_cleanly(monkeypatch):
+    original = list(migrations.MIGRATIONS)
+    v1_only = [item for item in original if item[0] == 1]
+    monkeypatch.setattr(migrations, "MIGRATIONS", v1_only)
+    assert apply_migrations() == 1
+    broken_v2 = v1_only + [
+        (
+            2,
+            "account_governance",
+            [
+                "ALTER TABLE accounts ADD COLUMN status text NOT NULL DEFAULT 'active'",
+                "CREATE TABLE account_events (id bigserial PRIMARY KEY)",
+                "INSERT INTO missing_table_xyz (id) VALUES (1)",
+            ],
+        )
+    ]
+    monkeypatch.setattr(migrations, "MIGRATIONS", broken_v2)
+    with pytest.raises(RuntimeError) as info:
+        apply_migrations()
+    assert str(info.value) == "PostgreSQL migration failed; see server logs for details"
+    with get_connection() as conn:
+        status_column = conn.execute(
+            "SELECT count(*) AS count FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'accounts' "
+            "AND column_name = 'status'"
+        ).fetchone()["count"]
+        assert status_column == 0
+        events_table = conn.execute(
+            "SELECT to_regclass('public.account_events') AS table_name"
+        ).fetchone()["table_name"]
+        assert events_table is None
+        versions = [
+            row["version"]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall()
+        ]
+        assert versions == [1]
 
 
 def test_failed_migration_rolls_back_new_tables_and_versions(monkeypatch):
-    assert apply_migrations() == 1
+    assert apply_migrations() == 2
     broken = list(migrations.MIGRATIONS) + [
         (
-            2,
+            3,
             "broken_migration",
             [
                 "CREATE TABLE half_done (id integer PRIMARY KEY)",
@@ -202,7 +399,7 @@ def test_failed_migration_rolls_back_new_tables_and_versions(monkeypatch):
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-        assert versions == [1]
+        assert versions == [1, 2]
 
 
 def test_missing_database_url_fails_fast(monkeypatch):
@@ -268,12 +465,12 @@ def test_migrate_cli_reports_version_and_is_idempotent(tmp_path):
             timeout=20,
         )
         assert result.returncode == 0, result.stderr
-        assert result.stdout.strip() == "schema version: 1"
+        assert result.stdout.strip() == "schema version: 2"
         assert result.stderr == ""
     with get_connection() as conn:
         assert conn.execute(
             "SELECT count(*) AS count FROM schema_migrations"
-        ).fetchone()["count"] == 1
+        ).fetchone()["count"] == 2
 
 
 def test_migrate_cli_missing_url_fails_with_fixed_error(tmp_path):

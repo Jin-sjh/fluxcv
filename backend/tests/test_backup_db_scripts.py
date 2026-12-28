@@ -16,6 +16,7 @@ import subprocess
 import sys
 import uuid
 from contextlib import contextmanager
+from datetime import timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
 
@@ -37,6 +38,7 @@ PG_ENV_VARS = {
 }
 SNAPSHOT_TABLES = (
     "accounts",
+    "account_events",
     "user_profiles",
     "point_libraries",
     "point_library_backups",
@@ -761,8 +763,9 @@ def _seed_sample_database_rows():
             """
             INSERT INTO accounts (
                 username_lower, username, user_id, password_hash,
-                password_version, active_sessions, is_demo, created_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                password_version, active_sessions, is_demo, created_at,
+                status, disabled_at, disabled_reason
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 "sample_user",
@@ -773,6 +776,22 @@ def _seed_sample_database_rows():
                 jsonb(["session-one"]),
                 False,
                 "2026-01-02T03:04:05+00:00",
+                "disabled",
+                "2026-01-02T04:00:00+00:00",
+                "sample disable reason",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO account_events (user_id, username, action, reason, created_at)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                "Sample_User",
+                "disable",
+                "sample disable reason",
+                "2026-01-02T04:00:01+00:00",
             ),
         )
         connection.execute(
@@ -879,6 +898,7 @@ def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
     with get_connection() as connection:
         source_snapshot = _snapshot_from_connection(connection)
     expected_counts = {table: 1 for table in SNAPSHOT_TABLES}
+    expected_counts["schema_migrations"] = 2
     assert {
         table: len(rows) for table, rows in source_snapshot.items()
     } == expected_counts
@@ -927,6 +947,15 @@ def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
             target_snapshot["user_profiles"][0]["profile"]["basic_info"]["name"]
             == "备份样本"
         )
+        restored_account = target_snapshot["accounts"][0]
+        assert restored_account["status"] == "disabled"
+        assert restored_account["disabled_at"].astimezone(timezone.utc).isoformat() == (
+            "2026-01-02T04:00:00+00:00"
+        )
+        assert restored_account["disabled_reason"] == "sample disable reason"
+        restored_event = target_snapshot["account_events"][0]
+        assert restored_event["action"] == "disable"
+        assert restored_event["reason"] == "sample disable reason"
         assert (
             target_snapshot["resume_snapshots"][0]["data"]["resumes"]["r1"][
                 "markup"
