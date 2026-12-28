@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ADMIN_TOKEN_CHANGED_EVENT } from "@/lib/admin-token";
-import { apiClient } from "@/lib/api-client";
+import { APIError, apiClient } from "@/lib/api-client";
 import type {
   AdminAccount,
   AdminAccountEvent,
@@ -108,7 +108,16 @@ export function AdminAccountsView() {
       setEvents(data[1].events);
     } catch (error) {
       if (seq !== requestSeq.current) return;
+      // Never keep rendering account/event rows fetched with a stale or
+      // rejected admin token (401/503) after a failed reload.
+      setAccounts(null);
+      setEvents(null);
       setLoadError(errorMessage(error));
+      if (error instanceof APIError && (error.status === 401 || error.status === 503)) {
+        setDialog(null);
+        setReason("");
+        setDialogError(null);
+      }
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -118,15 +127,22 @@ export function AdminAccountsView() {
   // cross-tab storage changes (the gate does not dispatch the changed event there).
   useEffect(() => {
     void load(true);
+    const resetDialog = () => {
+      setDialog(null);
+      setReason("");
+      setDialogError(null);
+    };
     const onTokenChanged = () => {
       setNotice(null);
       setActionError(null);
+      resetDialog();
       void load(true);
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === "fluxcv_admin_token") {
         setNotice(null);
         setActionError(null);
+        resetDialog();
         void load(true);
       }
     };
@@ -196,10 +212,8 @@ export function AdminAccountsView() {
     }
   };
 
-  const dialogSubmitting =
-    dialog !== null && pending !== null && pending.userId === dialog.account.user_id;
+  const dialogSubmitting = dialog !== null && pending !== null;
 
-  const rowBusy = (userId: string) => pending !== null && pending.userId === userId;
   const rowAction = (userId: string): AccountAction | null =>
     pending !== null && pending.userId === userId ? pending.action : null;
 
@@ -407,11 +421,11 @@ export function AdminAccountsView() {
             {!loading && !loadError && accounts !== null && accounts.length === 0 && (
               <p className="text-sm text-body">当前没有账号。</p>
             )}
-            {accounts !== null && accounts.length > 0 && (
+            {!loading && !loadError && accounts !== null && accounts.length > 0 && (
               <ul className="space-y-3">
                 {accounts.map((account) => {
-                  const busy = rowBusy(account.user_id);
                   const currentAction = rowAction(account.user_id);
+                  const actionDisabled = pending !== null;
                   const isDemo = account.is_demo;
                   return (
                     <li
@@ -469,7 +483,7 @@ export function AdminAccountsView() {
                             variant="outline"
                             size="sm"
                             onClick={() => openDialog("disable", account)}
-                            disabled={busy}
+                            disabled={actionDisabled}
                           >
                             <UserX className="h-4 w-4" aria-hidden />
                             {currentAction === "disable" ? "停用中…" : "停用"}
@@ -481,7 +495,7 @@ export function AdminAccountsView() {
                             onClick={() =>
                               void submitAction("enable", account, undefined, false)
                             }
-                            disabled={busy}
+                            disabled={actionDisabled}
                           >
                             <UserCheck className="h-4 w-4" aria-hidden />
                             {currentAction === "enable" ? "解封中…" : "解封"}
@@ -491,7 +505,7 @@ export function AdminAccountsView() {
                             variant="outline"
                             size="sm"
                             onClick={() => openDialog("revoke-sessions", account)}
-                            disabled={busy}
+                            disabled={actionDisabled}
                           >
                             {currentAction === "revoke-sessions" ? "撤销中…" : "撤销全部会话"}
                           </Button>
@@ -500,7 +514,7 @@ export function AdminAccountsView() {
                             variant="destructive"
                             size="sm"
                             onClick={() => openDialog("delete", account)}
-                            disabled={busy || isDemo}
+                            disabled={actionDisabled || isDemo}
                             title={isDemo ? "演示账号不可删除" : undefined}
                           >
                             <Trash2 className="h-4 w-4" aria-hidden />
@@ -539,7 +553,7 @@ export function AdminAccountsView() {
             {!loading && !loadError && events !== null && events.length === 0 && (
               <p className="text-sm text-body">暂无治理事件。</p>
             )}
-            {events !== null && events.length > 0 && (
+            {!loading && !loadError && events !== null && events.length > 0 && (
               <ul className="space-y-2">
                 {events.map((event) => (
                   <li
