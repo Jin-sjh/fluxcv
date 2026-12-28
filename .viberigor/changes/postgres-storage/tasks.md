@@ -2,7 +2,7 @@
 
 ## 1. 数据库基础设施与测试隔离
 
-- [ ] 1.1 建立 `app/db` 纯函数模块并提供数据库配置字段
+- [x] 1.1 建立 `app/db` 纯函数模块并提供数据库配置字段
   - Files: `backend/app/db/__init__.py`, `backend/app/db/ids.py`, `backend/app/db/documents.py`, `backend/app/config.py`, `backend/tests/test_postgres_storage.py`, `backend/tests/test_config_loading.py`
   - Steps: 在 `test_postgres_storage.py` 先写 `validate_user_id`/`USER_ID_MAX_CHARS`/`_encoded_user_id` 与 `legacy_profile_document` 各转换分支（`user_profile`/`basic_info` 非对象、缺省列表、`PROFILE_EXTRA_KEYS` 仅存在时复制、不复制 `created_at`/`updated_at`）的失败测试；在 `test_config_loading.py` 写 `FLUXCV_DATABASE_URL` 去空白读取与 `FLUXCV_SEED_DEMO_DATA` 默认 false/解析测试；实现空的 `app/db/__init__.py`、`ids.py`、`documents.py`，在 `Settings` 增加两个字段及对应加载处理（尚不移除 Supabase 与新增连接）；写 `test_postgres_storage.py` 的导入边界初版（`__init__.py` 无导入、`app/db/*` 不 import `app.database`/`app.services`/`app.modules`/`app.routes`）。
   - Verify: 从 `backend` 运行 `.\venv\Scripts\python -m pytest -q tests/test_postgres_storage.py tests/test_config_loading.py`，全部 passed；`git diff --check` 无输出

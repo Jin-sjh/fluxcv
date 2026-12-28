@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import app.config as app_config
-from app.config import settings
+from app.config import Settings, settings
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -213,6 +213,27 @@ def test_refresh_path_change_only_reseeds_baseline(tmp_path, monkeypatch):
     path_b.write_text("DEFAULT_MODEL=from-b-2\n", encoding="utf-8")
     assert app_config.refresh_settings_from_env_file() is True
     assert settings.DEFAULT_MODEL == "from-b-2"
+
+
+def test_database_settings_defaults_and_parsing(monkeypatch):
+    monkeypatch.delenv("FLUXCV_DATABASE_URL", raising=False)
+    monkeypatch.delenv("FLUXCV_SEED_DEMO_DATA", raising=False)
+    default = Settings(_env_file=None)
+    assert default.FLUXCV_SEED_DEMO_DATA is False
+    assert default.FLUXCV_DATABASE_URL is None
+    assert default.fluxcv_database_url is None
+
+    configured = Settings(
+        _env_file=None,
+        FLUXCV_DATABASE_URL="  postgresql://fluxcv:secret@127.0.0.1:5432/fluxcv  ",
+        FLUXCV_SEED_DEMO_DATA="true",
+    )
+    assert configured.fluxcv_database_url == "postgresql://fluxcv:secret@127.0.0.1:5432/fluxcv"
+    assert configured.FLUXCV_SEED_DEMO_DATA is True
+
+    blank = Settings(_env_file=None, FLUXCV_DATABASE_URL="   ", FLUXCV_SEED_DEMO_DATA="false")
+    assert blank.fluxcv_database_url is None
+    assert blank.FLUXCV_SEED_DEMO_DATA is False
 
 
 def test_refresh_coerces_env_values_to_setting_types(tmp_path, monkeypatch):

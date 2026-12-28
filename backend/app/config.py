@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     DEFAULT_MODEL: str = Field(default="gpt-4o-mini", alias="DEFAULT_MODEL")
     INSTRUCTOR_MODEL: str = Field(default="gpt-4o-mini", alias="INSTRUCTOR_MODEL")
 
+    # PostgreSQL connection string (required at runtime; never logged).
+    FLUXCV_DATABASE_URL: Optional[str] = Field(default=None, alias="FLUXCV_DATABASE_URL")
+    # Seed tracked demo JSON from DATA_DIR at startup (off by default).
+    FLUXCV_SEED_DEMO_DATA: bool = Field(default=False, alias="FLUXCV_SEED_DEMO_DATA")
+
     SUPABASE_URL: Optional[str] = Field(default=None, alias="SUPABASE_URL")
     SUPABASE_KEY: Optional[str] = Field(default=None, alias="SUPABASE_KEY")
 
@@ -113,6 +118,12 @@ class Settings(BaseSettings):
     def has_api_key(self) -> bool:
         """Check if API key is configured"""
         return bool(self.FLUXCV_API_KEY)
+
+    @property
+    def fluxcv_database_url(self) -> Optional[str]:
+        """PostgreSQL connection string trimmed; blank/whitespace-only means unset"""
+        value = (self.FLUXCV_DATABASE_URL or "").strip()
+        return value or None
 
     @property
     def fluxcv_jwt_secret(self) -> Optional[str]:
