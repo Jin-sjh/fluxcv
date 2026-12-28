@@ -4,11 +4,12 @@ Login session tokens: HS256 JWTs anchored to the account record.
 Payload is exactly ``{sub, ver, sid, exp}``: the account's immutable
 ``user_id``, the password version at signing time, a random session id, and
 the expiry. A token is a valid session only when the signature and expiry
-check out, ``ver`` still matches the account's current password version, and
-``sid`` is listed in the account's ``active_sessions`` — so logout and
-password change invalidate every previously issued token.
+check out, the account is active, ``ver`` still matches the account's current
+password version, and ``sid`` is listed in the account's
+``active_sessions`` — so logout, password change and governance disable/delete
+invalidate every previously issued token.
 
-Change: user-auth (design Decisions 1, 2, 4).
+Change: user-auth (design Decisions 1, 2, 4); account-governance (D3).
 """
 
 import secrets
@@ -73,6 +74,8 @@ def verify_token(token: Any) -> Dict[str, Any]:
 
     account = accounts.find_account_by_user_id(payload.get("sub"))
     if account is None:
+        raise InvalidSession()
+    if account["status"] != "active":
         raise InvalidSession()
     if payload.get("ver") != account["password_version"]:
         raise InvalidSession()

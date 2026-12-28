@@ -64,23 +64,19 @@ async def register(body: RegisterRequest, http_request: Request):
 
 @router.post("/login")
 async def login(body: LoginRequest, http_request: Request):
-    """凭据换会话；凭据错误与演示账号停用统一按 401 处理（公开接口）"""
+    """凭据换会话；凭据错误、治理停用与演示账号停用统一按 401 处理（公开接口）"""
     require_secret()
     key = _login_key(http_request, body.username)
     retry_after = login_limiter.retry_after(key)
     if retry_after:
         raise RateLimited(retry_after)
     account = accounts.find_account_by_username(body.username)
-    if not accounts.verify_password(account, body.password):
+    if (
+        not accounts.verify_password(account, body.password)
+        or account["status"] != "active"
+        or (account["is_demo"] and not settings.FLUXCV_DEMO_ACCOUNT_ENABLED)
+    ):
         # The failing attempt itself stays 401; the next attempt is 429.
-        login_limiter.record_failure(
-            key,
-            settings.FLUXCV_LOGIN_MAX_FAILURES,
-            settings.FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS,
-            settings.FLUXCV_LOGIN_LOCKOUT_SECONDS,
-        )
-        raise InvalidCredentials()
-    if account["is_demo"] and not settings.FLUXCV_DEMO_ACCOUNT_ENABLED:
         login_limiter.record_failure(
             key,
             settings.FLUXCV_LOGIN_MAX_FAILURES,

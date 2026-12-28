@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.db.connection import get_connection
 from app.main import app
 from app.services import accounts
 
@@ -141,6 +142,30 @@ def test_revoked_session_rejected_at_gate(raw_client):
     resp = raw_client.get(f"/api/points/{user_id}", headers=_bearer(token))
 
     assert resp.status_code == 401
+
+
+def test_disabled_status_rejected_at_gate_even_when_version_and_sid_match(raw_client):
+    token, user_id = _register(raw_client)
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE accounts SET status = 'disabled' WHERE user_id = %s",
+            (user_id,),
+        )
+
+    resp = raw_client.get(f"/api/points/{user_id}", headers=_bearer(token))
+
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "UNAUTHORIZED"
+
+
+def test_deleted_account_session_rejected_at_gate(raw_client):
+    token, user_id = _register(raw_client)
+    accounts.delete_account(user_id, "user request")
+
+    resp = raw_client.get(f"/api/points/{user_id}", headers=_bearer(token))
+
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "UNAUTHORIZED"
 
 
 def test_secret_unset_gives_503_on_business_and_auth(monkeypatch, raw_client):

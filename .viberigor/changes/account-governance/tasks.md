@@ -19,7 +19,7 @@
 
 ## 2. 鉴权、认证与运维面接口（CP2）
 
-- [ ] 2.1 会话校验状态拒绝、停用账号登录拒绝与限流、演示账号启动不自动解封
+- [x] 2.1 会话校验状态拒绝、停用账号登录拒绝与限流、演示账号启动不自动解封
   - Files: `backend/app/services/tokens.py`、`backend/app/routes/auth.py`、`backend/tests/test_token_service.py`、`backend/tests/test_auth_api.py`、`backend/tests/test_session_gate.py`、`backend/tests/test_demo_account.py`
   - Steps: 先写失败测试：停用/删除账号既有 JWT 访问业务接口 401 `UNAUTHORIZED`、解封后旧 JWT 仍 401 而重新登录有效；停用账号正确密码登录 401 `INVALID_CREDENTIALS` 统一提示、不签发令牌、计入登录失败阈值后 429、解封后成功登录重置计数；停用账号注册仍 409 `USERNAME_TAKEN`；人工停用演示账号后 `TestClient(app)` 启动不自动解封；实现 `verify_token` 状态检查与 `routes/auth.py` 停用拒绝分支（并入 `record_failure`）；运行该组测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_token_service.py tests/test_auth_api.py tests/test_session_gate.py tests/test_demo_account.py`

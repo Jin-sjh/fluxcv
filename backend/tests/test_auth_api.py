@@ -183,6 +183,95 @@ def test_login_disabled_demo_account_is_rejected(client):
     assert response.json()["code"] == "INVALID_CREDENTIALS"
 
 
+def test_login_governance_disabled_account_with_correct_password_is_uniform_401(client):
+    registered = _register(client).json()
+    accounts.disable_account(registered["user_id"], "policy violation")
+    before = accounts.find_account_by_username("alice_dev")
+
+    response = client.post(
+        f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+    )
+
+    assert response.status_code == 401
+    body = response.json()
+    assert body["code"] == "INVALID_CREDENTIALS"
+    assert body["message"] == "用户名或密码不正确"
+    assert "token" not in body
+    after = accounts.find_account_by_username("alice_dev")
+    assert after["active_sessions"] == []
+    assert after["password_version"] == before["password_version"]
+
+
+def test_register_same_username_while_disabled_is_409(client):
+    first = _register(client).json()
+    accounts.disable_account(first["user_id"], "hold")
+
+    response = _register(client, username="ALICE_DEV", password="another-secret-2")
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "USERNAME_TAKEN"
+    assert accounts.find_account_by_username("alice_dev")["user_id"] == first["user_id"]
+
+
+def test_disabled_login_failures_trigger_lockout(client, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_MAX_FAILURES", 3)
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS", 900)
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_LOCKOUT_SECONDS", 900)
+    registered = _register(client).json()
+    accounts.disable_account(registered["user_id"], "hold")
+
+    for _ in range(3):
+        response = client.post(
+            f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+        )
+        assert response.status_code == 401
+        assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+    locked = client.post(
+        f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+    )
+    assert locked.status_code == 429
+    assert locked.json()["code"] == "RATE_LIMITED"
+    assert locked.headers.get("Retry-After")
+    assert "token" not in locked.json()
+    assert accounts.find_account_by_username("alice_dev")["active_sessions"] == []
+
+
+def test_disabled_login_failures_reset_after_enable_and_success(client, monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_MAX_FAILURES", 3)
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS", 900)
+    monkeypatch.setattr(settings, "FLUXCV_LOGIN_LOCKOUT_SECONDS", 900)
+    registered = _register(client).json()
+    accounts.disable_account(registered["user_id"], "hold")
+    for _ in range(2):
+        assert (
+            client.post(
+                f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+            ).status_code
+            == 401
+        )
+
+    accounts.enable_account(registered["user_id"], "appeal accepted")
+    ok = client.post(
+        f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+    )
+    assert ok.status_code == 200
+    assert ok.json()["token"]
+
+    # A successful login reset the counter: two more failures still do not lock.
+    for _ in range(2):
+        assert (
+            client.post(
+                f"{AUTH}/login", json={"username": "alice_dev", "password": WRONG_PASSWORD}
+            ).status_code
+            == 401
+        )
+    again = client.post(
+        f"{AUTH}/login", json={"username": "alice_dev", "password": PASSWORD}
+    )
+    assert again.status_code == 200
+
+
 def test_logout_requires_session_and_revokes_token(client):
     token = _register(client).json()["token"]
 

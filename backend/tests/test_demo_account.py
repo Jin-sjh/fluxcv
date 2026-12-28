@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from app.services import accounts
 from app.services.accounts import (
     DEMO_USER_ID,
     find_account_by_username,
@@ -120,6 +121,44 @@ def test_rerun_preserves_manual_disabled_status_and_details(monkeypatch):
     assert row["disabled_at"].astimezone(timezone.utc).isoformat() == (
         "2026-02-03T04:05:06+00:00"
     )
+
+
+def test_restart_keeps_manual_disabled_demo_and_blocks_login(
+    client, monkeypatch
+):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+    account = find_account_by_username("demo")
+    accounts.disable_account(account["user_id"], "manual hold")
+    disabled_before = find_account_by_username("demo")
+    assert disabled_before["status"] == "disabled"
+    assert disabled_before["password_version"] == 2
+
+    monkeypatch.setattr(
+        settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-2"
+    )
+    _startup()
+
+    after = find_account_by_username("demo")
+    assert after["status"] == "disabled"
+    assert after["disabled_at"] == disabled_before["disabled_at"]
+    assert after["disabled_reason"] == "manual hold"
+    assert after["password_version"] == 2
+    assert after["active_sessions"] == []
+    blocked = client.post(
+        "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
+    )
+    assert blocked.status_code == 401
+    assert blocked.json()["code"] == "INVALID_CREDENTIALS"
+    assert "token" not in blocked.json()
+
+    accounts.enable_account(account["user_id"], "appeal accepted")
+    ok = client.post(
+        "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
+    )
+    assert ok.status_code == 200
+    assert ok.json()["user_id"] == DEMO_USER_ID
 
 
 def test_blank_password_warns_and_creates_nothing(monkeypatch, caplog):

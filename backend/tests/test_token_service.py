@@ -10,6 +10,7 @@ import jwt as pyjwt
 import pytest
 
 from app.config import settings
+from app.db.connection import get_connection
 from app.exceptions import AuthNotConfigured, FluxCVException
 from app.services import accounts, tokens
 
@@ -176,3 +177,53 @@ def test_change_password_invalidates_issued_token():
     fresh = tokens.issue_token(accounts.find_account_by_username("alice"))
     payload = pyjwt.decode(fresh, SECRET, algorithms=["HS256"])
     assert payload["ver"] == 2
+
+
+def test_disabled_status_rejects_token_even_when_version_and_sid_match():
+    account = _account()
+    token = tokens.issue_token(account)
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE accounts SET status = 'disabled' WHERE user_id = %s",
+            (account["user_id"],),
+        )
+
+    with pytest.raises(FluxCVException) as exc_info:
+        tokens.verify_token(token)
+
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.code == "UNAUTHORIZED"
+
+
+def test_governance_disable_and_enable_keep_old_token_invalid_until_new_login():
+    account = _account()
+    old_token = tokens.issue_token(account)
+
+    accounts.disable_account(account["user_id"], "hold")
+    with pytest.raises(FluxCVException) as disabled_info:
+        tokens.verify_token(old_token)
+    assert disabled_info.value.status_code == 401
+
+    accounts.enable_account(account["user_id"], "appeal accepted")
+    with pytest.raises(FluxCVException) as enable_info:
+        tokens.verify_token(old_token)
+    assert enable_info.value.status_code == 401
+
+    refreshed = accounts.find_account_by_username("alice")
+    assert refreshed["status"] == "active"
+    assert refreshed["password_version"] == 2
+    fresh_token = tokens.issue_token(refreshed)
+    identity = tokens.verify_token(fresh_token)
+    assert identity["user_id"] == account["user_id"]
+
+
+def test_deleted_account_token_is_rejected_with_401():
+    account = _account()
+    token = tokens.issue_token(account)
+
+    accounts.delete_account(account["user_id"], "user request")
+
+    with pytest.raises(FluxCVException) as exc_info:
+        tokens.verify_token(token)
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.code == "UNAUTHORIZED"
