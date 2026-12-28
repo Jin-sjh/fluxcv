@@ -2243,7 +2243,7 @@
 | S67-1 | 1. 需求与分级 | 调查账号/会话/门禁/迁移/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/account-governance/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3，10 条 AC，New `account-governance`，Modified `user-auth`/`api-access-control`/`data-storage`）；用户确认按推荐默认一口气完成，范围与 10 条验收按提案执行 | 本地提交阶段 1 产物并进阶段 2 |
 | S67-2 | 2. 方案 | 写 `design.md`（迁移 v2、状态与服务事务、接口契约、前端页面与状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 已完成 | `.viberigor/changes/account-governance/design.md`（迁移 v2 DDL、账号服务事务与幂等、登录/令牌拒绝、6 个运维面接口契约、前端 `/admin/accounts` 状态与入口、兼容/回退/CP1–CP4/风险）；独立只读评审结论“通过：0 必须 / 5 建议 / 1 可不管”，5 条建议全部落实（S1 迁移/隔离/启动/备份测试硬编码与种子/快照计数同步、S2 停用或无会话账号撤销 `changed=false` 不写事件语义、S3 动作响应取更新后行、S4 页面直接监听 `storage` 覆盖跨标签令牌变化、S5 回退旧版应用会重新放行停用账号的安全后果与处置）、N1 422 两种形状记录为可接受；本地提交见 `git log` | 写阶段 3 规格增量与任务清单并提交 |
 | S67-3 | 3. 规格与任务 | 写规格增量（`account-governance` 新增，`user-auth`/`api-access-control`/`data-storage` 修改）与 `tasks.md` | vr-spec-propose | 已完成 | `specs/account-governance/spec.md`（`## Purpose` + 8 条 ADDED 需求/29 场景）、`specs/user-auth/spec.md`（6 条 MODIFIED 需求，保留原场景并新增停用/删除/解封/限流场景）、`specs/api-access-control/spec.md`（5 条 MODIFIED 需求，治理接口归运维面与前端 401/503 不跳业务登录）、`specs/data-storage/spec.md`（5 条 MODIFIED 需求，迁移 v2/9 表/测试隔离/恢复）、`tasks.md`（4 组 10 任务，Files/Steps/Verify 与依赖先行）；校验所有 MODIFIED 需求标题存在于正式规格、原场景无意外丢失（仅 data-storage 迁移场景按版本 2 有意改写）；本地提交见 `git log` | 进入阶段 4 实现 |
-| S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 进行中 | 任务起点 `7434f6e`；1.1–1.3、2.1–2.3、3.1–3.3 均已完成（后端全量 1706 passed, 1 skipped；前端 lint/tsc/build 通过）；下一步 4.1 集成自检 | 阶段 5 |
+| S67-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付后端迁移/服务/接口/鉴权/前端管理页 | vr-implement、vr-verify-done | 已完成 | 任务起点 `7434f6e`；1.1–1.3、2.1–2.3、3.1–3.3、4.1 均已完成（后端相关 190 passed；后端全量 1706 passed, 1 skipped；前端 lint/tsc/build 通过；核心实现回退/移除失败证据已记录） | 阶段 5 |
 | S67-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | — | 阶段 6 |
 | S67-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构文档，记录未验证项 | vr-spec-sync、vr-git | 待开始 | — | 阶段 7 |
 | S67-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | — | 完成 |
@@ -2290,3 +2290,10 @@
 - 产物：`frontend/src/types/index.ts` 新增 6 个治理类型；`frontend/src/lib/api-client.ts` 新增 6 个 `face="admin"` 方法（非空 reason 才入请求体）；`frontend/src/components/model-config-modal.tsx` 增加「账号管理」`Link`；`frontend/src/app/admin/accounts/page.tsx` 与 `frontend/src/components/admin-accounts-view.tsx` 实现加载/错误重试/空列表/账号卡片（状态、演示徽标、时间、停用原因、活跃会话数）、停用原因对话框、解封、撤销确认、删除二次确认（演示账号禁用删除+说明、提交中禁用、`changed=false` 提示、错误内联）、最近 50 条治理事件、同标签令牌事件与 `storage` 跨标签重载，不包 `SessionGate`、不触碰业务会话。
 - 验证：`npm run lint`、`npx tsc --noEmit`、`npm run build` 通过（静态导出包含 `/admin/accounts`）；首次构建因 `ADMIN_TOKEN_CHANGED_EVENT` 从错误模块导入失败，改从 `@/lib/admin-token` 导入后通过；命令与证据见 `verification.md` 任务 3.1–3.3。
 - 未解决：无；下一步任务 4.1 集成自检（后端相关测试全量 + 前端 lint/tsc/build 与关键文件核对），之后进入阶段 5 回归、QA 与独立审查。
+
+### 本次小结（4.1 集成自检）
+
+- 产物：无新增业务代码；核对 `specs/account-governance/spec.md` 8 需求/29 场景与测试覆盖，补齐 `verification.md` 任务 4.1 行与 `tasks.md` 勾选。
+- 验证：后端治理/迁移/隔离/启动/备份/认证/令牌/门禁/演示账号/账号相关 11 个测试文件 `190 passed in 155.98s`（真实 PostgreSQL）；前端 `npm run lint`、`npx tsc --noEmit`、`npm run build` 通过；失败证据：临时换回 `7434f6e` 版 `accounts.py` 后治理测试收集失败 `AttributeError: ... EVENT_DEFAULT_LIMIT`，临时移走 `admin-accounts-view.tsx` 后 `tsc` 报 `TS2307`，均已恢复且 `git status` 干净。
+- 未解决：前端浏览器交互场景待阶段 5 真实浏览器 QA 验证；真实 PG v1→v2 单 worker 服务 QA 与独立审查待阶段 5 完成。
+- 下一阶段：阶段 5 规格一致性、六类验证、独立代码审查、真实浏览器 QA 与真实 PostgreSQL 单 worker QA。

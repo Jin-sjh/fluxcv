@@ -55,7 +55,7 @@
 
 ## 4. 集成检查
 
-- [ ] 4.1 账号治理端到端自检（后端治理/认证/门禁测试 + 前端构建）
+- [x] 4.1 账号治理端到端自检（后端治理/认证/门禁测试 + 前端构建）
   - Files: `backend/tests/test_account_governance.py`、`backend/tests/test_db_migrations.py`、`backend/tests/test_db_isolation.py`、`backend/tests/test_database_startup.py`、`backend/tests/test_backup_db_scripts.py`、`backend/tests/test_auth_api.py`、`backend/tests/test_session_gate.py`、`backend/tests/test_admin_auth.py`、`frontend/src/app/admin/accounts/page.tsx`、`frontend/src/components/admin-accounts-view.tsx`
   - Steps: 按本需求 `specs/account-governance/spec.md` 场景逐条核对测试覆盖；运行后端账号治理/迁移/认证/门禁相关测试全集与前端 lint/tsc/build；临时将核心实现文件（如 `accounts.py` 治理函数与 `admin-accounts-view.tsx`）换回任务起点版本确认相关检查失败后换回（或说明任务起点尚无该文件无法回退时的等价失败证据）；确保工作区只含本次改动与构建忽略产物
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_account_governance.py tests/test_db_migrations.py tests/test_db_isolation.py tests/test_database_startup.py tests/test_backup_db_scripts.py tests/test_auth_api.py tests/test_token_service.py tests/test_session_gate.py tests/test_admin_auth.py tests/test_demo_account.py tests/test_accounts.py`；`cd frontend && npm run lint && npx tsc --noEmit && npm run build`
