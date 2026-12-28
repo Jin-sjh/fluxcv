@@ -38,9 +38,10 @@
 
 ## fluxCV 全局约束
 
-- 仓库是前后端两部分：`frontend/`（Next.js 16 + React 19 + TypeScript + Tailwind + shadcn/ui，静态导出，产物 `frontend/dist` 不入库）和 `backend/`（Python 3.12 + FastAPI + Pydantic + Uvicorn）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`。
+- 仓库是前后端两部分：`frontend/`（Next.js 16 + React 19 + TypeScript + Tailwind + shadcn/ui，静态导出，产物 `frontend/dist` 不入库）和 `backend/`（Python 3.12 + FastAPI + Pydantic + Uvicorn，运行数据持久化在 PostgreSQL 18：`psycopg[binary,pool]`、`FLUXCV_DATABASE_URL` 必填、启动版本化迁移与可选 seed；`DATA_DIR` 仅存 Logo 上传等文件产物与演示 seed 源）。依据：`frontend/package.json`、`frontend/next.config.mjs`、`backend/requirements.txt`、`backend/app/db/`、`docker-compose.yml`。
 - 项目现状、架构、术语和测试基线在 `.viberigor/artifacts/project/` 下：`context/overview.md`、`architecture/architecture.md`、`architecture/domain-model.md`、`context/baseline.md`。与代码或 `.viberigor/specs/` 冲突时以代码和正式规格为准，测试基线以 `context/baseline.md` 为准。术语尽量按 `domain-model.md`，不用其中列为 _Avoid_ 的叫法。
 - 鉴权是两层门：业务面用用户名/密码登录会话（JWT，`FLUXCV_JWT_SECRET`，Bearer），运维面（模型配置读写/清除、连接测试、用户列表）用管理令牌 `FLUXCV_ADMIN_TOKEN`（请求头 `X-Admin-Token` 或 `Authorization: Bearer`）；两者相互独立，未配置时分别返回 503 `AUTH_NOT_CONFIGURED` / `ADMIN_TOKEN_NOT_CONFIGURED`，开放接口只限 `app/security.py` 的 `PUBLIC_REQUESTS`。登录/注册按 IP（登录另加用户名）做内存滑动窗口限流，超限返回 429 `RATE_LIMITED`、`Retry-After` 与 `details.retry_after`；生产为单 worker。所有响应带统一安全响应头（CSP、nosniff、X-Frame-Options、Referrer-Policy、Permissions-Policy，HTTPS 时加 HSTS）。LLM Key 与 Base URL 保存在服务端 `backend/.env`（生产为 `deploy/config/.env`），经运维面令牌保护的 `POST /api/config` 写入、`DELETE /api/config/api-key` 清除，接口不回显密钥。新增接口不得扩大这一暴露面，涉及 Key、`.env`、限流或用户数据的接口先按安全加固检查。
+- 存储是单实例 PostgreSQL：表结构由启动时幂等迁移（advisory lock + `schema_migrations`）管理，`python -m app.db.migrate` 与 `python -m app.db.seed` 为运维入口；`FLUXCV_SEED_DEMO_DATA` 默认 false，为 true 时启动迁移后从 `DATA_DIR` 白名单幂等导入演示数据。`FLUXCV_DATABASE_URL` 必填，缺失/不可连快速失败且错误与日志不输出连接串/密码；psycopg 只允许在 `app/db/connection.py` 导入；JSONB 不保留键序，点库/快照顺序由服务层按 `created_at` 恢复。数据库备份恢复用 `tools/backup-db.sh`/`tools/restore-db.sh`，`backup-data.sh`/`restore-data.sh` 仅归档 `DATA_DIR` 文件产物与 seed 来源。
 - 已知缺陷集中记录在 `.viberigor/issues.md`。做任务时遇到其中的条目，按编号引用，不重复记录。
 - 前后端的数据结构分别定义在 `backend/app/models/` 和 `frontend/src/types/`，没有共享或生成机制，改一边时核对另一边和 api-client。
 - 根目录的 `README.md`、`项目说明文档.md` 记录当前能力与运行方式，`PROJECT_AUDIT_REPORT.md`、`API_ENCRYPTION_DEPLOYMENT_FIX.md` 是历史文档，内容可能与代码不一致；与代码冲突时以代码为准，并在小结里指出。
@@ -86,20 +87,20 @@
 |---|---|---|
 | `frontend/` 源码 | `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`；两者都应 0 错误（Lint 不应有警告），判定见前端目录规则 | 只能手工运行 |
 | `frontend/` 页面、构建配置或依赖 | 再加 `cd frontend && npm run build`（`frontend/dist` 为忽略的构建产物，无需还原） | 只能手工运行 |
-| `backend/` | `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过 | 只能手工运行；CI 同步运行 pytest 与 `pip_audit` |
+| `backend/` | 先准备真实测试库（默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`，或设 `FLUXCV_TEST_DATABASE_URL` 指向 `_test` 结尾的库；缺 PostgreSQL 18 的 `pg_dump`/`pg_restore`/`psql` 时 `test_backup_db_scripts.py` 真实工具用例显式 skip 并如实记录），再 `cd backend && ./venv/Scripts/python -m pytest -q tests`，全部通过（条件跳过项逐条记录） | 只能手工运行；CI 同步运行 pytest（`postgres:18-alpine` service + `FLUXCV_TEST_DATABASE_URL`）与 `pip_audit` |
 | 任何提交 | `sh tools/check-commit-msg.sh --range <任务起点>..HEAD` | 已接入本地 commit-msg hook 与 CI `commit-messages` job |
 
 - 提交信息检查的启用命令（每个克隆执行一次）：`git config core.hooksPath tools/git-hooks`。
 
 - 已知失败和覆盖缺口见 `.viberigor/artifacts/project/context/baseline.md`：其中列出的失败属于历史遗留，新出现的失败才算本任务造成。
-- 首次在新克隆上工作时：`cd backend && python -m venv venv && ./venv/Scripts/python -m pip install -r requirements.txt pytest`；`cd frontend && npm ci`。
+- 首次在新克隆上工作时：`cd backend && python -m venv venv && ./venv/Scripts/python -m pip install -r requirements.txt pytest`，并准备可连接的 PostgreSQL 测试库（见上表）；`cd frontend && npm ci`。
 - 说「做完」前报实际跑过的命令和结果；没跑或跑不了要说明原因。
 
 
 ## 安全与授权
 
-- 不提交 `.env`、`.env.local`、`deploy/config/` 和任何真实 API Key；新环境变量只在 `backend/.env.example`、`frontend/.env.example` 或 `deploy/config.env.example` 里写占位值。
-- `backend/data/` 只跟踪演示 JSON（白名单 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json`），运行数据（`accounts.json*`、`resumes/`、`point_library/`、`uploads/`、`llm_usage.jsonl`、随机 `user_*.json`）与 `backups/` 均被忽略。
+- 不提交 `.env`、`.env.local`、`deploy/config/`、任何真实 API Key、数据库连接串或密码（含根目录 `.env` 的 `POSTGRES_PASSWORD`）；新环境变量只在 `backend/.env.example`、`frontend/.env.example` 或 `deploy/config.env.example` 里写占位值（含 `FLUXCV_DATABASE_URL` 占位连接串与 `FLUXCV_SEED_DEMO_DATA` 注释）。
+- `backend/data/` 只跟踪演示 JSON（白名单 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json` 与 `chat_sessions.json`，也是 `seed_demo_data` 的唯一来源：6 个演示档案 + 4 条演示会话，按 `ON CONFLICT DO NOTHING` 幂等导入，不导入本地运行数据）；运行数据（`accounts.json*`、`resumes/`、`point_library/`、`uploads/`、`llm_usage.jsonl`、随机 `user_*.json`）与 `backups/` 均被忽略，生产运行数据在 PostgreSQL（Compose `postgres-data` 卷），`backend-data` 卷只保存上传文件产物与 seed 来源。
 - `frontend/dist` 不再入库；构建产物由 `npm run build` 或 Caddy 镜像内构建生成。`NEXT_PUBLIC_` 开头的变量会打进前端产物，不得写入密钥。
 
 推送、开 PR、合并、部署、改线上数据：每次都要发起人在当前会话里明确同意。

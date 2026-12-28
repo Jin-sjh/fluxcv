@@ -92,7 +92,7 @@
   - Steps: 在 `test_deployment_config.py` 先写失败断言：解析 CI YAML 存在既有后端 job，`services.postgres` 使用 `postgres:18-alpine`，定义健康检查 options 与 `POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB`，job env 设置 `FLUXCV_TEST_DATABASE_URL` 指向 `127.0.0.1:5432` 且库名以 `_test` 结尾，未设置 `FLUXCV_DATABASE_URL`；CI 仍包含后端 pytest 与 `pip-audit`、前端 `tsc`/`npm run lint`/`npm run build`/`npm audit`、提交信息检查及固定 Action SHA；修改 `.github/workflows/ci.yml` 增加 service 与 env，不改变步骤顺序与 Action SHA。
   - Verify: `.\venv\Scripts\python -m pytest -q tests/test_deployment_config.py` 全部 passed；`git diff --check`
 
-- [ ] 4.5 更新 README、API 文档、架构与项目规则中的 PostgreSQL 与运维说明
+- [x] 4.5 更新 README、API 文档、架构与项目规则中的 PostgreSQL 与运维说明
   - Files: `README.md`, `backend/API.md`, `.viberigor/artifacts/project/architecture/architecture.md`, `.viberigor/rules/scopes/backend.md`, `.viberigor/rules/project.md`
   - Steps: 在 README 增加本地与 Compose PostgreSQL 启动、`FLUXCV_DATABASE_URL`/`FLUXCV_SEED_DEMO_DATA` 配置、`python -m app.db.migrate`/`python -m app.db.seed`（含 Windows/Git Bash 等价命令）、测试库 `FLUXCV_TEST_DATABASE_URL` 默认/示例/缺客户端跳过说明、数据库备份恢复脚本步骤、Compose 备份恢复步骤、一次恢复演练结果占位写实际阶段 5 结果前保留“阶段 5 填入”标记不乱写未验证通过、目标主机放量前检查点与未验证项说明；`backend/API.md` 更新存储为 PostgreSQL、移除 Supabase 配置与本地 JSON 存储描述，保留 API 契约不变；`architecture.md` 更新存储架构/模块依赖/数据库表与启动迁移、测试库隔离约束；`backend.md` 更新后端规则（存储、psycopg 导入边界、DATABASE_URL 错误脱敏、测试库隔离）与 `project.md` 存储事实/验证命令；检查无旧“local JSON file storage”或 Supabase 有效配置说明残留。
   - Verify: `git diff --check` 无输出；`git grep -n "SUPABASE\|has_supabase\|本地 JSON 文件\|llm_usage.jsonl.*追加" -- README.md backend/API.md .viberigor/artifacts/project/architecture/architecture.md .viberigor/rules` 仅剩历史/测试禁用说明（逐条核对）；`.\venv\Scripts\python -m pytest -q tests/test_deployment_config.py` passed

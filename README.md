@@ -21,9 +21,9 @@
 | 前端 | Next.js 16（App Router，静态导出）+ React 19 + TypeScript + Tailwind CSS + shadcn/ui + ESLint 9 |
 | 后端 | Python 3.12 + FastAPI + Pydantic 2 + Uvicorn |
 | AI | OpenAI 兼容接口，经统一 LLM 网关与用途表调用 |
-| 存储 | 本地 JSON 文件（`DATA_DIR`，默认 `backend/data`；生产容器挂载 `backend-data` 卷） |
+| 存储 | PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填；账号、档案、点库与备份、简历快照、会话、用量存数据库，启动时幂等迁移）；`DATA_DIR` 仅保存 Logo 上传等文件产物与演示 seed 来源（默认 `backend/data`；生产容器挂载 `backend-data` 卷） |
 | 鉴权 | 两层门：业务面用用户名/密码登录会话（JWT，`FLUXCV_JWT_SECRET`），运维面（模型配置/连接测试）用管理令牌 `FLUXCV_ADMIN_TOKEN`；注册/登录按 IP 与用户名限流；响应统一带 CSP 等安全头 |
-| 部署 | 单机 Docker Compose + Caddy 同源 HTTPS（自动签发证书、静态前端 + `/api` 反向代理）；`frontend/dist` 由构建生成、不再入库 |
+| 部署 | 单机 Docker Compose + Caddy 同源 HTTPS（自动签发证书、静态前端 + `/api` 反向代理）+ `postgres:18-alpine` 数据库服务；`frontend/dist` 由构建生成、不再入库 |
 
 ## 项目结构
 
@@ -31,15 +31,16 @@
 fluxCV/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py          # FastAPI 应用入口（安全头、异常处理、生产启动默认值）
+│   │   ├── main.py          # FastAPI 应用入口（lifespan 迁移/seed/演示账号、安全头、异常处理）
 │   │   ├── routes/          # /api 路由（登录注册、档案、点库、简历结构、选点、快照、导出、补点、标签、Logo 上传、配置）
 │   │   ├── modules/         # 业务模块（data_entry、point_library、resume_structure、resume_selection、gap_fill、resume_snapshot、resume_export、tag_vocabulary）
 │   │   ├── services/        # LLM 网关、用途表、密钥脱敏、用量记录、模型配置、限流器（rate_limit.py）
 │   │   ├── middleware/      # 统一安全响应头（security_headers.py）
 │   │   ├── models/          # Pydantic 数据模型
-│   │   └── database.py      # 本地 JSON 存储
-│   ├── tests/               # 后端 pytest 测试
-│   ├── data/                # 演示数据与默认数据目录（只跟踪演示 JSON）
+│   │   ├── db/              # PostgreSQL 存储层（connection、ids、documents、migrations、migrate/seed 命令）
+│   │   └── database.py      # 存储门面（组合 app/db，保留既有同步/异步方法签名）
+│   ├── tests/               # 后端 pytest 测试（真实 PostgreSQL 测试库）
+│   ├── data/                # 演示数据与默认文件目录（只跟踪演示 JSON）
 │   ├── API.md               # 后端接口文档
 │   ├── requirements.txt
 │   ├── Dockerfile           # 非 root 后端镜像（单 worker）
@@ -57,12 +58,14 @@ fluxCV/
 │   ├── caddy/               # Caddyfile（HTTPS/反代/安全头）与多阶段前端构建 Dockerfile
 │   └── config.env.example   # 生产后端配置模板（复制到 deploy/config/.env）
 ├── tools/
-│   ├── backup-data.sh       # DATA_DIR 归档 + SHA-256 校验
+│   ├── backup-db.sh         # PostgreSQL 自定义格式 dump + SHA-256 校验（本地或 Compose 模式）
+│   ├── restore-db.sh        # 校验 dump 并恢复到空目标库
+│   ├── backup-data.sh       # DATA_DIR 文件产物归档 + SHA-256 校验
 │   ├── restore-data.sh      # 校验并恢复到空目录
 │   ├── check-commit-msg.sh  # 提交信息格式检查
 │   └── git-hooks/           # 本地 commit-msg hook
-├── .github/workflows/ci.yml # CI：后端测试/审计、前端检查/构建/审计、提交信息
-├── docker-compose.yml       # backend + caddy 单机部署
+├── .github/workflows/ci.yml # CI：后端测试（含 PostgreSQL service）/审计、前端检查/构建/审计、提交信息
+├── docker-compose.yml       # postgres + backend + caddy 单机部署
 ├── docs/ideas/              # 产品方向文档
 └── .viberigor/              # 工程流程、规则、正式规格与项目资料
 ```
@@ -81,6 +84,8 @@ npm run dev
 
 ### 后端开发
 
+后端运行数据全部保存在 PostgreSQL；`FLUXCV_DATABASE_URL` 必填，缺失、空白或不可连接时启动/迁移/存储路由快速失败，错误与日志不输出连接串或密码。
+
 ```bash
 cd backend
 
@@ -90,16 +95,46 @@ python -m venv venv
 
 # 配置环境变量（按需填写 FLUXCV_API_KEY、FLUXCV_JWT_SECRET、FLUXCV_ADMIN_TOKEN 等）
 cp .env.example .env
+# 编辑 .env：FLUXCV_DATABASE_URL 必须是可连接且可写的 PostgreSQL 连接串，例如：
+# FLUXCV_DATABASE_URL=postgresql://fluxcv:replace_me@127.0.0.1:5432/fluxcv
+
+# 启动本地 PostgreSQL（二选一：本机安装或 Docker；下面用 Docker 示例，生产勿用示例密码）
+docker run -d --name fluxcv-postgres \
+  -e POSTGRES_USER=fluxcv -e POSTGRES_DB=fluxcv -e POSTGRES_PASSWORD=replace_me \
+  -p 5432:5432 postgres:18-alpine
+# 或使用已有实例并创建数据库：createdb -U fluxcv fluxcv
+
+# 应用迁移（幂等；服务启动时 lifespan 也会自动执行）
+./venv/Scripts/python -m app.db.migrate
+
+# 可选：把 DATA_DIR 白名单演示数据导入（幂等；默认启动不自动 seed）
+./venv/Scripts/python -m app.db.seed
 
 # 启动服务（8000 端口）
 ./venv/Scripts/python -m app.main
 ```
 
+Git Bash 直接使用上面的命令（`export FLUXCV_DATABASE_URL=...` 设置环境变量）；Windows PowerShell 等价写法：
+
+```powershell
+cd backend
+.\venv\Scripts\python -m pip install -r requirements.txt
+$env:FLUXCV_DATABASE_URL = 'postgresql://postgres@127.0.0.1:5432/fluxcv'
+.\venv\Scripts\python -m app.db.migrate
+.\venv\Scripts\python -m app.db.seed
+.\venv\Scripts\python -m app.main
+```
+
+- `python -m app.db.migrate`：在 advisory lock 下按序执行未应用的 SQL 迁移（`schema_migrations` 记录版本），成功 stdout 打印 `schema version: N` 并退出 0；失败 stderr 打印固定 `migrate failed: ...` 并退出 1（不含 URL、密码或 SQL 参数）。
+- `python -m app.db.seed`：从 `settings.DATA_DIR` 读取白名单演示文件并 `ON CONFLICT DO NOTHING` 幂等导入，成功 stdout 打印 `profiles inserted=N skipped=M chat_sessions inserted=K` 并退出 0；源目录缺失或数据库错误 stderr 打印固定 `seed failed: ...` 并退出 1。白名单为 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json` 与 `chat_sessions.json`；不导入 `accounts.json`、`point_library/`、`resumes/`、`llm_usage.jsonl` 或随机 `user_*.json`，旧本地运行数据不迁移到生产。
+- `FLUXCV_SEED_DEMO_DATA=true` 时启动流程在迁移后自动 seed，再执行演示账号创建/同步；默认 `false`，测试中也默认关闭。
+- `DATA_DIR` 不再保存账号、档案、点库、快照或用量，仅用于 Logo 上传等文件产物与 seed 来源。
+
 后端运行在 http://localhost:8000，接口文档见 [backend/API.md](backend/API.md)。
 
 ## 生产部署（单机 Docker Compose + Caddy）
 
-适用于 To C 小规模公网首发：一台装有 Docker Engine 与 Compose 插件的 Linux 服务器，域名 DNS 指向该主机，防火墙开放 80/443（TCP 与 UDP）。Caddy 自动申请并续期 HTTPS 证书，同源提供静态前端与后端 API；后端只暴露在 Compose 内网，不向宿主机发布 8000 端口。
+适用于 To C 小规模公网首发：一台装有 Docker Engine 与 Compose 插件的 Linux 服务器，域名 DNS 指向该主机，防火墙开放 80/443（TCP 与 UDP）。Caddy 自动申请并续期 HTTPS 证书，同源提供静态前端与后端 API；后端与 PostgreSQL 只暴露在 Compose 内网，不向宿主机发布 8000 或 5432 端口。
 
 ### 1. 准备配置
 
@@ -112,11 +147,11 @@ sudo cp deploy/config.env.example deploy/config/.env
 sudo chown -R 10001:10001 deploy/config
 sudo chmod 600 deploy/config/.env
 
-# 访问域名放在 docker-compose.yml 同目录的 .env 中（已被 .gitignore 忽略）
-printf 'DOMAIN=resume.example.com\n' > .env
+# 访问域名与数据库密码放在 docker-compose.yml 同目录的 .env 中（已被 .gitignore 忽略）
+printf 'DOMAIN=resume.example.com\nPOSTGRES_PASSWORD=%s\n' '<强随机密码>' > .env
 ```
 
-生成随机密钥可用：`python -c "import secrets; print(secrets.token_urlsafe(48))"`。`CORS_ORIGINS` 在同源部署下无需额外添加；`BACKEND_URL` 由 Compose 按 `https://${DOMAIN}` 注入。
+生成随机密钥/密码可用：`python -c "import secrets; print(secrets.token_urlsafe(48))"`。`POSTGRES_PASSWORD` 未设置或为空时 Compose 直接报错拒绝启动；真实密码不要提交。`CORS_ORIGINS` 在同源部署下无需额外添加；`BACKEND_URL` 由 Compose 按 `https://${DOMAIN}` 注入；`FLUXCV_DATABASE_URL` 由 Compose 注入为 `postgresql://fluxcv:${POSTGRES_PASSWORD}@postgres:5432/fluxcv`，`FLUXCV_SEED_DEMO_DATA=true`。非 Compose 运行时应在 `deploy/config/.env` 或进程环境中设置 `FLUXCV_DATABASE_URL`（`deploy/config.env.example` 有注释占位）。
 
 ### 2. 构建并启动
 
@@ -126,7 +161,9 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-首次启动时 `backend-data` 命名卷从镜像内的演示数据初始化，之后账号、点库、简历、上传图片与用量日志都保存在该卷；升级重建镜像不会覆盖卷内数据。只跟踪在仓库里的演示 JSON 随镜像提供，本地开发运行数据不会迁移到生产。Caddy 把 `/api/*`、`/uploads/*`、`/health`、`/docs`、`/redoc`、`/openapi.json` 代理到 `backend:8000`，其余请求由 `/srv/frontend` 的静态导出回退（`try_files`）处理。
+Compose 启动 `postgres`（`postgres:18-alpine`，`POSTGRES_USER=fluxcv`、`POSTGRES_DB=fluxcv`，健康检查 `pg_isready -U fluxcv -d fluxcv`，数据存 `postgres-data` 命名卷并挂载到 `/var/lib/postgresql`）与 `backend`（`depends_on` 等待 `postgres` healthy）。backend 启动时 lifespan 依次执行幂等迁移 `ensure_schema()` → 若 `FLUXCV_SEED_DEMO_DATA=true` 则从 `DATA_DIR` seed 演示数据 → `ensure_demo_account()`；关闭时依次停止后台建议任务并关闭连接池。
+
+`backend-data` 卷在首次创建时从镜像内的 `backend/data` 初始化，因此新卷包含 7 个演示 JSON（6 个演示档案 + `chat_sessions.json` 的 4 条会话），seed 会自动导入（幂等，重复启动不重复插入）。该卷此后只承载文件产物（`uploads/logos/` 上传图片）与演示 seed 来源，不保存数据库数据；若已有旧卷缺少演示文件，seed 会记 warning 并导入 0 条（不中断启动），可将仓库跟踪的演示 JSON 复制到 `backend-data` 卷的 `data` 目录后重跑 `python -m app.db.seed`（Compose 中为 `docker compose exec -T backend python -m app.db.seed`，工作目录 `/app`、`DATA_DIR=/app/data`）。只跟踪在仓库里的演示 JSON 随镜像提供，本地开发运行数据不会迁移到生产。Caddy 把 `/api/*`、`/uploads/*`、`/health`、`/docs`、`/redoc`、`/openapi.json` 代理到 `backend:8000`，其余请求由 `/srv/frontend` 的静态导出回退（`try_files`）处理。
 
 检查：
 
@@ -140,38 +177,81 @@ curl -I https://resume.example.com/     # 应有 CSP、X-Content-Type-Options、
 
 ### 3. 运行约束与运维
 
-- **单 worker**：后端以 `uvicorn --workers 1 --proxy-headers --forwarded-allow-ips=*` 启动，无 `reload`。登录/注册限流状态保存在进程内存中，重启会清零；如未来横向扩展或多 worker，需要改为共享存储（后续 PostgreSQL 变更）。
+- **单 worker**：后端以 `uvicorn --workers 1 --proxy-headers --forwarded-allow-ips=*` 启动，无 `reload`。登录/注册限流状态仍保存在进程内存中，重启会清零；如未来横向扩展或多 worker，需要改为共享存储。
 - **反向代理与来源 IP**：限流按 `X-Forwarded-For` 还原的客户端 IP 计数。只有后端端口保持内部可见时此信任才安全，不要把 8000 映射到公网。
-- **健康检查**：Compose 每 30 秒请求容器内 `/api/health`；`caddy` 等待 `backend` 健康后启动。日志使用 json-file 驱动，单文件 `10m`、保留 3 个。
+- **健康检查**：Compose 每 30 秒请求容器内 `/api/health`；`postgres` 每 10 秒 `pg_isready`（超时 5 秒、5 次重试），`caddy` 等待 `backend` 健康后启动。日志使用 json-file 驱动，单文件 `10m`、保留 3 个（postgres 与 backend）。
 - **配置热更新**：通过模型配置接口保存/清除 API Key 会原子写入 `deploy/config/.env`（挂载为 `/app/config/.env`），后续调用生效无需重启。
+- **数据库连接**：`FLUXCV_DATABASE_URL` 缺失/不可连时启动与存储路由快速失败；错误与日志不输出连接串或密码。迁移在启动 lifespan 以 advisory lock 串行执行，多实例同时启动也幂等。
 
 ### 4. 备份与恢复
 
-`tools/backup-data.sh` 只打包 `DATA_DIR` 内容（排除 `.env*`、`*.tmp`、`.git`），输出 `fluxcv-data-<UTC时间戳>.tar.gz` 与 `.sha256` 校验文件；`tools/restore-data.sh` 先校验校验和，拒绝写入已存在且非空的目录，并拒绝含绝对路径、`..`、符号链接/硬链接或特殊文件的归档条目（只接受普通文件与目录）。备份包含账号与用户数据，请限制 `backups/` 目录访问权限（归档未加密，依赖宿主盘加密与目录权限）。
+生产数据分两部分，分别备份：
 
-本地或可直接访问 `DATA_DIR` 的部署：
+- **PostgreSQL 数据库**（账号、档案、点库与点库备份、简历快照、会话、LLM 用量）：用 `tools/backup-db.sh` 与 `tools/restore-db.sh`。
+- **`DATA_DIR` 文件产物**（`uploads/logos/` 上传图片与演示 seed JSON 来源；Compose 即 `backend-data` 卷）：用 `tools/backup-data.sh` 与 `tools/restore-data.sh`。文件备份仅覆盖 `DATA_DIR`，不包含 PostgreSQL 数据库数据；数据库数据不能依赖该脚本。
+
+备份归档未加密，含账号哈希与用户数据，请限制 `backups/` 目录访问权限（依赖宿主盘加密与目录权限）。
+
+#### PostgreSQL 数据库备份与恢复脚本
+
+`tools/backup-db.sh [BACKUP_DIR]`（默认 `<repo>/backups`）：
+
+- `FLUXCV_DATABASE_URL` 非空：本地 `pg_dump`（`${PG_DUMP:-pg_dump}`，需与服务端版本兼容）导出 custom 格式（`--no-owner --no-privileges`）。
+- `FLUXCV_DATABASE_URL` 为空：在仓库根自动走 `docker compose exec -T postgres` 容器内 `pg_dump`（Compose 部署用这种，宿主机无需 `pg_dump`，也不暴露 5432）。
+- 生成成对原子发布的 `fluxcv-db-<UTC时间戳>.dump` 与 `.dump.sha256`（`<hex>  <文件名>`，兼容 `sha256sum -c`），拒绝覆盖已有同名归档或校验文件；成功 stdout 打印 `archive:` 与 `checksum:` 路径。
+- 失败（缺 `pg_dump`/`docker`、`pg_dump` 失败、sha256 工具缺失等）stderr 固定 `backup-db: ...` 并退出 1，清理临时文件且不留下半成品；输出不含连接串或密码；多于 1 个参数退出 2。sha256 工具可为 `sha256sum`/`shasum -a 256`/`openssl dgst -sha256` 任一。
+
+`tools/restore-db.sh <DUMP> <TARGET_URL>`（仅本地 URL 模式，不默认覆盖任何库）：
+
+- 先要求 `<DUMP>` 与 `<DUMP>.sha256` 同时存在且校验匹配（缺失/篡改在连接数据库前拒绝），再要求 `${PSQL:-psql}` 与 `${PG_RESTORE:-pg_restore}` 在 PATH。
+- 目标库的 public schema 表数必须严格为 0（非空报 `target database is not empty`）；随后执行 `pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -d <TARGET_URL> <DUMP>`。
+- 失败 stderr 固定 `restore-db: ...` 并退出 1（不含 URL/密码），失败恢复由单事务回滚、目标库不变；成功 stdout 仅打印 `restored <DUMP 文件名>`；参数不为 2 个退出 2。
+
+本地/直连示例（Git Bash；PostgreSQL 18 客户端工具需在 PATH，或设置 `PG_DUMP`/`PG_RESTORE`/`PSQL` 指向实际工具）：
 
 ```bash
-# 备份（默认 DATA_DIR=backend/data、BACKUP_DIR=backups）
-./tools/backup-data.sh
-# 或指定目录
-./tools/backup-data.sh /path/to/data /path/to/backups
+# 备份源库（设置 FLUXCV_DATABASE_URL 指向源库）
+export FLUXCV_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test
+./tools/backup-db.sh
 
-# 恢复前先停后端；目标必须是新目录或不存在的目录
-./tools/restore-data.sh backups/fluxcv-data-<时间戳>.tar.gz /path/to/empty-data-dir
+# 恢复前先创建全新空目标库（示例；目标库必须不存在同名表）
+createdb -h 127.0.0.1 -p 55600 -U postgres fluxcv_test_restore
+./tools/restore-db.sh backups/fluxcv-db-<UTC>.dump postgresql://postgres@127.0.0.1:55600/fluxcv_test_restore
 ```
 
-Compose 命名卷部署（卷名一般为 `<项目名>_backend-data`，用 `docker volume ls` 确认）：
+当前 Windows 临时实例（127.0.0.1:55600）演练命令与结果见 `verification.md` 阶段 5；数据库恢复演练：阶段 5 填入。
+
+#### Compose 部署备份与恢复步骤
 
 ```bash
+# 1) 备份数据库（未设置 FLUXCV_DATABASE_URL 时自动走 Compose postgres 模式）
+./tools/backup-db.sh
+
+# 2) 备份 DATA_DIR 文件卷（卷名一般为 <项目名>_backend-data，用 docker volume ls 确认）
 mkdir -p backups
 docker run --rm \
   -v <项目名>_backend-data:/data:ro \
   -v "$PWD/backups:/backups" \
   -v "$PWD/tools:/tools:ro" \
   ubuntu:24.04 bash /tools/backup-data.sh /data /backups
+```
 
-# 恢复：停 backend，把归档恢复到一个新卷或空目录，核对后再替换数据卷
+Compose 恢复（仅演练或恢复确认后执行重建库；更稳妥可先恢复到新库验证后再切换）：
+
+1. 停后端：`docker compose stop backend`；必要时先对当前库再备份一次。
+2. 在主机校验归档：`cd backups && sha256sum -c fluxcv-db-<UTC>.dump.sha256`。
+3. 复制归档进容器：`docker compose cp backups/fluxcv-db-<UTC>.dump postgres:/tmp/fluxcv-db-<UTC>.dump`。
+4. 重建空库：`docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'`（会清空现有库，先确认已备份；不要跳过校验直接执行）。
+5. 恢复：`docker compose exec -T postgres pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -U fluxcv -d fluxcv /tmp/fluxcv-db-<UTC>.dump`。
+6. 清理容器内临时文件：`docker compose exec -T postgres rm -f /tmp/fluxcv-db-<UTC>.dump`。
+7. 启动后端：`docker compose start backend`（lifespan 幂等迁移兜底；若归档 schema 版本较新，先部署匹配代码；较旧则启动自动升级）。
+8. 验证：`curl -fsS https://resume.example.com/api/health` 返回正常，并抽样确认账号可登录、点库/简历数据存在。
+9. 如同时恢复了 `DATA_DIR` 文件产物：先恢复到新卷或空目录，核对后再替换 `backend-data` 卷（步骤同下）。
+
+`DATA_DIR` 文件卷恢复（既有 `backup-data.sh`/`restore-data.sh` 行为，只适用于 uploads 等文件产物与演示 JSON）：
+
+```bash
+# 恢复前停 backend；把归档恢复到一个新卷，核对后再替换数据卷
 docker volume create <项目名>-backend-data-restored
 docker run --rm \
   -v <项目名>-backend-data-restored:/data \
@@ -180,7 +260,11 @@ docker run --rm \
   ubuntu:24.04 bash /tools/restore-data.sh /backups/fluxcv-data-<时间戳>.tar.gz /data
 ```
 
-恢复演练（2026-12-28，临时目录，含 accounts.json、resumes、point_library、uploads、llm_usage.jsonl 与诱饵 `.env`）：归档列表不含 `.env`；`sha256sum -c` 校验匹配；恢复后全部文件 SHA-256 与源一致；目标非空时恢复脚本拒绝退出；篡改校验和时恢复脚本拒绝退出。
+#### 恢复演练、目标主机检查点与未验证项
+
+- 数据库备份恢复演练：阶段 5 填入（阶段 5 在临时 PostgreSQL 18.6 实例上执行备份 → 校验和 → 恢复到空库 → 8 张表行数与抽样 JSON 对比、篡改/缺失校验和/非空目标/损坏 dump 拒绝、输出脱敏与无临时文件残留的实际结果）。
+- 目标主机放量前硬门槛：在目标主机生产 Compose 环境执行一次备份 → 恢复到全新临时库或重建空库 → 核对 8 张表行数与抽样 JSON → 重启 backend 后数据仍在 → 切回正式库；确认 `schema_migrations` 存在版本 1、`user_profiles` 演示档案数符合预期，并复核备份/恢复输出不含连接串或密码。
+- 未验证项：本机无 Docker/Caddy，Compose 容器启动、`postgres:18-alpine` 首次拉取 digest 记录、Compose 恢复步骤与远端 GitHub Actions 首跑未在本地验证（按阶段 5 `verification.md` 如实记录，列入发布前检查）；`pg_dump`/`pg_restore` 在本地使用 PostgreSQL 18.6 客户端与临时实例验证。
 
 ## 功能页面
 
@@ -202,6 +286,8 @@ FLUXCV_API_KEY=your_api_key_here
 FLUXCV_BASE_URL=https://api.openai.com/v1
 DEFAULT_MODEL=gpt-4o-mini
 INSTRUCTOR_MODEL=gpt-4o-mini
+FLUXCV_DATABASE_URL=postgresql://fluxcv:replace_me@127.0.0.1:5432/fluxcv
+# FLUXCV_SEED_DEMO_DATA=false
 FLUXCV_JWT_SECRET=
 FLUXCV_ADMIN_TOKEN=
 # FLUXCV_DEMO_ACCOUNT_ENABLED=false
@@ -209,6 +295,9 @@ FLUXCV_ADMIN_TOKEN=
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 ```
 
+- `FLUXCV_DATABASE_URL`：必填的 PostgreSQL 连接串（至少带 `psycopg[binary,pool]>=3.2,<4.0`）；缺失、空白或不可连时启动、迁移与存储路由快速失败，错误与日志不输出连接串/密码。Compose 自动注入；非 Compose 在 `.env` 或进程环境设置。表结构由版本化迁移（advisory lock + `schema_migrations`）创建和升级，也可用 `python -m app.db.migrate` 单独执行。
+- `FLUXCV_SEED_DEMO_DATA`：默认 `false`；为 `true` 时启动在迁移后从 `DATA_DIR` 白名单幂等导入演示档案与会话，再执行演示账号开关；Compose 设为 `true`。也可手动执行 `python -m app.db.seed`。白名单 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json`、`chat_sessions.json`，不导入旧本地运行数据。
+- `DATA_DIR`：仍用于 Logo 上传等文件产物与演示 seed 来源（默认 `backend/data`；生产挂载 `backend-data` 卷），不再存储账号、档案、点库、快照或用量。
 - `FLUXCV_JWT_SECRET`：登录会话（JWT）签名密钥，业务接口凭它鉴权；为空时认证与业务接口返回 503 `AUTH_NOT_CONFIGURED`。建议用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成长随机值。
 - `FLUXCV_ADMIN_TOKEN`：仅运维面（模型配置读写、清除 API Key、连接测试、用户列表）需要；为空时运维面接口返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`；前端首次使用配置页时会要求输入令牌并保存在浏览器本地。普通用户经注册/登录获得 Bearer 会话访问业务接口，与管理令牌相互独立。
 - 限流配置（均有默认值）：`FLUXCV_LOGIN_MAX_FAILURES`（5）、`FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS`（900）、`FLUXCV_LOGIN_LOCKOUT_SECONDS`（900）、`FLUXCV_REGISTER_MAX_ATTEMPTS`（10）、`FLUXCV_REGISTER_WINDOW_SECONDS`（600）。超限返回 429 `RATE_LIMITED`、`Retry-After` 响应头与 `details.retry_after`，见 `backend/API.md`。
@@ -221,18 +310,22 @@ CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 本地检查（与 `.github/workflows/ci.yml` 等价）：
 
 ```bash
-cd backend && ./venv/Scripts/python -m pytest -q tests
-cd backend && ./venv/Scripts/python -m pip_audit -r requirements.txt
-cd frontend && npx tsc --noEmit
-cd frontend && npm run lint
-cd frontend && npm run build
-cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
-sh tools/check-commit-msg.sh --range <起点>..HEAD
+cd backend
+export FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test
+./venv/Scripts/python -m pytest -q tests
+./venv/Scripts/python -m pip_audit -r requirements.txt
+cd ../frontend && npx tsc --noEmit
+cd ../frontend && npm run lint
+cd ../frontend && npm run build
+cd ../frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+cd ../ && sh tools/check-commit-msg.sh --range <起点>..HEAD
 ```
 
+- **测试数据库隔离**：`backend/tests/conftest.py` 只读取 `FLUXCV_TEST_DATABASE_URL`（未设置时默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`；库名必须以 `_test` 结尾否则拒绝运行；绝不读取 `FLUXCV_DATABASE_URL`）。会话开始执行迁移，每个测试前对 7 张业务表执行 `TRUNCATE ... RESTART IDENTITY`（保留 `schema_migrations`），会话结束关闭连接池。本机自建示例可用 `createdb -U postgres fluxcv_test` 或临时实例端口 `55600`；PowerShell 写法：`$env:FLUXCV_TEST_DATABASE_URL = 'postgresql://postgres@127.0.0.1:55600/fluxcv_test'`。连接不上时错误提示检查 `FLUXCV_TEST_DATABASE_URL`（不含连接串）。
+- **数据库备份恢复脚本测试**：`tests/test_backup_db_scripts.py` 的假工具用例不依赖 PG 客户端；真实 dump/restore 用例要求 PATH 中有 PostgreSQL 18 的 `pg_dump`/`pg_restore`/`psql`（或通过 `PG_DUMP`/`PG_RESTORE`/`PSQL` 指定），否则显式 skip 并在测试输出与 `verification.md` 如实登记。PowerShell 可用 `$env:PATH="D:\Postgres\bin;$env:PATH"`，Git Bash 可用 `export PATH="/d/Postgres/bin:$PATH"`，并需 Git Bash 工具目录提供 `sha256sum`/`awk`/`date` 等。
 - `frontend/dist` 是构建产物，已从 Git 跟踪中移除并被 `.gitignore` 忽略（**BREAKING**：不再依赖仓库内旧 `dist` 的部署方式）。本地静态托管前先执行 `npm run build`；标准部署使用 `docker compose up -d --build` 在 Caddy 镜像内构建。
-- GitHub Actions 在 push/PR 上运行三个 job：后端（依赖安装、`pip-audit`、全量 pytest）、前端（`npm ci`、`tsc`、Lint、静态构建、`npm audit`）与提交信息格式检查（`fetch-depth: 0`，push 用 `before..after`，新分支在 `HEAD~1` 可用时用 `HEAD~1..HEAD`、否则只查 `HEAD`，PR 用 `base..head`）；Actions 固定到核实的 commit SHA。
-- 本机没有 Docker/Caddy 时，可用等价检查：Python 解析 `docker-compose.yml`/CI YAML、检查 Caddyfile 头与代理路径、以相同 uvicorn 参数在本地启动并请求健康检查与安全头；容器构建、`caddy validate`、证书签发与公网部署需在具备 Docker 的环境复核。
+- GitHub Actions 在 push/PR 上运行三个 job：后端（`services.postgres` 使用 `postgres:18-alpine` 并健康检查，job env 设置 `FLUXCV_TEST_DATABASE_URL` 指向 `127.0.0.1:5432/fluxcv_test`、不设置 `FLUXCV_DATABASE_URL`；安装依赖、`pip-audit`、全量 pytest）、前端（`npm ci`、`tsc`、Lint、静态构建、`npm audit`）与提交信息格式检查（`fetch-depth: 0`，push 用 `before..after`，新分支在 `HEAD~1` 可用时用 `HEAD~1..HEAD`、否则只查 `HEAD`，PR 用 `base..head`）；Actions 固定到核实的 commit SHA。CI runner 通常缺 PostgreSQL 18 客户端工具，备份恢复脚本的真实工具用例会显式跳过；远端 CI 首跑尚未验证。
+- 本机没有 Docker/Caddy 时，可用等价检查：Python 解析 `docker-compose.yml`/CI YAML、检查 Caddyfile 头与代理路径、以相同 uvicorn 参数在本地启动并请求健康检查与安全头；容器构建、`caddy validate`、证书签发、Compose postgres 服务真实启动与 `postgres:18-alpine` digest 首次拉取需在具备 Docker 的环境复核，远端 CI 首跑同样待验证。
 
 ## 文档
 

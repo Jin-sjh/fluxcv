@@ -37,7 +37,7 @@
 | POST | `/api/auth/logout` | 登出当前会话（需 Bearer） | 200 `{success: true}` |
 | POST | `/api/auth/change-password` | 修改密码（需 Bearer），请求体 `{old_password, new_password}` | 200 `{success: true}`；该账号全部旧会话失效 |
 
-- 用户名：3–32 个字符，仅字母、数字与下划线；用户 id 由服务端生成（`user_` 前缀随机串），数据文件名不使用用户名。
+- 用户名：3–32 个字符，仅字母、数字与下划线；用户 id 由服务端生成（`user_` 前缀随机串），数据记录不使用用户名。
 - 密码：至少 8 个字符且不超过 72 字节（UTF-8）。
 - 字段格式不合法：HTTP 422，错误码 `VALIDATION_ERROR`，`details.field` 指明字段。
 - 登录/注册限流（进程内存滑动窗口，单 worker）：登录按客户端 IP + 用户名小写累计失败次数，窗口 `FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS`（默认 900）内达到 `FLUXCV_LOGIN_MAX_FAILURES`（默认 5）后，后续请求（即使密码正确）在 `FLUXCV_LOGIN_LOCKOUT_SECONDS`（默认 900）内返回 429；达到阈值的那次失败仍返回 401 `INVALID_CREDENTIALS`；成功登录清空该键；不同 IP 或不同用户名互不影响，不存在的用户名同样计数并返回统一 401 文案。注册按客户端 IP 在 `FLUXCV_REGISTER_WINDOW_SECONDS`（默认 600）内累计每次尝试，达到 `FLUXCV_REGISTER_MAX_ATTEMPTS`（默认 10）后后续请求返回 429，成功注册不重置。重启清空计数；经 Caddy 反代时客户端 IP 由 `X-Forwarded-For` 还原。
@@ -72,18 +72,18 @@
 
 **跨域（CORS）**：只允许 `CORS_ORIGINS` 中列出的来源，默认为本地开发来源（`localhost:3000` 至 `3005`、`127.0.0.1:3000`）。不返回 `Access-Control-Allow-Credentials`。**注意**：旧版本默认包含 `qoder.com` 和 `aicoding.aicoding-agent`，新默认值已移除；依赖它们的部署必须显式设置 `CORS_ORIGINS`。
 
-## 用户 id 与数据文件
+## 用户 id 与数据记录
 
-- 用户 id 只允许字母、数字、`_`、`-`，长度 1–64；服务端生成的 id 恒为合法格式。HTTP 面上路径/请求体的 `user_id` 先做会话身份一致性检查，与登录身份不一致（含格式不合法）一律返回 HTTP 403 `ACCESS_DENIED`，不读写任何文件；400 `INVALID_USER_ID` 仅存在于服务层数据键校验（`details.user_id` 截断到最多 64 个字符）。
-- 仅大小写不同的用户 id（如 `Alice` 与 `alice`）视为不同用户，数据文件分开存放，互不读取、互不覆盖、删除互不影响。
-- 文件名中的大写字母会转义为 `%XX`（`Alice` → `%41lice`）；全小写 id 的文件名保持不变（`user_<id>.json`、`point_library/<id>.json`、`resumes/<id>.json`）。点库备份文件名同样使用转义后的 id。
+- 用户 id 只允许字母、数字、`_`、`-`，长度 1–64；服务端生成的 id 恒为合法格式。HTTP 面上路径/请求体的 `user_id` 先做会话身份一致性检查，与登录身份不一致（含格式不合法）一律返回 HTTP 403 `ACCESS_DENIED`，不读写任何数据；400 `INVALID_USER_ID` 仅存在于服务层数据键校验（`details.user_id` 截断到最多 64 个字符）。
+- 仅大小写不同的用户 id（如 `Alice` 与 `alice`）视为不同用户，数据库按 `user_id` 精确区分记录，互不读取、互不覆盖、删除互不影响。
+- 数据持久化在 PostgreSQL，表通过 `user_id` 关联用户。点库备份记录的 `name` 仍使用转义后的 id 前缀（大写字母转义为 `%XX`，`Alice` → `%41lice`，全小写 id 不变，如 `user_demo_001-<UTC微秒时间戳>.json`）；同一用户同微秒的备份冲突时依次尝试 `-2` 至 `-5` 后缀，全部冲突则备份失败。档案、点库、简历快照不再按文件路径存放。
 
 ## 核心 API 端点
 
 ### 1. 用户资料管理
 
 #### GET /api/profile/{user_id}
-获取用户资料。用户不存在时返回 200 和一份空档案。数据文件里缺少或不合法的新字段按空值返回，不会报错；旧字段（`basic_info`、`education`、`honors`、`skills`）缺失或类型不符合时同样按空值容错：`basic_info` 缺失或不是对象、`name`/`phone`/`email` 为 null 或非字符串时按空字符串返回，`skills`/`honors`/`education` 不是列表时按空列表返回，`skills`/`honors` 列表中的非字符串项被忽略。
+获取用户资料。用户不存在时返回 200 和一份空档案。档案记录里缺少或不合法的新字段按空值返回，不会报错；旧字段（`basic_info`、`education`、`honors`、`skills`）缺失或类型不符合时同样按空值容错：`basic_info` 缺失或不是对象、`name`/`phone`/`email` 为 null 或非字符串时按空字符串返回，`skills`/`honors`/`education` 不是列表时按空列表返回，`skills`/`honors` 列表中的非字符串项被忽略。
 
 **响应**:
 ```json
@@ -106,7 +106,7 @@
 ```
 
 - `default_scenario`：`internship`、`campus_recruit`、`social_recruit` 之一，或 `null`。
-- `created_at`、`updated_at` 只存在内存里，服务重启后为 `null`。
+- `created_at`、`updated_at` 随档案文档持久化在 PostgreSQL 的 `user_profiles.profile` 中，服务重启后保留；从未写入过 `created_at` 时返回 `null`。
 
 #### POST /api/profile/{user_id}
 更新用户资料。请求体格式同 GET 的响应，响应为 `{"success": true, "user_id": "..."}`。
@@ -135,7 +135,7 @@
 ```
 
 #### GET /api/resume-structure/{user_id}?scenario=<场景键>
-按场景把档案和点库组装成有序的简历模块。接口只读，不写任何文件，也不调用 LLM。
+按场景把档案和点库组装成有序的简历模块。接口只读，不写任何数据，也不调用 LLM。
 
 - 不传 `scenario` 时，使用档案里的 `default_scenario`。
 - 模块按模板顺序排列，没有内容的模块不出现。
@@ -329,7 +329,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 `selection` 是前端传来的最终选择（0–50 个项目，每个 1–200 个点），后端不再自己选；空数组表示空白草稿，快照里只有档案模块。`title`、`company`、`position`、`channel` 最长 100，各 id 最长 64。选中的点必须是已确认或已锁定、且属于所给项目、在该场景下可见。
 
-**修改请求**（`extra` 不允许）：`title`、`jd`（`company`、`position`、`text` 各自可选）与 `scenario` 各自可选。`scenario` 只有空白草稿（`modules` 里没有任何经历模块）可以改：改后只更新 `scenario` 与 `updated_at`，不重算 `modules`、不清空 `markup`；与当前值相同时不写文件。`modules` 在下次同步点库（`POST /api/resumes/{user_id}/{resume_id}/sync`）之前仍按创建时的场景模板冻结，导出内容不变。
+**修改请求**（`extra` 不允许）：`title`、`jd`（`company`、`position`、`text` 各自可选）与 `scenario` 各自可选。`scenario` 只有空白草稿（`modules` 里没有任何经历模块）可以改：改后只更新 `scenario` 与 `updated_at`，不重算 `modules`、不清空 `markup`；与当前值相同时不写入数据库。`modules` 在下次同步点库（`POST /api/resumes/{user_id}/{resume_id}/sync`）之前仍按创建时的场景模板冻结，导出内容不变。
 
 **快照**：`id`、`title`、`status`、`scenario`、`jd{company,position,text}`、`modules`、`markup`（用户保存的源码字符串，未保存过为 `null`）、`applied_to`（`{company, position, applied_at, channel}` 或 `null`）、`created_at`、`updated_at`。`modules` 的形状与简历结构接口一致：档案模块原样拷贝；经历模块里只有选中的项目和点，点只保留 `id`、`line`、`tags`、`metric`、`version`，项目只保留 `id`、`name`、`organization`、`role`、`time`、`type`。同一模块里项目和点按请求里的顺序，模块按场景模板的顺序，没有选中项目的经历模块不出现。列表摘要不含 `modules` 与 `markup`。
 
@@ -350,13 +350,13 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | 标记已投递时公司或岗位缺失 | 422 | `APPLICATION_INCOMPLETE` |
 | 请求体或 `status` 筛选取值非法、多余字段 | 422 | FastAPI 默认格式 |
 
-错误里回显的 id 最多 64 个字符。简历存放在 `DATA_DIR/resumes/{文件名编码后的 user_id}.json`（全小写 id 文件名不变，编码规则见“用户 id 与数据文件”）；**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
+错误里回显的 id 最多 64 个字符。简历快照保存在 PostgreSQL 的 `resume_snapshots` 表（`user_id` 主键、`data` JSONB 文档）；JSONB 不保留对象键序，列表按快照 `created_at` 倒序恢复“最新保存的在前”。**删除用户（`DELETE /api/profile/{user_id}`）会连带删除该用户的全部简历**，点库的删除失败不会跳过简历的删除。单进程部署的假设与点库相同；没有数量上限和分页。
 
 ### 6. 简历源码与导出
 
 #### GET /api/resumes/{user_id}/{resume_id}/source
 
-读取简历源码。**只读**，不写文件、不改变 `updated_at`，不读点库和档案，不调用 LLM、不需要 API Key。保存过源码（`markup` 非 `null`）时原样返回；否则由快照 `modules` 与 JD 岗位按下面语法生成。旧快照记录没有 `markup` 字段时按生成结果返回，不改写文件。
+读取简历源码。**只读**，不写入数据库、不改变 `updated_at`，不读点库和档案，不调用 LLM、不需要 API Key。保存过源码（`markup` 非 `null`）时原样返回；否则由快照 `modules` 与 JD 岗位按下面语法生成。旧快照记录没有 `markup` 字段时按生成结果返回，不做回写。
 
 **响应 200**: `{"resume_id": "...", "content": "..."}`
 
@@ -439,7 +439,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 #### POST /api/gap-fill/{user_id}/questions
 
-针对一条要求，给出 2 到 3 个追问（AI 给得更多时取前 3 个；合格的不足 2 个，或 `answer` 里信息不够却没有追问，都返回 502 `LLM_FAILED`，`details.reason` 为 `invalid_output`）。只读，不写任何文件。
+针对一条要求，给出 2 到 3 个追问（AI 给得更多时取前 3 个；合格的不足 2 个，或 `answer` 里信息不够却没有追问，都返回 502 `LLM_FAILED`，`details.reason` 为 `invalid_output`）。只读，不写任何数据。
 
 **请求**: `{"requirement": "有数据分析经验", "project_id": "...", "jd_text": "（可选）"}`
 
@@ -595,12 +595,11 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | resume_import_suggestions | INSTRUCTOR_MODEL | 600 秒 | 3 | 0.2 |
 | connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
 
-每次调用追加一行到 `DATA_DIR/llm_usage.jsonl`：
+每次调用向 PostgreSQL 的 `llm_usage_events` 表插入一行（按自增 `id` 升序即调用顺序）：
 
-- 原有字段：时间、用途、模型、尝试次数、结果（`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、`prompt_tokens`、`completion_tokens`、`tokens_estimated`（token 数是否为估算）。
-- 新增字段：`total_tokens`（未提供时用最终 `prompt_tokens + completion_tokens`，含估算值）、`reasoning_tokens`、`cached_tokens`、`latency_ms`（整数墙钟毫秒，含重试与等待）、`provider`（解析后的档案 id）、`outcome_reason`（失败 cause，成功为 `null`）、`cost`、`currency`。
+- 字段：时间（`time`）、用途（`purpose`）、模型（`model`）、尝试次数（`attempts`）、结果（`outcome`：`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、`prompt_tokens`、`completion_tokens`、`tokens_estimated`（token 数是否为估算）、`total_tokens`（未提供时用最终 `prompt_tokens + completion_tokens`，含估算值）、`reasoning_tokens`、`cached_tokens`、`latency_ms`（整数墙钟毫秒，含重试与等待）、`provider`（解析后的档案 id）、`outcome_reason`（失败 cause，成功为 `null`）、`cost`、`currency`。
 
-旧用量行可直接读取，`summarize` 返回结构不变（`calls`、`prompt_tokens`、`completion_tokens`）。文件不含提示词、回答或密钥，已加入 `.gitignore`；用量写入失败只记日志，不影响业务返回。
+`summarize` 返回结构不变（`calls`、`prompt_tokens`、`completion_tokens`，从 `llm_usage_events` 聚合，可按用途过滤）。用量表只存元数据，不含提示词、回答或密钥；没有新增生产用量查询 API；用量写入失败只记日志，不影响业务返回。
 
 **本地价格表与费用估算（可选）**：价格表路径优先取环境变量 `FLUXCV_PRICING_FILE`（非空时），否则为 `.env` 同目录的 `llm-pricing.json`（`ENV_PATH` 所在目录）。读取结果按 `(path, mtime_ns, size)` 缓存；按解析后的 `provider` id 与模型名精确匹配。格式示例：
 
@@ -676,7 +675,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 `POST /api/tags/{user_id}/migration/preview`
 
-只计算计划，不写任何文件。归档点不参与迁移。
+只计算计划，不写任何数据。归档点不参与迁移。
 
 ```json
 {
@@ -700,17 +699,17 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 - 指纹与当前数据不一致：409 `STALE_PLAN`，不写入，需重新预览。
 - 没有需要迁移的内容：返回 `{"migrated_points": 0, "pending_tags": 0, "backup": null}`，不写入。
-- 有内容需要迁移：先把点库文件复制到 `DATA_DIR/point_library/backups/{文件名编码后的 user_id}-{UTC 时间}.json`（全小写 id 与 `{user_id}` 相同）。备份失败返回 500 `BACKUP_FAILED`，不写入任何内容。备份成功后，被映射的点版本号加 1，历史操作为 `tag_migration`，历史保留迁移前的标签；待归位写入清单。
+- 有内容需要迁移：先把点库文档复制到 PostgreSQL 的 `point_library_backups` 表（`user_id`、唯一 `name`、`data` JSONB、`created_at`）。`name` 格式为 `{文件名编码后的 user_id}-{UTC 微秒时间戳}.json`（全小写 id 与 `{user_id}` 相同；大写字母按规则转义；同微秒冲突时同事务依次尝试 `-2` 至 `-5` 后缀，全部冲突则失败）。备份失败返回 500 `BACKUP_FAILED`，不写入任何内容。备份成功后，被映射的点版本号加 1，历史操作为 `tag_migration`，历史保留迁移前的标签；待归位写入清单。
 
 响应：`{"migrated_points": 1, "pending_tags": 1, "backup": "user_demo_001-20261215T024459701964Z.json"}`
 
-回滚某个用户的迁移：把备份文件覆盖回 `DATA_DIR/point_library/{文件名编码后的 user_id}.json`（全小写 id 文件名不变）。
+回滚某个用户的迁移：把 `point_library_backups` 中对应 `name` 的 `data` 文档覆盖回该用户的 `point_libraries.data`（并刷新 `updated_at`）。
 
 ### 有意的行为变化（相对点库接口）
 
 - 点库写入（新建、修改、AI 建议、回滚）时，词表外的标签不再保存在点的 `tags` 中，而是进入待归位清单。接口的请求和响应结构不变。
 - 点库的标签过滤（`tag` 参数）先经过归一，别名可以命中标准标签。
-- 旧数据文件不会被改动，直到用户确认迁移。
+- 旧数据文档不会被改动，直到用户确认迁移。
 
 ### 错误码汇总
 
@@ -794,7 +793,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ## 环境变量配置
 
-创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）；同名进程环境变量优先于 `.env`：
+创建 `.env` 文件（模板见 `backend/.env.example`，可用 `FLUXCV_ENV_FILE` 指定其他路径）；同名进程环境变量优先于 `.env`。PostgreSQL 为必需存储：`FLUXCV_DATABASE_URL` 必填（缺失、空白或不可连时启动、迁移与存储路由快速失败，错误与日志不输出连接串/密码）；`python -m app.db.migrate` 执行版本化迁移，`python -m app.db.seed` 或 `FLUXCV_SEED_DEMO_DATA=true` 从 `DATA_DIR` 白名单幂等导入演示数据：
 
 ```env
 # LLM API Configuration
@@ -855,12 +854,16 @@ CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 # Application Settings
 DEBUG=true
 
-# Optional data directory (default: backend/data)
-# DATA_DIR=C:/path/to/data
+# PostgreSQL connection string (required at runtime; missing, blank or
+# unreachable fails fast; errors and logs never print the URL or password).
+# Compose injects its own URL for the backend; never commit a real password.
+FLUXCV_DATABASE_URL=postgresql://fluxcv:replace_me@127.0.0.1:5432/fluxcv
 
-# Optional Supabase configuration (client is created but not used by current routes)
-# SUPABASE_URL=your_supabase_url
-# SUPABASE_KEY=your_supabase_anon_key
+# Seed tracked demo JSON from DATA_DIR after migrations at startup (default: false).
+# FLUXCV_SEED_DEMO_DATA=false
+
+# File artifacts (uploaded logos) and demo seed source only (default: backend/data)
+# DATA_DIR=C:/path/to/data
 ```
 
 ## 启动服务
@@ -881,26 +884,27 @@ python -m app.main
 
 - **框架**: FastAPI + Pydantic 2（Python 3.12）
 - **AI**: OpenAI 兼容接口（`openai` SDK ≥1.3），经统一 LLM 网关与用途表调用，不使用 Instructor
-- **存储**: 本地 JSON 文件（`DATA_DIR`，默认 `backend/data`）；Supabase 仅在配置齐全时创建客户端，当前业务代码未使用
+- **存储**: PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填）；JSONB 保存档案、点库、点库备份、简历快照与会话文档，结构化表保存账号与 LLM 用量；启动时版本化迁移（advisory lock + `schema_migrations`）；`DATA_DIR` 仅保存上传 Logo 等文件产物与演示 seed 来源
 - **导出**: 从简历快照渲染 Markdown 协议文本与纯文本，不生成 PDF（`playwright` 等依赖未在业务代码中使用）
 - **鉴权**: 管理令牌（见前文“鉴权”一节）
 
 ## 数据模型
 
-各接口请求与响应模型定义在 `backend/app/models/`；本地文件默认位于 `DATA_DIR`，字段以对应模型和 `.viberigor/specs/` 为准。
+各接口请求与响应模型定义在 `backend/app/models/`；持久化在 PostgreSQL（表 `accounts`、`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`chat_sessions`、`llm_usage_events`、`schema_migrations`），字段以对应模型和 `.viberigor/specs/` 为准；`DATA_DIR` 只保存文件产物与演示 seed 源。
 
 ### 档案
-- 文件：`DATA_DIR/user_<文件名编码后的 user_id>.json`（全小写 id 文件名不变），字段见第 1 节 `/api/profile/{user_id}` 响应。
+- 表：`user_profiles`（`user_id` 主键、`profile` JSONB 文档、`updated_at`），字段见第 1 节 `/api/profile/{user_id}` 响应。
 
 ### 点库
-- 文件：`DATA_DIR/point_library/{文件名编码后的 user_id}.json`（全小写 id 文件名不变；含 `schema_version`、`projects`、`points`、`history` 等）。
+- 表：`point_libraries`（`user_id` 主键、`data` JSONB 文档，含 `schema_version`、`projects`、`points`、`history` 等）。点库备份存 `point_library_backups`（`id` 自增、`user_id`、唯一 `name`、`data` JSONB、`created_at`）。JSONB 不保留对象键序，服务层读取时按 `created_at` 恢复项目与点的创建顺序。
 - `Project` 包含名称、组织、角色、时间与类型（`internship/work/project/campus/research/other`）。
 - `ExperiencePoint` 是原子经历点，包含 `line`、`tags`、可选 `metric`、状态（`draft/suggested/confirmed/locked/archived`）、来源、版本与更新时间；`PointVersion` 保存每次修改的历史快照。完整字段见 `backend/app/models/point.py`。
 
 ### 简历快照
-- 文件：`DATA_DIR/resumes/{文件名编码后的 user_id}.json`（全小写 id 文件名不变）。
+- 表：`resume_snapshots`（`user_id` 主键、`data` JSONB 文档），列表按快照 `created_at` 倒序保证最新保存的在前。
 - 保存时冻结所选项目与经历点副本、档案模块、标题、场景、职位描述、状态（`draft/submitted/archived`）和投递记录；之后点库和档案变化不影响已保存的快照。完整字段见 `backend/app/models/resume_snapshot.py`。
 
-### 标签词表与运行记录
+### 账号、标签词表与运行记录
+- 账号：`accounts`（`username_lower` 主键、`user_id` 唯一、`username`、bcrypt `password_hash`、`password_version`、`active_sessions` JSONB、`is_demo`、`created_at`）；账号与用户数据按 `user_id` 关联，删除用户不删除账号与点库备份。
 - 内置词表：`backend/app/modules/tag_vocabulary/vocabulary.json`，能力域、标准标签与别名随代码发布。
-- LLM 用量：`DATA_DIR/llm_usage.jsonl`；标签迁移备份：`DATA_DIR/point_library/backups/`。
+- LLM 用量：`llm_usage_events`（结构化列）；标签迁移备份：`point_library_backups`；旧辅助会话：`chat_sessions`（`session_id` 主键、`data` JSONB）；迁移状态：`schema_migrations`。
