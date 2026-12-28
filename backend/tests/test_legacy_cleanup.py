@@ -11,6 +11,7 @@ from app.config import settings
 from app.main import app
 from app.services import llm_gateway, llm_service
 from app.services.llm_purposes import UnknownPurposeError
+from db_helpers import usage_rows
 
 LEGACY_REQUESTS = [
     ("POST", "/api/chat"),
@@ -134,4 +135,5 @@ def test_retired_purpose_is_rejected_without_model_call_or_usage(
         else:
             llm_gateway.text_sync(purpose, messages)
 
+    assert usage_rows() == []
     assert not (tmp_path / "data" / "llm_usage.jsonl").exists()

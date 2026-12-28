@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+import conftest
+
 from app.config import settings
 from app.exceptions import LLMException
 from app.services import llm_service
@@ -131,16 +133,20 @@ def test_startup_rejects_invalid_provider_from_env_file(tmp_path):
         "INSTRUCTOR_MODEL",
         "FLUXCV_PROVIDER",
         "FLUXCV_PRICING_FILE",
+        "FLUXCV_DATABASE_URL",
     ):
         env.pop(key, None)
     env["FLUXCV_ENV_FILE"] = str(env_file)
     env["DATA_DIR"] = str(tmp_path / "data")
+    env["FLUXCV_DATABASE_URL"] = conftest.TEST_DATABASE_URL
+    env["PYTHONIOENCODING"] = "utf-8"
     result = subprocess.run(
         [sys.executable, "-c", "import app.main"],
         cwd=BACKEND_DIR,
         env=env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     assert result.returncode != 0
     assert "ValueError" in result.stderr

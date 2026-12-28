@@ -11,18 +11,15 @@ import pytest
 
 from app.config import settings
 from app.services import llm_service
+from db_helpers import usage_rows
 
 
 @pytest.fixture
-def usage(tmp_path, monkeypatch):
+def usage(monkeypatch):
     monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key-abcdef")
-    monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
 
     def purposes():
-        p = tmp_path / "data" / "llm_usage.jsonl"
-        if not p.exists():
-            return []
-        return [json.loads(x)["purpose"] for x in p.read_text(encoding="utf-8").splitlines()]
+        return [row["purpose"] for row in usage_rows()]
 
     return purposes
 
@@ -81,6 +78,4 @@ def test_resume_selection_timeout_is_recorded_as_timeout(usage, monkeypatch):
         asyncio.run(call_llm(M, [{"role": "user", "content": "x"}], timeout=0.05))
     assert err.value.details == {"reason": "timeout"}
     assert usage() == ["resume_selection"]
-    import json as _j
-    p = settings.DATA_DIR / "llm_usage.jsonl"
-    assert _j.loads(p.read_text(encoding="utf-8").splitlines()[-1])["outcome"] == "timeout"
+    assert usage_rows()[-1]["outcome"] == "timeout"

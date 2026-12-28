@@ -19,6 +19,7 @@ import app.routes.config as config_routes
 from app.config import settings
 from app.main import app
 from app.services import llm_service
+from db_helpers import usage_rows
 
 KEY = "test-key-zz99887766"
 BASE_URL = "https://old.example/v1"
@@ -821,9 +822,10 @@ def test_test_connection_temp_key_failure_never_echoes_in_response_logs_or_usage
     route_msgs = [r.getMessage() for r in caplog.records if r.name == "app.routes.config"]
     assert not any("upstream rejected" in m for m in route_msgs)
     assert any("upstream_error" in m for m in route_msgs)
-    usage_path = settings.DATA_DIR / "llm_usage.jsonl"
-    if usage_path.exists():
-        assert temp_key not in usage_path.read_text(encoding="utf-8")
+    rows = usage_rows()
+    assert any(row["purpose"] == "connection_test" for row in rows)
+    assert temp_key not in json.dumps(rows, default=str)
+    assert not (settings.DATA_DIR / "llm_usage.jsonl").exists()
     assert closed == [True]
     assert env_file.read_text(encoding="utf-8") == before
     assert settings.FLUXCV_API_KEY == KEY
@@ -1035,8 +1037,7 @@ def test_test_connection_local_transient_without_key_uses_placeholder(
 
 
 def test_test_connection_dual_models_run_concurrently_and_write_two_usage_rows(
-        client, env_file, monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
+        client, env_file, monkeypatch):
     state = {"active": 0, "max_active": 0}
 
     async def create(**kwargs):
@@ -1056,9 +1057,7 @@ def test_test_connection_dual_models_run_concurrently_and_write_two_usage_rows(
     assert body["success"] is True
     assert state["max_active"] == 2
     assert [r["model"] for r in body["results"]] == ["old-model", "old-instructor"]
-    usage_path = tmp_path / "data" / "llm_usage.jsonl"
-    rows = [json.loads(line) for line in usage_path.read_text(encoding="utf-8").splitlines()]
-    rows = [row for row in rows if row["purpose"] == "connection_test"]
+    rows = [row for row in usage_rows() if row["purpose"] == "connection_test"]
     assert len(rows) == 2
     assert {row["model"] for row in rows} == {"old-model", "old-instructor"}
     assert all(row["outcome"] == "ok" and row["attempts"] == 1 for row in rows)

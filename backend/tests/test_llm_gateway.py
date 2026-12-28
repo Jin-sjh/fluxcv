@@ -13,10 +13,12 @@ import openai
 import pytest
 from pydantic import BaseModel
 
+import app.database as database
 from app.config import settings
 from app.services import llm_gateway, llm_service
 from app.services.llm_gateway import GatewayError
 from app.services.llm_purposes import UnknownPurposeError
+from db_helpers import usage_rows
 
 TEST_KEY = "test-key-abcdef123"
 
@@ -100,10 +102,7 @@ def _use_async(monkeypatch, script):
 
 
 def _usage_rows(env):
-    p = env.data_dir / "llm_usage.jsonl"
-    if not p.exists():
-        return []
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()]
+    return usage_rows()
 
 
 def test_not_configured_makes_no_request(env, monkeypatch):
@@ -222,7 +221,7 @@ def test_upstream_text_with_key_is_redacted_in_logs(env, monkeypatch, caplog):
     assert TEST_KEY not in caplog.text
     assert TEST_KEY not in str(e.value)
     assert e.value.detail and TEST_KEY not in e.value.detail
-    assert TEST_KEY not in json.dumps(_usage_rows(env))
+    assert TEST_KEY not in json.dumps(_usage_rows(env), default=str)
 
 
 def test_unknown_purpose_is_rejected(env, monkeypatch):
@@ -459,7 +458,7 @@ def test_sync_failure_detail_and_log_are_redacted(env, monkeypatch, caplog):
     assert e.value.detail and TEST_KEY not in e.value.detail
     assert TEST_KEY not in str(e.value)
     assert TEST_KEY not in caplog.text
-    assert TEST_KEY not in json.dumps(_usage_rows(env))
+    assert TEST_KEY not in json.dumps(_usage_rows(env), default=str)
 
 
 # ----- connection test (task 2.2) -----
@@ -524,7 +523,7 @@ def test_check_connection_transient_uses_one_off_client_and_closes(env, monkeypa
     assert row["purpose"] == "connection_test" and row["model"] == "temp-model"
     assert (settings.FLUXCV_API_KEY, settings.FLUXCV_BASE_URL, settings.DEFAULT_MODEL) == (
         TEST_KEY, "https://server.example/v1", "server-model")
-    assert temp_key not in json.dumps(row)
+    assert temp_key not in json.dumps(row, default=str)
 
 
 def test_check_connection_transient_key_is_redacted_and_client_closed_on_failure(env, monkeypatch, caplog):
@@ -539,7 +538,7 @@ def test_check_connection_transient_key_is_redacted_and_client_closed_on_failure
     assert e.value.kind == "upstream_error"
     assert temp_key not in e.value.detail
     assert temp_key not in caplog.text
-    assert temp_key not in json.dumps(_usage_rows(env))
+    assert temp_key not in json.dumps(_usage_rows(env), default=str)
     assert len(comp.calls) == 1
     assert closed == [True]
 
@@ -576,7 +575,7 @@ def test_check_connection_provider_only_uses_one_off_client_with_saved_key(env, 
     assert comp.calls[0]["model"] == "kimi-k2.6"
     assert "temperature" not in comp.calls[0]
     assert closed == [True]
-    assert TEST_KEY not in json.dumps(_usage_rows(env))
+    assert TEST_KEY not in json.dumps(_usage_rows(env), default=str)
 
 
 def test_check_connection_keyless_local_provider_uses_placeholder(env, monkeypatch):
@@ -680,7 +679,7 @@ def test_gateway_usage_row_records_full_usage_provider_latency_and_cost(
     assert isinstance(row["latency_ms"], int) and row["latency_ms"] >= 0
     assert row["cost"] == round((100 * 2.0 + 50 * 4.0) / 1_000_000, 6)
     assert row["currency"] == "CNY"
-    dumped = json.dumps(row)
+    dumped = json.dumps(row, default=str)
     assert "PROMPT-SECRET-123" not in dumped and TEST_KEY not in dumped
 
 
@@ -742,13 +741,15 @@ def test_gateway_sync_usage_row_records_provider_latency_and_failure_reason(env,
     assert failure_row["provider"] == "openai"
 
 
-def test_gateway_usage_write_failure_does_not_break_the_call(env, monkeypatch, tmp_path):
-    blocker = tmp_path / "blocker"
-    blocker.write_text("not a dir", encoding="utf-8")
-    monkeypatch.setattr(settings, "DATA_DIR", blocker)
+def test_gateway_usage_write_failure_does_not_break_the_call(env, monkeypatch):
+    def crash(row):
+        raise RuntimeError("postgresql://fluxcv:secret-pass@db.invalid/fluxcv")
+
+    monkeypatch.setattr(database, "insert_llm_usage", crash)
     _use_async(monkeypatch, [_resp("still works")])
     out = asyncio.run(llm_gateway.text("connection_test", [{"role": "user", "content": "x"}]))
     assert out == "still works"
+    assert usage_rows() == []
 
 
 def test_no_business_module_builds_or_calls_a_client():

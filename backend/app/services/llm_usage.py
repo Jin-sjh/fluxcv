@@ -1,8 +1,8 @@
 """
-LLM usage log.
+LLM usage events.
 
-Every gateway call appends one JSON line to ``DATA_DIR/llm_usage.jsonl``.
-The file only records metadata and token counts, never prompts, answers
+Every gateway call inserts one row into the PostgreSQL ``llm_usage_events``
+table. Rows only record metadata and token counts, never prompts, answers
 or keys. When the response has no usage figures, tokens are estimated from
 character counts and marked as estimated.
 """
@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 import app.config as app_config
+import app.database as database
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-FILE_NAME = "llm_usage.jsonl"
 _PRICING_FILE_NAME = "llm-pricing.json"
 
 _PRICING_CACHE: Dict[Tuple[str, Optional[int], Optional[int]], Optional[Dict[str, Any]]] = {}
@@ -134,7 +134,7 @@ def record(
     cost: Optional[float] = None,
     currency: Optional[str] = None,
 ) -> None:
-    """Append one usage line. Never raises: a failed write is only logged."""
+    """Insert one usage event. Never raises: a failed write is only logged."""
     estimated = False
     if prompt_tokens is None:
         prompt_tokens = estimate_tokens(prompt_text)
@@ -170,27 +170,11 @@ def record(
         "currency": currency,
     }
     try:
-        path = settings.DATA_DIR / FILE_NAME  # read at write time
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError as exc:
+        database.insert_llm_usage(row)
+    except Exception as exc:
         logger.warning("LLM usage record not written: %s", type(exc).__name__)
 
 
 def summarize(purpose: Optional[str] = None) -> dict:
-    """Totals across all lines, optionally for one purpose."""
-    totals = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
-    path = settings.DATA_DIR / FILE_NAME
-    if not path.exists():
-        return totals
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if purpose and row.get("purpose") != purpose:
-            continue
-        totals["calls"] += 1
-        totals["prompt_tokens"] += row.get("prompt_tokens") or 0
-        totals["completion_tokens"] += row.get("completion_tokens") or 0
-    return totals
+    """Totals across all event rows, optionally for one purpose."""
+    return database.summarize_llm_usage(purpose)
