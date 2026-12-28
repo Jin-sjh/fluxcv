@@ -112,7 +112,7 @@
    - 放弃：仅复制 JSON——会漏掉 `point_library/`、`resumes/`、`uploads/` 与嵌套目录；备份整仓库——可能带入 `.env` 与开发产物；加密备份——密钥管理超出本变更，依赖宿主盘加密与备份目录权限并在 README 提醒。
    - 测试：用临时 DATA_DIR（含 accounts.json、resumes、point_library、uploads、llm_usage.jsonl 与一个诱饵 `.env`）执行备份，确认归档不含 `.env`、校验和匹配、恢复到新目录后与源文件哈希一致，启动后端读取恢复目录数据（或 pytest 验证数据库可读）。
 
-8. **CI 门禁：四个 job**
+8. **CI 门禁：三个 job**
    - `.github/workflows/ci.yml` 在 `push` 与 `pull_request` 触发，最小权限 `contents: read`：
      - `backend`：Ubuntu + Python 3.12，`pip install -r requirements.txt pytest pip-audit`，运行 `pip-audit -r requirements.txt`（任何忽略项写入 `pyproject`/命令并记录理由）与 `python -m pytest -q tests`。
      - `frontend`：Ubuntu + Node 22，`npm ci`（用锁文件），`npx tsc --noEmit`、`npm run lint`、`npm run build`、`npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org`。
