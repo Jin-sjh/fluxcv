@@ -92,8 +92,18 @@ def test_profile_can_be_saved_after_malformed_existing_file(auth_client, uid):
     assert auth_client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "修复"
 
 
+def test_profile_non_object_root_reads_empty(auth_client, uid):
+    database.Database.store_profile_document(uid, ["not", "an", "object"])
+    resp = auth_client.get(f"/api/profile/{uid}")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["user_id"] == uid
+    assert body["basic_info"] == {"name": "", "phone": "", "email": ""}
+    assert body["education"] == [] and body["skills"] == [] and body["honors"] == []
+
+
 def test_save_after_non_object_root_file(auth_client, uid):
-    _write_payload(uid, ["not", "an", "object"])
+    database.Database.store_profile_document(uid, ["not", "an", "object"])
     payload = {"user_id": uid, "basic_info": {"name": "根", "phone": "", "email": ""},
                "education": [], "skills": [], "honors": []}
     resp = auth_client.post(f"/api/profile/{uid}", json=payload)

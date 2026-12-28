@@ -138,8 +138,11 @@ def _post(auth_client, uid, body):
 
 
 def _read_twice(auth_client, uid):
-    """GET twice from the database; both reads must agree."""
+    """GET, reopen the database pool, then GET again; both reads must agree."""
+    from app.db.connection import close_database
+
     first = auth_client.get(f"/api/profile/{uid}").json()
+    close_database()
     second = auth_client.get(f"/api/profile/{uid}").json()
     for body in (first, second):
         for key in TIMESTAMPS:

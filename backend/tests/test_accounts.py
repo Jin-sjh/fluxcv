@@ -5,7 +5,9 @@ Requirement: 账号存储与凭据安全 / 账号注册（存储与校验部分�
 Storage moved to PostgreSQL in change postgres-storage (task 2.2).
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+import threading
 
 import bcrypt
 import pytest
@@ -276,3 +278,27 @@ def test_ensure_demo_account_idempotent_syncs_only_demo_flag_and_hash(monkeypatc
     account = accounts.find_account_by_username("demo")
     assert accounts.verify_password(account, "demo-pass-2") is True
     assert accounts.verify_password(account, "demo-pass-1") is False
+
+
+def test_ensure_demo_account_concurrent_startups_insert_once(monkeypatch):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", "demo-pass-1")
+    barrier = threading.Barrier(2)
+    original_hashpw = accounts.bcrypt.hashpw
+
+    def hashpw_after_both_selected(password, salt):
+        barrier.wait(timeout=10)
+        return original_hashpw(password, salt)
+
+    monkeypatch.setattr(accounts.bcrypt, "hashpw", hashpw_after_both_selected)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(accounts.ensure_demo_account) for _ in range(2)]
+        for future in futures:
+            future.result(timeout=20)
+
+    rows = account_rows()
+    assert len(rows) == 1
+    assert rows[0]["username_lower"] == "demo" and rows[0]["is_demo"] is True
+    assert accounts.verify_password(
+        accounts.find_account_by_username("demo"), "demo-pass-1"
+    )

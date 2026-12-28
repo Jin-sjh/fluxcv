@@ -6,10 +6,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import database
 from app.config import settings
 from app.database import Database
+from app.main import app
+from app.services import llm_usage
 from app.db.connection import get_connection
 from app.db.documents import PROFILE_EXTRA_KEYS, legacy_profile_document
 from app.db.ids import USER_ID_MAX_CHARS, _encoded_user_id, validate_user_id
@@ -536,3 +539,83 @@ def test_runtime_storage_writes_no_legacy_files():
     assert not (data_dir / "resumes" / "user_no_legacy_files.json").exists()
     if "llm_usage.jsonl" not in {name for name, _ in before}:
         assert not (data_dir / "llm_usage.jsonl").exists()
+
+
+def test_api_writes_store_only_in_database_not_legacy_files():
+    data_dir = Path(settings.DATA_DIR)
+    client = TestClient(app)
+    registered = client.post(
+        "/api/auth/register",
+        json={"username": "api_legacy_check", "password": "super-secret-1"},
+    )
+    assert registered.status_code == 201, registered.text
+    uid = registered.json()["user_id"]
+    auth_client = TestClient(
+        app, headers={"Authorization": f"Bearer {registered.json()['token']}"}
+    )
+    before = _data_tree(data_dir)
+
+    profile = auth_client.post(
+        f"/api/profile/{uid}",
+        json={
+            "user_id": uid,
+            "basic_info": {"name": "接口", "phone": "", "email": ""},
+            "education": [],
+            "skills": ["Python"],
+            "honors": [],
+        },
+    )
+    assert profile.status_code == 200, profile.text
+    project = auth_client.post(
+        f"/api/points/{uid}/projects", json={"name": "接口项目"}
+    )
+    assert project.status_code == 200, project.text
+    project_id = project.json()["id"]
+    point = auth_client.post(
+        f"/api/points/{uid}",
+        json={"project_id": project_id, "line": "整理需求", "tags": ["Python"]},
+    )
+    assert point.status_code == 200, point.text
+    legacy = Database.load_point_library(uid)
+    point_id = point.json()["id"]
+    legacy["points"][point_id]["tags"] = ["数据驱动"]
+    legacy["history"][point_id][0]["snapshot"]["tags"] = ["数据驱动"]
+    Database.save_point_library(uid, legacy)
+    preview = auth_client.post(f"/api/tags/{uid}/migration/preview")
+    assert preview.status_code == 200, preview.text
+    confirmed = auth_client.post(
+        f"/api/tags/{uid}/migration/confirm",
+        json={"fingerprint": preview.json()["fingerprint"]},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    snapshot = auth_client.post(
+        f"/api/resumes/{uid}",
+        json={"title": "接口简历", "scenario": "campus_recruit", "selection": []},
+    )
+    assert snapshot.status_code == 201, snapshot.text
+    asyncio.run(
+        Database.save_chat_session(
+            "api-chat-session", {"user_id": uid, "messages": []}
+        )
+    )
+    llm_usage.record(
+        purpose="resume_selection",
+        model="gpt-4o-mini",
+        attempts=1,
+        outcome="ok",
+        prompt_tokens=1,
+        completion_tokens=1,
+    )
+
+    assert profile_documents()[uid]["name"] == "接口"
+    assert point_library_row(uid) is not None
+    assert backup_rows(uid) and backup_rows(uid)[0]["name"].endswith(".json")
+    assert resume_row(uid) is not None
+    assert usage_rows()
+    assert _data_tree(data_dir) == before
+    for forbidden in ("accounts.json", f"{uid}.json", "llm_usage.jsonl"):
+        assert not (data_dir / forbidden).exists(), forbidden
+    assert not (data_dir / "point_library").exists()
+    assert not (data_dir / "resumes").exists()
+    if data_dir.exists():
+        assert list(data_dir.glob("user_*.json")) == []

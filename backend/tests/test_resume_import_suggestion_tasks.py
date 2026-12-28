@@ -437,7 +437,7 @@ class TestSuggestionTaskRoutes:
     def test_create_poll_succeeded_compact_and_readonly(self, live, monkeypatch):
         client, uid, headers, _, _ = live
         _, point = _seed_ai_point(client, uid, headers)
-        digest_before = business_digest()
+        digest_before = business_digest(exclude=("llm_usage_events",))
 
         async def fake_structured(purpose, response_model, messages, **kwargs):
             assert purpose == "resume_import_suggestions"
@@ -461,7 +461,7 @@ class TestSuggestionTaskRoutes:
         assert set(body) == {"task_id", "status", "suggested_updates"}
         assert body["suggested_updates"][0]["point_id"] == point["id"]
         assert body["suggested_updates"][0]["new"]["line"] == "旧描述优化"
-        assert business_digest() == digest_before
+        assert business_digest(exclude=("llm_usage_events",)) == digest_before
 
     def test_failure_reason_fixed_and_no_leak(self, live, monkeypatch, caplog):
         client, uid, headers, _, _ = live

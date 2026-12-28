@@ -2,7 +2,7 @@
 Point Library Service
 经历点库：项目与经历点的增删改查，以及人机共创的编辑规则
 
-Every public method does one synchronous read-modify-write of the user's point library file,
+Every public method does one synchronous read-modify-write of the user's point library row,
 with no await in between: under a single-process asyncio server, writes for one user never interleave.
 """
 
@@ -118,7 +118,7 @@ class PointLibraryService:
 
     def _load(self, user_id: str) -> dict:
         data = Database.load_point_library(user_id) or _empty_library(user_id)
-        # 旧经历迁移已移除：存量文件里的迁移痕迹键在加载时丢弃，写回时收敛消失
+        # 旧经历迁移已移除：存量行里的迁移痕迹键在加载时丢弃，写回时收敛消失
         data.pop("migrated_experience_ids", None)
         ensure_tag_state(data)
         # JSONB canonicalises object keys; restore creation order for projects/points.
@@ -582,7 +582,7 @@ class PointLibraryService:
         self._save(user_id, data)
 
     def preview_tag_migration(self, user_id: str) -> dict:
-        """迁移计划与指纹（只读，不写任何文件）。"""
+        """迁移计划与指纹（只读，不写任何数据）。"""
         data = self._load(user_id)
         plan = build_plan(data, get_vocabulary(), custom_tags(data))
         return {"fingerprint": fingerprint(data), **plan}

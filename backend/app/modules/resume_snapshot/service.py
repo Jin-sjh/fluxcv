@@ -1,8 +1,8 @@
 """
 简历快照的服务层：保存、列表、读取（后续任务继续加修改、投递、同步、复制、删除）。
 
-每个会写文件的方法，在 `build_structure` 返回之后用同一段同步代码完成"读文件、查找、检查状态、修改、写文件"，
-中间没有 await；单进程 asyncio 下同一用户的写不会交错。读取只读快照文件，不读点库和档案。
+每个会写数据的方法，在 `build_structure` 返回之后用同一段同步代码完成"读行、查找、检查状态、修改、写行"，
+中间没有 await；单进程 asyncio 下同一用户的写不会交错。读取只读快照行，不读点库和档案。
 """
 
 import uuid
@@ -63,7 +63,7 @@ def _empty(user_id: str) -> dict:
 
 def _load(user_id: str) -> dict:
     data = Database.load_resumes(user_id)
-    # A malformed file (e.g. a top-level []) must fail loudly, not be read as "empty" and overwritten on the next write.
+    # A malformed stored row (e.g. a top-level []) must fail loudly, not be read as "empty" and overwritten on the next write.
     return _empty(user_id) if data is None else data
 
 
@@ -87,10 +87,10 @@ def _summary(snapshot: ResumeSnapshot) -> ResumeSummary:
 
 
 async def create(user_id: str, request: ResumeCreateRequest) -> ResumeSnapshot:
-    """校验用户 id 和场景（经 build_structure）→ 校验并冻结选择 → 写入一份草稿。失败时不写任何文件。"""
+    """校验用户 id 和场景（经 build_structure）→ 校验并冻结选择 → 写入一份草稿。失败时不写入任何内容。"""
     structure = await build_structure(user_id, request.scenario)
     modules = freeze_selection(structure, request.selection)
-    # 以下到写文件之间没有 await
+    # 以下到写数据库之间没有 await
     data = _load(user_id)
     now = _now()
     # jd 可省略（决定 E）：省略时岗位与 JD 文本显式为空，不访问 None 的属性
@@ -114,7 +114,7 @@ async def create(user_id: str, request: ResumeCreateRequest) -> ResumeSnapshot:
 
 
 def list_resumes(user_id: str, status: Optional[str] = None) -> List[ResumeSummary]:
-    """最新保存的在前（按文件里的插入顺序倒序）；可按状态筛选。只读。"""
+    """最新保存的在前（按 created_at 倒序）；可按状态筛选。只读。"""
     data = _load(user_id)
     # JSONB canonicalises object keys, so order by creation time (newest first)
     # instead of relying on map insertion order.
@@ -142,7 +142,7 @@ def _conflict(status: str, action: str) -> ResumeSnapshotException:
 
 
 def _transition(user_id: str, resume_id: str, action: str, allowed: tuple, change) -> ResumeSnapshot:
-    """读文件、查找、检查状态、修改、写文件在同一段同步代码里完成。change(snapshot) 返回是否有改动。"""
+    """读行、查找、检查状态、修改、写行在同一段同步代码里完成。change(snapshot) 返回是否有改动。"""
     data = _load(user_id)
     record = data["resumes"].get(resume_id)
     if record is None:

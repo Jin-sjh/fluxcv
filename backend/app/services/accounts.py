@@ -285,10 +285,12 @@ def ensure_demo_account() -> None:
             password_hash = bcrypt.hashpw(
                 password.encode("utf-8"), bcrypt.gensalt()
             ).decode("utf-8")
-            connection.execute(
+            inserted = connection.execute(
                 f"""
                 INSERT INTO accounts ({_COLUMNS})
                 VALUES (%s, %s, %s, %s, %s, '[]'::jsonb, true, now())
+                ON CONFLICT DO NOTHING
+                RETURNING username_lower
                 """,
                 (
                     DEMO_USERNAME,
@@ -297,8 +299,16 @@ def ensure_demo_account() -> None:
                     password_hash,
                     _INITIAL_PASSWORD_VERSION,
                 ),
-            )
-            return
+            ).fetchone()
+            if inserted is not None:
+                return
+            # Another startup inserted the demo row concurrently: lock and sync it.
+            row = connection.execute(
+                f"SELECT {_COLUMNS} FROM accounts WHERE username_lower = %s FOR UPDATE",
+                (DEMO_USERNAME,),
+            ).fetchone()
+            if row is None:
+                return
 
         account = _row_to_account(row)
         if not account["is_demo"]:

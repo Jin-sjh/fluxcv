@@ -49,8 +49,8 @@ class ProfileService:
     async def get_profile(user_id: str) -> Optional[UserProfile]:
         """获取用户档案"""
         profile_data = await Database.get_profile(user_id)
-        
-        if profile_data:
+
+        if isinstance(profile_data, dict) and profile_data:
             education_data = profile_data.get("education")
             if isinstance(education_data, list):
                 try:
@@ -86,7 +86,8 @@ class ProfileService:
         为 None 时视为全部字段都发了（整体替换）。
         """
         sent = set(UserProfile.model_fields) if fields_sent is None else set(fields_sent)
-        existing = await Database.get_profile(user_id) or {}
+        existing_raw = await Database.get_profile(user_id)
+        existing = existing_raw if isinstance(existing_raw, dict) else {}
 
         if "basic_info" in sent:
             basic = profile.basic_info.model_dump()

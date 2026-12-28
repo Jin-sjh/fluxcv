@@ -687,12 +687,21 @@ def test_route_answer_duplicates_of_existing_points_are_skipped_with_a_warning(a
 
 def test_route_answer_project_deleted_during_the_llm_call_is_404(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid, points=())
-    FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}),
-               before=lambda: auth_client.delete(f"/api/points/{uid}/projects/{pid}"))
+    before = business_digest()
+    before_other_tables = business_digest(exclude=("point_libraries",))
+    deleted = []
+
+    def _delete_project():
+        deleted.append(auth_client.delete(f"/api/points/{uid}/projects/{pid}").status_code)
+
+    FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}), before=_delete_project)
     resp = _post_a(auth_client, uid, _abody(pid))
     assert resp.status_code == 404 and resp.json()["code"] == "PROJECT_NOT_FOUND"
+    assert deleted == [200]
     after = _lib_json(uid)
-    assert after["points"] == {} and pid not in after["projects"]
+    assert after["points"] == {} and after["projects"] == {}
+    assert business_digest() != before
+    assert business_digest(exclude=("point_libraries",)) == before_other_tables
 
 
 # ---- request validation and error order
