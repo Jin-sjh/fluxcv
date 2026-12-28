@@ -11,6 +11,14 @@ function formatValidationItem(item: unknown): string | null {
   return prefix.length > 0 ? `${prefix}: ${text}` : text;
 }
 
+/** Surface the server's retry hint on 429 responses (change prod-foundation). */
+export function formatRateLimitMessage(message: string, retryAfter: unknown): string {
+  if (typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0) {
+    return `${message}（约 ${Math.ceil(retryAfter)} 秒后可重试）`;
+  }
+  return message;
+}
+
 export function formatAPIErrorMessage(body: unknown, statusText: string, status: number): string {
   const record =
     body !== null && typeof body === "object" && !Array.isArray(body)

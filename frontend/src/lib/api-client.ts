@@ -45,10 +45,12 @@ import type {
   UserProfileUpdate,
 } from "@/types";
 import { adminHeaders } from "@/lib/admin-token";
+import { resolveApiBase } from "@/lib/api-base";
 import { formatAPIErrorMessage } from "@/lib/api-error";
 import { getSession, notifySessionExpired, sessionHeaders } from "@/lib/session";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// undefined -> localhost:8000; explicit "" -> same-origin relative paths (production behind Caddy).
+const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL);
 
 /** Which side of the backend's two-layer gate a request targets (change user-auth). */
 type ApiFace = "business" | "admin" | "auth";

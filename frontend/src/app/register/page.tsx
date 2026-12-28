@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { APIError, apiClient } from "@/lib/api-client";
+import { formatRateLimitMessage } from "@/lib/api-error";
 import { getSession, setSession } from "@/lib/session";
 
 /** Only same-site absolute paths are accepted as a ?next= target. */
@@ -55,7 +56,11 @@ export default function RegisterPage() {
       window.localStorage.removeItem("fluxcv_current_user");
       router.replace(next);
     } catch (err) {
-      setError(err instanceof APIError ? err.message : "注册失败，请稍后重试");
+      setError(
+        err instanceof APIError
+          ? formatRateLimitMessage(err.message, err.status === 429 ? err.details?.retry_after : undefined)
+          : "注册失败，请稍后重试"
+      );
     } finally {
       setSubmitting(false);
     }

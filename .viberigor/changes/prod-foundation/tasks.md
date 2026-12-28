@@ -6,12 +6,12 @@
   - Files: `.gitignore`、`frontend/dist/`（从索引移除）
   - Steps: 更新 `.gitignore` 覆盖运行数据/日志/env/`frontend/dist` 并保留演示数据白名单；`git rm -r --cached frontend/dist`（保留工作区文件）；确认未跟踪运行文件不再显示
   - Verify: `git ls-files frontend/dist` 输出为空；`git check-ignore -v backend/data/accounts.json backend/data/resumes/x.json backend/data/point_library/x.json backend/data/uploads/x.png backend/data/user_random.json frontend/dist/index.html frontend.log backend/data/llm_usage.jsonl` 全部命中；`git status --short` 不含这些运行文件
-- [ ] 1.2 升级 Next.js/React/ESLint/PostCSS 并修复兼容问题
+- [x] 1.2 升级 Next.js/React/ESLint/PostCSS 并修复兼容问题
   - Files: `frontend/package.json`、`frontend/package-lock.json`、`frontend/next.config.mjs`、`frontend/eslint.config.mjs`、必要的 `frontend/src/**` 类型/构建兼容修复
   - Steps: 升级 `next@16.5.3`、`react@^19.2.0`、`react-dom@^19.2.0`、`eslint-config-next@16.5.3`、`postcss@^8.5.23`、ESLint 9 与相应类型；把 `lint` 脚本改为 `eslint .`（Next 16 无 `next lint`）并添加扁平配置；按 tsc/Lint/构建报错做最小兼容修复；运行 `npm audit fix` 处理 nanoid、source-map-js、postcss-selector-parser 等传递依赖
   - Verify: `cd frontend && npm ci` 后 `npx tsc --noEmit` 退出码 0；`npm run lint` 0 error 0 warning；`npm run build` 静态导出成功；`npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org` 退出码 0
   - Depends on: 1.1
-- [ ] 1.3 前端 API 基地址显式区分未设置与空值
+- [x] 1.3 前端 API 基地址显式区分未设置与空值
   - Files: `frontend/src/lib/api-base.ts`、`frontend/src/lib/api-base.test.ts`、`frontend/src/lib/api-client.ts`、`frontend/.env.example`
   - Steps: 新增 `resolveApiBase(configured: string | undefined)` 纯函数与 node 单元测试（未设置→`http://localhost:8000`，空串→`""`，非空去末尾斜杠，旧变量不参与）先写失败测试；在 `api-client.ts` 用 `process.env.NEXT_PUBLIC_API_URL` 调用；更新 env 示例说明同源空值
   - Verify: `node --experimental-strip-types frontend/src/lib/api-base.test.ts` 通过；分别以未设置与显式空值构建前端，检查产物：未设置保留 `http://localhost:8000`，显式空值产物不含该默认地址且同源代码路径以 `/api` 请求（构建后清理 `dist`）
