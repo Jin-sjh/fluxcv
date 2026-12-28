@@ -1,2 +1,7 @@
 tools/check-commit-msg.sh text eol=lf
 tools/git-hooks/** text eol=lf
+tools/*.sh text eol=lf
+backend/Dockerfile text eol=lf
+deploy/** text eol=lf
+docker-compose.yml text eol=lf
+.dockerignore text eol=lf

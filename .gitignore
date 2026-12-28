@@ -69,6 +69,10 @@ next-env.d.ts
 *.log
 logs/
 
+# Production deployment secrets and backup archives
+deploy/config/
+backups/
+
 # backend/data tracks demo data only. Everything generated at runtime stays ignored.
 backend/data/accounts.json
 backend/data/accounts.json.tmp
