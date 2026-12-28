@@ -10,6 +10,7 @@ from app.models.point import PointCreate, ProjectCreate
 from app.modules.point_library.service import PointLibraryService
 from app.modules.resume_import.service import save_source
 from app.models.resume_import import ImportSourceRequest
+from db_helpers import point_library_row
 
 URL_TEMPLATE = "/api/import/{uid}/commit"
 
@@ -90,6 +91,9 @@ class TestCommitNew:
         # Visible via point library draft filter
         pts = auth_client.get(f"/api/points/{uid}", params={"status": "draft"}).json()
         assert any(p["id"] == pt["id"] for p in pts)
+        data = point_library_row(uid)["data"]
+        assert cp["project_id"] in data["projects"]
+        assert pt["id"] in data["points"]
 
     def test_skip_project_and_points(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
@@ -107,6 +111,8 @@ class TestCommitNew:
         # A 'new' project decision still creates the project even if all its points are skipped
         assert len(resp.json()["created_projects"]) == 1
         assert resp.json()["created_points"] == []
+        data = point_library_row(uid)["data"]
+        assert len(data["projects"]) == 1 and data["points"] == {}
 
     def test_duplicate_point_skipped(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
@@ -133,6 +139,9 @@ class TestCommitMerge:
         assert len(body["created_points"]) == 1
         assert body["created_points"][0]["project_id"] == existing.id
         assert svc.list_projects(uid)[0].name == "已有项目"
+        data = point_library_row(uid)["data"]
+        assert list(data["projects"]) == [existing.id]
+        assert body["created_points"][0]["id"] in data["points"]
 
 
 class TestCommitPartialFailureAndRetry:
@@ -182,6 +191,8 @@ class TestCommitPartialFailureAndRetry:
         assert body["created_points"] == []
         assert len(body["skipped_points"]) == 1
         assert len(PointLibraryService().list_projects(uid)) == 1
+        data = point_library_row(uid)["data"]
+        assert len(data["projects"]) == 1 and len(data["points"]) == 1
 
 
 class TestCommitAuth:

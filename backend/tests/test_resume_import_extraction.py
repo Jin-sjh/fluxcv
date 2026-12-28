@@ -3,12 +3,12 @@ Resume import: text extraction endpoint tests (task 1.1)
 """
 
 import io
-import os
 import zipfile
 import xml.etree.ElementTree as ET
 
 import pytest
 from fastapi.testclient import TestClient
+from db_helpers import business_digest
 
 # --- helpers ---------------------------------------------------------------
 
@@ -221,28 +221,15 @@ class TestTextExtractionValidation:
 
 
 class TestNoSideEffects:
-    def test_extract_does_not_create_files(self, auth_client, uid):
-        from app.config import settings
-
-        data_dir = settings.DATA_DIR
-        before = set()
-        if data_dir and os.path.isdir(data_dir):
-            for root, dirs, files in os.walk(data_dir):
-                for f in files:
-                    before.add(os.path.join(root, f))
+    def test_extract_does_not_write_business_tables(self, auth_client, uid):
+        before = business_digest()
 
         resp = auth_client.post(
             f"/api/import/{uid}/extract",
             files={"file": ("test.md", b"hello world", "text/markdown")},
         )
         assert resp.status_code == 200
-
-        after = set()
-        if data_dir and os.path.isdir(data_dir):
-            for root, dirs, files in os.walk(data_dir):
-                for f in files:
-                    after.add(os.path.join(root, f))
-        assert before == after
+        assert business_digest() == before
 
 
 # --- tests: auth ------------------------------------------------------------

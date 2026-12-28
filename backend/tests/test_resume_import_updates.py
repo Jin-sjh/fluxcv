@@ -9,6 +9,7 @@ import pytest
 
 from app.models.point import PointCreate, ProjectCreate
 from app.modules.point_library.service import PointLibraryService
+from db_helpers import point_library_row
 
 URL_TEMPLATE = "/api/import/{uid}/commit"
 
@@ -47,6 +48,7 @@ class TestCommitUpdates:
         rid = _snapshot(auth_client, uid)
         svc = PointLibraryService()
         pt = _ai_point(svc, uid)
+        before = point_library_row(uid)
         resp = auth_client.post(
             URL_TEMPLATE.format(uid=uid),
             json={"resume_id": rid, "updates": [_update_decision(pt, confirm=False)]},
@@ -55,6 +57,7 @@ class TestCommitUpdates:
         assert resp.json()["updated_points"] == []
         assert svc.get_point(uid, pt.id).line == "原描述"
         assert svc.get_point(uid, pt.id).version == pt.version
+        assert point_library_row(uid) == before
 
     def test_confirm_true_updates_and_version_history(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
@@ -72,6 +75,10 @@ class TestCommitUpdates:
         assert updated[0]["version"] == pt.version + 1
         assert updated[0]["source"] == "ai_edited_by_human"
         assert len(svc.get_history(uid, pt.id)) == 2
+        data = point_library_row(uid)["data"]
+        assert data["points"][pt.id]["line"] == "新描述"
+        assert data["points"][pt.id]["version"] == pt.version + 1
+        assert len(data["history"][pt.id]) == 2
 
     def test_metric_null_clears(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
@@ -89,12 +96,14 @@ class TestCommitUpdates:
         rid = _snapshot(auth_client, uid)
         svc = PointLibraryService()
         pt = _ai_point(svc, uid)
+        before = point_library_row(uid)
         decision = _update_decision(pt, confirm=True, expected_version=pt.version + 5)
         resp = auth_client.post(URL_TEMPLATE.format(uid=uid), json={"resume_id": rid, "updates": [decision]})
         assert resp.status_code == 200
         assert resp.json()["updated_points"] == []
         assert resp.json()["failed_items"][0]["reason"] == "conflict"
         assert svc.get_point(uid, pt.id).line == "原描述"
+        assert point_library_row(uid) == before
 
     @pytest.mark.parametrize("status,source", [
         ("confirmed", "human"),
@@ -105,6 +114,7 @@ class TestCommitUpdates:
         rid = _snapshot(auth_client, uid)
         svc = PointLibraryService()
         pt = _ai_point(svc, uid, status=status, source=source)
+        before = point_library_row(uid)
         resp = auth_client.post(
             URL_TEMPLATE.format(uid=uid),
             json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True)]},
@@ -112,6 +122,7 @@ class TestCommitUpdates:
         assert resp.status_code == 200
         assert resp.json()["updated_points"] == []
         assert resp.json()["failed_items"][0]["reason"] == "ineligible"
+        assert point_library_row(uid) == before
 
     def test_missing_point_fails_ineligible(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)

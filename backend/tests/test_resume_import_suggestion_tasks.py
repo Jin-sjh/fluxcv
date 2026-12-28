@@ -8,7 +8,6 @@ import json
 import time
 import types
 import uuid
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,6 +31,7 @@ from app.modules.resume_import.suggestion_tasks import (
 )
 from app.services import llm_gateway, llm_service
 from app.services.llm_errors import GatewayError
+from db_helpers import business_digest, usage_rows
 
 ADMIN_TOKEN = "test-admin-token-fixture"
 PASSWORD = "super-secret-1"
@@ -77,22 +77,8 @@ def _seed_ai_point(client, uid, headers, line="旧描述"):
     return project, resp.json()
 
 
-def _files_snapshot(exclude_usage=True) -> dict:
-    data_dir = Path(settings.DATA_DIR)
-    if not data_dir.exists():
-        return {}
-    return {
-        str(p.relative_to(data_dir)): p.read_bytes()
-        for p in data_dir.rglob("*")
-        if p.is_file() and not (exclude_usage and p.name == "llm_usage.jsonl")
-    }
-
-
 def _usage_rows():
-    path = Path(settings.DATA_DIR) / "llm_usage.jsonl"
-    if not path.exists():
-        return []
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    return usage_rows()
 
 
 # ----------------------------------------------------------------- unit tests
@@ -451,7 +437,7 @@ class TestSuggestionTaskRoutes:
     def test_create_poll_succeeded_compact_and_readonly(self, live, monkeypatch):
         client, uid, headers, _, _ = live
         _, point = _seed_ai_point(client, uid, headers)
-        files_before = _files_snapshot()
+        digest_before = business_digest()
 
         async def fake_structured(purpose, response_model, messages, **kwargs):
             assert purpose == "resume_import_suggestions"
@@ -475,7 +461,7 @@ class TestSuggestionTaskRoutes:
         assert set(body) == {"task_id", "status", "suggested_updates"}
         assert body["suggested_updates"][0]["point_id"] == point["id"]
         assert body["suggested_updates"][0]["new"]["line"] == "旧描述优化"
-        assert _files_snapshot() == files_before
+        assert business_digest() == digest_before
 
     def test_failure_reason_fixed_and_no_leak(self, live, monkeypatch, caplog):
         client, uid, headers, _, _ = live
@@ -682,6 +668,7 @@ class TestSuggestionTaskRoutes:
         )
         monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake_client)
         before = len(_usage_rows())
+        digest_before = business_digest(exclude=("llm_usage_events",))
         r = client.post(
             f"/api/import/{uid}/suggestion-tasks",
             json={"text": "简历原文"}, headers=headers,
@@ -693,3 +680,4 @@ class TestSuggestionTaskRoutes:
         assert len(rows) == before + 1
         assert rows[-1]["purpose"] == "resume_import_suggestions"
         assert rows[-1]["outcome"] == "ok"
+        assert business_digest(exclude=("llm_usage_events",)) == digest_before

@@ -1,17 +1,16 @@
 """
 Gap fill, task 2.1: PointLibraryService.add_suggested_points.
-Uses the library service directly; every test has its own user id (shared temp DATA_DIR).
+Uses the library service directly; every test has its own user id (shared test database).
 """
 
-import json
 import uuid
 
 import pytest
 
-from app.database import _point_library_path
 from app.exceptions import PointLibraryException
 from app.models import PointCreate, ProjectCreate, StatusChange
 from app.modules.point_library.service import PointLibraryService, line_key
+from db_helpers import point_library_row
 
 service = PointLibraryService()
 
@@ -35,12 +34,12 @@ def _ai(project_id, line, tags=None):
     return PointCreate(project_id=project_id, line=line, tags=tags or [], actor="ai")
 
 
-def _raw(uid):
-    return _point_library_path(uid).read_bytes()
+def _row(uid):
+    return point_library_row(uid)
 
 
 def _json(uid):
-    return json.loads(_raw(uid))
+    return _row(uid)["data"]
 
 
 def test_line_key_folds_whitespace_and_case():
@@ -104,16 +103,16 @@ def test_duplicates_inside_the_batch_keep_only_the_first():
     assert [p.line for p in created] == ["Led the Team"] and skipped == ["led  the team"]
 
 
-def test_nothing_to_write_does_not_touch_the_file(monkeypatch):
+def test_nothing_to_write_does_not_touch_the_row(monkeypatch):
     uid = _uid()
     p1, *_ = _library(uid)
-    before = _raw(uid)
+    before = _row(uid)
     saves = []
     monkeypatch.setattr(PointLibraryService, "_save", lambda self, u, d: saves.append(u))
     assert service.add_suggested_points(uid, []) == ([], [])
     created, skipped = service.add_suggested_points(uid, [_ai(p1.id, "搭建日报看板")])
     assert created == [] and skipped == ["搭建日报看板"]
-    assert saves == [] and _raw(uid) == before
+    assert saves == [] and _row(uid) == before
 
 
 def test_a_single_save_for_the_whole_batch(monkeypatch):
@@ -126,20 +125,20 @@ def test_a_single_save_for_the_whole_batch(monkeypatch):
     assert saves == [uid]
 
 
-def test_unknown_project_is_404_and_leaves_the_file_alone():
+def test_unknown_project_is_404_and_leaves_the_row_alone():
     uid = _uid()
     p1, *_ = _library(uid)
-    before = _raw(uid)
+    before = _row(uid)
     with pytest.raises(PointLibraryException) as exc_info:
         service.add_suggested_points(uid, [_ai(p1.id, "好的一条"), _ai("no-such-project", "另一条")])
     assert exc_info.value.status_code == 404 and exc_info.value.code == "PROJECT_NOT_FOUND"
-    assert _raw(uid) == before
+    assert _row(uid) == before
 
 
-def test_a_failure_before_saving_leaves_the_file_alone(monkeypatch):
+def test_a_failure_before_saving_leaves_the_row_alone(monkeypatch):
     uid = _uid()
     p1, *_ = _library(uid)
-    before = _raw(uid)
+    before = _row(uid)
     real = PointLibraryService._add_point
     calls = []
 
@@ -152,16 +151,16 @@ def test_a_failure_before_saving_leaves_the_file_alone(monkeypatch):
     monkeypatch.setattr(PointLibraryService, "_add_point", flaky)
     with pytest.raises(RuntimeError):
         service.add_suggested_points(uid, [_ai(p1.id, "x1"), _ai(p1.id, "x2"), _ai(p1.id, "x3")])
-    assert _raw(uid) == before
+    assert _row(uid) == before
 
 
 def test_only_ai_requests_are_accepted():
     uid = _uid()
     p1, *_ = _library(uid)
-    before = _raw(uid)
+    before = _row(uid)
     with pytest.raises(ValueError):
         service.add_suggested_points(uid, [PointCreate(project_id=p1.id, line="人写的", actor="human")])
-    assert _raw(uid) == before
+    assert _row(uid) == before
 
 
 def test_invalid_user_id_is_400():

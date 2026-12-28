@@ -1,21 +1,12 @@
 """
 Resume import: end-to-end backend flow integration test (task 2.6)
 
-Runs on conftest's temporary DATA_DIR with a stub LLM. No test reaches a real LLM.
+Runs against conftest's test database with a stub LLM. No test reaches a real LLM.
 """
-
-import os
-from pathlib import Path
 
 from app.models.resume_import import LLMResumeImport
 from app.services import llm_gateway
-
-
-def _data_dir_files() -> dict:
-    data_dir = Path(os.environ["DATA_DIR"])
-    if not data_dir.exists():
-        return {}
-    return {str(p.relative_to(data_dir)): p.read_bytes() for p in data_dir.rglob("*") if p.is_file()}
+from db_helpers import business_digest, point_library_row, resume_row
 
 
 class TestImportFlow:
@@ -60,6 +51,9 @@ class TestImportFlow:
         assert src.status_code == 200, src.text
         resume_id = src.json()["id"]
         assert src.json()["status"] == "draft"
+        snapshot = resume_row(uid)
+        assert snapshot is not None
+        assert snapshot["data"]["resumes"][resume_id]["markup"] == text
 
         # GET source and export?format=markup verbatim
         assert auth_client.get(f"/api/resumes/{uid}/{resume_id}/source").json()["content"] == text
@@ -69,11 +63,11 @@ class TestImportFlow:
 
         # 3. extract-experience (read-only)
         profile_before = auth_client.get(f"/api/profile/{uid}").json()
-        files_before_extract = _data_dir_files()
+        digest_before_extract = business_digest()
         exp = auth_client.post(f"/api/import/{uid}/extract-experience", json={"text": text})
         assert exp.status_code == 200, exp.text
         assert auth_client.get(f"/api/profile/{uid}").json() == profile_before
-        assert _data_dir_files() == files_before_extract
+        assert business_digest() == digest_before_extract
         candidate = exp.json()["projects"][0]
         assert len(candidate["points"]) == 2
 
@@ -104,12 +98,17 @@ class TestImportFlow:
         # Visible in draft point library
         drafts = auth_client.get(f"/api/points/{uid}", params={"status": "draft"}).json()
         assert len(drafts) == 2
+        row = point_library_row(uid)
+        assert row is not None
+        assert {p["id"] for p in body["created_points"]} <= set(row["data"]["points"])
+        assert body["created_projects"][0]["project_id"] in row["data"]["projects"]
 
         # markup unchanged, profile unchanged
         assert auth_client.get(f"/api/resumes/{uid}/{resume_id}/source").json()["content"] == text
         assert auth_client.get(f"/api/profile/{uid}").json() == profile_before
 
         # 5. repeat commit dedups (no duplicate points)
+        committed_digest = business_digest()
         again = auth_client.post(
             f"/api/import/{uid}/commit",
             json={"resume_id": resume_id, "projects": [project_decision]},
@@ -118,10 +117,11 @@ class TestImportFlow:
         assert again.json()["created_points"] == []
         assert len(again.json()["skipped_points"]) == 2
         assert len(auth_client.get(f"/api/points/{uid}", params={"status": "draft"}).json()) == 2
+        assert business_digest() == committed_digest
 
     def test_failure_paths_leave_no_snapshot_or_points(self, auth_client, uid):
         """Unsupported type / parse failure / 401 / 403 do not create snapshots or points."""
-        before = _data_dir_files()
+        before = business_digest()
         # unsupported file type
         bad = auth_client.post(
             f"/api/import/{uid}/extract",
@@ -134,7 +134,9 @@ class TestImportFlow:
             files={"file": ("resume.pdf", b"%PDF-1.4\ngarbage", "application/pdf")},
         )
         assert corrupt.status_code == 422
-        assert _data_dir_files() == before
+        assert business_digest() == before
+        assert resume_row(uid) is None
+        assert point_library_row(uid) is None
 
     def test_sync_known_limitation_clears_markup(self, auth_client, uid):
         """Known limitation: syncing an imported snapshot clears verbatim markup."""

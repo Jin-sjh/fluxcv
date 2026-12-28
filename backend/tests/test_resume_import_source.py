@@ -4,10 +4,9 @@ Resume import: source save endpoint tests (task 1.2)
 POST /api/import/{user_id}/source — saves text as a draft snapshot's markup.
 """
 
-import os
-from pathlib import Path
-
 import pytest
+
+from db_helpers import business_digest, resume_row
 
 
 # --- helpers -----------------------------------------------------------------
@@ -20,14 +19,6 @@ def _set_default_scenario(auth_client, uid, scenario: str):
         json={"user_id": uid, "default_scenario": scenario},
     )
     assert resp.status_code == 200, resp.text
-
-
-def _data_dir_files() -> set:
-    """Snapshot the DATA_DIR file tree for before/after comparison."""
-    data_dir = Path(os.environ["DATA_DIR"])
-    if not data_dir.exists():
-        return set()
-    return {str(p.relative_to(data_dir)) for p in data_dir.rglob("*") if p.is_file()}
 
 
 # --- successful save ----------------------------------------------------------
@@ -48,6 +39,8 @@ class TestSourceSaveSuccess:
         assert body["title"] == "我的简历"
         assert body["id"]
         resume_id = body["id"]
+        row = resume_row(uid)
+        assert row is not None and row["data"]["resumes"][resume_id]["markup"] == text
 
         # GET source returns markup verbatim
         src = auth_client.get(f"/api/resumes/{uid}/{resume_id}/source")
@@ -117,13 +110,14 @@ class TestSourceSaveValidation:
 
     def test_title_too_long(self, auth_client, uid):
         """Title stripped > 100 chars → 422, no snapshot created."""
-        before = _data_dir_files()
+        before = business_digest()
         resp = auth_client.post(
             f"/api/import/{uid}/source",
             json={"text": "ok", "scenario": "internship", "title": "t" * 101},
         )
         assert resp.status_code == 422
-        assert _data_dir_files() == before
+        assert business_digest() == before
+        assert resume_row(uid) is None
 
     def test_title_100_chars_ok(self, auth_client, uid):
         """Title stripped exactly 100 chars → allowed."""
@@ -182,23 +176,25 @@ class TestSourceSaveValidation:
 
 class TestSourceSaveDataIntegrity:
     def test_failure_no_snapshot_created(self, auth_client, uid):
-        """Validation failure must not create any file in DATA_DIR."""
-        before = _data_dir_files()
+        """Validation failure must not write any business row."""
+        before = business_digest()
         # Empty text
         auth_client.post(
             f"/api/import/{uid}/source",
             json={"text": "", "scenario": "internship"},
         )
-        assert _data_dir_files() == before
+        assert business_digest() == before
+        assert resume_row(uid) is None
 
     def test_failure_no_data_change(self, auth_client, uid):
-        """Invalid title must not create any new files."""
-        before = _data_dir_files()
+        """Invalid title must not create any new row."""
+        before = business_digest()
         auth_client.post(
             f"/api/import/{uid}/source",
             json={"text": "x", "scenario": "internship", "title": "x" * 200},
         )
-        assert _data_dir_files() == before
+        assert business_digest() == before
+        assert resume_row(uid) is None
 
 
 # --- auth ---------------------------------------------------------------------

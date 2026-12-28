@@ -3,7 +3,7 @@ Gap fill (follow-up questions and supplementary point drafts), change gap-fill.
 
 No test here reaches a real LLM: business tests stub
 app.modules.gap_fill.service.call_llm. Every test uses its own user id because
-conftest shares one temporary DATA_DIR across the whole session.
+conftest shares one test database across the whole session.
 """
 
 import pytest
@@ -449,7 +449,7 @@ def test_prompt_builders_do_not_modify_their_inputs():
 import app.modules.gap_fill.service as gap_service  # noqa: E402
 import app.modules.resume_selection.llm as selection_llm  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.database import DATA_DIR, _point_library_path  # noqa: E402
+from db_helpers import business_digest, point_library_row  # noqa: E402
 
 
 def _gap_user(auth_client, uid, points=("搭建日报看板",), name="数据平台"):
@@ -461,12 +461,12 @@ def _gap_user(auth_client, uid, points=("搭建日报看板",), name="数据平�
     return uid, project["id"]
 
 
-def _lib_bytes(uid):
-    return _point_library_path(uid).read_bytes()
+def _lib_json(uid):
+    return point_library_row(uid)["data"]
 
 
-def _files(uid):
-    return sorted(str(p.relative_to(DATA_DIR)) for p in DATA_DIR.rglob(f"*{uid}*") if p.is_file())
+def _business_digest_without_usage():
+    return business_digest(exclude=("llm_usage_events",))
 
 
 class FakeGapLLM:
@@ -516,14 +516,14 @@ def _enough(*points):
 
 def test_route_questions_returns_the_llm_questions_and_writes_nothing(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before, files = _lib_bytes(uid), _files(uid)
+    before = business_digest()
     fake = FakeGapLLM(monkeypatch)
     resp = _post_q(auth_client, uid, _qbody(pid))
     assert resp.status_code == 200
     assert resp.json() == {"requirement": "有数据分析经验", "project_id": pid,
                            "questions": ["你具体做了什么？", "结果怎么样？", "用了什么工具？"]}
     assert fake.calls[0][0] is LLMGapQuestions and len(fake.calls) == 1
-    assert _lib_bytes(uid) == before and _files(uid) == files
+    assert business_digest() == before
 
 
 def test_route_questions_keep_the_first_three(auth_client, uid, monkeypatch):
@@ -563,7 +563,7 @@ def test_route_questions_prompt_has_the_project_and_not_other_projects(auth_clie
 
 def test_route_answer_enough_stores_suggested_points(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before = json.loads(_lib_bytes(uid))
+    before = _lib_json(uid)
     fake = FakeGapLLM(monkeypatch, answer=_enough(
         {"line": "带领 3 人团队，转化率提升 30%", "tags": ["数据分析", "用户运营"]},
         {"line": "搭建转化漏斗", "tags": []}))
@@ -578,7 +578,7 @@ def test_route_answer_enough_stores_suggested_points(auth_client, uid, monkeypat
     # stored, with a create entry in the history; existing points and history untouched
     listed = auth_client.get(f"/api/points/{uid}").json()
     assert {p["id"] for p in body["points"]} <= {p["id"] for p in listed}
-    after = json.loads(_lib_bytes(uid))
+    after = _lib_json(uid)
     new_ids = {p["id"] for p in body["points"]}
     assert {k: v for k, v in after["points"].items() if k not in new_ids} == before["points"]
     assert {k: v for k, v in after["history"].items() if k not in new_ids} == before["history"]
@@ -633,43 +633,43 @@ def test_route_answer_history_answers_count_for_numbers_and_reach_the_prompt(aut
 
 def test_route_answer_not_enough_returns_the_follow_up_and_writes_nothing(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before, files = _lib_bytes(uid), _files(uid)
+    before = business_digest()
     FakeGapLLM(monkeypatch, answer=LLMGapAnswer(enough=False, follow_up="  再说说\n结果？ "))
     resp = _post_a(auth_client, uid, _abody(pid))
     assert resp.status_code == 200
     body = resp.json()
     assert (body["status"], body["follow_up"], body["points"], body["warnings"]) == ("need_more", "再说说 结果？", [], [])
-    assert _lib_bytes(uid) == before and _files(uid) == files
+    assert business_digest() == before
 
 
 @pytest.mark.parametrize("follow_up", [None, "", "   ", 5])
 def test_route_answer_not_enough_without_a_follow_up_is_502(auth_client, uid, monkeypatch, follow_up):
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = business_digest()
     FakeGapLLM(monkeypatch, answer=LLMGapAnswer(enough=False, follow_up=follow_up))
     resp = _post_a(auth_client, uid, _abody(pid))
     assert resp.status_code == 502 and resp.json()["details"] == {"reason": "invalid_output"}
-    assert _lib_bytes(uid) == before
+    assert business_digest() == before
 
 
 def test_route_answer_all_drafts_dropped_falls_back_to_a_fixed_follow_up(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = business_digest()
     FakeGapLLM(monkeypatch, answer=_enough({"line": "拉新 50 万"}, {"line": "涨粉 9000"}))
     body = _post_a(auth_client, uid, _abody(pid)).json()
     assert body["status"] == "need_more" and body["points"] == []
     assert body["follow_up"] == gap_service.FALLBACK_FOLLOW_UP and body["follow_up"].strip()
     assert [w["code"] for w in body["warnings"]] == ["UNGROUNDED_NUMBER", "UNGROUNDED_NUMBER"]
-    assert _lib_bytes(uid) == before
+    assert business_digest() == before
 
 
 def test_route_answer_enough_but_no_drafts_is_need_more_with_a_warning(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = business_digest()
     FakeGapLLM(monkeypatch, answer=_enough())
     body = _post_a(auth_client, uid, _abody(pid)).json()
     assert body["status"] == "need_more" and [w["code"] for w in body["warnings"]] == ["NO_DRAFTS"]
-    assert _lib_bytes(uid) == before
+    assert business_digest() == before
 
 
 def test_route_answer_duplicates_of_existing_points_are_skipped_with_a_warning(auth_client, uid, monkeypatch):
@@ -678,22 +678,21 @@ def test_route_answer_duplicates_of_existing_points_are_skipped_with_a_warning(a
     body = _post_a(auth_client, uid, _abody(pid)).json()
     assert [p["line"] for p in body["points"]] == ["带领 3 人团队"]
     assert [w["code"] for w in body["warnings"]] == ["DUPLICATE_LINE"]
-    before = _lib_bytes(uid)
+    before = business_digest()
     FakeGapLLM(monkeypatch, answer=_enough({"line": "整理需求文档"}))
     again = _post_a(auth_client, uid, _abody(pid)).json()
     assert again["status"] == "need_more" and [w["code"] for w in again["warnings"]] == ["DUPLICATE_LINE"]
-    assert _lib_bytes(uid) == before
+    assert business_digest() == before
 
 
 def test_route_answer_project_deleted_during_the_llm_call_is_404(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid, points=())
     FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}),
                before=lambda: auth_client.delete(f"/api/points/{uid}/projects/{pid}"))
-    before_call = _lib_bytes(uid)
     resp = _post_a(auth_client, uid, _abody(pid))
     assert resp.status_code == 404 and resp.json()["code"] == "PROJECT_NOT_FOUND"
-    after = json.loads(_lib_bytes(uid))
-    assert after["points"] == {} and pid not in after["projects"] and before_call != _lib_bytes(uid)  # only the delete changed it
+    after = _lib_json(uid)
+    assert after["points"] == {} and pid not in after["projects"]
 
 
 # ---- request validation and error order
@@ -711,11 +710,11 @@ _BAD_BODIES = [
 @pytest.mark.parametrize("patch", _BAD_BODIES)
 def test_route_bad_bodies_are_422_before_any_llm_call(auth_client, uid, monkeypatch, patch):
     uid, pid = _gap_user(auth_client, uid)
-    before, files = _lib_bytes(uid), _files(uid)
+    before = business_digest()
     fake = FakeGapLLM(monkeypatch)
     for post, make in ((_post_q, _qbody), (_post_a, _abody)):
         assert post(auth_client, uid, {**make(pid), **patch}).status_code == 422
-    assert fake.calls == [] and _lib_bytes(uid) == before and _files(uid) == files
+    assert fake.calls == [] and business_digest() == before
 
 
 @pytest.mark.parametrize("patch", [
@@ -762,16 +761,16 @@ def test_route_invalid_user_id_with_an_invalid_body_is_422_first(auth_client, ui
 
 def test_route_without_an_api_key_is_503_and_writes_nothing(auth_client, uid):
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = _business_digest_without_usage()
     for post, make in ((_post_q, _qbody), (_post_a, _abody)):
         resp = post(auth_client, uid, make(pid))
         assert (resp.status_code, resp.json()["code"]) == (503, "LLM_NOT_CONFIGURED")
-    assert _lib_bytes(uid) == before
+    assert _business_digest_without_usage() == before
 
 
 def test_route_upstream_failure_is_502_without_the_upstream_text(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = _business_digest_without_usage()
     settings.FLUXCV_API_KEY = "test-key"
 
     async def boom(**kwargs):
@@ -782,17 +781,17 @@ def test_route_upstream_failure_is_502_without_the_upstream_text(auth_client, ui
         resp = post(auth_client, uid, make(pid))
         assert resp.status_code == 502 and resp.json()["code"] == "LLM_FAILED"
         assert "secret upstream text" not in resp.text and "sk-abc" not in resp.text
-    assert _lib_bytes(uid) == before
+    assert _business_digest_without_usage() == before
 
 
 def test_route_llm_exception_from_the_wrapper_is_passed_through(auth_client, uid, monkeypatch):
     from app.exceptions import ResumeSelectionException
     uid, pid = _gap_user(auth_client, uid)
-    before = _lib_bytes(uid)
+    before = _business_digest_without_usage()
     FakeGapLLM(monkeypatch, fail=ResumeSelectionException("x", code="LLM_FAILED", status_code=502, details={"reason": "timeout"}))
     resp = _post_a(auth_client, uid, _abody(pid))
     assert resp.status_code == 502 and resp.json()["details"] == {"reason": "timeout"}
-    assert _lib_bytes(uid) == before
+    assert _business_digest_without_usage() == before
 
 
 # ---- no side effects elsewhere, injection, docs
@@ -803,7 +802,7 @@ class TestGapLLMFailureMapping:
         from app.services.llm_gateway import GatewayError
 
         uid, pid = _gap_user(auth_client, uid)
-        before = _lib_bytes(uid)
+        before = _business_digest_without_usage()
         settings.FLUXCV_API_KEY = "test-key"
 
         async def boom(**kwargs):
@@ -815,7 +814,7 @@ class TestGapLLMFailureMapping:
         body = resp.json()
         assert body["code"] == "LLM_FAILED" and body["details"] == {"reason": "upstream_error"}
         assert "secret" not in resp.text and "401" not in resp.text
-        assert _lib_bytes(uid) == before
+        assert _business_digest_without_usage() == before
 
     @pytest.mark.parametrize("message", [
         "validation error", "Failed to parse JSON", "Empty response", "must be a mapping",
@@ -855,17 +854,17 @@ class TestGapLLMFailureMapping:
         assert resp.json()["questions"] == ["你做了什么？", "结果如何？"]
 
 
-def test_route_touches_only_the_point_library_file(auth_client, uid, monkeypatch):
+def test_route_touches_only_the_point_library_row(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
     auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "张三", "phone": "", "email": ""},
                                              "education": [], "honors": [], "skills": []})
-    files = _files(uid)
-    others = {f: (DATA_DIR / f).read_bytes() for f in files if "point_library" not in f.replace("\\", "/")}
+    before_others = business_digest(exclude=("point_libraries",))
+    before_lib = _lib_json(uid)
     FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}))
     _post_q(auth_client, uid, _qbody(pid))
     _post_a(auth_client, uid, _abody(pid))
-    assert _files(uid) == files
-    assert {f: (DATA_DIR / f).read_bytes() for f in others} == others
+    assert business_digest(exclude=("point_libraries",)) == before_others
+    assert _lib_json(uid) != before_lib
 
 
 def test_route_injection_in_the_answer_only_ever_yields_validated_suggested_points(auth_client, uid, monkeypatch):
