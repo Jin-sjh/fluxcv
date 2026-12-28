@@ -66,10 +66,9 @@ def test_model_old_profile_dict_still_valid():
 
 # ---------------------------------------------------------------- 1.3 read with new fields
 
-import json  # noqa: E402
-
 from app import database  # noqa: E402
-from app.config import settings  # noqa: E402
+from app.db.documents import legacy_profile_document  # noqa: E402
+from db_helpers import profile_documents  # noqa: E402
 
 NEW_FIELDS = {
     "job_intention": {"positions": ["产品经理"], "cities": ["上海"]},
@@ -80,11 +79,10 @@ NEW_FIELDS = {
 
 
 def _write_user_file(uid, user_profile):
-    # session uids start with "user_", so database.py stores them as "{uid}.json".
-    path = settings.DATA_DIR / f"{uid}.json"
-    path.write_text(json.dumps({"user_id": uid, "user_profile": {"user_id": uid, **user_profile}},
-                               ensure_ascii=False), encoding="utf-8")
-    database._load_all_data()
+    document = legacy_profile_document(
+        uid, {"user_id": uid, "user_profile": {"user_id": uid, **user_profile}}
+    )
+    database.Database.store_profile_document(uid, document)
 
 
 def test_read_old_file_gives_empty_new_fields(auth_client, uid):
@@ -123,7 +121,7 @@ def test_read_tolerates_bad_values(auth_client, uid):
 
 # ---------------------------------------------------------------- 1.4 save only the fields that were sent
 
-TIMESTAMPS = ("created_at", "updated_at")  # kept only in memory by the existing code, never written to file
+TIMESTAMPS = ("created_at", "updated_at")  # stored in the profile document; compared only after stripping
 
 OLD = {
     "basic_info": {"name": "张三", "phone": "138", "email": "a@b.c"},
@@ -140,9 +138,8 @@ def _post(auth_client, uid, body):
 
 
 def _read_twice(auth_client, uid):
-    """GET in the same process, then reload the data files and GET again; both must agree."""
+    """GET twice from the database; both reads must agree."""
     first = auth_client.get(f"/api/profile/{uid}").json()
-    database._load_all_data()
     second = auth_client.get(f"/api/profile/{uid}").json()
     for body in (first, second):
         for key in TIMESTAMPS:
@@ -245,8 +242,8 @@ def test_review_merge_keeps_non_list_raw_value(auth_client, uid):
     _write_user_file(uid, {"basic_info": {"name": "x", "phone": "", "email": ""},
                            "honors": "一个字符串", "skills": [], "education": []})
     assert _post(auth_client, uid, {"default_scenario": "internship"}).status_code == 200
-    stored = json.loads((settings.DATA_DIR / f"{uid}.json").read_text(encoding="utf-8"))
-    assert stored["user_profile"]["honors"] == "一个字符串"
+    stored = profile_documents()[uid]
+    assert stored["honors"] == "一个字符串"
 
 
 def test_review_certificate_detail_null_is_empty(auth_client, uid):

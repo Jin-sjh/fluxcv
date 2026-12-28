@@ -1,20 +1,17 @@
 """回归测试：issues.md 中的 I-011、I-013、I-014。"""
 
 import asyncio
-import json
 import uuid
 
 import pytest
 
 from app import database
-from app.config import settings
+from app.db.documents import legacy_profile_document
 
 
 def _write_payload(uid, payload):
-    # session uids start with "user_", so database.py stores them as "{uid}.json".
-    path = settings.DATA_DIR / f"{uid}.json"
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    database._load_all_data()
+    document = legacy_profile_document(uid, payload)
+    database.Database.store_profile_document(uid, document)
 
 
 def _write_profile(uid, profile):
@@ -80,7 +77,6 @@ def test_profile_education_non_list_reads_empty(auth_client, uid):
 def test_user_profile_non_object_still_loaded(auth_client, uid):
     _write_payload(uid, {"user_id": uid, "user_profile": "bad"})
     assert auth_client.get(f"/api/profile/{uid}").status_code == 200
-    database._load_all_data()
     users = asyncio.run(database.Database.get_all_profiles())
     assert {"user_id": uid} in users
 
@@ -92,26 +88,30 @@ def test_profile_can_be_saved_after_malformed_existing_file(auth_client, uid):
     resp = auth_client.post(f"/api/profile/{uid}", json=payload)
     assert resp.status_code == 200, resp.text
     assert auth_client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "修复"
-    database._load_all_data()
+    assert asyncio.run(database.Database.get_profile(uid))["name"] == "修复"
     assert auth_client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "修复"
 
 
 def test_save_after_non_object_root_file(auth_client, uid):
-    path = settings.DATA_DIR / f"{uid}.json"
-    path.write_text('["not", "an", "object"]', encoding="utf-8")
-    database._load_all_data()
+    _write_payload(uid, ["not", "an", "object"])
     payload = {"user_id": uid, "basic_info": {"name": "根", "phone": "", "email": ""},
                "education": [], "skills": [], "honors": []}
     resp = auth_client.post(f"/api/profile/{uid}", json=payload)
     assert resp.status_code == 200, resp.text
-    database._load_all_data()
+    assert asyncio.run(database.Database.get_profile(uid))["name"] == "根"
     assert auth_client.get(f"/api/profile/{uid}").json()["basic_info"]["name"] == "根"
 
 
 def test_profile_non_string_timestamps_read_as_null(auth_client, uid):
-    _write_profile(uid, {"basic_info": {"name": "x", "phone": "", "email": ""}})
-    database._memory_storage["profiles"][uid]["created_at"] = 123
-    database._memory_storage["profiles"][uid]["updated_at"] = {"x": 1}
+    document = legacy_profile_document(
+        uid,
+        {"user_id": uid, "user_profile": {
+            "basic_info": {"name": "x", "phone": "", "email": ""},
+        }},
+    )
+    document["created_at"] = 123
+    document["updated_at"] = {"x": 1}
+    database.Database.store_profile_document(uid, document)
     resp = auth_client.get(f"/api/profile/{uid}")
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -151,22 +151,20 @@ def _case_pair():
     return upper, upper.lower()
 
 
-def test_lowercase_paths_unchanged():
-    assert database._legacy_user_path("alice").name == "user_alice.json"
-    assert database._legacy_user_path("user_alice").name == "user_alice.json"
-    assert database._point_library_path("alice").name == "alice.json"
-    assert database._resumes_path("alice").name == "alice.json"
+def test_lowercase_encoded_ids_unchanged():
+    assert database._encoded_user_id("alice") == "alice"
+    assert database._encoded_user_id("user_alice") == "user_alice"
 
 
-def test_case_variant_point_library_files_are_separate():
+def test_case_variant_point_libraries_are_separate():
     upper, lower = _case_pair()
     database.Database.save_point_library(upper, {"user_id": upper, "marker": "upper"})
     assert database.Database.load_point_library(lower) is None
     database.Database.save_point_library(lower, {"user_id": lower, "marker": "lower"})
     assert database.Database.load_point_library(upper)["marker"] == "upper"
     assert database.Database.load_point_library(lower)["marker"] == "lower"
-    assert database._point_library_path(upper).name.startswith("%41lice")
-    assert database._point_library_path(lower).name == f"{lower}.json"
+    assert database._encoded_user_id(upper).startswith("%41lice")
+    assert database._encoded_user_id(lower) == f"{lower}"
 
 
 def test_case_variant_profiles_api_isolated():
@@ -179,42 +177,38 @@ def test_case_variant_profiles_api_isolated():
         **base, "name": "乙", "phone": "", "email": ""}))
     assert asyncio.run(database.Database.get_profile(upper))["name"] == "甲"
     assert asyncio.run(database.Database.get_profile(lower))["name"] == "乙"
-    assert database._legacy_user_path(upper).name.startswith("user_%41lice")
+    assert database._encoded_user_id(upper).startswith("%41lice")
 
 
-def test_uppercase_profile_saved_file_reloads():
-    upper, _ = _case_pair()
+def test_uppercase_profile_is_stored_by_exact_id():
+    upper, lower = _case_pair()
     assert asyncio.run(database.Database.create_or_update_profile(upper, {
         "name": "甲", "phone": "", "email": "",
         "education": [], "honors": [], "skills": []}))
-    database._load_all_data()
-    saved = asyncio.run(database.Database.get_profile(upper))
-    assert saved["name"] == "甲"
+    assert asyncio.run(database.Database.get_profile(upper))["name"] == "甲"
+    assert asyncio.run(database.Database.get_profile(lower)) is None
 
 
-def test_old_uppercase_file_does_not_shadow_encoded_file():
-    upper, _ = _case_pair()
-    _write_payload(upper, {"user_id": upper, "user_profile": {
+def test_case_variant_profiles_do_not_shadow_each_other():
+    upper, lower = _case_pair()
+    _write_payload(lower, {"user_id": lower, "user_profile": {
         "basic_info": {"name": "旧", "phone": "", "email": ""}}})
-    database._load_all_data()
-    old = asyncio.run(database.Database.get_profile(upper))
-    assert old is None or old.get("basic_info", {}).get("name") != "旧"
+    assert asyncio.run(database.Database.get_profile(upper)) is None
     assert asyncio.run(database.Database.create_or_update_profile(upper, {
         "name": "新", "phone": "", "email": "",
         "education": [], "honors": [], "skills": []}))
-    database._load_all_data()
-    saved = asyncio.run(database.Database.get_profile(upper))
-    assert saved["name"] == "新"
+    assert asyncio.run(database.Database.get_profile(upper))["name"] == "新"
+    assert asyncio.run(database.Database.get_profile(lower))["name"] == "旧"
 
 
-def test_case_variant_resume_files_are_separate():
+def test_case_variant_resumes_are_separate():
     upper, lower = _case_pair()
     database.Database.save_resumes(upper, {"schema_version": 1, "user_id": upper, "resumes": {}})
     assert database.Database.load_resumes(lower) is None
     database.Database.save_resumes(lower, {"schema_version": 1, "user_id": lower, "resumes": {}})
     assert database.Database.load_resumes(upper)["user_id"] == upper
     assert database.Database.load_resumes(lower)["user_id"] == lower
-    assert database._resumes_path(upper).name.startswith("%41lice")
+    assert database._encoded_user_id(upper).startswith("%41lice")
     assert database.Database.delete_resumes(upper) is True
     assert database.Database.load_resumes(upper) is None
     assert database.Database.load_resumes(lower)["user_id"] == lower

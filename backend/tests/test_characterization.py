@@ -6,7 +6,7 @@ decide whether the change was intended before updating the test.
 Known defects are recorded in .viberigor/issues.md and are not asserted here.
 """
 
-import json
+from db_helpers import profile_documents
 
 PROFILE = {
     "user_id": "ignored-by-route",
@@ -45,14 +45,13 @@ def test_profile_roundtrip(auth_client, auth_user):
     assert got["education"][0]["school"] == "测试大学"
 
 
-def test_profile_is_written_to_data_dir(auth_client, auth_user):
-    from app.config import settings
-
+def test_profile_is_written_to_database(auth_client, auth_user):
     uid = auth_user["user_id"]
     auth_client.post(f"/api/profile/{uid}", json=PROFILE)
-    stored = json.loads((settings.DATA_DIR / f"{uid}.json").read_text(encoding="utf-8"))
+    stored = profile_documents()[uid]
     assert stored["user_id"] == uid
-    assert stored["user_profile"]["basic_info"]["name"] == "测试用户"
+    assert stored["name"] == "测试用户"
+    assert stored["skills"] == ["Python", "SQL"]
 
 
 def test_unknown_profile_returns_empty_profile_not_404(auth_client, auth_user):

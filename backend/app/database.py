@@ -1,397 +1,267 @@
-"""
-Database Module
-Supports both in-memory storage (development) and Supabase (production)
-Also supports file-based persistence for local development
+"""PostgreSQL-backed data access layer.
+
+All runtime persistence goes through ``app.db.connection``. Importing this
+module never opens a database connection; migrations and demo seeding are
+explicit operations (startup lifespan or CLI).
 """
 
-import os
-import re
-import json
-import shutil
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
-from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from app.config import settings
+from app.db.connection import get_connection, jsonb
+from app.db.documents import PROFILE_EXTRA_KEYS
+from app.db.ids import USER_ID_MAX_CHARS, _encoded_user_id, validate_user_id
 from app.exceptions import PointLibraryException
 from app.utils import get_logger
 
 logger = get_logger(__name__)
 
-supabase = None
-
-if settings.has_supabase:
-    try:
-        from supabase import create_client
-        supabase = create_client(settings.SUPABASE_URL, settings.SUPABASE_KEY)
-        logger.info("Supabase client initialized")
-    except ImportError as e:
-        logger.warning(f"Failed to initialize Supabase (import error): {e}")
-        logger.warning("Using file-based storage instead")
-        supabase = None
-    except Exception as e:
-        logger.warning(f"Failed to initialize Supabase: {e}")
-        supabase = None
-else:
-    logger.info("Supabase credentials not found, using file-based storage")
-
 DATA_DIR = settings.DATA_DIR
-DATA_DIR.mkdir(exist_ok=True)
 
-# Profile fields added by change resume-structure, stored under user_profile as-is.
-PROFILE_EXTRA_KEYS = ("job_intention", "certificates", "self_evaluation", "default_scenario")
-
-_memory_storage: Dict[str, Any] = {
-    "profiles": {},
-    "chat_sessions": {}
+# Internal document tables and their JSONB value column; never user input.
+_DOCUMENT_COLUMNS = {
+    "user_profiles": "profile",
+    "point_libraries": "data",
+    "resume_snapshots": "data",
+    "chat_sessions": "data",
 }
 
 
-def _load_from_file(filename: str) -> dict:
-    """Load data from JSON file"""
-    filepath = DATA_DIR / filename
-    if filepath.exists():
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except Exception as e:
-            logger.error(f"Error loading {filename}: {e}")
-    return {}
+def _load_json_document(table: str, key_column: str, key: str) -> Optional[Any]:
+    value_column = _DOCUMENT_COLUMNS[table]
+    with get_connection() as connection:
+        row = connection.execute(
+            f"SELECT {value_column} FROM {table} WHERE {key_column} = %s",
+            (key,),
+        ).fetchone()
+    return row[value_column] if row is not None else None
 
 
-def _save_to_file(filename: str, data: dict):
-    """Save data to JSON file"""
-    if not isinstance(data, dict):
-        logger.warning(f"_save_to_file called with non-dict data for {filename}: {type(data)}")
-        return
-    filepath = DATA_DIR / filename
-    try:
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        logger.error(f"Error saving {filename}: {e}")
-
-
-def _save_user_data(user_id: str, profile_data: dict = None):
-    """Save user data to user_*.json file"""
-    filepath = _legacy_user_path(user_id)
-    
-    existing_data = {}
-    if filepath.exists():
-        try:
-            with open(filepath, 'r', encoding='utf-8') as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict):
-                existing_data = loaded
-        except Exception as e:
-            logger.error(f"Error loading existing user data: {e}")
-    
-    if not isinstance(existing_data.get("user_profile"), dict):
-        existing_data["user_profile"] = {}
-    user_profile = existing_data["user_profile"]
-    # 旧经历链路已移除：存量文件里的 experiences 键在档案保存时收敛消失
-    user_profile.pop("experiences", None)
-    
-    if profile_data and isinstance(profile_data, dict):
-        existing_data["user_id"] = user_id
-        user_profile["user_id"] = user_id
-        user_profile["basic_info"] = {
-            "name": profile_data.get("name", ""),
-            "phone": profile_data.get("phone", ""),
-            "email": profile_data.get("email", "")
-        }
-        user_profile["education"] = profile_data.get("education", [])
-        user_profile["skills"] = profile_data.get("skills", [])
-        user_profile["honors"] = profile_data.get("honors", [])
-        for key in PROFILE_EXTRA_KEYS:
-            if key in profile_data:
-                user_profile[key] = profile_data[key]
-    
-    try:
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(existing_data, f, ensure_ascii=False, indent=2)
-    except Exception as e:
-        logger.error(f"Error saving user data: {e}")
-
-
-def _load_all_data():
-    """Load all data from files into memory"""
-    global _memory_storage
-    
-    profiles = {}
-    
-    for json_file in DATA_DIR.glob("user_*.json"):
-        try:
-            with open(json_file, 'r', encoding='utf-8') as f:
-                user_data = json.load(f)
-                user_id = user_data.get("user_id")
-                if user_id:
-                    try:
-                        expected_name = _legacy_user_path(user_id).name
-                    except PointLibraryException:
-                        logger.warning(f"Skipping {json_file.name}: invalid user id {user_id!r}")
-                        continue
-                    if json_file.name != expected_name:
-                        logger.warning(f"Skipping {json_file.name}: file name does not match user id {user_id!r}")
-                        continue
-                    user_profile = user_data.get("user_profile")
-                    if not isinstance(user_profile, dict):
-                        user_profile = {}
-                    basic_info = user_profile.get("basic_info")
-                    if not isinstance(basic_info, dict):
-                        basic_info = {}
-                    
-                    profiles[user_id] = {
-                        "user_id": user_id,
-                        "name": basic_info.get("name"),
-                        "phone": basic_info.get("phone"),
-                        "email": basic_info.get("email"),
-                        "education": user_profile.get("education", []),
-                        "skills": user_profile.get("skills", []),
-                        "honors": user_profile.get("honors", []),
-                    }
-                    for key in PROFILE_EXTRA_KEYS:
-                        if key in user_profile:
-                            profiles[user_id][key] = user_profile[key]
-        except Exception as e:
-            logger.error(f"Error loading {json_file}: {e}")
-    
-    _memory_storage["profiles"] = profiles
-    
-    chat_sessions = _load_from_file("chat_sessions.json")
-    if isinstance(chat_sessions, dict):
-        _memory_storage["chat_sessions"] = chat_sessions
-    else:
-        _memory_storage["chat_sessions"] = {}
-    
-    logger.info(f"Loaded {len(profiles)} profiles from data files")
-
-
-USER_ID_MAX_CHARS = 64
-_USER_ID_PATTERN = re.compile(rf"^[A-Za-z0-9_-]{{1,{USER_ID_MAX_CHARS}}}$")
-_UPPER_LETTER_PATTERN = re.compile(r"[A-Z]")
-POINT_LIBRARY_DIR_NAME = "point_library"
-RESUMES_DIR_NAME = "resumes"
-
-
-def validate_user_id(user_id: str) -> str:
-    """Only safe characters may become part of a point library file name."""
-    if not isinstance(user_id, str) or not _USER_ID_PATTERN.fullmatch(user_id):
-        raise PointLibraryException(
-            message="Invalid user id",
-            code="INVALID_USER_ID",
-            status_code=400,
-            details={"user_id": str(user_id)[:USER_ID_MAX_CHARS]},
+def _upsert_json_document(table: str, key_column: str, key: str, data: Any) -> None:
+    value_column = _DOCUMENT_COLUMNS[table]
+    with get_connection() as connection:
+        connection.execute(
+            f"INSERT INTO {table} ({key_column}, {value_column}) VALUES (%s, %s) "
+            f"ON CONFLICT ({key_column}) DO UPDATE SET "
+            f"{value_column} = EXCLUDED.{value_column}, updated_at = now()",
+            (key, jsonb(data)),
         )
-    return user_id
 
 
-def _encoded_user_id(user_id: str) -> str:
-    """Escape upper-case letters so ids differing only in case get different files on case-insensitive filesystems."""
-    validated = validate_user_id(user_id)
-    return _UPPER_LETTER_PATTERN.sub(lambda match: f"%{ord(match.group()):02X}", validated)
+def _delete_json_document(table: str, key_column: str, key: str) -> bool:
+    with get_connection() as connection:
+        row = connection.execute(
+            f"DELETE FROM {table} WHERE {key_column} = %s RETURNING {key_column}",
+            (key,),
+        ).fetchone()
+    return row is not None
 
 
-def _point_library_path(user_id: str) -> Path:
-    return DATA_DIR / POINT_LIBRARY_DIR_NAME / f"{_encoded_user_id(user_id)}.json"
+def _backup_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
 
-def _resumes_path(user_id: str) -> Path:
-    return DATA_DIR / RESUMES_DIR_NAME / f"{_encoded_user_id(user_id)}.json"
+def insert_llm_usage(row: dict) -> None:
+    """Insert one structured usage event row."""
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO llm_usage_events (
+                "time", purpose, model, attempts, outcome,
+                prompt_tokens, completion_tokens, tokens_estimated,
+                total_tokens, reasoning_tokens, cached_tokens, latency_ms,
+                provider, outcome_reason, cost, currency
+            ) VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s,
+                %s, %s, %s, %s,
+                %s, %s, %s, %s
+            )
+            """,
+            (
+                row["time"],
+                row["purpose"],
+                row["model"],
+                row["attempts"],
+                row["outcome"],
+                row["prompt_tokens"],
+                row["completion_tokens"],
+                row["tokens_estimated"],
+                row.get("total_tokens"),
+                row.get("reasoning_tokens"),
+                row.get("cached_tokens"),
+                row.get("latency_ms"),
+                row.get("provider"),
+                row.get("outcome_reason"),
+                row.get("cost"),
+                row.get("currency"),
+            ),
+        )
 
 
-def _legacy_user_path(user_id: str) -> Path:
-    encoded = _encoded_user_id(user_id)
-    filename = f"{encoded}.json" if user_id.startswith("user_") else f"user_{encoded}.json"
-    return DATA_DIR / filename
-
-
-_load_all_data()
-
-
-def _atomic_write_json(filepath: Path, data: dict) -> None:
-    """Write to a temp file in the same folder, then replace, so a crash never leaves a half-written file."""
-    filepath.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = filepath.with_name(filepath.name + ".tmp")
-    try:
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, filepath)
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
+def summarize_llm_usage(purpose: Optional[str] = None) -> Dict[str, int]:
+    """Aggregate token totals, optionally limited to one purpose."""
+    sql = (
+        "SELECT count(*) AS calls, "
+        "COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens, "
+        "COALESCE(SUM(completion_tokens), 0) AS completion_tokens "
+        "FROM llm_usage_events"
+    )
+    params: tuple = ()
+    if purpose:
+        sql += " WHERE purpose = %s"
+        params = (purpose,)
+    with get_connection() as connection:
+        row = connection.execute(sql, params).fetchone()
+    return {
+        "calls": int(row["calls"]),
+        "prompt_tokens": int(row["prompt_tokens"]),
+        "completion_tokens": int(row["completion_tokens"]),
+    }
 
 
 class Database:
-    """Database abstraction layer"""
+    """PostgreSQL data access layer preserving the original method signatures."""
 
-    # Point library: one file per user under DATA_DIR/point_library/.
-    # These are synchronous on purpose: callers do read-modify-write with no await in between.
-
+    # Point library: one JSONB row per user in point_libraries.
     @staticmethod
     def load_point_library(user_id: str) -> Optional[dict]:
-        """Load a user's point library, or None if the user has none yet"""
-        filepath = _point_library_path(user_id)
-        if not filepath.exists():
-            return None
-        with open(filepath, "r", encoding="utf-8") as f:
-            return json.load(f)
+        validate_user_id(user_id)
+        return _load_json_document("point_libraries", "user_id", user_id)
 
     @staticmethod
     def save_point_library(user_id: str, data: dict) -> None:
-        """Atomically replace a user's point library file"""
-        _atomic_write_json(_point_library_path(user_id), data)
+        validate_user_id(user_id)
+        _upsert_json_document("point_libraries", "user_id", user_id, data)
 
     @staticmethod
     def backup_point_library(user_id: str) -> Optional[str]:
-        """Copy the user's point library file into the backups folder before a migration.
-
-        Returns the backup file name, or None when the user has no point library file.
-        Raises OSError when the copy fails; the caller must then not write anything.
-        """
-        source = _point_library_path(user_id)
-        if not source.exists():
-            return None
-        folder = source.parent / "backups"
-        folder.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        target = folder / f"{source.stem}-{stamp}.json"
-        shutil.copyfile(source, target)
-        return target.name
+        encoded = _encoded_user_id(user_id)
+        try:
+            with get_connection() as connection:
+                row = connection.execute(
+                    "SELECT data FROM point_libraries WHERE user_id = %s",
+                    (user_id,),
+                ).fetchone()
+                if row is None:
+                    return None
+                data = row["data"]
+                stamp = _backup_stamp()
+                base = f"{encoded}-{stamp}"
+                candidates = [f"{base}.json"] + [
+                    f"{base}-{n}.json" for n in range(2, 6)
+                ]
+                for name in candidates:
+                    inserted = connection.execute(
+                        "INSERT INTO point_library_backups (user_id, name, data) "
+                        "VALUES (%s, %s, %s) "
+                        "ON CONFLICT (name) DO NOTHING RETURNING name",
+                        (user_id, name, jsonb(data)),
+                    ).fetchone()
+                    if inserted is not None:
+                        return name
+                raise OSError("point library backup name exhausted")
+        except PointLibraryException:
+            raise
+        except OSError:
+            raise
+        except Exception as exc:
+            raise OSError(str(exc)) from exc
 
     @staticmethod
     def delete_point_library(user_id: str) -> bool:
-        """Delete a user's point library file; False if there was none"""
-        filepath = _point_library_path(user_id)
-        if filepath.exists():
-            filepath.unlink()
-            return True
-        return False
-    
-    # Resume snapshots: one file per user under DATA_DIR/resumes/, written the same way as the point library.
+        validate_user_id(user_id)
+        return _delete_json_document("point_libraries", "user_id", user_id)
 
+    # Resume snapshots: one JSONB row per user in resume_snapshots.
     @staticmethod
     def load_resumes(user_id: str) -> Optional[dict]:
-        """Load a user's resume snapshot file, or None if the user has none yet"""
-        filepath = _resumes_path(user_id)
-        if not filepath.exists():
-            return None
-        with open(filepath, "r", encoding="utf-8") as f:
-            return json.load(f)
+        validate_user_id(user_id)
+        return _load_json_document("resume_snapshots", "user_id", user_id)
 
     @staticmethod
     def save_resumes(user_id: str, data: dict) -> None:
-        """Atomically replace a user's resume snapshot file"""
-        _atomic_write_json(_resumes_path(user_id), data)
+        validate_user_id(user_id)
+        _upsert_json_document("resume_snapshots", "user_id", user_id, data)
 
     @staticmethod
     def delete_resumes(user_id: str) -> bool:
-        """Delete a user's resume snapshot file; False if there was none"""
-        filepath = _resumes_path(user_id)
-        if filepath.exists():
-            filepath.unlink()
-            return True
-        return False
+        validate_user_id(user_id)
+        return _delete_json_document("resume_snapshots", "user_id", user_id)
 
+    # Profiles: one JSONB document per user in user_profiles.
     @staticmethod
     async def get_all_profiles() -> List[dict]:
-        """Get all user profiles"""
-        if not isinstance(_memory_storage.get("profiles"), dict):
-            _memory_storage["profiles"] = {}
-        return [
-            {"user_id": user_id}
-            for user_id in _memory_storage["profiles"].keys()
-        ]
-    
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT user_id FROM user_profiles ORDER BY user_id"
+            ).fetchall()
+        return [{"user_id": row["user_id"]} for row in rows]
+
     @staticmethod
     async def get_profile(user_id: str) -> Optional[dict]:
-        """Get user profile"""
-        if not isinstance(_memory_storage.get("profiles"), dict):
-            _memory_storage["profiles"] = {}
-        if user_id in _memory_storage["profiles"]:
-            return _memory_storage["profiles"][user_id]
-        return None
-    
+        validate_user_id(user_id)
+        return _load_json_document("user_profiles", "user_id", user_id)
+
     @staticmethod
     async def create_or_update_profile(user_id: str, profile_data: dict) -> bool:
-        """Create or update user profile"""
-        if not isinstance(_memory_storage.get("profiles"), dict):
-            _memory_storage["profiles"] = {}
-        _memory_storage["profiles"][user_id] = {
-            "user_id": user_id,
-            **profile_data
-        }
-        _save_user_data(user_id, profile_data)
+        validate_user_id(user_id)
+        _upsert_json_document(
+            "user_profiles", "user_id", user_id, {"user_id": user_id, **profile_data}
+        )
         return True
-    
+
+    @staticmethod
+    def store_profile_document(user_id: str, document: dict) -> bool:
+        """Store a profile document exactly as supplied (seed/tests helpers)."""
+        validate_user_id(user_id)
+        _upsert_json_document("user_profiles", "user_id", user_id, document)
+        return True
+
     @staticmethod
     async def delete_user(user_id: str) -> bool:
-        """Delete user and all associated data"""
-        import traceback
         try:
             validate_user_id(user_id)
         except PointLibraryException:
-            # 非法 id 不触碰任何文件（I-010），与既有行为一致地视为无事可做
-            logger.warning(f"delete_user ignored invalid user id: {user_id!r}")
+            logger.warning("delete_user ignored invalid user id: %r", user_id)
             return True
-        logger.info(f"delete_user called for {user_id}")
-        
-        # Check and fix profiles
-        profiles = _memory_storage.get("profiles")
-        logger.info(f"profiles type: {type(profiles)}")
-        if not isinstance(profiles, dict):
-            logger.warning(f"profiles is not dict, resetting: {profiles}")
-            _memory_storage["profiles"] = {}
-        
-        try:
-            if user_id in _memory_storage["profiles"]:
-                del _memory_storage["profiles"][user_id]
-        except Exception as e:
-            logger.error(f"Error during deletion: {e}")
-            logger.error(f"Traceback: {traceback.format_exc()}")
-            raise
-        
-        filepath = _legacy_user_path(user_id)
-        if filepath.exists():
-            try:
-                filepath.unlink()
-            except Exception as e:
-                logger.error(f"Error deleting user file: {e}")
+        logger.info("delete_user called for %s", user_id)
 
-        # Also delete the user's point library, but only for an id that is safe in a file name.
+        try:
+            _delete_json_document("user_profiles", "user_id", user_id)
+        except Exception as exc:
+            logger.error(
+                "Error deleting profile for %s: %s", user_id, type(exc).__name__
+            )
+
         try:
             Database.delete_point_library(user_id)
-        except PointLibraryException:
-            logger.warning(f"Skipped point library deletion for invalid user id: {user_id!r}")
-        except OSError as e:
-            logger.error(f"Error deleting point library for {user_id}: {e}")
+        except Exception as exc:
+            logger.error(
+                "Error deleting point library for %s: %s",
+                user_id,
+                type(exc).__name__,
+            )
 
-        # Resume snapshots belong to the user too. Its own try: a failed point library deletion must not skip it.
         try:
             Database.delete_resumes(user_id)
-        except PointLibraryException:
-            logger.warning(f"Skipped resume deletion for invalid user id: {user_id!r}")
-        except OSError as e:
-            logger.error(f"Error deleting resumes for {user_id}: {e}")
+        except Exception as exc:
+            logger.error(
+                "Error deleting resumes for %s: %s", user_id, type(exc).__name__
+            )
 
         return True
-    
+
     @staticmethod
     async def get_chat_session(session_id: str) -> Optional[dict]:
-        """Get chat session"""
-        if not isinstance(_memory_storage.get("chat_sessions"), dict):
-            _memory_storage["chat_sessions"] = {}
-        if session_id in _memory_storage["chat_sessions"]:
-            return _memory_storage["chat_sessions"][session_id]
-        return None
-    
+        return _load_json_document("chat_sessions", "session_id", session_id)
+
     @staticmethod
     async def save_chat_session(session_id: str, session_data: dict) -> bool:
-        """Save chat session"""
-        if not isinstance(_memory_storage.get("chat_sessions"), dict):
-            _memory_storage["chat_sessions"] = {}
-        _memory_storage["chat_sessions"][session_id] = session_data
-        _save_to_file("chat_sessions.json", _memory_storage["chat_sessions"])
+        _upsert_json_document("chat_sessions", "session_id", session_id, session_data)
         return True
+
+    @staticmethod
+    def summarize_llm_usage(purpose: Optional[str] = None) -> Dict[str, int]:
+        return summarize_llm_usage(purpose)

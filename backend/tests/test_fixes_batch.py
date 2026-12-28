@@ -1,24 +1,28 @@
-"""修复 I-010（旧存储路径校验）、自定义标签清理待归位。"""
+"""修复 I-010（存储键校验）、自定义标签清理待归位。"""
 
+import asyncio
 import uuid
 
 import pytest
 
 from app.database import Database
+from app.exceptions import PointLibraryException
 from app.models import PointCreate, ProjectCreate
 from app.modules.point_library import PointLibraryService
+from db_helpers import profile_documents
 
 
 # ---------------------------------------------------------------- I-010
 
 @pytest.mark.parametrize("bad_id", ["../evil", "a/b", "a\\b", "x..y/z"])
-def test_legacy_save_rejects_path_like_user_id(bad_id):
-    from app.database import _save_user_data
-    from app.exceptions import PointLibraryException
-
+def test_profile_writes_reject_invalid_user_id_and_write_no_row(bad_id):
     with pytest.raises(PointLibraryException) as info:
-        _save_user_data(bad_id, {"name": "x"})
+        Database.store_profile_document(bad_id, {"name": "x"})
     assert info.value.code == "INVALID_USER_ID"
+    with pytest.raises(PointLibraryException) as info:
+        asyncio.run(Database.create_or_update_profile(bad_id, {"name": "x"}))
+    assert info.value.code == "INVALID_USER_ID"
+    assert profile_documents() == {}
 
 
 # ---------------------------------------------------------------- 自定义标签清理待归位
