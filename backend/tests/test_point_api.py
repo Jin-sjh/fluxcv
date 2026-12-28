@@ -41,10 +41,8 @@ def test_api_unknown_user_is_empty(auth_client, uid):
 
 
 def test_api_case_variant_user_id_is_isolated(auth_client, uid):
-    """change user-auth: an id differing only in case is a different identity (403, no file)."""
-    import os
-
-    from app import database
+    """change user-auth: an id differing only in case is a different identity (403, no row)."""
+    from db_helpers import point_library_row
 
     project = _project(auth_client, uid)
     point = _point(auth_client, uid, project["id"], line="自己的点")
@@ -52,9 +50,8 @@ def test_api_case_variant_user_id_is_isolated(auth_client, uid):
     _err(auth_client.get(f"{BASE}/{variant}"), 403, "ACCESS_DENIED")
     _err(auth_client.get(f"{BASE}/{variant}/projects"), 403, "ACCESS_DENIED")
     _err(auth_client.post(f"{BASE}/{variant}/projects", json={"name": "x"}), 403, "ACCESS_DENIED")
-    # Exact names: Path.exists() is case-insensitive on Windows, listdir is not.
-    files = os.listdir(database.DATA_DIR / "point_library")
-    assert f"{uid}.json" in files and f"{variant}.json" not in files
+    assert point_library_row(uid) is not None
+    assert point_library_row(variant) is None
     assert [p["id"] for p in _ok(auth_client.get(f"{BASE}/{uid}"))] == [point["id"]]
     assert [p["id"] for p in _ok(auth_client.get(f"{BASE}/{uid}/projects"))] == [project["id"]]
 
@@ -207,14 +204,29 @@ def test_api_data_survives_reload(auth_client, uid):
 # ---------------------------------------------------------------- 2.2 delete_user also deletes the point library
 
 def test_delete_user_removes_point_library(auth_client, uid):
-    from app import database
+    from app.database import Database
+    from db_helpers import account_rows, backup_rows, point_library_row, resume_row
 
     assert _ok(auth_client.post(f"/api/profile/{uid}", json={"user_id": uid, "basic_info": {"name": "删"}}))
     project = _project(auth_client, uid)
     _point(auth_client, uid, project["id"])
-    assert (database.DATA_DIR / "point_library" / f"{uid}.json").exists()
+    Database.save_resumes(uid, {"schema_version": 1, "user_id": uid, "resumes": {}})
+    other = uid + "_other"
+    Database.save_point_library(other, {"user_id": other, "points": {}})
+    Database.save_resumes(other, {"schema_version": 1, "user_id": other, "resumes": {}})
+    account_count_before = len(account_rows())
+    assert point_library_row(uid) is not None and resume_row(uid) is not None
+    assert Database.backup_point_library(uid) is not None
+    backups_before = backup_rows(uid)
+    assert len(backups_before) == 1
+
     assert _ok(auth_client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
-    assert not (database.DATA_DIR / "point_library" / f"{uid}.json").exists()
+
+    assert point_library_row(uid) is None
+    assert resume_row(uid) is None
+    assert point_library_row(other) is not None and resume_row(other) is not None
+    assert backup_rows(uid) == backups_before
+    assert len(account_rows()) == account_count_before
     assert _ok(auth_client.get(f"{BASE}/{uid}")) == []
     assert _ok(auth_client.get(f"{BASE}/{uid}/projects")) == []
 
@@ -226,38 +238,42 @@ def test_delete_user_unknown_user_unchanged(auth_client, uid):
 def test_delete_user_invalid_id_touches_no_point_library():
     import asyncio
 
-    from app import database
     from app.database import Database
+    from app.db.connection import get_connection
+    from db_helpers import point_library_row
 
-    folder = database.DATA_DIR / "point_library"
-    folder.mkdir(parents=True, exist_ok=True)
-    keep = folder / "keep_me.json"
-    keep.write_text("{}", encoding="utf-8")
-    decoy = database.DATA_DIR / "x.json"
-    decoy.write_text("{}", encoding="utf-8")
-    bad_ids = [r"..\x", "../x", "bad.id"]
-    for bad in bad_ids:
+    with get_connection() as connection:
+        for key in ("keep_me", r"..\x", "../x", "bad.id"):
+            connection.execute(
+                "INSERT INTO point_libraries (user_id, data) VALUES (%s, '{}'::jsonb)",
+                (key,),
+            )
+    for bad in [r"..\x", "../x", "bad.id"]:
         assert asyncio.run(Database.delete_user(bad)) is True
-    assert keep.exists() and decoy.exists()
+    for key in ("keep_me", r"..\x", "../x", "bad.id"):
+        assert point_library_row(key) is not None
 
 
 # ---------------------------------------------------------------- change resume-snapshot 1.3: delete_user also deletes resumes
 
 def test_delete_user_removes_resume_snapshots(auth_client, uid):
-    from app import database
     from app.database import Database
+    from db_helpers import resume_row
 
     other = uid + "_other"
     Database.save_resumes(uid, {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {}}})
     Database.save_resumes(other, {"schema_version": 1, "user_id": other, "resumes": {"r-2": {}}})
+    assert resume_row(uid) is not None and resume_row(other) is not None
     assert _ok(auth_client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
-    assert not (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
-    assert (database.DATA_DIR / "resumes" / f"{other}.json").exists()
+    assert resume_row(uid) is None
+    assert resume_row(other)["data"] == {
+        "schema_version": 1, "user_id": other, "resumes": {"r-2": {}}
+    }
 
 
 def test_delete_user_removes_resumes_even_when_point_library_deletion_fails(auth_client, uid, monkeypatch):
-    from app import database
     from app.database import Database
+    from db_helpers import resume_row
 
     Database.save_resumes(uid, {"schema_version": 1, "user_id": uid, "resumes": {"r-1": {}}})
 
@@ -266,7 +282,7 @@ def test_delete_user_removes_resumes_even_when_point_library_deletion_fails(auth
 
     monkeypatch.setattr(Database, "delete_point_library", staticmethod(locked))
     assert _ok(auth_client.delete(f"/api/profile/{uid}")) == {"success": True, "user_id": uid}
-    assert not (database.DATA_DIR / "resumes" / f"{uid}.json").exists()
+    assert resume_row(uid) is None
 
 
 def test_delete_user_survives_a_resume_file_that_cannot_be_removed(auth_client, uid, monkeypatch):
@@ -282,16 +298,20 @@ def test_delete_user_survives_a_resume_file_that_cannot_be_removed(auth_client, 
 def test_delete_user_invalid_id_touches_no_resume_files():
     import asyncio
 
-    from app import database
     from app.database import Database
+    from app.db.connection import get_connection
+    from db_helpers import resume_row
 
-    folder = database.DATA_DIR / "resumes"
-    folder.mkdir(parents=True, exist_ok=True)
-    keep = folder / "keep_me.json"
-    keep.write_text("{}", encoding="utf-8")
+    with get_connection() as connection:
+        for key in ("keep_me", r"..\x", "../x", "bad.id"):
+            connection.execute(
+                "INSERT INTO resume_snapshots (user_id, data) VALUES (%s, '{}'::jsonb)",
+                (key,),
+            )
     for bad in [r"..\x", "../x", "bad.id"]:
         assert asyncio.run(Database.delete_user(bad)) is True
-    assert keep.exists()
+    for key in ("keep_me", r"..\x", "../x", "bad.id"):
+        assert resume_row(key) is not None
 
 
 # ---------------------------------------------------------------- code review fixes

@@ -101,3 +101,16 @@ class TestAddImportPoints:
         created, skipped = svc.add_import_points(uid, proj.id, [{"line": "已有", "tags": [], "metric": None}])
         assert created == [] and len(skipped) == 1
         assert Database.load_point_library(uid) == before
+
+
+def test_point_library_writes_leave_user_profiles_untouched(svc):
+    from app import database
+
+    uid = "pointimport_profile"
+    database.Database.store_profile_document(uid, {"user_id": uid, "name": "保留"})
+    proj = _project(svc, uid)
+    svc.add_import_points(uid, proj.id, [{"line": "描述", "tags": ["Python"], "metric": None}])
+    assert database.Database.load_point_library(uid)["points"]
+    from db_helpers import profile_documents
+
+    assert profile_documents() == {uid: {"user_id": uid, "name": "保留"}}

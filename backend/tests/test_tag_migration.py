@@ -1,4 +1,4 @@
-"""标签迁移：计划、指纹、预览与确认（任务 4.1–4.3）"""
+﻿"""标签迁移：计划、指纹、预览与确认（任务 4.1–4.3）"""
 
 import copy
 
@@ -110,13 +110,16 @@ def project(svc, uid):
     return svc.create_project(uid, ProjectCreate(name="项目甲")).id
 
 
-def _raw_bytes(uid):
-    return (database.DATA_DIR / "point_library" / f"{uid}.json").read_bytes()
+def _raw_data(uid):
+    from db_helpers import point_library_row
+
+    return point_library_row(uid)["data"]
 
 
 def _backups(uid):
-    folder = database.DATA_DIR / "point_library" / "backups"
-    return sorted(folder.glob(f"{uid}-*.json")) if folder.exists() else []
+    from db_helpers import backup_rows
+
+    return backup_rows(uid)
 
 
 def _legacy_point(svc, uid, project, tags):
@@ -131,37 +134,39 @@ def _legacy_point(svc, uid, project, tags):
 
 def test_preview_returns_plan_and_fingerprint_without_writing(auth_client, svc, uid, project):
     _legacy_point(svc, uid, project, ["区块链", "数据驱动"])
-    before = _raw_bytes(uid)
+    before = _raw_data(uid)
     response = auth_client.post(f"/api/tags/{uid}/migration/preview")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["fingerprint"] and len(body["fingerprint"]) == 64
     assert body["pending"][0]["raw"] == "区块链"
     assert body["mapped"][0]["to"] == ["数据分析"]
-    assert _raw_bytes(uid) == before
+    assert _raw_data(uid) == before
 
 
 def test_confirm_stale_plan_is_rejected_and_nothing_written(auth_client, svc, uid, project):
     point_id = _legacy_point(svc, uid, project, ["区块链"])
     fp = auth_client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
     svc.create_point(uid, PointCreate(project_id=project, line="新增的点", tags=["Python"]))
-    before = _raw_bytes(uid)
+    before = _raw_data(uid)
     response = auth_client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
     assert response.status_code == 409
     assert response.json()["code"] == "STALE_PLAN"
-    assert _raw_bytes(uid) == before
+    assert _raw_data(uid) == before
     assert _backups(uid) == []
     assert svc.get_point(uid, point_id).version == 1
 
 
 def test_confirm_writes_backup_then_migrates(auth_client, svc, uid, project):
     point_id = _legacy_point(svc, uid, project, ["区块链", "数据驱动"])
-    original = _raw_bytes(uid)
+    original = _raw_data(uid)
     fp = auth_client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
     response = auth_client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
     assert response.status_code == 200, response.text
     backups = _backups(uid)
-    assert len(backups) == 1 and backups[0].read_bytes() == original
+    assert len(backups) == 1
+    assert backups[0]["data"] == original
+    assert backups[0]["name"].startswith(f"{uid}-") and backups[0]["name"].endswith(".json")
     migrated = svc.get_point(uid, point_id)
     assert migrated.tags == ["数据分析"]
     assert migrated.version == 2
@@ -183,7 +188,7 @@ def test_confirm_with_no_changes_writes_nothing(auth_client, svc, uid, project):
 
 def test_backup_failure_aborts_migration(auth_client, svc, uid, project, monkeypatch):
     point_id = _legacy_point(svc, uid, project, ["区块链"])
-    before = _raw_bytes(uid)
+    before = _raw_data(uid)
     fp = auth_client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
 
     def broken(user_id):
@@ -193,7 +198,7 @@ def test_backup_failure_aborts_migration(auth_client, svc, uid, project, monkeyp
     response = auth_client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
     assert response.status_code == 500
     assert response.json()["code"] == "BACKUP_FAILED"
-    assert _raw_bytes(uid) == before
+    assert _raw_data(uid) == before
     assert svc.get_point(uid, point_id).version == 1
 
 

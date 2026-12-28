@@ -93,13 +93,14 @@ def test_storage_rejects_invalid_user_id(bad):
 
 
 def test_storage_roundtrip_and_location():
+    from db_helpers import point_library_row
+
     uid = "u_storage_rt"
     assert Database.load_point_library(uid) is None
     data = {"schema_version": 1, "user_id": uid, "projects": {}, "points": {"p": {"line": "清洗数据"}}}
     Database.save_point_library(uid, data)
-    folder = database.DATA_DIR / "point_library"
-    assert (folder / f"{uid}.json").exists()
-    assert not list(folder.glob("*.tmp"))
+    assert point_library_row(uid)["data"] == data
+    assert not (database.DATA_DIR / "point_library").exists()
     assert Database.load_point_library(uid) == data
 
 
@@ -112,27 +113,29 @@ def test_storage_delete():
 
 
 def test_storage_failed_write_keeps_previous_file(monkeypatch):
+    from db_helpers import point_library_row
+
     uid = "u_storage_crash"
     Database.save_point_library(uid, {"schema_version": 1, "points": {"a": 1}})
-    path = database.DATA_DIR / "point_library" / f"{uid}.json"
-    before = path.read_bytes()
 
     def crash(*args, **kwargs):
-        raise OSError("disk full")
+        raise OSError("database down")
 
-    monkeypatch.setattr(database.json, "dump", crash)
+    monkeypatch.setattr(database, "get_connection", crash)
     with pytest.raises(OSError):
         Database.save_point_library(uid, {"schema_version": 1, "points": {"b": 2}})
     monkeypatch.undo()
-    assert path.read_bytes() == before
-    assert not list(path.parent.glob("*.tmp"))
+    assert point_library_row(uid)["data"] == {"schema_version": 1, "points": {"a": 1}}
     assert Database.load_point_library(uid) == {"schema_version": 1, "points": {"a": 1}}
+    assert not (database.DATA_DIR / "point_library").exists()
 
 
 def test_storage_folder_is_not_loaded_as_user_files():
+    from db_helpers import profile_documents
+
     Database.save_point_library("user_storage_ghost", {"user_id": "user_storage_ghost", "user_profile": {}})
-    database._load_all_data()
-    assert "user_storage_ghost" not in database._memory_storage["profiles"]
+    assert profile_documents() == {}
+    assert not (database.DATA_DIR / "point_library").exists()
 
 
 # ---------------------------------------------------------------- 1.4 service: CRUD and human-first rules
@@ -452,8 +455,6 @@ def test_service_survives_reload(uid):
 
 # ---------------------------------------------------------------- change resume-structure 2.4: read-only snapshot
 
-import hashlib  # noqa: E402
-
 from app import database  # noqa: E402
 from app.models import StatusChange  # noqa: E402
 
@@ -469,20 +470,37 @@ def test_snapshot_returns_all_projects_and_points(svc, uid):
     svc.change_status(uid, archived.id, StatusChange(action="archive"))
 
     projects, points = svc.snapshot(uid)
-    assert [p.name for p in projects] == ["项目一", "项目二"]
-    assert [p.line for p in points] == ["draft 点", "confirmed 点", "locked 点", "AI 建议", "将被归档"]
-    assert [p.status for p in points] == ["draft", "confirmed", "locked", "suggested", "archived"]
+    stored = Database.load_point_library(uid)
+    # JSONB canonicalises object keys, so read order is the stored document order.
+    assert {p.name for p in projects} == {"项目一", "项目二"}
+    assert [p.name for p in projects] == [
+        stored["projects"][pid]["name"] for pid in stored["projects"]
+    ]
+    assert {p.line for p in points} == {
+        "draft 点", "confirmed 点", "locked 点", "AI 建议", "将被归档"
+    }
+    assert [p.line for p in points] == [
+        stored["points"][pid]["line"] for pid in stored["points"]
+    ]
+    assert sorted(p.status for p in points) == sorted(
+        ["draft", "confirmed", "locked", "suggested", "archived"]
+    )
 
 
 def test_snapshot_does_not_write(svc, uid):
+    from db_helpers import point_library_row
+
     project = _project(svc, uid)
     _point(svc, uid, project.id)
-    path = database._point_library_path(uid)
-    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    before = point_library_row(uid)["data"]
     svc.snapshot(uid)
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
+    assert point_library_row(uid)["data"] == before
 
 
 def test_snapshot_unknown_user_creates_nothing(svc, uid):
+    from db_helpers import business_digest, point_library_row
+
+    before = business_digest()
     assert svc.snapshot(uid) == ([], [])
-    assert not database._point_library_path(uid).exists()
+    assert point_library_row(uid) is None
+    assert business_digest() == before

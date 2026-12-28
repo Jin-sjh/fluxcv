@@ -37,7 +37,7 @@
   - Verify: `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_accounts.py tests/test_ai_status.py tests/test_auth_api.py tests/test_demo_account.py tests/test_session_gate.py tests/test_token_service.py tests/test_auth_rate_limit.py tests/test_admin_auth.py tests/test_security_headers.py` 全部 passed
   - Depends on: 1.2, 1.3
 
-- [ ] 2.3 改造点库、点库备份与标签迁移测试为数据库断言
+- [x] 2.3 改造点库、点库备份与标签迁移测试为数据库断言
   - Files: `backend/tests/test_point_library.py`, `backend/tests/test_point_api.py`, `backend/tests/test_point_library_import.py`, `backend/tests/test_tag_migration.py`, `backend/tests/test_tag_vocabulary.py`, `backend/tests/test_tag_library_writes.py`, `backend/tests/test_tag_routes.py`
   - Steps: 逐个把文件读写断言改为 `db_helpers.point_library_row(uid)`/`backup_rows(uid)`/`business_digest()`/`Database` API 断言：`test_point_library.py` 断言非法 id、保存/覆盖/删除、失败写保留旧行、数据库错误隔离；`test_point_api.py` 断言删除用户后 `point_libraries`/`resume_snapshots` 行删除且其他用户行保留、点库删除异常不阻塞简历删除、非法 id 不改行、删除不删 `point_library_backups` 与 `accounts`、诱饵行保留、未知用户返回空列表且无行；`test_tag_migration.py` 断言预览不改行、确认新增备份行（内容为迁移前点库且名称含编码用户前缀）、`BACKUP_FAILED` 时无备份行且点库行不变；`test_tag_vocabulary.py`/`test_tag_library_writes.py`/`test_tag_routes.py`/`test_point_library_import.py` 保持业务覆盖并改用数据库辅助断言（确认不修改 `user_profiles` 行）。生产服务如需仅做行为等价的小调整则记录在 `verification.md` 等价表。
   - Verify: `$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests/test_point_library.py tests/test_point_api.py tests/test_point_library_import.py tests/test_tag_migration.py tests/test_tag_vocabulary.py tests/test_tag_library_writes.py tests/test_tag_routes.py` 全部 passed
