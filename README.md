@@ -219,7 +219,7 @@ createdb -h 127.0.0.1 -p 55600 -U postgres fluxcv_test_restore
 ./tools/restore-db.sh backups/fluxcv-db-<UTC>.dump postgresql://postgres@127.0.0.1:55600/fluxcv_test_restore
 ```
 
-当前 Windows 临时实例（127.0.0.1:55600）演练命令与结果见 `verification.md` 阶段 5；数据库恢复演练：阶段 5 填入。
+当前 Windows 临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上的恢复演练已完成：`tools/backup-db.sh` 生成成对 dump + `.sha256`（`sha256sum -c` 通过），`tools/restore-db.sh` 恢复到全新空库退出 0 且 stdout 仅输出 `restored <DUMP 文件名>`，恢复后 8 张表行数与完整行内容均与源库一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均被拒绝且目标库保持空或原样。演练命令、负例与结果见 `verification.md` 阶段 5。
 
 #### Compose 部署备份与恢复步骤
 
@@ -262,7 +262,7 @@ docker run --rm \
 
 #### 恢复演练、目标主机检查点与未验证项
 
-- 数据库备份恢复演练：阶段 5 填入（阶段 5 在临时 PostgreSQL 18.6 实例上执行备份 → 校验和 → 恢复到空库 → 8 张表行数与抽样 JSON 对比、篡改/缺失校验和/非空目标/损坏 dump 拒绝、输出脱敏与无临时文件残留的实际结果）。
+- 数据库备份恢复演练：已在临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上实测通过——备份 → `sha256sum -c` 校验 → 恢复到全新空库（退出 0，stdout 仅 `restored <DUMP 文件名>`）→ 8 张表行数与完整行内容均与源库一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均退出 1 且目标库保持空或原样；输出不含连接串或密码、无临时文件残留。命令与结果见 `verification.md` 阶段 5。
 - 目标主机放量前硬门槛：在目标主机生产 Compose 环境执行一次备份 → 恢复到全新临时库或重建空库 → 核对 8 张表行数与抽样 JSON → 重启 backend 后数据仍在 → 切回正式库；确认 `schema_migrations` 存在版本 1、`user_profiles` 演示档案数符合预期，并复核备份/恢复输出不含连接串或密码。
 - 未验证项：本机无 Docker/Caddy，Compose 容器启动、`postgres:18-alpine` 首次拉取 digest 记录、Compose 恢复步骤与远端 GitHub Actions 首跑未在本地验证（按阶段 5 `verification.md` 如实记录，列入发布前检查）；`pg_dump`/`pg_restore` 在本地使用 PostgreSQL 18.6 客户端与临时实例验证。
 

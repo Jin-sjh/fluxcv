@@ -101,7 +101,7 @@
 
 ## 5. 集成检查
 
-- [ ] 5.1 在真实 PostgreSQL 上跑全量后端回归、依赖审计与跨模块集成检查
+- [x] 5.1 在真实 PostgreSQL 上跑全量后端回归、依赖审计与跨模块集成检查
   - Files: `backend/tests/`（仅修复集成失败所需测试）、实现文件（仅修复集成失败所需最小改动）
   - Steps: 用临时 PostgreSQL 测试库与 PG 18 客户端路径运行全量后端 pytest；逐项区分原基线 1 个 skipped（`test_backup_scripts` 相关既有原因）与新条件 skipped（无 PG 客户端等，按实际环境登记），修复所有新增失败直至全部 passed；运行 `pip-audit -r requirements.txt`；确认 `git diff --name-only` 中没有 `frontend/` 改动且演示 JSON 未被修改/删除；运行 `git ls-files backend/data` 与演示文件校验；按 `design.md` 验证策略核对导入边界、备份恢复脚本和 Compose/CI 静态断言均已覆盖（未验证的 Docker/远程 CI/真实 postgres 容器项留阶段 5 如实记录，不伪造通过）。
   - Verify: `$env:PATH="D:\Postgres\bin;$env:PATH"; $env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests` 全部 passed（条件跳过项逐条记录）；`.\venv\Scripts\python -m pip-audit -r requirements.txt` 退出 0；`git diff --name-only -- frontend` 为空

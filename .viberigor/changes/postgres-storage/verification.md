@@ -27,23 +27,146 @@
 
 ## 审查
 
-待阶段 5 独立审查后填写。
+独立只读代码审查由子 agent（会话 `ses_d43d45030ffezG5YGqQhqPRDw3`）执行，审查范围 `bcd56aa..HEAD`（审查时 HEAD `b946037`，含 `a98f100` 之前的实现与测试改写），并另行做测试改写等价性核对。审查结论：**代码与脚本 0 CRITICAL**，另有 1 项流程阻断、2 WARNING、4 SUGGESTION。
+
+| 级别 | 发现 | 处理结果 |
+|---|---|---|
+| 阻断（流程） | 正式规格 `.viberigor/specs/` 未包含本变更：需新建 `data-storage` 并同步 15 个受影响能力规格 | 属阶段 6 `vr-spec-sync` 必办，阶段 5 不越流程改正式规格；阶段 5 结束前该项未关闭，阶段 6 完成后在“交付”记录关闭结果 |
+| WARNING | `tools/backup-db.sh`、`tools/restore-db.sh` 在 Git 索引中为 `100644`，直接执行缺可执行位 | 已在 `a98f100` 改为 `100755`；`git ls-files -s` 实测两个脚本均为 `100755` |
+| WARNING | `README.md` 第 222/265 行“阶段 5 填入”占位与 `verification.md` 阶段 5 章节占位未填 | 本阶段把恢复演练与回归/QA 实测结果填入 README 与本文；阶段 7 再填“交付” |
+| SUGGESTION | `ensure_demo_account` 缺行并发启动竞态：两个启动同时 `SELECT ... FOR UPDATE` 未锁定到任何行后都执行 `INSERT`，后到者唯一冲突报错而非同步已有行 | 已在 `a98f100` 改为 `INSERT ... ON CONFLICT DO NOTHING RETURNING username_lower`（同时覆盖 `username_lower` 与 `user_id` 唯一约束），返回空时重新 `SELECT ... FOR UPDATE` 再走同步分支；新增 barrier 强制并发测试 `test_accounts.py::test_ensure_demo_account_concurrent_startups_insert_once`；`design.md` Decision 4 已同步措辞 |
+| SUGGESTION | `tools/backup-db.sh` 存在“检查文件不存在 → `mv` 发布”的 TOCTOU 窗口（同一秒两次并发备份可能互相覆盖） | 保留现状作为已知取舍：脚本按 design Decision 10 先拒绝已存在的归档/校验文件并在校验和发布失败时删除归档；时间戳精确到秒且为单机运维脚本，同一目录同一秒并发备份不在当前部署形态内。未改脚本，本条记录备查 |
+| SUGGESTION | 旧“文件”措辞注释残留于 `point_library/service.py`、`resume_snapshot/service.py`、`tag_vocabulary/pending.py` 等 | 已在 `a98f100` 改为“行/数据/数据库”表述，行为不变 |
+| SUGGESTION | `design.md` Decision 5 写成直接 `Jsonb(data)`，与 Decision 1 的 `app.db.connection.jsonb(value)` 包装不一致 | 已在 `a98f100` 修正为经 `app.db.connection.jsonb(value)` 包装 |
+
+### 测试改写等价性缺口修复（审查子 agent 核对）
+
+审查子 agent 对改写后的测试逐文件核对“原断言意图 → 新断言”，发现 5 个缺口，已在 `a98f100` 全部补齐并随全量回归验证：
+
+1. 缺少覆盖 **API 写入路径** 不生成旧 JSON 数据文件的测试 → 新增 `test_postgres_storage.py::test_api_writes_store_only_in_database_not_legacy_files`（注册/登录/档案/点库/标签迁移备份/快照/会话/用量等 API 写入后 `DATA_DIR` 文件树不变且无旧文件/目录）。
+2. `test_gap_fill.py::test_route_answer_project_deleted_during_the_llm_call_is_404` 原断言“删除确实发生且只改变点库”退化 → 恢复断言：删除返回 200、操作前后业务摘要不同、排除 `point_libraries` 后其余业务表摘要不变、删除后点库 `projects`/`points` 为空。
+3. `test_known_issue_fixes.py` 丢失“根文档为非对象时读取不报错”的独立覆盖 → 保留 `store_profile_document(uid, ["not", "an", "object"])` 构造，新增 `test_profile_non_object_root_reads_empty` 断言 `GET /api/profile/{uid}` 返回 200 与空档案；`profile_service.py` 同步加 `isinstance(..., dict)` 防御（`legacy` 文件路径时代由 `_load_all_data` 承担等效容错）。
+4. `test_resume_import_suggestion_tasks.py` 的业务摘要未排除 `llm_usage_events`，无法区分“仅追加用量行”与其他写入 → 摘要排除该表并保留 `usage_rows()` 只追加一条 `resume_import_suggestions` 用量行（未调用模型不新增）断言。
+5. `test_resume_profile.py::_read_twice` 只连接池内重复读取，不能证明跨连接池重启持久化 → 两次读取之间调用 `close_database()` 模拟重启后重新建池；另清理 `test_tag_migration.py` 的 UTF-8 BOM。
 
 ## 规格一致性
 
-待阶段 5 检查后填写。
+对照 `.viberigor/changes/postgres-storage/specs/` 的 16 份规格增量，逐能力核对实现、测试与文档：
+
+- **变更规格增量与实现一致**：16 个能力的 Requirement/Scenario 均有对应实现或测试证据（下表）；未发现实现偏离变更规格、或为避免测试失败而放宽既有正式规格语义的条目。2.4 记录的 JSONB 键序等价修复（`point_library.service._load` 按 `created_at` 恢复创建顺序、`resume_snapshot.service.list_resumes` 按 `created_at` 倒序、两服务 `_now()` 同进程严格递增）保证 `resume-snapshot`、`resume-structure`、`resume-selection` 既有“创建顺序/最新在前/点库顺序”规格语义不回退。
+- **正式规格尚未同步（阶段 6 必办，当前唯一未关闭的阻断项）**：`.viberigor/specs/` 仍保留旧 JSON 文件存储表述（如 `user-auth` 第 69/76 行、`llm-management` 第 144 行、`production-deployment` 第 10/13 行、`resume-editor` 第 33/52 行、`resume-import` 第 280/505 行、`resume-snapshot` 第 94/223/231 行），且尚无 `data-storage`。阶段 6 必须按本变更 `specs/` 增量新建 `data-storage` 并同步其余 15 个能力，不得只改上述行号。
+
+| 能力（增量文件） | 主要交付点 | 实现/测试/QA 证据 |
+|---|---|---|
+| `data-storage`（ADDED） | PostgreSQL 唯一运行时存储、连接配置与快速失败、8 表与原子写、迁移/版本表/CLI、seed 白名单/CLI、测试隔离、备份/恢复脚本 | `test_db_migrations.py`、`test_postgres_storage.py`、`test_demo_seed.py`、`test_db_isolation.py`、`test_backup_db_scripts.py`、`test_database_startup.py`；阶段 5 QA 与备份恢复演练 |
+| `user-auth`（MODIFIED） | `accounts` 表、约束冲突 409/内部错误区分、bcrypt、会话 JSONB 原子增删、改密清会话、演示账号幂等与并发安全 | `test_accounts.py`、`test_auth_api.py`、`test_session_gate.py`、`test_token_service.py`、`test_demo_account.py`、`test_ai_status.py`；QA 注册/登录/登出/改密/旧令牌失效/演示账号 |
+| `llm-management`（MODIFIED） | `llm_usage_events` 逐条成行、字段/估算/费用保留、`summarize` 形状不变、写失败不抛且日志脱敏、不读旧 JSONL | `test_llm_usage.py`、`test_llm_call_sites.py`、`test_llm_config_routes.py`、`test_llm_gateway.py`、`test_llm_service_provider.py`、`test_legacy_cleanup.py`；QA `llm_usage.record` 落行 |
+| `user-profile`（MODIFIED） | 档案 JSONB 原样往返、字段局部更新、旧档案容错（非对象根/异常字段/非字符串时间戳）、大小写隔离、`delete_user` 独立删行不阻塞 | `test_postgres_storage.py`、`test_known_issue_fixes.py`、`test_characterization.py`、`test_fixes_batch.py`、`test_resume_profile.py`、`test_point_api.py`；QA 档案写入/重启后读取 |
+| `experience-point-library`（MODIFIED） | 用户 id 校验、点库行读写与大小写隔离、写入失败保留旧行、`delete_user` 仅删本用户点库/快照并保留备份与账号 | `test_point_library.py`、`test_point_api.py`、`test_point_library_import.py`、`test_postgres_storage.py`、`test_gap_fill.py`；QA 点库写入与重启后读取 |
+| `tag-vocabulary`（MODIFIED） | 标签迁移预览不写、计划过期、确认生成 `point_library_backups` 行且名称为编码前缀、`BACKUP_FAILED` 不写备份不改点库 | `test_tag_migration.py`（含清理 BOM）、既有 `test_tag_vocabulary.py`/`test_tag_library_writes.py`/`test_tag_routes.py` 全量通过；QA 预览/确认/备份行与标签规范化 |
+| `resume-snapshot`（MODIFIED） | 快照 JSONB 持久化、失败保留旧行、列表按 `created_at` 倒序、创建顺序恢复、不碰档案/点库、大小写隔离、级联删除 | `test_resume_snapshot.py`、`test_resume_source_api.py`；QA 快照创建/列表/重启后读取 |
+| `resume-editor`（MODIFIED） | 源码读取/保存走快照行持久化，只读与状态冲突/失败不写语义不变 | `test_resume_source_api.py`、`test_resume_snapshot.py`；全量回归通过 |
+| `resume-selection`（MODIFIED） | 选点调用只读，不改任何业务表 | `test_resume_selection.py`（`business_digest()`）全量回归通过 |
+| `resume-structure`（MODIFIED） | 点库为空提示与结构只读，调用前后档案/点库行不变 | `test_resume_structure.py`（`business_digest()`）全量回归通过 |
+| `gap-fill`（MODIFIED） | 追问/回答成功写建议点、失败/不写入不改业务表、删除项目期间 404；只允许追加用量行 | `test_gap_fill.py`（含等价性缺口修复）、`test_gap_fill_store.py` 全量回归通过 |
+| `resume-import`（MODIFIED） | 原文保存逐字、提取/抽取只读、commit/updates 写入点库与快照、建议任务仅追加用量行 | `test_resume_import_extract.py`、`test_resume_import_extraction.py`、`test_resume_import_flow.py`、`test_resume_import_source.py`、`test_resume_import_suggestion_tasks.py`、`test_resume_import_commit.py`、`test_resume_import_updates.py`、`test_resume_import_cleaning.py`、`test_resume_import_matching.py` 全量回归通过 |
+| `resume-export`（MODIFIED） | 导出只读与冻结语义、黄金文本不变、不写数据库 | `test_resume_export.py`、`test_resume_source.py` 全量回归通过 |
+| `core-workspace`（MODIFIED） | 录入写入点库（项目不存在 404）仍落 PostgreSQL 且语义不变 | `test_point_library.py`、`test_point_api.py`、`test_postgres_storage.py`；全量回归通过 |
+| `workspace-ai`（MODIFIED） | 缺口追问补点展示/失败保留状态/不写库（无前端改动，后端接口与存储语义不变） | `test_gap_fill.py` 及既有前端测试无回归；本变更 `git diff --name-only bcd56aa..HEAD -- frontend` 为空 |
+| `production-deployment`（MODIFIED） | Compose PostgreSQL 服务与依赖、备份/恢复脚本、CI postgres service、仓库数据隔离与演示 JSON 保留 | `test_deployment_config.py`、`test_backup_db_scripts.py`、既有 backup-data 测试与全量回归；阶段 5 备份恢复演练 |
 
 ## 回归验证
 
-待阶段 5 填写。
+- **修复前全量基线（HEAD `b946037`）**：`$env:FLUXCV_TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:55600/fluxcv_test'; .\venv\Scripts\python -m pytest -q tests` → `1662 passed, 1 skipped in 700.85s (0:11:40)`，输出保存于 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-full-pytest-2.txt`。
+- **最终全量回归（HEAD `a98f100`，含审查与等价性修复；本阶段最终结果）**：同一命令（PATH 前置 `D:\Postgres\bin;D:\Git\usr\bin`）→ **`1665 passed, 1 skipped in 558.90s (0:09:18)`，退出码 0**，输出保存于 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-full-pytest-3.txt`。相较原基线 `1549 passed, 1 skipped` 新增 116 项（数据库层/迁移/seed/隔离/备份恢复/部署 CI 静态断言与改写补充测试）。
+- **唯一 skipped（原有基线项，非新增）**：`tests/test_model_config_service.py::test_atomic_write_uses_restricted_temp_permissions`（Python 在 Windows 上 `sys.platform` 条件 `os.name == "nt"`，原因 `POSIX mode bits`）。本机 PG 18.6 客户端工具齐全，`test_backup_db_scripts.py` 的 14 个用例（含真实 URL 模式备份/恢复/负例与真实 8 表往返）全部 passed，无新增条件跳过。
+- **定向回归（修复期间）**：`test_accounts.py tests/test_known_issue_fixes.py tests/test_gap_fill.py tests/test_resume_import_suggestion_tasks.py tests/test_postgres_storage.py tests/test_resume_profile.py tests/test_tag_migration.py tests/test_database_startup.py tests/test_point_library.py tests/test_resume_snapshot.py` 曾 493 passed 仅并发用例失败；并发修复后 `test_accounts.py -k ensure_demo_account` → `2 passed`；新增 `test_api_writes_store_only_in_database_not_legacy_files` 修正 legacy 标签构造后通过；最终全部被全量 #3 覆盖通过。
+- **依赖审计**：`.\venv\Scripts\python -m pip-audit -r requirements.txt` → `No known vulnerabilities found`，退出码 0（修复提交 `a98f100` 未新增依赖，`requirements.txt` 未变）。
+- **前端与演示数据**：`git diff --name-only bcd56aa..HEAD -- frontend` 为空；`git status --short backend/data` 为空；`git ls-files backend/data` 为 7 个演示 JSON（`chat_sessions.json`、`user_demo_001.json`、`user_demo_002.json`、`user_demo_003.json`、`user_demo_showcase.json`、`user_foauujth.json`、`user_fullstack_001.json`），内容未修改。
+- **静态/导入边界**：全量测试包含 `test_postgres_storage.py` 静态断言（`app/db/__init__.py` 无导入、`psycopg`/`psycopg_pool` 仅 `connection.py` 导入、`app/db/*` 不反向 import）与 `test_deployment_config.py` 6 项（Compose postgres 服务/卷/健康检查/环境变量、`.env` 示例、`.gitignore`、CI service 与门禁/SHA 顺序）全部通过。
+
+### 测试改写等价性核对
+
+对 `git diff bcd56aa..HEAD -- backend/tests` 中所有改写的既有测试文件逐文件核对原断言意图与新断言（新增测试文件 `test_postgres_storage.py`、`test_demo_seed.py`、`test_db_migrations.py`、`test_db_isolation.py`、`test_backup_db_scripts.py`、`test_deployment_config.py` 与基础设施 `conftest.py`/`db_helpers.py` 不属于改写，补充覆盖见任务验证行）。审查子 agent 发现的 5 个缺口已见上节并修复。
+
+| 改写文件 | 原断言意图 | 新断言与保留覆盖 |
+|---|---|---|
+| `test_ai_status.py`、`test_session_gate.py`、`test_token_service.py` | 每个用例前删除 `accounts.json` | 仅删除旧文件清理夹具（`-8` 行，无断言改动）；隔离改由 conftest 逐测试 `TRUNCATE` 承担，原认证/会话断言原样保留 |
+| `test_demo_account.py` | 清文件 + 账号服务/登录行为断言 | 保留全部服务/登录断言，补 `account_rows()` 行断言（`username_lower`、`user_id`、`is_demo`、改密后 `password_version`/`active_sessions` 不变） |
+| `test_auth_api.py` | 清文件 + 注册/登录/登出/改密/限流断言 | 删除文件清理夹具；补 `account_rows()` 持久化断言与 `test_login_after_account_row_deleted_is_401`；原 API 契约与凭据不泄露断言保留 |
+| `test_accounts.py` | `accounts.json` 读写与“缺文件=无账号” | 改名 `test_missing_accounts_file_means_no_accounts` → `test_empty_accounts_table_means_no_accounts`；文件状态断言换 `account_rows()`/SQL；保留校验/bcrypt/大小写唯一/会话/改密；新增无文件辅助断言、显式/自动 `user_id` 冲突、`set_password` 无行返回 None、演示账号只同步标记与哈希、并发启动只插一次 |
+| `test_characterization.py` | `test_profile_is_written_to_data_dir` 读 `DATA_DIR/{uid}.json` 断言 name | 改名 `test_profile_is_written_to_database`，用 `profile_documents()[uid]` 断言 `user_id`/`name`/`skills`；原往返与路由特征化不变 |
+| `test_fixes_batch.py` | `_save_user_data(bad_id)` 抛 `INVALID_USER_ID` | 改名 `test_profile_writes_reject_invalid_user_id_and_write_no_row`，同时断言 `store_profile_document` 与 `create_or_update_profile` 抛 `INVALID_USER_ID` 且 `profile_documents() == {}`；自定义标签清理用例不变 |
+| `test_known_issue_fixes.py` | 经 `DATA_DIR` 文件/旧加载器断言旧档案容错、大小写文件隔离与回退路径 | `_write_payload` 改用 `legacy_profile_document` + `store_profile_document`；保留部分更新/坏档案恢复/非字符串时间戳/大小写 API 隔离；旧路径函数断言换 `_encoded_user_id` + 数据库行隔离；新增 `test_profile_non_object_root_reads_empty` 补回非对象根读取容错；改名测试一一对应行语义 |
+| `test_resume_profile.py` | 文件读写与重复读取 | 改数据库行断言；`_read_twice` 两次读取间 `close_database()` 模拟重启（等价性缺口 5）；原字段更新/时间戳/默认值断言保留 |
+| `test_database_startup.py` | 导入模块扫描 `user_*.json` 加载旧用户、写入后重启可见 | 删除 `test_import_loads_legacy_profiles`（该行为已被本变更有意移除），改为导入不连库/不扫描、迁移与 seed 显式执行、lifespan 默认只迁移不 seed/开启时 seed/退出关池、缺 URL/不可达快速失败且输出不含连接串/密码等 7 项 |
+| `test_gap_fill.py` | 前后对比点库文件字节与 `DATA_DIR` 文件列表证明只读/仅改点库 | `_lib_json` 读 `point_library_row(uid)["data"]`；只读用 `business_digest()`（网关失败可写用量行的用例用排除 `llm_usage_events` 的摘要）；保留追问/回答/成功写建议点/失败不写/422 不调 LLM/502 脱敏；恢复项目删除用例“删除 200、点库变化、其余表不变”断言（等价性缺口 2） |
+| `test_gap_fill_store.py` | `_raw`/`_json` 读点库文件，3 个“leaves the file alone”用例 | `_row(uid)` 读 `point_library_row(uid)`；3 个用例改名为 “leaves the row alone”，断言行摘要不变；批量去重/写入内容断言保留 |
+| `test_llm_usage.py` | JSONL 行追加/目录创建/旧行可读/写失败落文件阻断 | `usage_rows()` 断言行 16 字段、`time` 带时区、估算/费用逻辑不变；断言不创建 `llm_usage.jsonl`/无 `FILE_NAME`/旧本地文件不读；写失败改为 monkeypatch `database.insert_llm_usage` 抛含密码异常，断言不落行且日志脱敏；`summarize` 形状断言保留 |
+| `test_llm_call_sites.py`、`test_llm_config_routes.py` | 从 `llm_usage.jsonl` 读调用记录/阻断文件写入 | 改 `usage_rows()` 行断言（含并发双模型两行、临时密钥不落行）；写失败注入 `database.insert_llm_usage` 抛错，业务仍成功；原调用点/路由断言保留 |
+| `test_llm_gateway.py` | 网关用量写文件与写失败阻断场景 | 改数据库行断言；`test_gateway_usage_write_failure_does_not_break_the_call` 改名后仍断言失败不破坏调用且不落行；网关 payload/状态断言不变 |
+| `test_llm_service_provider.py` | 子进程继承默认环境调用服务 | 子进程显式传 `conftest.TEST_DATABASE_URL`（仅 `_test` 库）与 UTF-8 输出；provider 行为断言不变 |
+| `test_legacy_cleanup.py` | 断言无旧用量/不生成旧文件 | 增补无用量行且不创建 `llm_usage.jsonl`；其余不变 |
+| `test_point_library.py` | 点库文件加载/保存/覆盖/删除/失败保留/快照内容 | 改 `point_library_row`/`backup_rows`/`business_digest` 行断言，失败写注入后旧行不变、无 `point_library/` 目录；`test_snapshot_returns_all_projects_and_points` 恢复严格创建顺序断言（配合服务按 `created_at` 恢复顺序） |
+| `test_point_api.py` | 点库文件/备份目录存在性与删除用户级联 | 改表行断言：`delete_user` 删除本用户点库+快照、保留其他用户/诱饵行/`point_library_backups`/账号，非法 id 与异常隔离断言保留，未知用户空列表且无行 |
+| `test_point_library_import.py` | 导入/重建只影响点库 | 改点库行/摘要断言并新增 `test_point_library_writes_leave_user_profiles_untouched`，确认不修改 `user_profiles` 行 |
+| `test_tag_migration.py` | 迁移前后点库文件字节、备份文件内容与命名、失败不写 | 改 `point_library_row`/`backup_rows` 行断言：预览不写、STALE、确认新增备份行内容等于迁移前点库且名称含编码前缀、`BACKUP_FAILED` 无备份行且点库行不变；清理 BOM |
+| `test_resume_snapshot.py` | 快照文件原子写、失败保留旧文件、不碰 `user_*.json`/点库文件 | `_digest` 改 `business_digest()`；3 个用例改名后仍断言失败保留旧行、不碰档案/点库行、创建只改 `resume_snapshots`；保留创建顺序/最新在前/所有状态与字段断言 |
+| `test_resume_source_api.py` | 源码读写前后文件树摘要与文件字节不变 | 改业务表行摘要；保留 401/403/404、只读不改行、旧记录无 `markup` 不重写、保存源码更新 `updated_at` 不改 `modules`/点库/档案、非草稿 409、422 不改行 |
+| `test_resume_selection.py`、`test_resume_structure.py`、`test_resume_export.py` | 以文件摘要证明选点/结构/导出只读与冻结 | `_digest`/`_tree_digest` 改业务表摘要；导出黄金文本、点库空提示、选点不改行断言保留 |
+| `test_resume_import_extract.py`、`test_resume_import_extraction.py` | 提取/抽取不创建文件、不改文件树 | 改 `business_digest()` 只读断言；`test_extract_does_not_create_files` 改名 `test_extract_does_not_write_business_tables`；输出契约断言保留 |
+| `test_resume_import_flow.py`、`test_resume_import_source.py` | 流程/保存原文前后文件摘要、快照文件 markup 逐字 | 改业务表摘要并直接断言行 `markup` 逐字；保留提交后点库行含新项目/点、重试提交摘要不变、失败不留行/不改业务表 |
+| `test_resume_import_suggestion_tasks.py` | 读快照文件与 `llm_usage.jsonl` 断言只追加一条用量行、业务文件不变 | 移除文件读取；业务摘要排除 `llm_usage_events` + `usage_rows()` 断言仅追加 `resume_import_suggestions` 用量行、未调模型不新增；原任务轮询/失败重试断言不变 |
+| `test_resume_import_commit.py`、`test_resume_import_updates.py` | 提交/更新结果与冲突 | 保留逐项结果/重试对账/版本冲突覆盖，补 `point_library_row` 落库与 confirm=false/冲突/不合格不写行断言 |
+| `test_config_loading.py` | `.env` 优先级、运行时覆盖、配置刷新 | 保留既有断言；新增数据库配置默认/解析与 Supabase 字段/旧环境变量移除断言；修复 Windows NTFS 同大小重写的 mtime 粒度导致的既有刷新用例偶发失败（重写后显式推进 mtime，不改生产行为） |
 
 ## QA
 
-待阶段 5 填写。
+阶段 5 真实服务 QA 用临时脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\qa_postgres_flow.py` 驱动真实单 worker `uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 1`，环境完全隔离：
+
+- 数据库：在临时 PostgreSQL 18.6 实例 127.0.0.1:55600 上新建 `fluxcv_qa_test`；`FLUXCV_DATABASE_URL` 仅指向该库。
+- `DATA_DIR`：`%TEMP%\opencode\fluxcv-qa\data`，只放入从 `git ls-files backend/data` 只读复制的 7 个演示 JSON（校验哈希，运行全程不变）。`FLUXCV_ENV_FILE` 指向空临时文件；临时 `FLUXCV_JWT_SECRET`/`FLUXCV_ADMIN_TOKEN`/`FLUXCV_DEMO_ACCOUNT_PASSWORD`；`FLUXCV_DEMO_ACCOUNT_ENABLED=true`、`FLUXCV_SEED_DEMO_DATA=true`。未读取或写入仓库 `backend/data`、生产连接串或真实 `.env`。
+- 结果：**64 项检查全部通过，进程退出码 0**；完整输出 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-qa-flow.out`，服务日志 `fluxcv-qa\server-run1.log`、`server-run2.log`。
+
+覆盖与实测结果：
+
+1. **CLI 迁移/seed 幂等**：`python -m app.db.migrate` 连续两次均退出 0、stdout `schema version: 1`，`schema_migrations` 仅版本 1 一行；`python -m app.db.seed` 第一次 `profiles inserted=6 skipped=0 chat_sessions inserted=4`，第二次 `profiles inserted=0 skipped=6 chat_sessions inserted=0`，空库有 6 个档案、4 条会话。
+2. **启动与健康检查**：首次启动 `/api/health` 与 `/health` 均 200 `healthy`；`FLUXCV_SEED_DEMO_DATA=true` 启动不重复 seed（6/4），启动创建演示账号（`accounts` 1 行）。
+3. **认证全流程**：注册 201 返回 token 与 `user_id`；登录 200；登出 200；登出后旧 token 访问档案 401；改密 200 后旧 token 401、旧密码登录 401、新密码登录 200。
+4. **业务 API 落库**：档案 POST/GET（姓名与技能回读）；项目/点创建；通过直接 SQL 写入旧别名标签后标签迁移预览返回映射 `["数据分析"]` 与指纹，确认迁移 200 并在 `point_library_backups` 生成 1 行 `.json` 备份，点库读取标签已规范化为 `["数据分析"]`；简历快照 POST 201 草稿、列表返回该快照、`GET /api/resume-structure/{uid}?scenario=campus_recruit` 200 且含档案/项目点/技能模块；`llm_usage.record` 写 1 行（5+7=12 tokens）；管理面 `GET /api/profiles` 带 `X-Admin-Token` 列出 7 个用户（6 演示 + QA 用户），无令牌被拒（401/403/503）。
+5. **演示账号**：`demo` 使用配置密码登录 200 且 `user_id=user_demo_showcase`，可读取已 seed 档案（含姓名）。
+6. **无旧文件**：运行前后 `DATA_DIR` 文件树 SHA-256 完全一致；不存在 `accounts.json`、`llm_usage.jsonl`、`{uid}.json`、`point_library/`、`resumes/`；库行数 `accounts=2, user_profiles=7, point_libraries=1, point_library_backups=1, resume_snapshots=1, chat_sessions=4, llm_usage_events=1, schema_migrations=1`。
+7. **停止并重启服务**：健康 200；全部 8 表行数不变（迁移/seed/演示账号启动幂等）；演示账号行（`user_id`/`password_version`/`password_hash`）与重启前一致；QA 用户新密码可登录、旧密码仍 401；档案、点库（含迁移后标签）、简历快照、演示账号登录、管理面 7 用户、用量行、备份行均持久化；`DATA_DIR` 仍与初始一致。
+8. **日志脱敏**：两份服务日志均含正常启动记录，重启日志含 `Demo data seeded: profiles inserted=0 skipped=6 chat_sessions inserted=0`；扫描确认日志不含数据库连接串、用户名/host/端口/库名、两版 QA 密码、演示账号密码、JWT secret、admin token。
+
+未做阶段 5 浏览器 QA：本变更无前端改动（`frontend/` 零 diff），API 级真实服务流已覆盖存储相关端到端路径；浏览器 QA 留待后续含前端变更的交付。
+
+## 备份恢复演练
+
+在临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上以真实 `pg_dump`/`pg_restore`/`psql`（`D:\Postgres\bin`，脚本通过 Git Bash `D:\Git\usr\bin\bash.exe` 执行）完成，源库 `fluxcv_test_drill` 预置 8 表数据（`accounts=2, user_profiles=7, point_libraries=1, point_library_backups=1, resume_snapshots=1, chat_sessions=5, llm_usage_events=1, schema_migrations=1`，含中文 JSONB）：
+
+- **正向演练**：`FLUXCV_DATABASE_URL=.../fluxcv_test_drill tools/backup-db.sh <tmp>\drill-backups` → 退出 0，生成 `fluxcv-db-20261228T133149Z.dump` 与成对 `.sha256`，stdout 仅两份路径；`createdb fluxcv_test_restore` → `tools/restore-db.sh <dump> postgresql://postgres@127.0.0.1:55600/fluxcv_test_restore` → 退出 0，stdout `restored <DUMP 文件名>`；`drill_compare.py fluxcv_test_drill fluxcv_test_restore` 输出 `ALL_TABLES_IDENTICAL`（8 表行数与全部行内容完全一致），源库未被改动。
+- **干净复演**：`...drill-backups-clean\fluxcv-db-20261228T133747Z.dump` → `sha256sum -c` 输出 `fluxcv-db-20261228T133747Z.dump: OK` → 恢复 `fluxcv_test_restore3` 退出 0，stdout 仅 `restored fluxcv-db-20261228T133747Z.dump`；对比 `fluxcv_test_drill` vs `fluxcv_test_restore3` 再次 `ALL_TABLES_IDENTICAL`；备份目录无 `.tmp.*` 残留。
+- **负例（全部退出 1，目标库保持空或原样）**：
+  - 篡改 `.sha256` → stderr `restore-db: checksum mismatch`，目标库 0 张 public 表；
+  - 删除 `.sha256` → stderr `restore-db: checksum file not found`，未连接/修改目标库；
+  - 目标库 `fluxcv_test_nonempty` 预置表与 sentinel 行 → stderr `restore-db: target database is not empty`，原表与 sentinel 行保留；
+  - 损坏 dump 配合重算的匹配校验和 → stderr `restore-db: pg_restore failed`（`--single-transaction` 回滚），目标 `fluxcv_test_corrupt` public 表数为 0；
+  - `test_backup_db_scripts.py` 的脚本契约测试覆盖参数错误退出 2、缺工具/psql 失败/pg_dump 失败固定脱敏文案、拒绝覆盖、临时文件清理与 Compose 模式命令行无密码（假工具），本机全量 14 passed。
+- 输出扫描确认备份/恢复脚本 stdout/stderr 均不含连接串、密码或数据库用户名；本机无 Docker，Compose 模式仅由假 `docker` 契约测试与静态断言覆盖（未验证项见下节）。
 
 ## 未覆盖范围与未验证项
 
-待阶段 5 填写。
+本阶段按真实条件记录，均未伪造通过，并列入发布前检查（目标主机放量前硬门禁见 `design.md` Decision 12 检查点 4）：
+
+1. **真实 Docker / Compose 未验证**：本机无 Docker，`docker compose up` 启动 `postgres:18-alpine` 与 backend、容器健康检查、命名卷 `postgres-data` 挂载 `/var/lib/postgresql` 与容器内 `PGDATA=/var/lib/postgresql/18/docker`、真实镜像 digest、backend 容器内启动迁移/seed、Compose 模式 `backup-db.sh`（`docker compose exec -T postgres`，仅假 docker 契约测试与 YAML 静态断言覆盖）、Compose 恢复步骤、`backend-data` 卷首次初始化提供演示 JSON 均未在本地实测。
+2. **Caddy/HTTPS/ACME 与 A 镜像回退演练未验证**（沿用变更 A 既有环境限制）：需目标主机 Docker/Caddy 环境验证；切换前须按 `design.md` 记录 A 版本镜像 digest/commit `a5a3cdb` 并完成回退演练。
+3. **远端 GitHub Actions 首跑未验证**：未推送（需用户当次明确同意），`ci.yml` 的 `services.postgres` 与 `FLUXCV_TEST_DATABASE_URL` 仅由 `test_deployment_config.py` 静态断言验证；CI runner 无 PostgreSQL 18 客户端工具时 `test_backup_db_scripts.py` 的 3 处显式 `pytest.skip` 路径未在远端实跑（本机工具齐全无跳过，需在 `baseline.md` 登记该条件跳过）。
+4. **目标主机生产备份恢复演练未验证**：本机演练为单机临时 PG 18.6 URL 模式；生产 Compose 环境的备份 → 恢复新库 → 行数/抽样核对 → 重启持久化 → 切回正式库硬门禁须在放量前执行。
+5. **备份脚本 TOCTOU 已知取舍**：`backup-db.sh` 先检查同名归档/校验文件不存在再 `mv` 发布，同一目录同一秒并发执行不在当前单机运维形态内，未改为 `mv -n`/硬链接原子发布（GNU/BSD 行为差异）；见“审查”表。
+6. **正式规格未同步**：阶段 5 结束时 `.viberigor/specs/` 仍为旧 JSON 存储语义，这是独立审查唯一未关闭的阻断项，由阶段 6 `vr-spec-sync` 完成（新建 `data-storage` + 同步 15 个能力）。
+7. **既有 Windows 跳过项**：`test_atomic_write_uses_restricted_temp_permissions` 因 POSIX 文件权限位在 Windows 跳过（原基线即有，非本次引入）。
+8. **未调用真实外部 LLM 上游**：QA 以 `llm_usage.record` 与测试桩验证用量落库/调用点行为，真实上游调用不在本存储变更验证范围；LLM 网关/调用点逻辑由全量测试覆盖。
 
 ## 交付
 
