@@ -162,6 +162,19 @@
 - 范围外既有现象：首页无本地会话时 `useModelConfig` 探测 `GET /api/config` 返回 401 并在控制台打印 `Failed to load model config`（基线 `7b3d56e` 已存在）；`plain-text-to-source.test.ts` 引用已清理的历史运行数据导致该非 CI 脚本历史失败（不在 npm scripts/CI 中）；本次均不改动。
 - 未执行用户当次未同意的操作：推送、创建 PR、合并、发布、部署到公网。
 
+## 规格同步报告
+
+### 一、门禁前要用户处理的
+
+无。三个能力均无阻塞：`production-deployment` 为新建且 Purpose 取自规格变更原文，无退役能力，无 `TBD` 项；`user-auth` 与 `api-access-control` 合并时修改块内原有场景全部保留，无缺失或只差大小写/标点的需求名冲突。本变更与 `verification.md` 记录的实际交付一致，无需回退修改规格变更。
+
+### 二、本次同步的明细
+
+- `production-deployment` → `.viberigor/specs/production-deployment/spec.md`：**新建**（正式规格原不存在，规格变更仅含 `ADDED`）。新增需求（7 条，16 个场景）：仓库运行产物隔离、依赖安全审计门禁、单机同源 HTTPS 容器部署、生产健康检查、安全响应头、数据备份与恢复、持续集成门禁。Purpose 沿用 delta 原文“To C 小规模公网首发的生产交付基线：仓库不跟踪运行产物，前端依赖与静态构建可控，单机同源 HTTPS 部署可启动，响应带统一安全头，数据可备份恢复，CI 持续执行质量门禁。”无删除/改名。
+- `user-auth` → `.viberigor/specs/user-auth/spec.md`：**合并**。新增需求：登录失败限流与临时锁定（5 个场景）、注册频率限制（2 个场景）；修改需求：前端登录、注册页与会话门（正文补 429 `RATE_LIMITED` 内联展示、429 保留用户名与密码并展示限流提示；保留原有 6 个场景，新增场景“登录页限流提示保留输入”）；无删除/改名。同步后 10 条需求、30 个场景，原有需求正文与顺序未改动。
+- `api-access-control` → `.viberigor/specs/api-access-control/spec.md`：**合并**。修改需求：前端后端地址统一（正文补显式空字符串使用空基地址与同源相对路径、非空值忽略末尾 `/`，连接测试/导出下载/上传/运维面请求均经 api-client 同一地址；保留原有 2 个场景并补显式空值说明，新增场景“未设置变量保持本地默认”“显式空值使用同源相对路径”）；无新增、删除、改名。同步后 14 条需求、43 个场景，其余需求未改动。
+- 自检：三份正式规格均无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 标题，所有需求在唯一 `## Requirements` 下；每条需求含 `SHALL`/`MUST` 与至少一个 `#### Scenario:`，每个场景含 `WHEN`/`GIVEN` 与 `THEN`；无同名需求、无空 Requirements；delta 的每条需求与场景在正式规格中逐条存在，修改过的需求原场景均保留；未点名内容与顺序不变；重新按“已同步”标准比对三份能力全部为已同步。忽略的 Purpose/跳过项：无。
+
 ## 交付
 
 ### 变更说明
@@ -183,7 +196,7 @@
 | 项目 | 状态 | 说明 |
 |---|---|---|
 | 阶段 1–5（提案、设计、规格增量与任务、实现、回归/审查/QA） | 已完成 | 提交 `d6277b4`、`694e9ba`、`80f4ca3`、`7f5ebc4`、`c8fa68f`、`0793856`、`1fbee48`、`a130fde` 及阶段 5 文档提交 |
-| 阶段 6 正式规格同步 | 完成后见下 | `.viberigor/specs/production-deployment/spec.md` 新建；`user-auth` 与 `api-access-control` 合并；同步报告见下一节 |
+| 阶段 6 正式规格同步 | 已完成 | `.viberigor/specs/production-deployment/spec.md` 新建（7 需求/16 场景）；`user-auth` 合并（10 需求/30 场景）；`api-access-control` 合并（14 需求/43 场景）；自检通过，同步报告见上一节 |
 | 阶段 7 归档与基线/执行记录 | 完成后见下 | `.viberigor/changes/archive/2026-12-28-prod-foundation/`；`knowledge.md`、`baseline.md`、`workflow-state.md` |
 | 推送 | 未做 | 需用户当次明确同意 |
 | 创建 PR | 未做 | 需用户当次明确同意 |
