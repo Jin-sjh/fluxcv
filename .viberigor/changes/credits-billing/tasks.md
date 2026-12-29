@@ -58,7 +58,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_credits_api.py tests/test_admin_auth.py tests/test_session_gate.py`
   - Depends on: 1.4
 
-- [ ] 2.5 既有后端测试适配、全量回归与 CP2 小结恢复点
+- [x] 2.5 既有后端测试适配、全量回归与 CP2 小结恢复点
   - Files: 受影响的既有测试文件（含 `backend/tests/test_demo_account.py`、`backend/tests/test_characterization.py`、`backend/tests/test_llm_call_sites.py` 等按实际失败补齐）、`.viberigor/state/workflow-state.md`
   - Steps: 使用真实 PostgreSQL 测试库运行全量后端测试，逐个对照失败原因区分新增改动影响与历史 skip；适配仍依赖旧签名/旧摘要断言的既有测试（不改变规格行为），确保演示账号免扣不改治理、门禁/管理令牌/账号治理/迁移隔离/备份脚本全部通过；记录 CP2 小结（网关计费、5 个业务调用点、4 个接口与全量通过证据），本地提交作为恢复点
   - Verify: `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q tests`（条件 skip 如实记录）；`git status --short`
