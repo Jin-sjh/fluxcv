@@ -69,6 +69,15 @@ def test_admin_token_alone_does_not_open_business(raw_client):
     assert resp.status_code == 401
 
 
+def test_admin_token_alone_does_not_open_session_balance(raw_client):
+    resp = raw_client.get(
+        "/api/credits/balance", headers={"X-Admin-Token": ADMIN_TOKEN}
+    )
+
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "UNAUTHORIZED"
+
+
 def test_valid_session_does_not_open_ops_face(raw_client):
     token, _ = _register(raw_client)
 
@@ -210,6 +219,9 @@ def test_ops_face_without_admin_token_is_401(raw_client):
         ("POST", "/api/admin/accounts/enable"),
         ("POST", "/api/admin/accounts/revoke-sessions"),
         ("POST", "/api/admin/accounts/delete"),
+        ("GET", "/api/admin/credits"),
+        ("GET", "/api/admin/credit-transactions"),
+        ("POST", "/api/admin/credits/adjust"),
     ):
         resp = raw_client.request(method, url)
         assert resp.status_code == 401, f"{method} {url} -> {resp.status_code}"
@@ -232,6 +244,18 @@ def test_valid_session_does_not_open_admin_governance_routes(raw_client):
         )
         assert resp.status_code == 401, action
 
+    assert raw_client.get("/api/admin/credits", headers=headers).status_code == 401
+    assert (
+        raw_client.get("/api/admin/credit-transactions", headers=headers).status_code
+        == 401
+    )
+    adjust = raw_client.post(
+        "/api/admin/credits/adjust",
+        headers=headers,
+        json={"user_id": "probe", "delta": 1, "reason": "probe"},
+    )
+    assert adjust.status_code == 401
+
 
 def test_ops_face_with_admin_token_passes_gate(raw_client):
     ok = raw_client.get("/api/config", headers={"X-Admin-Token": ADMIN_TOKEN})
@@ -250,11 +274,25 @@ def test_ops_face_with_admin_token_passes_gate(raw_client):
         headers={"X-Admin-Token": ADMIN_TOKEN},
         json={"user_id": "user_missing"},
     )
+    credit_accounts = raw_client.get(
+        "/api/admin/credits", headers={"X-Admin-Token": ADMIN_TOKEN}
+    )
+    credit_transactions = raw_client.get(
+        "/api/admin/credit-transactions", headers={"X-Admin-Token": ADMIN_TOKEN}
+    )
+    credit_adjust = raw_client.post(
+        "/api/admin/credits/adjust",
+        headers={"X-Admin-Token": ADMIN_TOKEN},
+        json={"user_id": "user_missing", "delta": 1, "reason": "probe"},
+    )
 
     assert ok.status_code == 200
     assert profiles.status_code == 200
     assert accounts.status_code == 200
     assert events.status_code == 200
     assert disable.status_code == 404
+    assert credit_accounts.status_code == 200
+    assert credit_transactions.status_code == 200
+    assert credit_adjust.status_code == 404
     for resp in (post_config, delete_key, test_conn):
         assert resp.status_code != 401, "admin token must pass the gate"

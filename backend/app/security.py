@@ -128,6 +128,9 @@ OPS_REQUESTS = {
     ("POST", "/api/admin/accounts/enable"),
     ("POST", "/api/admin/accounts/revoke-sessions"),
     ("POST", "/api/admin/accounts/delete"),
+    ("GET", "/api/admin/credits"),
+    ("GET", "/api/admin/credit-transactions"),
+    ("POST", "/api/admin/credits/adjust"),
 }
 
 

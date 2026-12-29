@@ -95,6 +95,9 @@ def test_ops_requests_lists_existing_and_governance_routes_exactly():
         ("POST", "/api/admin/accounts/enable"),
         ("POST", "/api/admin/accounts/revoke-sessions"),
         ("POST", "/api/admin/accounts/delete"),
+        ("GET", "/api/admin/credits"),
+        ("GET", "/api/admin/credit-transactions"),
+        ("POST", "/api/admin/credits/adjust"),
     }
 
 

@@ -52,7 +52,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_call_sites.py tests/test_resume_import_extract.py tests/test_resume_import_flow.py tests/test_resume_import_suggestion_tasks.py`
   - Depends on: 2.1
 
-- [ ] 2.4 新增会话余额接口与三个运维积分接口并登记 `OPS_REQUESTS`
+- [x] 2.4 新增会话余额接口与三个运维积分接口并登记 `OPS_REQUESTS`
   - Files: `backend/app/routes/credits.py`、`backend/app/routes/admin_credits.py`、`backend/app/routes/__init__.py`、`backend/app/security.py`、`backend/tests/test_credits_api.py`、`backend/tests/test_admin_auth.py`、`backend/tests/test_session_gate.py`
   - Steps: 先写失败 HTTP 测试：`GET /api/credits/balance` 需有效业务登录会话，普通账号首次返回 200 `{"balance": 100, "exempt": false}` 并开立钱包写 `signup`、演示账号返回 `{"balance": null, "exempt": true}` 不建钱包、携带其他 `user_id` 仍只返回本人、停用/删除账号旧会话 401、仅管理令牌 401；`GET /api/admin/credits` 字段白名单/排序/普通与演示展示/首次开立/不泄露凭据；`GET /api/admin/credit-transactions` 倒序/limit 边界与默认 50/user_id 过滤与非法 422/字段白名单；`POST /api/admin/credits/adjust` 正负调整/首次开立同事务/422 各类非法输入/调减致负回滚/404 未知/409 演示；三个运维路径在未配置令牌时 503 `ADMIN_TOKEN_NOT_CONFIGURED`、缺失或错误令牌 401 `UNAUTHORIZED`、仅业务会话 401、无令牌畸形 JSON 先 401 而非 422、路由鉴权先于请求体解析；`OPS_REQUESTS` 精确登记 3 条且既有会话余额路径按默认会话面拒绝管理令牌；实现路由模块（会话面 `_session`、运维面 `_admin` 并挂 `require_admin_token`）、在 `routes/__init__.py` 注册、更新 `security.py`；运行积分接口、管理令牌与会话门测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_credits_api.py tests/test_admin_auth.py tests/test_session_gate.py`
