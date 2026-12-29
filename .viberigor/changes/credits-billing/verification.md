@@ -483,3 +483,55 @@
 
 - 修复后复查：主执行者重读 `admin-accounts-view.tsx:423` 与两份示例文件；`4224172` 后重跑 `npm run lint`、`npx tsc --noEmit`、`npm run build`，`HEAD=396ed93` 重跑真实浏览器 QA（115 项全过），QA 后默认环境重建 7 条静态路由并复扫 `frontend/dist`/`frontend/.next`（无 QA 地址/密钥）；`396ed93` 后 `git diff --check`、范围 diff 检查与提交信息检查均退出 0。修复只改文案与示例说明，不改变规格层面行为，未追加 `tasks.md` 任务或修改规格。
 - 审查过程未发现 `design.md` 需要改正的事实判断；无新增范围外问题条目；未由独立子 agent 对修复提交做第二轮只读审查（修复仅 2 个前端/文档小改动，已由主执行者逐行复核、静态检查与浏览器 QA 重跑覆盖）。
+
+## 回归验证
+
+- **六类验证（静态/单元/集成/兼容性回归/端到端/性能与安全）**：
+
+| 类别 | 命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 静态检查 | `cd frontend && npm run lint`；`cd frontend && npx tsc --noEmit`；`cd frontend && npm run build`（QA 构建使用 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8770`，最终已按默认环境重建） | 通过（lint 退出 0、tsc 退出 0；构建成功，静态路由 7 条：`/`、`/_not-found`、`/admin/accounts`、`/login`、`/register`、`/resumes`、`/workspace`） | lint/tsc 在最终 `HEAD=cbb6ca8` 重跑；构建在审查修复 `HEAD=396ed93` 后按默认环境重跑；`frontend/dist` 被 `.gitignore:39` 忽略不入库；后端未配置 lint/类型检查命令 |
+| 单元与集成 | `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q -rs tests`；任务分组测试见各任务行 | 通过 `1814 passed, 1 skipped in 963.96s`（4.1 全量）；唯一 skip 为既有 `tests/test_model_config_service.py:191`（Windows/POSIX 条件跳过） | 后端自 `724dfcc` 后无改动（`git diff 724dfcc..HEAD -- backend/app backend/tests` 为空），后续提交仅前端文案、示例环境变量与验证记录；任务级 1.1–3.4 与 4.1 分组结果见任务验证表；并发/失败注入/迁移/隔离/启动/备份/网关/调用点/HTTP/门禁/前端单测均有覆盖 |
+| 兼容性回归 | 全量 pytest 中既有认证/会话/演示账号/管理令牌/两层门/迁移/备份恢复/LLM/点库/档案/导入/选点/缺口/经历整理用例；真实 PG18 v2 存量夹具升级后 legacy 账号登录与业务数据保留 | 通过（全部既有用例保持通过，1 个 skip 与基线一致；4.2 API QA 逐项断言 v2 存量账号/治理事件/业务/用量保留） | 无新增失败；既有测试适配点见下方“测试改写核对” |
+| 端到端 | 真实 PG18.6 v2→v3 单 worker API QA（110 项）；真实 Chromium 1260 + 静态导出浏览器 QA（115 项，审查修复后复跑 115 项） | 通过（`ALL 110 CHECKS PASSED`；`ALL BROWSER QA CHECKS PASSED: 115`） | 详见本文件“任务 4.2…”“任务 4.3…”与下方 `## QA`；4.3 的 route/延迟模拟与未覆盖项已如实标注 |
+| 性能与安全 | `cd backend && ./venv/Scripts/python -m pip_audit -r requirements.txt`；`cd frontend && npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org`；敏感信息扫描 `s68_scan_44.sh`/`s68_build_scan.sh`/`s68_next_scan.sh`；API/浏览器 QA 日志、响应、流水与 `llm_usage.jsonl` 敏感标记断言；两层门 401/503 与 402 测试 | 通过（`No known vulnerabilities found`；`found 0 vulnerabilities`；diff 仅命中测试夹具假值 `secret-pass@db.invalid`/`sk-LEAK123456`/`FLUXCV_API_KEY = None` 与记录文本，无真实密钥、连接串、提示词、回答或管理令牌；QA 日志与流水无敏感原文；`frontend/dist` 无本地 QA 地址或密钥，`frontend/.next` 精确扫描仅命中公开头名 `X-Admin-Token`） | 未新增依赖（`requirements.txt`/`package.json`/`package-lock.json` 无 diff）；单 worker 前提不变；无性能基准测试（并发扣费正确性由 10 线程测试与锁顺序覆盖，首发小规模定位不设吞吐指标） |
+| 迁移与备份恢复 | `test_db_migrations.py`/`test_db_isolation.py`/`test_database_startup.py`/`test_backup_db_scripts.py`（真实 PG18 工具）；4.2 真实 v2→v3 升级 | 通过（1.1 45 passed；含空库→v3、v1/v2 原地升级保留存量、重复幂等、v3 失败整次回滚、broken v4 回滚、11 张表/版本 `[1,2,3]`、启动输出 `3 1 1`、真实备份恢复往返含两新表与三类流水） | 生产主机迁移前备份与恢复演练仍未做，见“未覆盖的范围” |
+
+- **提交信息检查**：`PATH=D:\Git\usr\bin;$env:PATH bash tools/check-commit-msg.sh --range b0d9793..HEAD` 退出码 0；截至 `cbb6ca8` 共 19 个提交全部符合 `<type>[(scope)][!]: <description>`，类型仅为合法集合内的 `feat/fix/test/docs`（无 `ci:`）；项目 `core.hooksPath=tools/git-hooks`，本地 `commit-msg` hook 在每次提交实际执行并通过。
+- **本地 Hook 与 CI 等价命令**：`.github/workflows/ci.yml` 含 `backend`（`pip_audit` + `pytest -q tests`，PostgreSQL 18-alpine service）、`frontend`（`npm ci` → `npx tsc --noEmit` → `npm run lint` → `npm run build` → `npm audit --omit=dev --audit-level=high`）与 `commit-messages`（`tools/check-commit-msg.sh --range`）三个 job。本地已运行对应后端 pytest/pip-audit、前端 tsc/lint/build/npm audit、提交信息检查与 hook 等价命令；`npm ci` 未重跑（本变更未改 `package-lock.json`，沿用已有 `node_modules`）。远端 GitHub Actions 首跑结果待推送后读取，未在本地伪造。
+- **测试改写核对**：既有测试仅按设计 D8 适配 v3 表/版本/计数/种子、首次准入钱包与 `signup`、成功计费后摘要/余额断言、演示账号免扣及网关签名扩展，未删除既有断言覆盖：`conftest.py`/`db_helpers.py` 清库与业务表加入 `credit_wallets`/`credit_transactions`；`test_db_migrations.py`（版本 3/11 表/失败注入 broken 4/新增 v1→v3 与 v2→v3/积分约束）、`test_db_isolation.py`（10 张业务表种子与版本 `[1,2,3]`）、`test_database_startup.py`（启动输出 `3 1 1`）、`test_backup_db_scripts.py`（快照 11 表、`schema_migrations=3`、三类流水与钱包往返）、`test_postgres_storage.py`（积分三表持久化与旧文件断言补积分）、`test_demo_seed.py`（旧表含积分 0 行）、`test_auth_api.py`（注册不自动开钱包/首次 100）、`test_account_governance.py`/`test_accounts.py`（删除清理积分两表与旧档案删除不动积分）、`test_llm_gateway.py`/`test_llm_usage.py`/`test_llm_call_sites.py`/`test_experience_structure.py`/`test_gap_fill.py`/`test_resume_selection.py`/`test_resume_import_extract.py`/`test_resume_import_suggestion_tasks.py`（用户上下文、402 透传、失败免扣、成功扣费与关联流水、建议任务 `insufficient_credits`）、`test_admin_auth.py`/`test_session_gate.py`（`OPS_REQUESTS` 14 条与两层门）；新增 `test_credits_service.py`、`test_credits_api.py`、`test_credits_billing.py`。
+
+## QA
+
+- **真实 PostgreSQL 18.6 v2→v3 单 worker API QA**：见“任务 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA”。脚本 `credits_pg_api_qa.py` 退出 0，`ALL 110 CHECKS PASSED`；覆盖 v2 存量迁移与幂等、11 表/版本 `[1,2,3]`、注册与首次余额/单条 `signup`、配置 0、五活动用途成功扣费与 `usage` 流水关联、上游失败免扣、余额 0/负值 402 与上游零调用、运维三接口门禁/列表/流水/调整与 10 类非法输入、演示免扣不开钱包与 409、删除清理积分两表保留事件、旧档案删除不动积分；`insufficient_credits` 执行期分支用已清理的临时 PostgreSQL 触发器确定性夹具并如实记录；QA 库只读复查无部分状态/孤儿钱包/敏感信息。
+- **真实浏览器 QA（工作区与管理页）**：见“任务 4.3 真实浏览器 QA（工作区与管理页）”。真实 headless Chromium 1260 + 本地静态导出 + 单 worker 后端 + 独立 QA 库 `fluxcv_qa_browser_d` + 本地 mock 上游，脚本 `credits_browser_qa.py` 退出 0，`ALL BROWSER QA CHECKS PASSED: 115`（111 条 `OK`）；审查修复后 `HEAD=396ed93` 重跑仍 115 项通过，随后默认环境重建 7 条静态路由。覆盖工作区普通账号余额加载/刷新/失败重试/负值、演示账号免扣、五个计费入口与建议任务 402/`insufficient_credits`、管理页令牌 401/503/跨标签清理、积分调整客户端/服务端校验与 409/422、流水加载/错误重试/空态/数据、既有停用/解封/撤销/删除与 390px 无溢出；模拟 route/延迟与未覆盖项已如实记录。
+- **无障碍**：未单独做完整 WCAG 2.2 AA 无障碍专项走查；浏览器 QA 已观察到 `role="alert"`/`role="status"`、按钮可访问名称、对话框文本与打开/关闭、390px 无横向溢出。完整无障碍专项未验证项记入“未覆盖的范围”。
+
+## 验收条件
+
+| 验收条件 | 证据 | 结果 |
+|---|---|---|
+| AC1 迁移 v3 与存储基线 | `test_db_migrations.py`（空库→v3/11 表/版本 1-3、v1/v2 原地升级存量保留、重复幂等、v3 失败整次回滚、broken v4 回滚、约束/索引）；`test_db_isolation.py`（10 业务表、版本 `[1,2,3]`）；`test_database_startup.py`（`3 1 1`）；`test_backup_db_scripts.py`（11 表含 `schema_migrations`、真实 PG18 `pg_dump`/`pg_restore` 往返含两新表与三类流水）；4.2 API QA v2 夹具迁移与存量保留 | 通过 |
+| AC2 初始积分与钱包 | `test_config_loading.py`（默认 100/范围 0..1,000,000/启动非法拒绝/热更新非法忽略）；`test_credits_service.py`（首次开立单条 `signup`、重复/并发不重复、配置 0 只建 0 钱包不写流水、已有钱包不受配置影响、演示豁免）；`test_auth_api.py`（注册不自动开钱包、首次 100）；`test_db_migrations.py`（v2 存量首次按配置发放 250 单条）；4.2 API QA 默认 100 与配置 0、重复幂等；4.3 浏览器 QA 首屏 100 分与演示免扣 | 通过 |
+| AC3 成功扣费与失败免扣 | `test_credits_service.py`（`max(1, ceil(tokens/1000))`、0/1/999/1000/1001/2500 token、余额可负、单事务回滚与并发）；`test_llm_gateway.py`（5 个 `BILLABLE_PURPOSES`、成功扣费与 `usage` 流水关联、内部重试只扣一次、估算 token、失败/取消不扣费、`connection_test`/`point_tagging`/无 user 仅写用量、演示免扣、计费异常只记类型日志）；`test_llm_call_sites.py` 与各业务测试（选点/缺口/经历整理/导入抽取/建议任务）；4.2 API QA 五用途各扣 2 分与流水关联、上游失败免扣；4.3 浏览器 QA 经历整理成功 100→98/单条抽取 1→-1 | 通过 |
+| AC4 余额不足语义 | `test_credits_service.py`/`test_credits_api.py`（准入余额 <1 返回 402 `INSUFFICIENT_CREDITS`、`details.balance/required=1`）；`test_llm_call_sites.py`（各业务 402 原样透传、不返回部分结果、不退款、上游零调用）；`test_resume_import_suggestion_tasks.py`（创建前 402 不建任务、执行期 `failed/insufficient_credits`）；4.2 API QA 余额 0/负值 402、mock 零调用、调增恢复、建议任务创建 402 与执行期 `insufficient_credits`；4.3 浏览器 QA 五入口与建议任务统一固定提示、保留输入、不跳登录/不弹管理令牌 | 通过 |
+| AC5 余额一致性与并发 | `test_credits_service.py`（用量/余额/流水三步失败注入整事务回滚、`business_digest` 不变、重复 `usage_event_id` 拒绝且回滚、10 线程并发无丢失且 `balance_after` 链一致、单次透支为负并阻止后续）；`test_db_migrations.py`（三动作检查约束、`delta <> 0`、部分唯一索引）；4.2 API QA 流水 `balance_after` 链与钱包一致、无部分状态、无孤儿钱包 | 通过 |
+| AC6 运维面积分接口 | `test_admin_auth.py`（`OPS_REQUESTS` 精确 14 条、503 未配置、401 缺失/错误/仅会话、畸形 JSON 先 401）；`test_session_gate.py`（管理令牌/会话隔离）；`test_credits_api.py`（列表白名单/排序/演示展示、流水倒序/limit 1..200 默认 50/`user_id` 过滤/非法 422、调整正负/原子写 `admin_adjust`/404/409/非法 delta-reason 422/调减致负 422 回滚）；4.2 API QA 三接口门禁与调整 10 类非法输入；4.3 浏览器 QA 调整与流水界面 | 通过 |
+| AC7 账号删除与兼容 | `test_account_governance.py`（删除单事务清四业务表 + 两积分表、保留事件、失败回滚、演示 409、旧档案删除不动积分）；`test_credits_service.py`（删除表清单顺序与回滚）；`test_session_gate.py`（停用/删除旧会话余额 401）；4.2 API QA 删除清理与事件保留、旧 `DELETE /api/profile` 不动积分；4.3 浏览器 QA 删除确认文案含积分钱包与流水、取消/确认与事件保留 | 通过 |
+| AC8 用户端界面 | `npm run lint`/`npx tsc --noEmit`/`npm run build` 通过；`ai-errors.test.ts` 6 tests（402 固定提示/`insufficient_credits`/既有错误不变）；4.3 浏览器 QA 115 项覆盖余额展示/刷新/失败重试/负值/演示免扣、402 五入口、建议任务失败与 390px；`verification.md` 场景映射如实标注未覆盖交互 | 通过（部分前端交互未在浏览器覆盖，见未覆盖范围） |
+| AC9 管理页界面 | `npm run lint`/`npx tsc --noEmit`/`npm run build` 通过；4.3 浏览器 QA 115 项覆盖管理页令牌 401/503/跨标签、积分展示/演示禁调、调整校验/提交中禁用/422/409/成功刷新、流水加载/错误重试/空态/数据、既有治理动作、删除确认文案与 390px 无溢出 | 通过（部分状态未单独浏览器断言，见未覆盖范围） |
+| AC10 new-api 与商业边界 | `test_config_loading.py`（`FLUXCV_SIGNUP_CREDITS` 默认 100、0..1,000,000、非法值启动拒绝不泄露密钥、热更新非法忽略）；`backend/.env.example`/`deploy/config.env.example` 占位由 `396ed93` 补充；代码搜索无支付/套餐/兑换码/订单/new-api 管理 API 调用（`point_tagging` 不入 `BILLABLE_PURPOSES`）；4.2 API QA 使用 `FLUXCV_PROVIDER=custom` 指向本地 OpenAI 兼容 mock 上游成立 | 通过 |
+| AC11 回归与质量门禁 | 全量 pytest `1814 passed, 1 skipped`（既有条件 skip）；真实 PG18 单 worker API QA 110 项；真实浏览器 QA 115 项（修复后复跑 115 项）；独立审查 0 CRITICAL/0 WARNING/4 SUGGESTION 已逐条处置；提交信息检查 `b0d9793..HEAD` 退出 0；`git diff --check` 退出 0；敏感扫描与 QA 日志/响应/流水断言无敏感泄露 | 通过（S3 溢出与 S4 前端交互未覆盖为残留风险/未覆盖项，见下） |
+| AC12 规格与文档同步（阶段 6） | 阶段 6 将用规格同步能力新建正式规格 `credits-billing` 并合并 9 个能力修改，同步 `backend/API.md`、`README.md`、架构/术语、环境变量示例（占位已在 `396ed93` 补充）与项目规则 | 待阶段 6 执行并回填证据 |
+
+## 未覆盖的范围
+
+- **变更 A/B/C 遗留发布前检查（沿用，未在本次伪造）**：真实 Docker/Compose/`postgres:18-alpine` 容器与卷布局、Caddy/ACME 与 A 镜像回退演练、远端 GitHub Actions 首跑结果、目标生产主机迁移前备份与恢复演练、CI 无 PG 客户端时 `test_backup_db_scripts.py` 3 处条件 skip 的远端实跑。
+- **本变更**：
+  - 未单独进行完整 WCAG 2.2 AA 无障碍专项走查；真实浏览器只在 headless Chromium 1260 桌面与 390px 模拟视口验证，未覆盖其他浏览器引擎或真实移动设备。
+  - 生产主机上的 v3 迁移前备份与恢复演练留给发布前检查（本机 PG18 真实备份恢复往返与 4.2 v2→v3 API QA 已完成）。
+  - 4.3 浏览器 QA 未覆盖项（已如实标注，未伪造）：首页入口进入 `/admin/accounts`；管理页主列表加载骨架与「积分未知」状态、停用/撤销提交中禁用与失败内联；工作区非 402 错误（503/502/422）DOM 与泄露、need_more 追问/多轮回答/proposed 新点与「开始新追问」、输入上限与空输入逐项校验；建议成功追加渲染与默认不勾选、重新抽取丢弃旧任务迟到结果、保存后迟到建议忽略；普通账号 390px 工作区。
+  - 未调用真实外部模型服务，扣费与失败路径均通过本地 mock 上游；4.2 的 `insufficient_credits` 执行期分支用已清理的临时 PostgreSQL 触发器模拟并发余额变化（不是产品代码路径）。
+  - 审查残留风险：S3 同一账号累计大额调增可能触发 `integer` 溢出返回 500（首发小规模人工运维概率极低，后续另立迁移改 `bigint` 或定义余额上限）；S4 建议任务陈旧结果防护与成功追加渲染目前只有代码审阅与规格映射，缺前端自动化 DOM 测试。
+  - 无性能基准/压力测试；并发扣费正确性由 10 线程测试与行锁顺序覆盖。
+- **事项范围外（非遗漏）**：在线支付、订阅、套餐商品表、兑换码、订单、自助充值、new-api 管理 API 调用/账号额度同步、多管理员角色体系、`point_tagging` 计费接入（当前无业务调用方）、`connection_test` 计费、普通用户自助注销与找回密码均按提案 Non-Goals 不做。
