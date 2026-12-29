@@ -207,7 +207,11 @@ class ImportExtraction(BaseModel):
 
 
 SuggestionFailureReason = Literal[
-    "not_configured", "timeout", "upstream_error", "invalid_output"
+    "not_configured",
+    "timeout",
+    "upstream_error",
+    "invalid_output",
+    "insufficient_credits",
 ]
 
 

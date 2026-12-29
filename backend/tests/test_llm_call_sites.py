@@ -135,6 +135,86 @@ def test_call_llm_forwards_user_id_and_reraises_insufficient_credits(monkeypatch
     assert info.value.details == {"balance": 0, "required": 1}
 
 
+def test_resume_import_extract_forwards_user_id_and_purpose(monkeypatch, auth_user):
+    from app.models.resume_import import (
+        ImportExtractRequest,
+        LLMResumeImport,
+    )
+    from app.modules.resume_import import service as import_service
+
+    captured = {}
+
+    async def fake_structured(purpose, response_model, messages, **kwargs):
+        captured["purpose"] = purpose
+        captured["model"] = response_model
+        captured["user_id"] = kwargs.get("user_id")
+        return LLMResumeImport(projects=[], suggested_updates=[])
+
+    monkeypatch.setattr(import_service.llm_gateway, "structured", fake_structured)
+    uid = auth_user["user_id"]
+    result = asyncio.run(
+        import_service.extract_experience(uid, ImportExtractRequest(text="简历原文"))
+    )
+    assert result.projects == []
+    assert captured["purpose"] == "resume_import"
+    assert captured["model"] is LLMResumeImport
+    assert captured["user_id"] == uid
+
+
+def test_resume_import_suggestions_forward_user_id_and_purpose(monkeypatch, auth_user):
+    from app.models.point import PointCreate, ProjectCreate
+    from app.models.resume_import import (
+        LLMResumeImportSuggestions,
+        SuggestedUpdate,
+    )
+    from app.modules.point_library.service import PointLibraryService
+    from app.modules.resume_import import service as import_service
+
+    uid = auth_user["user_id"]
+    svc = PointLibraryService()
+    project = svc.create_project(uid, ProjectCreate(name="项目", type="project"))
+    svc.create_point(
+        uid,
+        PointCreate(project_id=project.id, line="旧描述", tags=["Python"], actor="ai"),
+    )
+    captured = {}
+
+    async def fake_structured(purpose, response_model, messages, **kwargs):
+        captured["purpose"] = purpose
+        captured["model"] = response_model
+        captured["user_id"] = kwargs.get("user_id")
+        return LLMResumeImportSuggestions(suggested_updates=[])
+
+    monkeypatch.setattr(import_service.llm_gateway, "structured", fake_structured)
+    result = asyncio.run(import_service.analyze_suggested_updates(uid, "简历原文"))
+    assert result == []
+    assert captured == {
+        "purpose": "resume_import_suggestions",
+        "model": LLMResumeImportSuggestions,
+        "user_id": uid,
+    }
+
+
+def test_resume_import_extract_reraises_insufficient_credits(monkeypatch):
+    from app.exceptions import InsufficientCredits
+    from app.models.resume_import import ImportExtractRequest
+    from app.modules.resume_import import service as import_service
+
+    async def boom(purpose, response_model, messages, **kwargs):
+        raise InsufficientCredits(0)
+
+    monkeypatch.setattr(import_service.llm_gateway, "structured", boom)
+    with pytest.raises(InsufficientCredits) as info:
+        asyncio.run(
+            import_service.extract_experience(
+                "u1", ImportExtractRequest(text="简历原文")
+            )
+        )
+    assert info.value.status_code == 402
+    assert info.value.code == "INSUFFICIENT_CREDITS"
+    assert info.value.details == {"balance": 0, "required": 1}
+
+
 def test_resume_selection_timeout_is_recorded_as_timeout(usage, monkeypatch):
     """The gateway owns the budget, so a timed-out call is recorded as timeout."""
     import pytest as _pt

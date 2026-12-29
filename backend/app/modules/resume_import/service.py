@@ -10,7 +10,7 @@ against the latest point-library snapshot.
 
 from typing import Dict, List, Optional
 
-from app.exceptions import ResumeImportException
+from app.exceptions import FluxCVException, ResumeImportException
 from app.models.base import ScenarioKey
 from app.models.point import PointCreate, PointUpdate, ProjectCreate
 from app.models.resume_import import (
@@ -122,12 +122,16 @@ async def extract_experience(user_id: str, request: ImportExtractRequest) -> Imp
     messages = prompts.build_messages(text)
 
     try:
-        draft = await llm_gateway.structured("resume_import", LLMResumeImport, messages)
+        draft = await llm_gateway.structured(
+            "resume_import", LLMResumeImport, messages, user_id=user_id
+        )
     except GatewayError as exc:
         if exc.kind == "not_configured":
             raise _not_configured()
         logger.warning("import extract-experience failed: user_id=%s reason=%s", user_id, exc.kind)
         raise _failed(exc.kind)
+    except FluxCVException:
+        raise
     except Exception as exc:
         logger.error("import extract-experience failed: user_id=%s error=%s", user_id, llm_redact.redact(str(exc)))
         raise _failed("upstream_error")
@@ -187,7 +191,10 @@ async def analyze_suggested_updates(user_id: str, text: str) -> List[SuggestedUp
     ]
     messages = prompts.build_suggestion_messages(text, payload)
     draft = await llm_gateway.structured(
-        "resume_import_suggestions", LLMResumeImportSuggestions, messages,
+        "resume_import_suggestions",
+        LLMResumeImportSuggestions,
+        messages,
+        user_id=user_id,
     )
 
     fresh_projects, fresh_points = PointLibraryService().snapshot(user_id)

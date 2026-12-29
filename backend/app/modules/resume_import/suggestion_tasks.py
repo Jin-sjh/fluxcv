@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Callable, Dict, List, Literal, Optional
 
+from app.exceptions import InsufficientCredits
 from app.models.resume_import import (
     SuggestionFailureReason,
     SuggestionTaskCreated,
@@ -22,6 +23,7 @@ from app.models.resume_import import (
     SuggestedUpdate,
 )
 from app.modules.resume_import import service as import_service
+from app.services import credits
 from app.services.llm_errors import GatewayError
 from app.utils import get_logger
 
@@ -30,7 +32,13 @@ logger = get_logger(__name__)
 SUGGESTION_TASK_TTL_SECONDS = 1800
 _SHUTDOWN_TIMEOUT_SECONDS = 5.0
 
-_VALID_REASONS = {"not_configured", "timeout", "upstream_error", "invalid_output"}
+_VALID_REASONS = {
+    "not_configured",
+    "timeout",
+    "upstream_error",
+    "invalid_output",
+    "insufficient_credits",
+}
 _TaskStatus = Literal["pending", "running", "succeeded", "failed"]
 
 
@@ -54,10 +62,12 @@ class SuggestionTaskManager:
         runner: Optional[Callable[[str, str], Any]] = None,
         clock: Optional[Callable[[], float]] = None,
         ttl_seconds: float = SUGGESTION_TASK_TTL_SECONDS,
+        ensure_can_call: Optional[Callable[[str], None]] = None,
     ):
         self._runner = runner
         self._clock = clock or time.monotonic
         self._ttl_seconds = ttl_seconds
+        self._ensure_can_call = ensure_can_call or credits.ensure_can_call
         self._records: Dict[str, _TaskRecord] = {}
         self._handles: Dict[str, asyncio.Task] = {}
         self._closing = False
@@ -82,6 +92,7 @@ class SuggestionTaskManager:
         if self._closing:
             raise RuntimeError("suggestion task manager is shutting down")
         self._purge_expired()
+        self._ensure_can_call(user_id)
         task_id = secrets.token_urlsafe(16)
         self._records[task_id] = _TaskRecord(
             task_id=task_id,
@@ -128,6 +139,13 @@ class SuggestionTaskManager:
             logger.warning(
                 "suggestion task failed: user_id=%s task_id=%s reason=%s",
                 user_id, task_id, reason,
+            )
+            return
+        except InsufficientCredits:
+            self._finish_failed(task_id, rec, "insufficient_credits")
+            logger.warning(
+                "suggestion task failed: user_id=%s task_id=%s reason=insufficient_credits",
+                user_id, task_id,
             )
             return
         except Exception as exc:

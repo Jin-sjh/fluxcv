@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.database import Database
+from app.exceptions import InsufficientCredits
 from app.main import app
 from app.models.point import PointCreate, ProjectCreate
 from app.models.resume_import import (
@@ -29,9 +30,15 @@ from app.modules.resume_import.suggestion_tasks import (
     SuggestionTaskManager,
     suggestion_task_manager,
 )
-from app.services import llm_gateway, llm_service
+from app.services import credits, llm_gateway, llm_service
 from app.services.llm_errors import GatewayError
-from db_helpers import business_digest, usage_rows
+from db_helpers import (
+    business_digest,
+    credit_transaction_rows,
+    ensure_wallet,
+    usage_rows,
+    wallet_rows,
+)
 
 ADMIN_TOKEN = "test-admin-token-fixture"
 PASSWORD = "super-secret-1"
@@ -96,7 +103,9 @@ class TestSuggestionTaskManager:
                 await release.wait()
                 return [result]
 
-            manager = SuggestionTaskManager(runner=runner)
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
             created = manager.create("u1", "secret resume text")
             assert created.status == "pending"
             await started.wait()
@@ -131,7 +140,9 @@ class TestSuggestionTaskManager:
             async def runner(user_id, text):
                 raise GatewayError(kind, f"raw upstream {secret} model-x")
 
-            manager = SuggestionTaskManager(runner=runner)
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
             created = manager.create("u1", "resume text")
             done = await _wait_terminal(manager, "u1", created.task_id)
             assert done.status == "failed"
@@ -151,7 +162,9 @@ class TestSuggestionTaskManager:
             async def bad_kind(user_id, text):
                 raise GatewayError("weird_kind")
 
-            manager = SuggestionTaskManager(runner=bad_kind)
+            manager = SuggestionTaskManager(
+                runner=bad_kind, ensure_can_call=lambda user_id: None,
+            )
             c1 = manager.create("u1", "text")
             d1 = await _wait_terminal(manager, "u1", c1.task_id)
             assert (d1.status, d1.reason) == ("failed", "upstream_error")
@@ -159,7 +172,9 @@ class TestSuggestionTaskManager:
             async def boom(user_id, text):
                 raise RuntimeError("boom sk-LEAK123456 model-name resume-raw-text")
 
-            manager2 = SuggestionTaskManager(runner=boom)
+            manager2 = SuggestionTaskManager(
+                runner=boom, ensure_can_call=lambda user_id: None,
+            )
             c2 = manager2.create("u1", "text")
             d2 = await _wait_terminal(manager2, "u1", c2.task_id)
             assert (d2.status, d2.reason) == ("failed", "upstream_error")
@@ -170,6 +185,50 @@ class TestSuggestionTaskManager:
         assert "resume-raw-text" not in caplog.text
         assert "RuntimeError" in caplog.text
 
+    def test_create_insufficient_credits_raises_before_record_or_runner(self):
+        seen = []
+        runner_calls = []
+
+        def deny(user_id):
+            seen.append(user_id)
+            raise InsufficientCredits(0)
+
+        async def runner(user_id, text):
+            runner_calls.append((user_id, text))
+            return []
+
+        manager = SuggestionTaskManager(runner=runner, ensure_can_call=deny)
+        with pytest.raises(InsufficientCredits) as info:
+            manager.create("u1", "secret resume text")
+        assert seen == ["u1"]
+        assert info.value.status_code == 402
+        assert info.value.code == "INSUFFICIENT_CREDITS"
+        assert info.value.details == {"balance": 0, "required": 1}
+        assert manager._records == {}
+        assert manager._handles == {}
+        assert runner_calls == []
+
+    def test_runner_insufficient_credits_maps_to_fixed_reason(self, caplog):
+        async def scenario():
+            async def runner(user_id, text):
+                raise InsufficientCredits(0)
+
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
+            created = manager.create("u1", "resume-raw-text")
+            done = await _wait_terminal(manager, "u1", created.task_id)
+            assert done.status == "failed"
+            assert done.reason == "insufficient_credits"
+            assert done.model_dump(exclude_unset=True) == {
+                "task_id": created.task_id,
+                "status": "failed",
+                "reason": "insufficient_credits",
+            }
+
+        asyncio.run(scenario())
+        assert "resume-raw-text" not in caplog.text
+
     def test_terminal_record_expires_after_ttl_but_running_does_not(self):
         async def scenario():
             now = [100.0]
@@ -178,7 +237,10 @@ class TestSuggestionTaskManager:
                 return [_update("pt1", "新描述")]
 
             manager = SuggestionTaskManager(
-                runner=runner, clock=lambda: now[0], ttl_seconds=10,
+                runner=runner,
+                ensure_can_call=lambda user_id: None,
+                clock=lambda: now[0],
+                ttl_seconds=10,
             )
             created = manager.create("u1", "text")
             done = await _wait_terminal(manager, "u1", created.task_id)
@@ -196,7 +258,10 @@ class TestSuggestionTaskManager:
                 return []
 
             manager2 = SuggestionTaskManager(
-                runner=slow, clock=lambda: now[0], ttl_seconds=10,
+                runner=slow,
+                ensure_can_call=lambda user_id: None,
+                clock=lambda: now[0],
+                ttl_seconds=10,
             )
             c2 = manager2.create("u1", "text")
             await started.wait()
@@ -224,7 +289,9 @@ class TestSuggestionTaskManager:
                     cancelled.set()
                     raise
 
-            manager = SuggestionTaskManager(runner=runner)
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
             created = manager.create("u1", "text")
             await started.wait()
             await manager.shutdown()
@@ -250,7 +317,9 @@ class TestSuggestionTaskManager:
                     await release.wait()
                     raise
 
-            manager = SuggestionTaskManager(runner=runner)
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
             created = manager.create("u1", "text")
             await started.wait()
             shutdown_task = asyncio.create_task(manager.shutdown())
@@ -275,7 +344,9 @@ class TestSuggestionTaskManager:
                 started.set()
                 await asyncio.sleep(60)
 
-            manager = SuggestionTaskManager(runner=runner)
+            manager = SuggestionTaskManager(
+                runner=runner, ensure_can_call=lambda user_id: None,
+            )
             created = manager.create("u1", "text")
             await started.wait()
             handle = manager._handles[created.task_id]
@@ -317,6 +388,7 @@ class TestAnalyzeSuggestedUpdatesService:
             captured["purpose"] = purpose
             captured["model"] = response_model
             captured["messages"] = messages
+            captured["user_id"] = kwargs.get("user_id")
             return LLMResumeImportSuggestions(suggested_updates=[
                 {"point_id": ai_point.id, "new_line": "新描述", "new_tags": None, "new_metric": None},
                 {"point_id": human_point.id, "new_line": "人工改", "new_tags": None, "new_metric": None},
@@ -331,6 +403,7 @@ class TestAnalyzeSuggestedUpdatesService:
 
         assert captured["purpose"] == "resume_import_suggestions"
         assert captured["model"] is LLMResumeImportSuggestions
+        assert captured["user_id"] == "u_svc"
         from app.modules.resume_selection.prompts import DATA_BEGIN, DATA_END
         user = captured["messages"][-1]["content"]
         block = json.loads(user.split(DATA_BEGIN, 1)[1].split(DATA_END, 1)[0].strip())
@@ -385,6 +458,9 @@ class TestAnalyzeSuggestedUpdatesService:
         project = svc.create_project("u_none", ProjectCreate(name="项目甲", type="project"))
         svc.create_point("u_none", PointCreate(project_id=project.id, line="人工点", actor="human"))
         calls = []
+        wallets_before = wallet_rows()
+        transactions_before = credit_transaction_rows()
+        usage_before = usage_rows()
 
         async def fake_structured(*args, **kwargs):
             calls.append(args)
@@ -393,6 +469,9 @@ class TestAnalyzeSuggestedUpdatesService:
         monkeypatch.setattr(llm_gateway, "structured", fake_structured)
         assert asyncio.run(import_service.analyze_suggested_updates("u_none", "原文")) == []
         assert calls == []
+        assert wallet_rows() == wallets_before
+        assert credit_transaction_rows() == transactions_before
+        assert usage_rows() == usage_before
 
 
 # ------------------------------------------------------------ integration API
@@ -437,7 +516,10 @@ class TestSuggestionTaskRoutes:
     def test_create_poll_succeeded_compact_and_readonly(self, live, monkeypatch):
         client, uid, headers, _, _ = live
         _, point = _seed_ai_point(client, uid, headers)
-        digest_before = business_digest(exclude=("llm_usage_events",))
+        ensure_wallet(uid)
+        digest_before = business_digest(exclude=(
+            "llm_usage_events", "credit_wallets", "credit_transactions"
+        ))
 
         async def fake_structured(purpose, response_model, messages, **kwargs):
             assert purpose == "resume_import_suggestions"
@@ -461,7 +543,82 @@ class TestSuggestionTaskRoutes:
         assert set(body) == {"task_id", "status", "suggested_updates"}
         assert body["suggested_updates"][0]["point_id"] == point["id"]
         assert body["suggested_updates"][0]["new"]["line"] == "旧描述优化"
-        assert business_digest(exclude=("llm_usage_events",)) == digest_before
+        assert business_digest(exclude=(
+            "llm_usage_events", "credit_wallets", "credit_transactions"
+        )) == digest_before
+        assert wallet_rows()[0]["balance"] == 100
+        assert [
+            row["action"] for row in credit_transaction_rows(uid)
+        ] == ["signup"]
+
+    def test_create_insufficient_credits_returns_402_without_task_or_llm(
+        self, live, monkeypatch
+    ):
+        client, uid, headers, _, _ = live
+        _seed_ai_point(client, uid, headers)
+        ensure_wallet(uid, 0)
+        records_before = dict(suggestion_task_manager._records)
+        handles_before = dict(suggestion_task_manager._handles)
+        usage_before = usage_rows()
+        calls = []
+
+        async def fake_structured(*args, **kwargs):
+            calls.append((args, kwargs))
+            raise AssertionError("must not call LLM")
+
+        monkeypatch.setattr(llm_gateway, "structured", fake_structured)
+        resp = client.post(
+            f"/api/import/{uid}/suggestion-tasks",
+            json={"text": "简历原文"},
+            headers=headers,
+        )
+        assert resp.status_code == 402
+        body = resp.json()
+        assert body["code"] == "INSUFFICIENT_CREDITS"
+        assert body["message"] == "积分不足，请联系管理员调整后再试"
+        assert body["details"] == {"balance": 0, "required": 1}
+        assert calls == []
+        assert suggestion_task_manager._records == records_before
+        assert suggestion_task_manager._handles == handles_before
+        assert usage_rows() == usage_before
+        assert credit_transaction_rows(uid) == []
+        assert wallet_rows()[0]["balance"] == 0
+
+    def test_task_fails_with_insufficient_credits_after_creation_balance_switch(
+        self, live, monkeypatch
+    ):
+        client, uid, headers, _, _ = live
+        _seed_ai_point(client, uid, headers)
+        ensure_wallet(uid, 1)
+        original = import_service.analyze_suggested_updates
+
+        async def consume_then_analyze(user_id, text):
+            credits.adjust_user_credits(user_id, -1, "test consume before LLM")
+            return await original(user_id, text)
+
+        monkeypatch.setattr(
+            import_service, "analyze_suggested_updates", consume_then_analyze,
+        )
+        resp = client.post(
+            f"/api/import/{uid}/suggestion-tasks",
+            json={"text": "简历原文"},
+            headers=headers,
+        )
+        assert resp.status_code == 202, resp.text
+        body, _ = self._create_and_poll(
+            client, uid, headers, resp.json()["task_id"],
+        )
+        assert body == {
+            "task_id": resp.json()["task_id"],
+            "status": "failed",
+            "reason": "insufficient_credits",
+        }
+        assert wallet_rows()[0]["balance"] == 0
+        transactions = credit_transaction_rows(uid)
+        assert [row["action"] for row in transactions] == [
+            "signup", "admin_adjust",
+        ]
+        assert usage_rows() == []
 
     def test_failure_reason_fixed_and_no_leak(self, live, monkeypatch, caplog):
         client, uid, headers, _, _ = live
@@ -645,6 +802,7 @@ class TestSuggestionTaskRoutes:
     def test_real_gateway_call_writes_one_suggestion_usage_row(self, live, monkeypatch):
         client, uid, headers, _, _ = live
         _, point = _seed_ai_point(client, uid, headers)
+        ensure_wallet(uid)
         monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key-abcdef123")
         monkeypatch.setattr(settings, "FLUXCV_BASE_URL", "https://api.openai.com/v1")
         monkeypatch.setattr(settings, "INSTRUCTOR_MODEL", "gpt-4o-mini")
@@ -668,7 +826,9 @@ class TestSuggestionTaskRoutes:
         )
         monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake_client)
         before = len(_usage_rows())
-        digest_before = business_digest(exclude=("llm_usage_events",))
+        digest_before = business_digest(exclude=(
+            "llm_usage_events", "credit_wallets", "credit_transactions"
+        ))
         r = client.post(
             f"/api/import/{uid}/suggestion-tasks",
             json={"text": "简历原文"}, headers=headers,
@@ -680,4 +840,18 @@ class TestSuggestionTaskRoutes:
         assert len(rows) == before + 1
         assert rows[-1]["purpose"] == "resume_import_suggestions"
         assert rows[-1]["outcome"] == "ok"
-        assert business_digest(exclude=("llm_usage_events",)) == digest_before
+        assert business_digest(exclude=(
+            "llm_usage_events", "credit_wallets", "credit_transactions"
+        )) == digest_before
+        charge = credit_transaction_rows(uid)[-1]
+        cost = credits.calculate_cost(rows[-1]["total_tokens"])
+        assert [row["action"] for row in credit_transaction_rows(uid)] == [
+            "signup", "usage",
+        ]
+        assert charge["delta"] == -cost
+        assert charge["balance_after"] == 100 - cost
+        assert wallet_rows()[0]["balance"] == 100 - cost
+        assert charge["purpose"] == "resume_import_suggestions"
+        assert charge["model"] == "gpt-4o-mini"
+        assert charge["total_tokens"] == rows[-1]["total_tokens"]
+        assert charge["usage_event_id"] == rows[-1]["id"]

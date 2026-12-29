@@ -14,7 +14,10 @@ class TestImportFlow:
         """Full flow: .md upload -> source -> extract-experience -> commit (new/merge/skip/update)."""
         raw_text = "  张三 本科 计算机\n\n实习经历：\n搭建数据看板\n优化查询性能  "
 
+        captured = {}
+
         def _fake_structured(purpose, response_model, messages, **kwargs):
+            captured["user_id"] = kwargs.get("user_id")
             return LLMResumeImport(
                 projects=[
                     {
@@ -66,6 +69,7 @@ class TestImportFlow:
         digest_before_extract = business_digest()
         exp = auth_client.post(f"/api/import/{uid}/extract-experience", json={"text": text})
         assert exp.status_code == 200, exp.text
+        assert captured["user_id"] == uid
         assert auth_client.get(f"/api/profile/{uid}").json() == profile_before
         assert business_digest() == digest_before_extract
         candidate = exp.json()["projects"][0]

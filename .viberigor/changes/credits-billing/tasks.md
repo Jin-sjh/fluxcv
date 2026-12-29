@@ -46,7 +46,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_call_sites.py tests/test_experience_structure.py tests/test_gap_fill.py tests/test_resume_selection.py`
   - Depends on: 2.1
 
-- [ ] 2.3 导入抽取与后台建议任务接入计费、创建前 402 与 `insufficient_credits` 失败原因
+- [x] 2.3 导入抽取与后台建议任务接入计费、创建前 402 与 `insufficient_credits` 失败原因
   - Files: `backend/app/modules/resume_import/service.py`、`backend/app/modules/resume_import/suggestion_tasks.py`、`backend/app/models/resume_import.py`、`backend/tests/test_llm_call_sites.py`、`backend/tests/test_resume_import_extract.py`、`backend/tests/test_resume_import_flow.py`、`backend/tests/test_resume_import_suggestion_tasks.py`
   - Steps: 先写失败测试：`extract_experience` 传 `user_id` 给网关并原样透传 `FluxCVException`（402 不吞成 502）；`analyze_suggested_updates` 传 `user_id`、无建议点提前返回不扣费；`SuggestionTaskManager.__init__` 增加可选 `ensure_can_call` 注入依赖（缺省 `credits.ensure_can_call`），`create` 在写记录与创建后台任务前调用准入、余额不足抛 402 且不写 `_records`/`_handles`/不调用 runner 与 LLM；`_run` 捕获 `InsufficientCredits` 映射 `failed`+`reason=insufficient_credits`、`_VALID_REASONS` 与 `SuggestionFailureReason` 增加该值；现有 9 处纯内存 manager 单测统一注入 no-op 保留；HTTP 真实数据库测试创建时余额不足 402 不建任务无上游调用、执行中不足终态 `failed`/`reason=insufficient_credits`、成功任务扣费并写 `usage` 流水与对应 `resume_import_suggestions` 用量行；适配 `test_resume_import_suggestion_tasks.py` 真实网关 `business_digest` 用例（失败类预开钱包、成功类排除积分与用量表单独断言）；实现服务、任务管理与模型改动；运行导入与建议任务相关测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_call_sites.py tests/test_resume_import_extract.py tests/test_resume_import_flow.py tests/test_resume_import_suggestion_tasks.py`
