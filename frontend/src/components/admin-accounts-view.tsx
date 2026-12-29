@@ -420,7 +420,7 @@ export function AdminAccountsView() {
               {action === "revoke-sessions" &&
                 `将立即使 ${account.username} 的全部登录会话失效，账号密码与启用状态保持不变。`}
               {action === "delete" &&
-                `删除 ${account.username} 后不可恢复，将同时清理该账号的档案、经历点库、点库备份与简历快照；治理事件记录会保留。`}
+                `删除 ${account.username} 后不可恢复，将同时清理该账号的档案、经历点库、点库备份、简历快照、积分钱包与积分流水；治理事件记录会保留。`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
