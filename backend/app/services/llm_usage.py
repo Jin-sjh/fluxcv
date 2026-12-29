@@ -115,6 +115,68 @@ def estimate_cost(
     return round(cost, 6), currency
 
 
+def build_row(
+    *,
+    purpose: str,
+    model: str,
+    attempts: int,
+    outcome: str,
+    prompt_tokens: Optional[int] = None,
+    completion_tokens: Optional[int] = None,
+    prompt_text: Optional[str] = None,
+    completion_text: Optional[str] = None,
+    total_tokens: Optional[int] = None,
+    reasoning_tokens: Optional[int] = None,
+    cached_tokens: Optional[int] = None,
+    latency_ms: Optional[int] = None,
+    provider: Optional[str] = None,
+    outcome_reason: Optional[str] = None,
+    cost: Optional[float] = None,
+    currency: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build one normalized usage row without touching the database.
+
+    Missing token counts are estimated from character counts and marked with
+    ``tokens_estimated=True``. Explicit ``total_tokens`` wins; otherwise it is
+    the sum of prompt and completion tokens. Explicit cost/currency wins over
+    the local pricing table.
+    """
+    estimated = False
+    if prompt_tokens is None:
+        prompt_tokens = estimate_tokens(prompt_text)
+        estimated = True
+    if completion_tokens is None:
+        completion_tokens = estimate_tokens(completion_text)
+        estimated = True
+    if total_tokens is None:
+        total_tokens = prompt_tokens + completion_tokens
+    if cost is None and provider and model:
+        computed_cost, computed_currency = estimate_cost(
+            provider, model, prompt_tokens, completion_tokens
+        )
+        cost = computed_cost
+        if currency is None:
+            currency = computed_currency
+    return {
+        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "purpose": purpose,
+        "model": model,
+        "attempts": attempts,
+        "outcome": outcome,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "tokens_estimated": estimated,
+        "total_tokens": total_tokens,
+        "reasoning_tokens": reasoning_tokens,
+        "cached_tokens": cached_tokens,
+        "latency_ms": latency_ms,
+        "provider": provider,
+        "outcome_reason": outcome_reason,
+        "cost": cost,
+        "currency": currency,
+    }
+
+
 def record(
     *,
     purpose: str,
@@ -135,40 +197,24 @@ def record(
     currency: Optional[str] = None,
 ) -> None:
     """Insert one usage event. Never raises: a failed write is only logged."""
-    estimated = False
-    if prompt_tokens is None:
-        prompt_tokens = estimate_tokens(prompt_text)
-        estimated = True
-    if completion_tokens is None:
-        completion_tokens = estimate_tokens(completion_text)
-        estimated = True
-    if total_tokens is None:
-        total_tokens = prompt_tokens + completion_tokens
-    if cost is None and provider and model:
-        computed_cost, computed_currency = estimate_cost(
-            provider, model, prompt_tokens, completion_tokens
-        )
-        cost = computed_cost
-        if currency is None:
-            currency = computed_currency
-    row = {
-        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "purpose": purpose,
-        "model": model,
-        "attempts": attempts,
-        "outcome": outcome,
-        "prompt_tokens": prompt_tokens,
-        "completion_tokens": completion_tokens,
-        "tokens_estimated": estimated,
-        "total_tokens": total_tokens,
-        "reasoning_tokens": reasoning_tokens,
-        "cached_tokens": cached_tokens,
-        "latency_ms": latency_ms,
-        "provider": provider,
-        "outcome_reason": outcome_reason,
-        "cost": cost,
-        "currency": currency,
-    }
+    row = build_row(
+        purpose=purpose,
+        model=model,
+        attempts=attempts,
+        outcome=outcome,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        prompt_text=prompt_text,
+        completion_text=completion_text,
+        total_tokens=total_tokens,
+        reasoning_tokens=reasoning_tokens,
+        cached_tokens=cached_tokens,
+        latency_ms=latency_ms,
+        provider=provider,
+        outcome_reason=outcome_reason,
+        cost=cost,
+        currency=currency,
+    )
     try:
         database.insert_llm_usage(row)
     except Exception as exc:

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 import app.config as app_config
 from app.config import settings
 from app.exceptions import LLMException
-from app.services import llm_service
+from app.services import credits, llm_service
 from app.services.llm_adapter import LLMRequest, OpenAICompatibleAdapter
 from app.services.llm_errors import (
     FAILURE_TEXT,
@@ -44,7 +44,7 @@ from app.services.llm_profiles import (
 )
 from app.services.llm_purposes import Purpose, get_purpose, with_overrides
 from app.services.llm_redact import redact
-from app.services.llm_usage import record as record_usage
+from app.services.llm_usage import build_row, record as record_usage
 from app.utils import get_logger
 
 logger = get_logger(__name__)
@@ -52,6 +52,21 @@ logger = get_logger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 BACKOFF_SECONDS = (2, 4)
+
+# Active business purposes that consume credits when called with a user_id.
+BILLABLE_PURPOSES = {
+    "resume_selection",
+    "gap_fill",
+    "experience_structuring",
+    "resume_import",
+    "resume_import_suggestions",
+}
+
+
+def _admit(purpose_name: str, user_id: Optional[str]) -> None:
+    """Check credit balance before any upstream request for billable calls."""
+    if user_id and purpose_name in BILLABLE_PURPOSES:
+        credits.ensure_can_call(user_id)
 
 
 async def _pause_async(seconds: float) -> None:
@@ -150,9 +165,11 @@ class _Call:
     """Mutable state for one gateway call, used to write the usage line."""
 
     def __init__(self, purpose: Purpose, messages: List[dict],
-                 model: Optional[str] = None):
+                 model: Optional[str] = None,
+                 user_id: Optional[str] = None):
         self.purpose = purpose
         self.model = model or _model_name(purpose)
+        self.user_id = user_id
         self.prompt_text = _messages_text(messages)
         self.attempts = 0
         self.prompt_tokens: Optional[int] = None
@@ -176,6 +193,38 @@ class _Call:
 
     def finish(self, outcome: str, outcome_reason: Optional[str] = None) -> None:
         latency_ms = max(0, int(round((time.perf_counter() - self.started) * 1000)))
+        billable = (
+            outcome == "ok"
+            and bool(self.user_id)
+            and self.purpose.name in BILLABLE_PURPOSES
+        )
+        if billable:
+            try:
+                row = build_row(
+                    purpose=self.purpose.name,
+                    model=self.model,
+                    attempts=self.attempts,
+                    outcome=outcome,
+                    prompt_tokens=self.prompt_tokens,
+                    completion_tokens=self.completion_tokens,
+                    total_tokens=self.total_tokens,
+                    reasoning_tokens=self.reasoning_tokens,
+                    cached_tokens=self.cached_tokens,
+                    latency_ms=latency_ms,
+                    provider=self.provider,
+                    outcome_reason=outcome_reason,
+                    prompt_text=self.prompt_text,
+                    completion_text=self.completion_text,
+                )
+                credits.record_usage_and_charge(
+                    user_id=self.user_id, usage_row=row
+                )
+            except Exception as exc:
+                logger.warning(
+                    "LLM credit/usage record not written: %s",
+                    type(exc).__name__,
+                )
+            return
         record_usage(
             purpose=self.purpose.name,
             model=self.model,
@@ -216,11 +265,13 @@ async def _run_async(name: str, messages: List[dict], parse: Callable[[str], Any
                      *, model_override: Optional[str] = None,
                      async_client: Any = None,
                      extra_secrets: Iterable[str] = (),
-                     profile: Optional[ProviderProfile] = None):
+                     profile: Optional[ProviderProfile] = None,
+                     user_id: Optional[str] = None):
     _sync_config()
     purpose = with_overrides(get_purpose(name), max_attempts=max_attempts, timeout=timeout)
+    _admit(purpose.name, user_id)
     resolved_profile = profile or _profile_for()
-    call = _Call(purpose, messages, model=model_override)
+    call = _Call(purpose, messages, model=model_override, user_id=user_id)
     call.provider = resolved_profile.id
     outcome = "ok"
     outcome_reason: Optional[str] = None
@@ -286,7 +337,8 @@ async def structured(name: str, response_model: Type[T], messages: List[dict], *
                      temperature: Optional[float] = None,
                      max_tokens: Optional[int] = None,
                      max_attempts: Optional[int] = None,
-                     timeout: Optional[float] = None) -> T:
+                     timeout: Optional[float] = None,
+                     user_id: Optional[str] = None) -> T:
     """Structured (JSON) output parsed into ``response_model``.
 
     ``max_attempts`` and ``timeout`` override the purpose for this call only.
@@ -296,28 +348,32 @@ async def structured(name: str, response_model: Type[T], messages: List[dict], *
         parse=lambda content: _parse_structured(content, response_model),
         temperature=temperature, max_tokens=max_tokens, json_mode=False,
         max_attempts=max_attempts, timeout=timeout,
+        user_id=user_id,
     )
 
 
 async def text(name: str, messages: List[dict], *, temperature: Optional[float] = None,
-               max_tokens: Optional[int] = None, json_mode: bool = False) -> str:
+               max_tokens: Optional[int] = None, json_mode: bool = False,
+               user_id: Optional[str] = None) -> str:
     """Plain-text reply. An empty reply is returned as ``""``; callers decide."""
     return await _run_async(
         name, messages, parse=lambda content: content,
         temperature=temperature, max_tokens=max_tokens, json_mode=json_mode,
+        user_id=user_id,
     )
 
 
 def text_sync(name: str, messages: List[dict], *, temperature: Optional[float] = None,
-              json_mode: bool = False) -> str:
+              json_mode: bool = False, user_id: Optional[str] = None) -> str:
     """Synchronous plain-text reply, for synchronous call chains.
 
     The purpose timeout is a deadline shared by all attempts and backoff waits.
     """
     _sync_config()
     purpose = get_purpose(name)
+    _admit(purpose.name, user_id)
     resolved_profile = _profile_for()
-    call = _Call(purpose, messages)
+    call = _Call(purpose, messages, user_id=user_id)
     call.provider = resolved_profile.id
     outcome = "ok"
     outcome_reason: Optional[str] = None

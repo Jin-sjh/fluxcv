@@ -34,7 +34,7 @@
 
 ## 2. 网关计费、业务调用点与接口（CP2）
 
-- [ ] 2.1 网关准入/扣费与 `user_id` 上下文、`llm_usage` 行构建复用与同步路径对称
+- [x] 2.1 网关准入/扣费与 `user_id` 上下文、`llm_usage` 行构建复用与同步路径对称
   - Files: `backend/app/services/llm_usage.py`、`backend/app/services/llm_gateway.py`、`backend/tests/test_llm_gateway.py`、`backend/tests/test_llm_usage.py`、`backend/tests/test_credits_billing.py`
   - Steps: 先把 `llm_usage.py` 拆出纯行构建函数 `build_row(...)`（归一化 `total_tokens`、无 usage 估算并标 `tokens_estimated`、费用/币种/时间戳），`record(...)` 复用并保持自开事务、永不抛错、无返回值契约；网关 `_Call` 保存 `user_id`，`_run_async`/`structured`/`text`/`text_sync` 增加仅关键字可选 `user_id`，定义 `BILLABLE_PURPOSES` 5 个活动用途，在构造调用与发起上游前对可计费用途且带用户做准入，成功结束时走 `credits.record_usage_and_charge`，失败/取消/非计费用途/无用户走 `llm_usage.record`，`check_connection`/`connection_test` 不变。先写失败测试覆盖：带用户成功调用扣费并写关联流水且 `purpose`/`model`/`total_tokens` 与用量行一致；余额<1 时上游桩客户端调用次数 0 且抛 402；`not_configured`/`timeout`/`upstream_error`/`invalid_output`/取消不扣费不写 `usage` 流水（首次准入可能开立钱包写 `signup`，后续失败不再新增积分流水）；无 usage 估算计费与 `total_tokens` 优先；内部重试成功后只扣一次只写一条 `usage` 流水；`connection_test`/`point_tagging`/未传 `user_id` 仅写用量不扣费；`text_sync` 带用户同规则；演示账号免扣不建钱包；计费/用量写入异常只记不含密钥/提示词的异常类型日志且业务结果仍正常返回。运行网关、用量与计费测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_gateway.py tests/test_llm_usage.py tests/test_credits_billing.py`

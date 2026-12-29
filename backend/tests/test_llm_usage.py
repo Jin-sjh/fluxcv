@@ -22,6 +22,49 @@ def _rows():
     return usage_rows()
 
 
+def test_build_row_is_pure_normalizes_tokens_and_cost(data_dir):
+    before = _rows()
+    row = llm_usage.build_row(
+        purpose="gap_fill",
+        model="m1",
+        attempts=2,
+        outcome="ok",
+        prompt_text="abcd" * 5,
+        completion_text="xy",
+        provider="moonshot",
+        latency_ms=12,
+    )
+    assert _rows() == before
+    assert row["prompt_tokens"] == 20
+    assert row["completion_tokens"] == 2
+    assert row["tokens_estimated"] is True
+    assert row["total_tokens"] == 22
+    assert row["reasoning_tokens"] is None
+    assert row["cached_tokens"] is None
+    assert row["provider"] == "moonshot"
+    assert row["latency_ms"] == 12
+    assert row["cost"] is None and row["currency"] is None
+    assert isinstance(row["time"], str) and datetime.fromisoformat(row["time"]).tzinfo is not None
+
+
+def test_build_row_prefers_explicit_total_tokens_and_explicit_cost(data_dir):
+    row = llm_usage.build_row(
+        purpose="gap_fill",
+        model="m1",
+        attempts=1,
+        outcome="ok",
+        prompt_tokens=10,
+        completion_tokens=5,
+        total_tokens=99,
+        cost=0.5,
+        currency="USD",
+    )
+    assert row["prompt_tokens"] == 10 and row["completion_tokens"] == 5
+    assert row["total_tokens"] == 99
+    assert row["tokens_estimated"] is False
+    assert row["cost"] == 0.5 and row["currency"] == "USD"
+
+
 def test_record_inserts_one_event_row_with_fields(data_dir):
     llm_usage.record(purpose="gap_fill", model="m1", attempts=2, outcome="ok",
                      prompt_tokens=10, completion_tokens=5)
