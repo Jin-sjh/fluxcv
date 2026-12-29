@@ -602,4 +602,5 @@
 - **合并**：未做（未获用户当次明确同意）。
 - **发布**：未做（未获用户当次明确同意）。
 - **阶段 6（规格与文档同步）**：已完成——正式规格 10 份已更新（见上报告）；`backend/API.md`、`README.md`、架构/领域模型、`.viberigor/rules/project.md` 与 `rules/scopes/backend.md` 已同步并本地提交；环境变量示例占位已在 `396ed93` 补充；未改动需求目录内的规格增量原文。
+- **阶段 7（归档）**：已完成——已写 `knowledge.md`（`modules`/`tags` 已填），需求目录整体归档到 `.viberigor/changes/archive/2026-12-29-credits-billing/`（归档前核对 `change.yaml`/`proposal.md`/`design.md`/`tasks.md`/`verification.md`/`knowledge.md`/`specs/` 齐全，`tasks.md` 18/18 勾选，正式规格已同步且自足，无缺失警告）；`.viberigor/artifacts/project/context/baseline.md` 已按交付提交 `906ea64` 更新（后端 1814 passed/1 skipped、前端 lint/tsc/build 7 路由、依赖审计 0 漏洞、PG18 API QA 110 项、Chromium QA 115 项、11 表/v3）；`workflow-state.md` 已记录阶段 7 并关闭执行段 68；本地提交后 `git diff --check` 与 `check-commit-msg.sh --range b0d9793..HEAD` 退出 0。
 - **范围外问题**：`.viberigor/issues.md` 既有条目未变，本变更未新增范围外问题条目。
