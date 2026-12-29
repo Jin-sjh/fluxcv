@@ -5,7 +5,9 @@ import Link from "next/link";
 import {
   AlertCircle,
   ChevronLeft,
+  History,
   Loader2,
+  Pencil,
   RefreshCw,
   ShieldAlert,
   Trash2,
@@ -24,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ADMIN_TOKEN_CHANGED_EVENT } from "@/lib/admin-token";
 import { APIError, apiClient } from "@/lib/api-client";
@@ -31,9 +34,13 @@ import type {
   AdminAccount,
   AdminAccountEvent,
   AdminAccountEventAction,
+  AdminCreditAccount,
+  AdminCreditTransaction,
+  CreditTransactionAction,
 } from "@/types";
 
 type AccountAction = "disable" | "enable" | "revoke-sessions" | "delete";
+type PendingAction = AccountAction | "adjust";
 
 const ACTION_LABELS: Record<AdminAccountEventAction, string> = {
   disable: "停用",
@@ -42,7 +49,15 @@ const ACTION_LABELS: Record<AdminAccountEventAction, string> = {
   delete: "删除",
 };
 
+const CREDIT_ACTION_LABELS: Record<CreditTransactionAction, string> = {
+  signup: "初始发放",
+  usage: "调用扣费",
+  admin_adjust: "人工调整",
+};
+
 const NO_CHANGE_NOTICE = "账号已是目标状态或无活跃会话，未产生变化";
+const MAX_ADJUST_DELTA = 1_000_000;
+const MAX_REASON_LENGTH = 200;
 
 function formatDateTime(value: string): string {
   const date = new Date(value);
@@ -58,6 +73,10 @@ function errorMessage(error: unknown): string {
   return "请求失败，请稍后重试";
 }
 
+function formatSignedDelta(delta: number): string {
+  return delta > 0 ? `+${delta}` : String(delta);
+}
+
 function changedNotice(action: AccountAction, account: AdminAccount): string {
   switch (action) {
     case "disable":
@@ -71,6 +90,33 @@ function changedNotice(action: AccountAction, account: AdminAccount): string {
   }
 }
 
+function validateAdjust(
+  deltaText: string,
+  reasonText: string
+): { delta: number; reason: string } | { error: string } {
+  if (!/^[+-]?\d+$/.test(deltaText)) {
+    return { error: "积分变动必须是整数（如 50 或 -30）" };
+  }
+  const delta = Number(deltaText);
+  if (!Number.isSafeInteger(delta)) {
+    return { error: "积分变动必须是整数（如 50 或 -30）" };
+  }
+  if (delta === 0) {
+    return { error: "积分变动不能为 0" };
+  }
+  if (Math.abs(delta) > MAX_ADJUST_DELTA) {
+    return { error: `积分变动绝对值不能超过 ${MAX_ADJUST_DELTA}` };
+  }
+  const reason = reasonText.trim();
+  if (!reason) {
+    return { error: "请填写调整原因" };
+  }
+  if (reason.length > MAX_REASON_LENGTH) {
+    return { error: `调整原因不能超过 ${MAX_REASON_LENGTH} 字` };
+  }
+  return { delta, reason };
+}
+
 interface DialogState {
   action: "disable" | "revoke-sessions" | "delete";
   account: AdminAccount;
@@ -78,12 +124,17 @@ interface DialogState {
 
 interface PendingState {
   userId: string;
-  action: AccountAction;
+  action: PendingAction;
+}
+
+interface CreditDialogTarget {
+  account: AdminAccount;
 }
 
 export function AdminAccountsView() {
   const [accounts, setAccounts] = useState<AdminAccount[] | null>(null);
   const [events, setEvents] = useState<AdminAccountEvent[] | null>(null);
+  const [creditAccounts, setCreditAccounts] = useState<AdminCreditAccount[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -92,57 +143,104 @@ export function AdminAccountsView() {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [reason, setReason] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [adjustDialog, setAdjustDialog] = useState<CreditDialogTarget | null>(null);
+  const [delta, setDelta] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+  const [transactionsDialog, setTransactionsDialog] = useState<CreditDialogTarget | null>(null);
+  const [transactions, setTransactions] = useState<AdminCreditTransaction[] | null>(null);
+  const [transactionsLoading, setTransactionsLoading] = useState(false);
+  const [transactionsError, setTransactionsError] = useState<string | null>(null);
   const requestSeq = useRef(0);
+  const transactionsSeq = useRef(0);
 
-  const load = useCallback(async (showLoading: boolean) => {
-    const seq = ++requestSeq.current;
-    if (showLoading) setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await Promise.all([
-        apiClient.listAdminAccounts(),
-        apiClient.listAdminAccountEvents(50),
-      ]);
-      if (seq !== requestSeq.current) return;
-      setAccounts(data[0].accounts);
-      setEvents(data[1].events);
-    } catch (error) {
-      if (seq !== requestSeq.current) return;
-      // Never keep rendering account/event rows fetched with a stale or
-      // rejected admin token (401/503) after a failed reload.
-      setAccounts(null);
-      setEvents(null);
-      setLoadError(errorMessage(error));
-      if (error instanceof APIError && (error.status === 401 || error.status === 503)) {
-        setDialog(null);
-        setReason("");
-        setDialogError(null);
-      }
-    } finally {
-      if (seq === requestSeq.current) setLoading(false);
-    }
+  const resetAllDialogs = useCallback(() => {
+    transactionsSeq.current += 1;
+    setDialog(null);
+    setReason("");
+    setDialogError(null);
+    setAdjustDialog(null);
+    setDelta("");
+    setAdjustReason("");
+    setAdjustError(null);
+    setTransactionsDialog(null);
+    setTransactions(null);
+    setTransactionsLoading(false);
+    setTransactionsError(null);
   }, []);
+
+  const load = useCallback(
+    async (showLoading: boolean) => {
+      const seq = ++requestSeq.current;
+      if (showLoading) setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await Promise.all([
+          apiClient.listAdminAccounts(),
+          apiClient.listAdminAccountEvents(50),
+          apiClient.listAdminCredits(),
+        ]);
+        if (seq !== requestSeq.current) return;
+        setAccounts(data[0].accounts);
+        setEvents(data[1].events);
+        setCreditAccounts(data[2].accounts);
+      } catch (error) {
+        if (seq !== requestSeq.current) return;
+        // Never keep rendering account/event/credit rows fetched with a stale or
+        // rejected admin token (401/503) after a failed reload.
+        setAccounts(null);
+        setEvents(null);
+        setCreditAccounts(null);
+        setLoadError(errorMessage(error));
+        if (error instanceof APIError && (error.status === 401 || error.status === 503)) {
+          resetAllDialogs();
+        }
+      } finally {
+        if (seq === requestSeq.current) setLoading(false);
+      }
+    },
+    [resetAllDialogs]
+  );
+
+  const loadTransactions = useCallback(
+    async (account: AdminAccount) => {
+      const seq = ++transactionsSeq.current;
+      setTransactionsLoading(true);
+      setTransactionsError(null);
+      try {
+        const data = await apiClient.listAdminCreditTransactions(account.user_id, 100);
+        if (seq !== transactionsSeq.current) return;
+        setTransactions(data.transactions);
+      } catch (error) {
+        if (seq !== transactionsSeq.current) return;
+        setTransactions(null);
+        if (error instanceof APIError && (error.status === 401 || error.status === 503)) {
+          resetAllDialogs();
+          return;
+        }
+        setTransactionsError(errorMessage(error));
+      } finally {
+        if (seq === transactionsSeq.current) setTransactionsLoading(false);
+      }
+    },
+    [resetAllDialogs]
+  );
 
   // Load on mount, on same-tab admin token changes (AdminTokenGate), and on
   // cross-tab storage changes (the gate does not dispatch the changed event there).
   useEffect(() => {
     void load(true);
-    const resetDialog = () => {
-      setDialog(null);
-      setReason("");
-      setDialogError(null);
-    };
     const onTokenChanged = () => {
       setNotice(null);
       setActionError(null);
-      resetDialog();
+      resetAllDialogs();
       void load(true);
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === "fluxcv_admin_token") {
         setNotice(null);
         setActionError(null);
-        resetDialog();
+        resetAllDialogs();
         void load(true);
       }
     };
@@ -152,7 +250,7 @@ export function AdminAccountsView() {
       window.removeEventListener(ADMIN_TOKEN_CHANGED_EVENT, onTokenChanged);
       window.removeEventListener("storage", onStorage);
     };
-  }, [load]);
+  }, [load, resetAllDialogs]);
 
   const openDialog = (action: DialogState["action"], account: AdminAccount) => {
     setDialog({ action, account });
@@ -212,9 +310,82 @@ export function AdminAccountsView() {
     }
   };
 
+  const openAdjustDialog = (account: AdminAccount) => {
+    if (account.is_demo) return;
+    setAdjustDialog({ account });
+    setDelta("");
+    setAdjustReason("");
+    setAdjustError(null);
+    setActionError(null);
+  };
+
+  const adjustSubmitting = pending !== null && pending.action === "adjust";
+
+  const closeAdjustDialog = () => {
+    if (adjustSubmitting) return;
+    setAdjustDialog(null);
+    setDelta("");
+    setAdjustReason("");
+    setAdjustError(null);
+  };
+
+  const submitAdjust = async () => {
+    if (!adjustDialog || pending) return;
+    const parsed = validateAdjust(delta, adjustReason);
+    if ("error" in parsed) {
+      setAdjustError(parsed.error);
+      return;
+    }
+    const account = adjustDialog.account;
+    setPending({ userId: account.user_id, action: "adjust" });
+    setAdjustError(null);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const response = await apiClient.adjustAdminCredits(
+        account.user_id,
+        parsed.delta,
+        parsed.reason
+      );
+      setNotice(`已调整 ${account.username} 积分，当前余额 ${response.balance}`);
+      setAdjustDialog(null);
+      setDelta("");
+      setAdjustReason("");
+      setAdjustError(null);
+      await load(false);
+      if (transactionsDialog && transactionsDialog.account.user_id === account.user_id) {
+        await loadTransactions(transactionsDialog.account);
+      }
+    } catch (error) {
+      if (error instanceof APIError && (error.status === 401 || error.status === 503)) {
+        resetAllDialogs();
+      } else {
+        setAdjustError(errorMessage(error));
+      }
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const openTransactionsDialog = (account: AdminAccount) => {
+    setTransactionsDialog({ account });
+    setTransactions(null);
+    setTransactionsError(null);
+    setActionError(null);
+    void loadTransactions(account);
+  };
+
+  const closeTransactionsDialog = () => {
+    transactionsSeq.current += 1;
+    setTransactionsDialog(null);
+    setTransactions(null);
+    setTransactionsError(null);
+    setTransactionsLoading(false);
+  };
+
   const dialogSubmitting = dialog !== null && pending !== null;
 
-  const rowAction = (userId: string): AccountAction | null =>
+  const rowAction = (userId: string): PendingAction | null =>
     pending !== null && pending.userId === userId ? pending.action : null;
 
   const renderDialog = () => {
@@ -323,6 +494,230 @@ export function AdminAccountsView() {
     );
   };
 
+  const renderAdjustDialog = () => {
+    if (!adjustDialog) return null;
+    const { account } = adjustDialog;
+    const credit = creditAccounts?.find((item) => item.user_id === account.user_id);
+    return (
+      <Dialog open onOpenChange={(open) => (open ? undefined : closeAdjustDialog())}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle>调整积分</DialogTitle>
+            <DialogDescription>
+              为 {account.username} 人工调整积分，正数增加、负数扣减，调整会写入积分流水。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-md border border-hairline bg-hairline-soft px-3 py-2 text-sm text-body break-all">
+              <div>
+                <span className="text-mute">用户名：</span>
+                {account.username}
+              </div>
+              <div>
+                <span className="text-mute">user_id：</span>
+                {account.user_id}
+              </div>
+              <div>
+                <span className="text-mute">当前积分：</span>
+                {credit && credit.balance !== null
+                  ? `${credit.balance} 积分`
+                  : "积分未知"}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-credit-delta"
+                className="text-sm font-medium text-ink"
+              >
+                积分变动（整数，非 0）
+              </label>
+              <Input
+                id="admin-credit-delta"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={delta}
+                onChange={(event) => setDelta(event.target.value)}
+                placeholder="如 50 或 -30"
+                disabled={adjustSubmitting}
+              />
+              <p className="text-xs text-mute">
+                可填 -{MAX_ADJUST_DELTA} 至 {MAX_ADJUST_DELTA}，调减后余额不能为负。
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-credit-reason"
+                className="text-sm font-medium text-ink"
+              >
+                调整原因（必填）
+              </label>
+              <Textarea
+                id="admin-credit-reason"
+                value={adjustReason}
+                onChange={(event) => setAdjustReason(event.target.value)}
+                placeholder="如 体验套餐 A / 人工补偿"
+                disabled={adjustSubmitting}
+              />
+              <p className="text-xs text-mute">去除首尾空白后不超过 {MAX_REASON_LENGTH} 字。</p>
+            </div>
+            {adjustError && (
+              <p role="alert" className="text-sm text-error-deep">
+                {adjustError}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeAdjustDialog}
+              disabled={adjustSubmitting}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void submitAdjust()}
+              disabled={adjustSubmitting}
+            >
+              {adjustSubmitting ? "提交中…" : "确认调整"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  };
+
+  const renderTransactionsDialog = () => {
+    if (!transactionsDialog) return null;
+    const { account } = transactionsDialog;
+    return (
+      <Dialog open onOpenChange={(open) => (open ? undefined : closeTransactionsDialog())}>
+        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle>积分流水</DialogTitle>
+            <DialogDescription className="break-all">
+              {account.username}（user_id：{account.user_id}）最近 100 条积分流水。
+            </DialogDescription>
+          </DialogHeader>
+          {transactionsLoading && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-md border border-hairline bg-elevated px-3 py-2 text-sm text-body"
+            >
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              正在加载积分流水…
+            </div>
+          )}
+          {!transactionsLoading && transactionsError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700"
+            >
+              <span className="flex min-w-0 items-start gap-2 break-words">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                加载失败：{transactionsError}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadTransactions(account)}
+                disabled={transactionsLoading}
+              >
+                重试
+              </Button>
+            </div>
+          )}
+          {!transactionsLoading && !transactionsError && transactions !== null && (
+            transactions.length === 0 ? (
+              <p className="text-sm text-body">暂无积分流水记录。</p>
+            ) : (
+              <ul className="space-y-2">
+                {transactions.map((transaction) => (
+                  <li
+                    key={transaction.id}
+                    className="rounded-lg border border-hairline p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="shrink-0">
+                          {CREDIT_ACTION_LABELS[transaction.action] ?? transaction.action}
+                        </Badge>
+                        <span
+                          className={
+                            transaction.delta > 0
+                              ? "font-semibold text-emerald-700"
+                              : "font-semibold text-red-700"
+                          }
+                        >
+                          {formatSignedDelta(transaction.delta)}
+                        </span>
+                        <span className="text-body">
+                          变动后余额：{transaction.balance_after}
+                        </span>
+                      </div>
+                      <time
+                        className="shrink-0 text-xs text-mute"
+                        dateTime={transaction.created_at}
+                      >
+                        {formatDateTime(transaction.created_at)}
+                      </time>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-body sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">原因：</dt>
+                        <dd className="inline break-words">{transaction.reason ?? "—"}</dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">用途：</dt>
+                        <dd className="inline break-all">{transaction.purpose ?? "—"}</dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">模型：</dt>
+                        <dd className="inline break-all">{transaction.model ?? "—"}</dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">总 token 数：</dt>
+                        <dd className="inline">
+                          {transaction.total_tokens === null
+                            ? "—"
+                            : transaction.total_tokens}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">关联用量事件 id：</dt>
+                        <dd className="inline">
+                          {transaction.usage_event_id === null
+                            ? "—"
+                            : transaction.usage_event_id}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="inline text-mute">流水 id：</dt>
+                        <dd className="inline">{transaction.id}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeTransactionsDialog}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  };
+
+  const creditByUser = new Map(
+    (creditAccounts ?? []).map((credit) => [credit.user_id, credit])
+  );
+
   return (
     <main className="min-h-screen bg-canvas">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
@@ -377,7 +772,7 @@ export function AdminAccountsView() {
             className="flex items-center gap-2 rounded-md border border-hairline bg-elevated px-3 py-2 text-sm text-body"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            正在加载账号与治理事件…
+            正在加载账号、积分与治理事件…
           </div>
         )}
 
@@ -407,7 +802,7 @@ export function AdminAccountsView() {
               <div>
                 <CardTitle>账号</CardTitle>
                 <CardDescription>
-                  查看启用/停用状态，执行停用、解封、撤销全部会话与删除账号操作。
+                  查看启用/停用状态与积分余额，执行停用、解封、撤销全部会话、删除账号、调整积分与查看流水操作。
                 </CardDescription>
               </div>
               {!loading && !loadError && accounts !== null && (
@@ -427,6 +822,12 @@ export function AdminAccountsView() {
                   const currentAction = rowAction(account.user_id);
                   const actionDisabled = pending !== null;
                   const isDemo = account.is_demo;
+                  const credit = creditByUser.get(account.user_id);
+                  const creditText = isDemo || credit?.exempt
+                    ? "免扣"
+                    : credit && credit.balance !== null
+                      ? `${credit.balance} 积分`
+                      : "积分未知";
                   return (
                     <li
                       key={account.user_id}
@@ -449,6 +850,12 @@ export function AdminAccountsView() {
                                 演示账号
                               </Badge>
                             )}
+                            <Badge
+                              variant={isDemo || credit?.exempt ? "outline" : "secondary"}
+                              className="shrink-0"
+                            >
+                              {creditText}
+                            </Badge>
                           </div>
                           <p className="break-all text-xs text-body">
                             <span className="text-mute">user_id：</span>
@@ -478,6 +885,28 @@ export function AdminAccountsView() {
                           </dl>
                         </div>
                         <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openTransactionsDialog(account)}
+                            disabled={actionDisabled}
+                          >
+                            <History className="h-4 w-4" aria-hidden />
+                            流水
+                          </Button>
+                          {!isDemo && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openAdjustDialog(account)}
+                              disabled={actionDisabled}
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden />
+                              {currentAction === "adjust" ? "调整中…" : "调整积分"}
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="outline"
@@ -522,7 +951,7 @@ export function AdminAccountsView() {
                           </Button>
                           {isDemo && (
                             <span className="w-full text-xs text-mute sm:text-right">
-                              演示账号不可删除
+                              演示账号免扣，不可调整积分；演示账号不可删除
                             </span>
                           )}
                         </div>
@@ -590,6 +1019,8 @@ export function AdminAccountsView() {
       </div>
 
       {renderDialog()}
+      {renderAdjustDialog()}
+      {renderTransactionsDialog()}
     </main>
   );
 }

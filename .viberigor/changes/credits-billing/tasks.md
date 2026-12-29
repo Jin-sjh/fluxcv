@@ -78,7 +78,7 @@
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`
   - Depends on: 3.1
 
-- [ ] 3.3 管理页积分展示、调整对话框、流水对话框与令牌变更清理
+- [x] 3.3 管理页积分展示、调整对话框、流水对话框与令牌变更清理
   - Files: `frontend/src/components/admin-accounts-view.tsx`
   - Steps: 在 `/admin/accounts` 加载 `listAdminAccounts()`、`listAdminAccountEvents(50)` 与 `listAdminCredits()`（统一 loading/error/递增序号，任一失败清空列表与事件及积分数据并显示错误重试，401/503 沿用管理令牌事件并清理全部对话框含调整/流水）；每行按 `user_id` 合并账号与积分列表，普通账号显示 `N 积分`、演示账号显示免扣徽标无数字（缺失项显示未知占位）；非演示账号提供「调整积分」对话框：严格整数文本校验（`^[+-]?\d+$`、非零、绝对值≤1,000,000）、必填原因（去空白非空≤200 字）、提交中禁用输入与确认按钮、内联显示客户端/服务端错误（422/409 等保留输入）、成功后关闭并刷新积分列表与流水；演示账号不渲染调整按钮并显示「演示账号免扣，不可调整积分」说明；每行提供「流水」按钮打开对话框展示 loading/错误重试/空态/流水列表（时间、动作、带正负号变动、变动后余额、原因、用途、模型、token 数、关联用量事件 id）；令牌同标签保存/清除或跨标签 `storage` 变化导致重载时清理调整与流水对话框及其输入；既有停用/解封/撤销/删除确认、`changed=false` 提示、提交中禁用、键盘可达与窄屏布局保持不变；运行 lint 与类型检查
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`
