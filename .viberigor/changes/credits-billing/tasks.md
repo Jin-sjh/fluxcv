@@ -66,7 +66,7 @@
 
 ## 3. 前端工作区与管理页（CP3）
 
-- [ ] 3.1 前端积分类型、业务/运维面 API 方法与 402 错误映射
+- [x] 3.1 前端积分类型、业务/运维面 API 方法与 402 错误映射
   - Files: `frontend/src/types/index.ts`、`frontend/src/lib/api-client.ts`、`frontend/src/lib/credits-events.ts`、`frontend/src/app/workspace/ai-errors.ts`、`frontend/src/app/workspace/ai-errors.test.ts`
   - Steps: 新增 `CreditBalanceResponse`、`AdminCreditAccount`、`AdminCreditListResponse`、`CreditTransactionAction`、`AdminCreditTransaction`、`AdminCreditTransactionListResponse`、`AdminCreditAdjustRequest`、`AdminCreditAdjustResponse` 与 `SuggestionFailureReason` 加 `insufficient_credits`；`api-client.ts` 新增 `getCreditBalance()`（业务面）与 `listAdminCredits()`、`listAdminCreditTransactions(userId?, limit?)`、`adjustAdminCredits(userId, delta, reason)`（运维面），在可计费 AI 方法成功返回与收到 402 `INSUFFICIENT_CREDITS` 时调用 `notifyCreditsChanged()`，确保 402 不触发登录失效或管理令牌事件；`credits-events.ts` 提供 `CREDITS_CHANGED_EVENT` 与 `notifyCreditsChanged()`；`ai-errors.ts` 新增 `INSUFFICIENT_CREDITS_MESSAGE`、`LLM_FAILURE_MESSAGES.insufficient_credits`、`fixedLlmError` 在 422/503/502 前处理 402 `INSUFFICIENT_CREDITS`、`suggestionTaskErrorMessage` 处理 402 固定提示并保留 404 等既有文案；补 `ai-errors.test.ts` 单元测试覆盖 402 固定提示、`insufficient_credits`、既有 422/502/503/404 文案不变；运行前端单元测试、lint 与类型检查
   - Verify: `node --experimental-strip-types frontend/src/app/workspace/ai-errors.test.ts`；`cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`

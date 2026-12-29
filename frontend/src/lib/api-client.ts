@@ -2,7 +2,11 @@ import type {
   AdminAccountActionResponse,
   AdminAccountEventListResponse,
   AdminAccountListResponse,
+  AdminCreditAdjustResponse,
+  AdminCreditListResponse,
+  AdminCreditTransactionListResponse,
   ClearApiKeyResponse,
+  CreditBalanceResponse,
   ExperiencePoint,
   ExperienceStructureRequest,
   ExperienceStructureResponse,
@@ -50,6 +54,7 @@ import type {
 import { adminHeaders } from "@/lib/admin-token";
 import { resolveApiBase } from "@/lib/api-base";
 import { formatAPIErrorMessage } from "@/lib/api-error";
+import { notifyCreditsChanged } from "@/lib/credits-events";
 import { getSession, notifySessionExpired, sessionHeaders } from "@/lib/session";
 
 // undefined -> localhost:8000; explicit "" -> same-origin relative paths (production behind Caddy).
@@ -128,6 +133,26 @@ async function request<T>(path: string, options?: RequestInit, face: ApiFace = "
   return res.json();
 }
 
+function isInsufficientCredits(error: unknown): boolean {
+  return (
+    error instanceof APIError &&
+    error.status === 402 &&
+    error.code === "INSUFFICIENT_CREDITS"
+  );
+}
+
+/** Billable AI calls refresh the workspace balance after success and on 402. */
+async function runBillable<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    const result = await operation();
+    notifyCreditsChanged();
+    return result;
+  } catch (error) {
+    if (isInsufficientCredits(error)) notifyCreditsChanged();
+    throw error;
+  }
+}
+
 /** register 即登录：后端创建账号并直接签发会话（change user-auth） */
 export interface AuthSessionResponse {
   token: string;
@@ -175,6 +200,10 @@ export const apiClient = {
   // AI availability probe (business face: login session, change user-auth task 1.6)
   getAiStatus: () =>
     request<{ has_api_key: boolean; llm_available: boolean }>("/api/ai/status", undefined, "business"),
+
+  // Credits (business face: session identity only, change credits-billing)
+  getCreditBalance: () =>
+    request<CreditBalanceResponse>("/api/credits/balance", undefined, "business"),
 
   // Config (ops face: admin token, change api-access-control)
   getModelConfig: () =>
@@ -251,11 +280,39 @@ export const apiClient = {
       "admin"
     ),
 
+  // Admin credit ops (ops face: admin token, change credits-billing)
+  listAdminCredits: () =>
+    request<AdminCreditListResponse>("/api/admin/credits", undefined, "admin"),
+
+  listAdminCreditTransactions: (userId?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (userId !== undefined) params.set("user_id", userId);
+    if (limit !== undefined) params.set("limit", String(limit));
+    const query = params.toString();
+    return request<AdminCreditTransactionListResponse>(
+      `/api/admin/credit-transactions${query ? `?${query}` : ""}`,
+      undefined,
+      "admin"
+    );
+  },
+
+  adjustAdminCredits: (userId: string, delta: number, reason: string) =>
+    request<AdminCreditAdjustResponse>(
+      "/api/admin/credits/adjust",
+      {
+        method: "POST",
+        body: JSON.stringify({ user_id: userId, delta, reason }),
+      },
+      "admin"
+    ),
+
   structureExperience: (data: ExperienceStructureRequest) =>
-    request<ExperienceStructureResponse>("/api/experience/structure", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    runBillable(() =>
+      request<ExperienceStructureResponse>("/api/experience/structure", {
+        method: "POST",
+        body: JSON.stringify(data),
+      })
+    ),
 
   // Point library, resume snapshots and export (change core-workspace)
   listProjects: (userId: string) =>
@@ -336,30 +393,36 @@ export const apiClient = {
     ),
 
   selectPointsByJd: (userId: string, data: ResumeSelectionRequest) =>
-    request<ResumeSelectionResponse>(
-      `/api/resume-selection/${encodeURIComponent(userId)}`,
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
+    runBillable(() =>
+      request<ResumeSelectionResponse>(
+        `/api/resume-selection/${encodeURIComponent(userId)}`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        }
+      )
     ),
 
   askGapQuestions: (userId: string, data: GapQuestionsRequest) =>
-    request<GapQuestionsResponse>(
-      `/api/gap-fill/${encodeURIComponent(userId)}/questions`,
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
+    runBillable(() =>
+      request<GapQuestionsResponse>(
+        `/api/gap-fill/${encodeURIComponent(userId)}/questions`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        }
+      )
     ),
 
   submitGapAnswer: (userId: string, data: GapAnswerRequest) =>
-    request<GapAnswerResponse>(
-      `/api/gap-fill/${encodeURIComponent(userId)}/answer`,
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
+    runBillable(() =>
+      request<GapAnswerResponse>(
+        `/api/gap-fill/${encodeURIComponent(userId)}/answer`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        }
+      )
     ),
 
   createResumeSnapshot: (userId: string, data: ResumeCreateRequest) =>
@@ -480,18 +543,22 @@ export const apiClient = {
     }),
 
   extractImportExperience: (userId: string, data: ImportExtractRequest) =>
-    request<ImportExtraction>(`/api/import/${encodeURIComponent(userId)}/extract-experience`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  createImportSuggestionTask: (userId: string, data: ImportExtractRequest) =>
-    request<ImportSuggestionTaskCreated>(
-      `/api/import/${encodeURIComponent(userId)}/suggestion-tasks`,
-      {
+    runBillable(() =>
+      request<ImportExtraction>(`/api/import/${encodeURIComponent(userId)}/extract-experience`, {
         method: "POST",
         body: JSON.stringify(data),
-      }
+      })
+    ),
+
+  createImportSuggestionTask: (userId: string, data: ImportExtractRequest) =>
+    runBillable(() =>
+      request<ImportSuggestionTaskCreated>(
+        `/api/import/${encodeURIComponent(userId)}/suggestion-tasks`,
+        {
+          method: "POST",
+          body: JSON.stringify(data),
+        }
+      )
     ),
 
   getImportSuggestionTask: (userId: string, taskId: string) =>

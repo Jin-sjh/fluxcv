@@ -597,7 +597,8 @@ export type SuggestionFailureReason =
   | "not_configured"
   | "timeout"
   | "upstream_error"
-  | "invalid_output";
+  | "invalid_output"
+  | "insufficient_credits";
 
 export interface ImportSuggestionTaskCreated {
   task_id: string;
@@ -732,4 +733,61 @@ export interface AdminAccountActionResponse {
   success: boolean;
   changed: boolean;
   account: AdminAccount | null;
+}
+
+// ============================================
+// 积分（对照 backend/app/routes/credits.py、admin_credits.py）
+// ============================================
+
+export interface CreditBalanceResponse {
+  balance: number | null;
+  exempt: boolean;
+}
+
+export interface AdminCreditAccount {
+  user_id: string;
+  username: string;
+  status: AdminAccountStatus;
+  is_demo: boolean;
+  exempt: boolean;
+  balance: number | null;
+  created_at: string;
+}
+
+export interface AdminCreditListResponse {
+  accounts: AdminCreditAccount[];
+  total: number;
+}
+
+export type CreditTransactionAction = "signup" | "usage" | "admin_adjust";
+
+export interface AdminCreditTransaction {
+  id: number;
+  user_id: string;
+  action: CreditTransactionAction;
+  delta: number;
+  balance_after: number;
+  reason: string | null;
+  purpose: string | null;
+  model: string | null;
+  total_tokens: number | null;
+  usage_event_id: number | null;
+  created_at: string;
+}
+
+export interface AdminCreditTransactionListResponse {
+  transactions: AdminCreditTransaction[];
+  count: number;
+}
+
+export interface AdminCreditAdjustRequest {
+  user_id: string;
+  delta: number;
+  reason: string;
+}
+
+export interface AdminCreditAdjustResponse {
+  success: boolean;
+  balance: number;
+  transaction: AdminCreditTransaction;
 }
