@@ -25,6 +25,15 @@ def _insert_one_row_in_every_business_table():
             "VALUES ('user_alice', 'Alice', 'disable', 'sample')"
         )
         conn.execute(
+            "INSERT INTO credit_wallets (user_id, balance) "
+            "VALUES ('user_alice', 100)"
+        )
+        conn.execute(
+            "INSERT INTO credit_transactions "
+            "(user_id, action, delta, balance_after) "
+            "VALUES ('user_alice', 'signup', 100, 100)"
+        )
+        conn.execute(
             "INSERT INTO user_profiles (user_id, profile) "
             "VALUES ('user_alice', '{\"user_id\": \"user_alice\"}'::jsonb)"
         )
@@ -65,7 +74,7 @@ def test_previous_test_rows_are_truncated_and_migrations_remain():
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-    assert versions == [1, 2]
+    assert versions == [1, 2, 3]
 
 
 def test_resolver_ignores_production_database_url(monkeypatch):

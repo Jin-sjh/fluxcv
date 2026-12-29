@@ -39,6 +39,8 @@ PG_ENV_VARS = {
 SNAPSHOT_TABLES = (
     "accounts",
     "account_events",
+    "credit_wallets",
+    "credit_transactions",
     "user_profiles",
     "point_libraries",
     "point_library_backups",
@@ -890,6 +892,101 @@ def _seed_sample_database_rows():
                 "USD",
             ),
         )
+        usage_row = connection.execute(
+            "SELECT id FROM llm_usage_events LIMIT 1"
+        ).fetchone()
+        connection.execute(
+            """
+            INSERT INTO accounts (
+                username_lower, username, user_id, password_hash,
+                password_version, active_sessions, is_demo, created_at,
+                status
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "demo",
+                "demo",
+                "user_demo_showcase",
+                "$2b$12$demohashnotplaintextplaceholder",
+                1,
+                jsonb([]),
+                True,
+                "2026-01-03T03:04:05+00:00",
+                "active",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO credit_wallets (user_id, balance, created_at, updated_at)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                90,
+                "2026-01-02T03:11:00+00:00",
+                "2026-01-02T03:13:00+00:00",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO credit_transactions (
+                user_id, action, delta, balance_after, reason, purpose, model,
+                total_tokens, usage_event_id, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                "signup",
+                100,
+                100,
+                None,
+                None,
+                None,
+                None,
+                None,
+                "2026-01-02T03:11:00+00:00",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO credit_transactions (
+                user_id, action, delta, balance_after, reason, purpose, model,
+                total_tokens, usage_event_id, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                "usage",
+                -15,
+                85,
+                None,
+                "sample_purpose",
+                "sample-model",
+                15,
+                usage_row["id"],
+                "2026-01-02T03:12:00+00:00",
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO credit_transactions (
+                user_id, action, delta, balance_after, reason, purpose, model,
+                total_tokens, usage_event_id, created_at
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                "user_backup_sample",
+                "admin_adjust",
+                0 + 5,
+                90,
+                "manual top up",
+                None,
+                None,
+                None,
+                None,
+                "2026-01-02T03:13:00+00:00",
+            ),
+        )
 
 
 def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
@@ -898,7 +995,9 @@ def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
     with get_connection() as connection:
         source_snapshot = _snapshot_from_connection(connection)
     expected_counts = {table: 1 for table in SNAPSHOT_TABLES}
-    expected_counts["schema_migrations"] = 2
+    expected_counts["schema_migrations"] = 3
+    expected_counts["accounts"] = 2
+    expected_counts["credit_transactions"] = 3
     assert {
         table: len(rows) for table, rows in source_snapshot.items()
     } == expected_counts
@@ -947,12 +1046,42 @@ def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
             target_snapshot["user_profiles"][0]["profile"]["basic_info"]["name"]
             == "备份样本"
         )
-        restored_account = target_snapshot["accounts"][0]
+        accounts_by_id = {
+            row["user_id"]: row for row in target_snapshot["accounts"]
+        }
+        restored_account = accounts_by_id["user_backup_sample"]
         assert restored_account["status"] == "disabled"
         assert restored_account["disabled_at"].astimezone(timezone.utc).isoformat() == (
             "2026-01-02T04:00:00+00:00"
         )
         assert restored_account["disabled_reason"] == "sample disable reason"
+        assert accounts_by_id["user_demo_showcase"]["is_demo"] is True
+        assert target_snapshot["credit_wallets"] == [
+            {
+                "user_id": "user_backup_sample",
+                "balance": 90,
+                "created_at": source_snapshot["credit_wallets"][0]["created_at"],
+                "updated_at": source_snapshot["credit_wallets"][0]["updated_at"],
+            }
+        ]
+        restored_transactions = target_snapshot["credit_transactions"]
+        assert [row["action"] for row in restored_transactions] == [
+            "signup",
+            "usage",
+            "admin_adjust",
+        ]
+        assert [row["delta"] for row in restored_transactions] == [100, -15, 5]
+        assert [row["balance_after"] for row in restored_transactions] == [
+            100,
+            85,
+            90,
+        ]
+        assert restored_transactions[1]["usage_event_id"] == 1
+        assert restored_transactions[2]["reason"] == "manual top up"
+        assert all(
+            row["user_id"] != "user_demo_showcase"
+            for row in restored_transactions
+        )
         restored_event = target_snapshot["account_events"][0]
         assert restored_event["action"] == "disable"
         assert restored_event["reason"] == "sample disable reason"

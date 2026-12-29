@@ -126,6 +126,49 @@ MIGRATIONS = [
             """,
         ],
     ),
+    (
+        3,
+        "credits_billing",
+        [
+            """
+            CREATE TABLE credit_wallets (
+                user_id text PRIMARY KEY,
+                balance integer NOT NULL DEFAULT 0,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                updated_at timestamptz NOT NULL DEFAULT now()
+            )
+            """,
+            """
+            CREATE TABLE credit_transactions (
+                id bigserial PRIMARY KEY,
+                user_id text NOT NULL,
+                action text NOT NULL
+                    CHECK (action IN ('signup', 'usage', 'admin_adjust')),
+                delta integer NOT NULL CHECK (delta <> 0),
+                balance_after integer NOT NULL,
+                reason text,
+                purpose text,
+                model text,
+                total_tokens integer,
+                usage_event_id bigint,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+            """,
+            """
+            CREATE INDEX credit_transactions_created_at_idx
+            ON credit_transactions (created_at, id)
+            """,
+            """
+            CREATE INDEX credit_transactions_user_id_created_at_idx
+            ON credit_transactions (user_id, created_at, id)
+            """,
+            """
+            CREATE UNIQUE INDEX credit_transactions_usage_event_id_key
+            ON credit_transactions (usage_event_id)
+            WHERE usage_event_id IS NOT NULL
+            """,
+        ],
+    ),
 ]
 
 

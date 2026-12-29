@@ -2,7 +2,7 @@
 
 ## 1. 迁移 v3、积分服务与存储基线（CP1）
 
-- [ ] 1.1 追加迁移版本 3（积分钱包与流水表、约束、索引）并同步测试清库/迁移/隔离/启动/备份硬编码
+- [x] 1.1 追加迁移版本 3（积分钱包与流水表、约束、索引）并同步测试清库/迁移/隔离/启动/备份硬编码
   - Files: `backend/app/db/migrations.py`、`backend/tests/conftest.py`、`backend/tests/db_helpers.py`、`backend/tests/test_db_migrations.py`、`backend/tests/test_db_isolation.py`、`backend/tests/test_database_startup.py`、`backend/tests/test_backup_db_scripts.py`
   - Steps: 先改 `test_db_migrations.py` 写会失败的断言与场景（空库到版本 3 共 11 张表、`credit_wallets` 主键/默认值/时间戳、`credit_transactions` 列与三动作检查约束/`delta <> 0`/时间与用户+时间索引/`usage_event_id` 非空部分唯一索引、无外键、版本 1 与版本 2 库原地升级保留存量账号/治理事件/JSONB 文档/用量行且新表为空、重复迁移幂等、版本 3 语句失败整次回滚且不残留新表/版本、缺失连接串 CLI 失败脱敏），把该文件硬编码版本断言由 2 改 3、`_ALL_TABLES`/`_EXPECTED_TABLES` 加两表、失败注入 broken 迁移版本由 3 改 4；同步 `conftest._BUSINESS_TABLES` 与 `db_helpers.BUSINESS_TABLES` 加两表，`db_helpers.py` 增加钱包/流水查询辅助与预开钱包辅助；更新 `test_db_isolation.py` 种子插入 `credit_wallets` 与 `credit_transactions` 各一行（满足 `delta <> 0` 与动作白名单）并断言 10 张业务表各 1 行、版本 `[1, 2, 3]`；更新 `test_database_startup.py` 启动输出 `"3 1 1"` 与版本列表 `[1, 2, 3]`；`test_backup_db_scripts.py` 的 `SNAPSHOT_TABLES` 加入两表（共 11 张含 `schema_migrations`）、种子写入钱包/流水、`expected_counts["schema_migrations"]=3`、恢复后逐表比对一致；在 `migrations.py` 追加 `(3, "credits_billing", [...])` 纯增量 DDL；运行迁移、隔离、启动、备份相关测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_db_migrations.py tests/test_db_isolation.py tests/test_database_startup.py tests/test_backup_db_scripts.py`（真实 PostgreSQL 测试库；具备 PG18 客户端工具时运行真实备份恢复往返，缺失工具的条件 skip 如实记录）

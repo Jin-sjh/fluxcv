@@ -93,6 +93,8 @@ _ENV_VARS = (
 _BUSINESS_TABLES = (
     "accounts",
     "account_events",
+    "credit_wallets",
+    "credit_transactions",
     "user_profiles",
     "point_libraries",
     "point_library_backups",

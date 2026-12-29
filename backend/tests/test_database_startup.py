@@ -157,7 +157,7 @@ def test_migrations_and_seed_are_explicit_operations(tmp_path):
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip().splitlines()[-1] == "2 1 1"
+    assert result.stdout.strip().splitlines()[-1] == "3 1 1"
     combined = result.stdout + result.stderr
     assert "postgresql://" not in combined
     assert set(profile_documents()) == {"user_demo_001"}
@@ -227,7 +227,7 @@ def test_lifespan_defaults_to_migration_without_seed_and_closes_pool(
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-    assert versions == [1, 2]
+    assert versions == [1, 2, 3]
 
 
 def test_lifespan_seeds_whitelisted_demo_data_when_enabled(tmp_path, monkeypatch):

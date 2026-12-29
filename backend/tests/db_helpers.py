@@ -11,6 +11,8 @@ from app.db.connection import get_connection
 BUSINESS_TABLES = (
     "accounts",
     "account_events",
+    "credit_wallets",
+    "credit_transactions",
     "user_profiles",
     "point_libraries",
     "point_library_backups",
@@ -18,6 +20,60 @@ BUSINESS_TABLES = (
     "chat_sessions",
     "llm_usage_events",
 )
+
+
+def wallet_rows() -> List[dict]:
+    with get_connection() as conn:
+        return list(
+            conn.execute(
+                "SELECT * FROM credit_wallets ORDER BY user_id"
+            ).fetchall()
+        )
+
+
+def credit_transaction_rows(user_id: Optional[str] = None) -> List[dict]:
+    with get_connection() as conn:
+        if user_id is None:
+            return list(
+                conn.execute(
+                    "SELECT * FROM credit_transactions ORDER BY id"
+                ).fetchall()
+            )
+        return list(
+            conn.execute(
+                "SELECT * FROM credit_transactions "
+                "WHERE user_id = %s ORDER BY id",
+                (user_id,),
+            ).fetchall()
+        )
+
+
+def ensure_wallet(user_id: str, initial: Optional[int] = None) -> int:
+    """Pre-open a wallet (and one signup row) before snapshotting digests."""
+    if initial is None:
+        from app.config import settings
+
+        initial = int(settings.FLUXCV_SIGNUP_CREDITS)
+    with get_connection() as conn:
+        row = conn.execute(
+            "INSERT INTO credit_wallets (user_id, balance) VALUES (%s, %s) "
+            "ON CONFLICT (user_id) DO NOTHING RETURNING balance",
+            (user_id, initial),
+        ).fetchone()
+        if row is not None and initial > 0:
+            conn.execute(
+                "INSERT INTO credit_transactions "
+                "(user_id, action, delta, balance_after) "
+                "VALUES (%s, 'signup', %s, %s)",
+                (user_id, initial, initial),
+            )
+        if row is not None:
+            return int(row["balance"])
+        existing = conn.execute(
+            "SELECT balance FROM credit_wallets WHERE user_id = %s",
+            (user_id,),
+        ).fetchone()
+        return int(existing["balance"])
 
 
 def usage_rows() -> List[dict]:
