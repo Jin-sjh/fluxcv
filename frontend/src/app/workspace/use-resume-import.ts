@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api-client";
+import { notifyCreditsChanged } from "@/lib/credits-events";
 import type {
   ExperiencePoint,
   ImportCommitRequest,
@@ -19,7 +20,6 @@ import type {
   ScenarioKey,
 } from "@/types";
 import {
-  SUGGESTION_FAILED_MESSAGE,
   SUGGESTION_INTERRUPTED_MESSAGE,
   aiErrorMessage,
   fixedLlmReasonMessage,
@@ -274,10 +274,10 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
       let created: ImportSuggestionTaskCreated;
       try {
         created = await apiClient.createImportSuggestionTask(userId, { text: sourceText });
-      } catch {
+      } catch (err) {
         if (generation !== runGenerationRef.current) return;
         setSuggestionStage("failed");
-        setSuggestionError(SUGGESTION_FAILED_MESSAGE);
+        setSuggestionError(suggestionTaskErrorMessage(err));
         return;
       }
       if (generation !== runGenerationRef.current) return;
@@ -318,10 +318,12 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
           setSuggestionError(null);
           setUpdateConfirms({});
           setExtraction((prev) => (prev ? { ...prev, suggested_updates: updates } : prev));
+          notifyCreditsChanged();
           return;
         }
         setSuggestionStage("failed");
         setSuggestionError(fixedLlmReasonMessage(result.reason));
+        notifyCreditsChanged();
       };
 
       void poll();

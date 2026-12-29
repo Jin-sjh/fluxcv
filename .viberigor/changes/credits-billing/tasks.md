@@ -72,7 +72,7 @@
   - Verify: `node --experimental-strip-types frontend/src/app/workspace/ai-errors.test.ts`；`cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`
   - Depends on: 2.4
 
-- [ ] 3.2 工作区余额展示组件、刷新与错误态、建议任务错误提示与余额通知
+- [x] 3.2 工作区余额展示组件、刷新与错误态、建议任务错误提示与余额通知
   - Files: `frontend/src/components/credits-balance.tsx`、`frontend/src/app/workspace/page.tsx`、`frontend/src/app/workspace/use-resume-import.ts`、AI 面板错误展示路径（`jd-match-panel.tsx`、`gap-fill-panel.tsx`、`import-panel.tsx`、`resume-import-panel.tsx`、`draft-review-panel.tsx` 等按实际检查）
   - Steps: 实现余额组件：挂载/窗口 `focus`/标签页可见/监听 `CREDITS_CHANGED_EVENT`/手动刷新按钮（`aria-label="刷新积分"`）触发读取，加载中占位并禁用刷新按钮，普通账号显示 `N 积分`（负值显示真实负数）、演示账号显示「免扣」徽标无数字，读取失败保留上次成功值并显示轻量内联「积分读取失败」与「重试」不阻断编辑不弹窗/不跳转，递增序号丢弃过期响应，390px 不横向溢出；挂到 `ResumeEditor` 的 `headerActions` 会话操作附近；`use-resume-import.ts` 的任务创建失败改用 `suggestionTaskErrorMessage(err)`，轮询到终态（`succeeded`/`failed`）后调用 `notifyCreditsChanged()`，`insufficient_credits` 显示统一积分不足提示并保留原文与主结果；检查所有 AI 面板 402 均走统一固定提示、保留输入且不触发门事件；运行 lint、类型检查及既有前端单元测试
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`

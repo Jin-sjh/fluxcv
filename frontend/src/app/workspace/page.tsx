@@ -30,6 +30,7 @@ import { DEFAULT_RESUME_STYLE, ResumePreview } from "@/components/resume-preview
 import type { ResumeDocument } from "@/lib/resume-source";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import { ChangePasswordButton } from "@/components/change-password";
+import { CreditsBalance } from "@/components/credits-balance";
 import type {
   ExperiencePoint,
   Project,
@@ -479,6 +480,7 @@ function WorkspaceContent() {
           }}
           headerActions={
             <>
+              <CreditsBalance />
               <LogoutButton />
               <ChangePasswordButton />
               <Button
