@@ -788,6 +788,7 @@ class FakeLLM:
 
     def __init__(self, monkeypatch, requirements=None, selected=None, projects=None, fail_on=None):
         self.calls = []
+        self.kwargs = []
         self.replies = {
             LLMRequirements: LLMRequirements(requirements=["要求甲", "要求乙", "要求丙"] if requirements is None else requirements),
             LLMProjectSelection: LLMProjectSelection(selected=[] if selected is None else selected),
@@ -798,6 +799,7 @@ class FakeLLM:
 
     async def __call__(self, response_model, messages, **kwargs):
         self.calls.append((response_model, messages))
+        self.kwargs.append(kwargs)
         if self.fail_on is response_model:
             raise ResumeSelectionException("boom", code="LLM_FAILED", status_code=502, details={"reason": "upstream_error"})
         return self.replies[response_model]
@@ -821,6 +823,7 @@ def test_service_happy_path_runs_three_calls_in_order(auth_client, uid, monkeypa
                              {"project": "p3", "points": [{"point": "q3", "reason": "对应要求甲", "requirements": ["R1"]}]}])
     result = _run(selection_service.select(uid, "招聘数据分析师", "campus_recruit"))
     assert fake.models == [LLMRequirements, LLMProjectSelection, LLMPointSelection]
+    assert [kwargs.get("user_id") for kwargs in fake.kwargs] == [uid, uid, uid]
     assert (result.scenario, result.scenario_source) == ("campus_recruit", "request")
     assert [m.key for m in result.modules] == ["internship_experience", "project_experience"]
     assert [e.project.name for e in result.modules[0].projects] == ["新实习"]
@@ -928,7 +931,13 @@ def test_service_invalid_user_id_calls_nothing(monkeypatch):
 
 # ---------------------------------------------------------------- 2.3 route (HTTP)
 
-from db_helpers import business_digest  # noqa: E402
+from db_helpers import (  # noqa: E402
+    business_digest,
+    credit_transaction_rows,
+    ensure_wallet,
+    usage_rows,
+    wallet_rows,
+)
 
 SEL = "/api/resume-selection"
 
@@ -1021,6 +1030,85 @@ def test_route_is_read_only_on_success_and_on_failure(auth_client, uid, monkeypa
     FakeLLM(monkeypatch, selected=[{"project": "p1", "reason": "x"}], fail_on=LLMPointSelection)
     assert _post(auth_client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"}).status_code == 502
     assert _digest() == before
+
+
+def _real_gateway_replies(monkeypatch, replies):
+    calls = []
+    queue = list(replies)
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        content = queue.pop(0)
+        u = SimpleNamespace(
+            prompt_tokens=100,
+            completion_tokens=50,
+            total_tokens=150,
+            completion_details=None,
+            prompt_tokens_details=None,
+        )
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=u,
+        )
+
+    fake = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+    return calls
+
+
+_SELECTION_REPLIES = [
+    '{"requirements": ["要求甲"]}',
+    '{"selected": [{"project": "p1", "reason": "相关"}]}',
+    '{"projects": [{"project": "p1", "points": '
+    '[{"point": "q1", "reason": "对应要求", "requirements": ["R1"]}]}]}',
+]
+
+
+def test_route_real_gateway_charges_each_of_three_calls(auth_client, uid, monkeypatch):
+    _sel_user(auth_client, uid, _FIVE)
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key")
+    calls = _real_gateway_replies(monkeypatch, _SELECTION_REPLIES)
+    resp = _post(auth_client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"})
+    assert resp.status_code == 200
+    assert len(calls) == 3
+    assert wallet_rows()[0]["balance"] == 97
+    transactions = credit_transaction_rows(uid)
+    assert [row["action"] for row in transactions] == [
+        "signup", "usage", "usage", "usage"
+    ]
+    assert [row["balance_after"] for row in transactions] == [100, 99, 98, 97]
+    assert all(row["delta"] == -1 for row in transactions[1:])
+    assert all(row["purpose"] == "resume_selection" for row in transactions[1:])
+    rows = usage_rows()
+    assert len(rows) == 3
+    assert [row["usage_event_id"] for row in transactions[1:]] == [
+        row["id"] for row in rows
+    ]
+
+
+def test_route_midway_insufficient_credits_is_402_without_partial_result(
+    auth_client, uid, monkeypatch
+):
+    _sel_user(auth_client, uid, _FIVE)
+    ensure_wallet(uid, 2)
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key")
+    calls = _real_gateway_replies(monkeypatch, _SELECTION_REPLIES)
+    resp = _post(auth_client, uid, {"jd_text": "招聘", "scenario": "campus_recruit"})
+    assert resp.status_code == 402
+    body = resp.json()
+    assert body["code"] == "INSUFFICIENT_CREDITS"
+    assert body["message"] == "积分不足，请联系管理员调整后再试"
+    assert body["details"] == {"balance": 0, "required": 1}
+    assert "modules" not in body
+    assert len(calls) == 2
+    rows = usage_rows()
+    assert len(rows) == 2
+    transactions = credit_transaction_rows(uid)
+    assert [row["action"] for row in transactions] == ["signup", "usage", "usage"]
+    assert [row["balance_after"] for row in transactions] == [2, 1, 0]
+    assert wallet_rows()[0]["balance"] == 0
 
 
 # ---------------------------------------------------------------- review fixes (stage 5)

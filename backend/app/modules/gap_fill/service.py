@@ -52,7 +52,7 @@ async def ask(user_id: str, request: GapQuestionsRequest) -> GapQuestionsRespons
     project, points = _project_context(user_id, request.project_id)
     reply = await call_llm(LLMGapQuestions,
                            build_questions_messages(request.requirement, project, points, request.jd_text),
-                           purpose="gap_fill")
+                           purpose="gap_fill", user_id=user_id)
     return GapQuestionsResponse(requirement=request.requirement, project_id=project.id,
                                 questions=clean_questions(reply.questions))
 
@@ -67,7 +67,7 @@ async def answer(user_id: str, request: GapAnswerRequest) -> GapAnswerResponse:
         LLMGapAnswer,
         build_answer_messages(request.requirement, project, points, request.jd_text,
                               request.history, request.answer),
-        purpose="gap_fill")
+        purpose="gap_fill", user_id=user_id)
     if not reply.enough:
         return _need_more(clean_follow_up(reply.follow_up), [])
 

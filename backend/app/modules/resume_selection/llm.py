@@ -8,11 +8,11 @@ LLM 调用封装。
 """
 
 import logging
-from typing import List, Type, TypeVar
+from typing import List, Optional, Type, TypeVar
 
 from pydantic import BaseModel
 
-from app.exceptions import ResumeSelectionException
+from app.exceptions import FluxCVException, ResumeSelectionException
 from app.services import llm_gateway
 from app.services import llm_redact
 from app.services.llm_gateway import GatewayError
@@ -39,21 +39,27 @@ def _not_configured() -> ResumeSelectionException:
     )
 
 
-async def create_instructor_response_async(response_model, messages, max_retries, purpose, timeout):
+async def create_instructor_response_async(response_model, messages, max_retries, purpose, timeout,
+                                           user_id: Optional[str] = None):
     """Structured call through the gateway; the timeout is the total budget."""
     return await llm_gateway.structured(
-        purpose, response_model, messages, max_attempts=max_retries, timeout=timeout)
+        purpose, response_model, messages, max_attempts=max_retries, timeout=timeout,
+        user_id=user_id)
 
 
 async def call_llm(response_model: Type[T], messages: List[dict],
                    max_retries: int = MAX_ATTEMPTS, timeout: float = CALL_TIMEOUT_SECONDS,
-                   purpose: str = "resume_selection") -> T:
+                   purpose: str = "resume_selection",
+                   user_id: Optional[str] = None) -> T:
     try:
         # The gateway owns the timeout, so a timed-out call is recorded as "timeout".
         return await create_instructor_response_async(
             response_model=response_model, messages=messages,
-            max_retries=max_retries, purpose=purpose, timeout=timeout)
+            max_retries=max_retries, purpose=purpose, timeout=timeout,
+            user_id=user_id)
     except ResumeSelectionException:
+        raise
+    except FluxCVException:
         raise
     except GatewayError as exc:
         if exc.kind == "not_configured":

@@ -50,10 +50,16 @@ async def select(user_id: str, jd_text: str, scenario: Optional[str] = None) -> 
         hints.append(HINT_LOW_POINT_COVERAGE)
     template = get_templates()[structure.scenario]
 
-    extracted = await call_llm(LLMRequirements, build_requirements_messages(jd_text))
+    extracted = await call_llm(
+        LLMRequirements, build_requirements_messages(jd_text), user_id=user_id
+    )
     requirements, warnings = clean_requirements(extracted.requirements)
 
-    layer1 = await call_llm(LLMProjectSelection, build_project_messages(requirements, candidates, template))
+    layer1 = await call_llm(
+        LLMProjectSelection,
+        build_project_messages(requirements, candidates, template),
+        user_id=user_id,
+    )
     picks, layer1_warnings = validate_projects(layer1.selected, candidates)
     warnings += layer1_warnings
     if not picks:
@@ -63,7 +69,11 @@ async def select(user_id: str, jd_text: str, scenario: Optional[str] = None) -> 
 
     selected = [project for project, _ in picks]
     refs = number_points(selected)
-    layer2 = await call_llm(LLMPointSelection, build_point_messages(requirements, selected, refs, template))
+    layer2 = await call_llm(
+        LLMPointSelection,
+        build_point_messages(requirements, selected, refs, template),
+        user_id=user_id,
+    )
     kept, layer2_warnings = validate_points(layer2.projects, picks, refs, requirements)
     warnings += layer2_warnings
     return assemble_response(user_id, structure.scenario, structure.scenario_source,

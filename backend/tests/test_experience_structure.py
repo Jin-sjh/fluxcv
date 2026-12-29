@@ -156,19 +156,42 @@ class TestCleanExperienceDraft:
         calls = []
 
         async def fake_structured(purpose, response_model, messages, **kwargs):
-            calls.append((purpose, response_model, messages))
+            calls.append((purpose, response_model, messages, kwargs))
             return LLMExperienceDraft(
                 project={"name": "项目", "type": "internship"},
                 points=[{"line": "完成实验", "tags": ["实验"], "metric": "提升 10%"}],
             )
 
         monkeypatch.setattr(experience_service.llm_gateway, "structured", fake_structured)
-        result = asyncio.run(experience_service.ExperienceService.structure_experience("原始经历"))
+        result = asyncio.run(
+            experience_service.ExperienceService.structure_experience(
+                "原始经历", user_id="u1"
+            )
+        )
         assert result.project.name == "项目"
         assert result.points[0].line == "完成实验"
         assert calls[0][0] == "experience_structuring"
         assert calls[0][1] is LLMExperienceDraft
         assert "原始经历" in str(calls[0][2])
+        assert calls[0][3]["user_id"] == "u1"
+
+    def test_service_passes_through_insufficient_credits(self, monkeypatch):
+        from app.exceptions import InsufficientCredits
+        from app.modules.data_entry import experience_service
+
+        async def boom(purpose, response_model, messages, **kwargs):
+            raise InsufficientCredits(0)
+
+        monkeypatch.setattr(experience_service.llm_gateway, "structured", boom)
+        with pytest.raises(InsufficientCredits) as err:
+            asyncio.run(
+                experience_service.ExperienceService.structure_experience(
+                    "原始经历", user_id="u1"
+                )
+            )
+        assert err.value.status_code == 402
+        assert err.value.code == "INSUFFICIENT_CREDITS"
+        assert err.value.details == {"balance": 0, "required": 1}
 
 
 class TestStructureRoute:
@@ -208,6 +231,7 @@ class TestStructureRoute:
         {"raw_input": "   "},
         {"raw_input": "a" * 10001},
         {"raw_input": "ok", "extra": 1},
+        {"raw_input": "ok", "user_id": "someone-else"},
     ])
     def test_invalid_body_returns_422_without_calling_llm(self, auth_client, monkeypatch, payload):
         from app.services import llm_gateway
@@ -272,11 +296,21 @@ class TestStructureRoute:
         return comp
 
     @staticmethod
-    def _reply(content):
+    def _reply(content, usage=None):
         import types
 
+        u = None
+        if usage is not None:
+            u = types.SimpleNamespace(
+                prompt_tokens=usage[0],
+                completion_tokens=usage[1],
+                total_tokens=sum(usage),
+                completion_details=None,
+                prompt_tokens_details=None,
+            )
         return types.SimpleNamespace(
-            choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=content))]
+            choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=content))],
+            usage=u,
         )
 
     def _configure_llm(self, monkeypatch, key="test-key-abc123"):
@@ -378,6 +412,78 @@ class TestStructureRoute:
         resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
         assert resp.status_code == 502
         assert resp.json()["details"] == {"reason": "upstream_error"}
+
+    def test_route_charges_the_session_user(self, auth_client, auth_user, monkeypatch):
+        import json as _json
+
+        from app.config import settings
+        from db_helpers import (
+            credit_transaction_rows,
+            usage_rows,
+            wallet_rows,
+        )
+
+        self._configure_llm(monkeypatch)
+        self._use_completion(
+            monkeypatch,
+            self._reply(
+                _json.dumps({
+                    "project": {"name": "项目", "type": "project"},
+                    "points": [{"line": "完成整理", "tags": [], "metric": None}],
+                }),
+                usage=(100, 50),
+            ),
+        )
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
+        assert resp.status_code == 200
+        uid = auth_user["user_id"]
+        assert wallet_rows()[0]["balance"] == 99
+        transactions = credit_transaction_rows(uid)
+        assert [row["action"] for row in transactions] == ["signup", "usage"]
+        charge = transactions[1]
+        assert charge["delta"] == -1
+        assert charge["balance_after"] == 99
+        assert charge["purpose"] == "experience_structuring"
+        assert charge["model"] == settings.INSTRUCTOR_MODEL
+        assert charge["total_tokens"] == 150
+        rows = usage_rows()
+        assert len(rows) == 1
+        assert rows[0]["purpose"] == "experience_structuring"
+        assert rows[0]["total_tokens"] == 150
+        assert charge["usage_event_id"] == rows[0]["id"]
+
+    def test_insufficient_credits_returns_402_without_upstream(
+        self, auth_client, auth_user, monkeypatch
+    ):
+        import json as _json
+
+        from db_helpers import (
+            credit_transaction_rows,
+            ensure_wallet,
+            usage_rows,
+            wallet_rows,
+        )
+
+        uid = auth_user["user_id"]
+        ensure_wallet(uid, 0)
+        self._configure_llm(monkeypatch)
+        comp = self._use_completion(
+            monkeypatch,
+            lambda: self._reply(_json.dumps({
+                "project": {"name": "项目", "type": "project"},
+                "points": [{"line": "完成整理", "tags": [], "metric": None}],
+            })),
+        )
+        resp = auth_client.post(self.URL, json={"raw_input": "一段经历"})
+        assert resp.status_code == 402
+        body = resp.json()
+        assert body["code"] == "INSUFFICIENT_CREDITS"
+        assert body["message"] == "积分不足，请联系管理员调整后再试"
+        assert body["details"] == {"balance": 0, "required": 1}
+        assert comp.calls == []
+        assert usage_rows() == []
+        assert credit_transaction_rows(uid) == []
+        assert wallet_rows()[0]["balance"] == 0
 
     def test_local_provider_without_key_is_not_503(self, auth_client, monkeypatch):
         import json as _json

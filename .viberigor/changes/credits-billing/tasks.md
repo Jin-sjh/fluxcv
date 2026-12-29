@@ -40,7 +40,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_gateway.py tests/test_llm_usage.py tests/test_credits_billing.py`
   - Depends on: 1.4
 
-- [ ] 2.2 选点、缺口追问/回答与经历整理按当前登录用户计费并原样透传 402
+- [x] 2.2 选点、缺口追问/回答与经历整理按当前登录用户计费并原样透传 402
   - Files: `backend/app/modules/resume_selection/llm.py`、`backend/app/modules/resume_selection/service.py`、`backend/app/modules/gap_fill/service.py`、`backend/app/modules/data_entry/experience_service.py`、`backend/app/routes/data_entry/experience.py`、`backend/tests/test_llm_call_sites.py`、`backend/tests/test_experience_structure.py`、`backend/tests/test_gap_fill.py`、`backend/tests/test_resume_selection.py`
   - Steps: 先写失败测试：`call_llm` 接收并透传 `user_id` 且 `except FluxCVException: raise` 位于兜底异常前；`resume_selection.service.select` 三次内部调用均传当前用户、每次成功各扣一次并各写一条 `usage` 流水、中途余额不足返回 402 且不返回部分结果不退款；`gap_fill.service.ask/answer` 传 `user_id`；`structure_experience(raw_input, *, user_id)` 传 `user_id` 并透传 `FluxCVException`，`POST /api/experience/structure` 取 `identity["user_id"]` 按会话用户计费、拒绝请求体多余 `user_id`；选点、缺口追问/回答、经历整理余额不足时返回 402 `INSUFFICIENT_CREDITS`（`details.balance`/`required: 1`）而非 502/503，不发起上游、不写用量/流水；更新 `test_experience_structure.py:166` 服务直调用签名并断言透传；按 design D8 适配 `test_gap_fill.py` 真实网关失败/成功用例的 `business_digest`（失败类预开钱包再断言摘要不变、成功类预开钱包排除用量与积分表并单独断言扣费/流水）；实现调用点与路由身份传递；运行调用点、经历整理与缺口测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_llm_call_sites.py tests/test_experience_structure.py tests/test_gap_fill.py tests/test_resume_selection.py`

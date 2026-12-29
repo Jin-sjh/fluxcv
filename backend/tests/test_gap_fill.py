@@ -449,7 +449,14 @@ def test_prompt_builders_do_not_modify_their_inputs():
 import app.modules.gap_fill.service as gap_service  # noqa: E402
 import app.modules.resume_selection.llm as selection_llm  # noqa: E402
 from app.config import settings  # noqa: E402
-from db_helpers import business_digest, point_library_row  # noqa: E402
+from db_helpers import (  # noqa: E402
+    business_digest,
+    credit_transaction_rows,
+    ensure_wallet,
+    point_library_row,
+    usage_rows,
+    wallet_rows,
+)
 
 
 def _gap_user(auth_client, uid, points=("搭建日报看板",), name="数据平台"):
@@ -474,6 +481,7 @@ class FakeGapLLM:
 
     def __init__(self, monkeypatch, questions=None, answer=None, fail=None, before=None):
         self.calls = []
+        self.kwargs = []
         self.replies = {
             LLMGapQuestions: LLMGapQuestions(questions=["你具体做了什么？", "结果怎么样？", "用了什么工具？"]
                                              if questions is None else questions),
@@ -485,6 +493,7 @@ class FakeGapLLM:
 
     async def __call__(self, response_model, messages, **kwargs):
         self.calls.append((response_model, messages))
+        self.kwargs.append(kwargs)
         if self.before:
             self.before()
         if self.fail:
@@ -557,6 +566,16 @@ def test_route_questions_prompt_has_the_project_and_not_other_projects(auth_clie
     _post_q(auth_client, uid, _qbody(pid))
     content = fake.calls[0][1][-1]["content"]
     assert "数据平台" in content and "搭建日报看板" in content and "别的项目" not in content
+
+
+def test_route_questions_and_answer_pass_session_user_to_call_llm(
+    auth_client, uid, monkeypatch
+):
+    uid, pid = _gap_user(auth_client, uid)
+    fake = FakeGapLLM(monkeypatch, answer=_enough({"line": "带领 3 人团队"}))
+    assert _post_q(auth_client, uid, _qbody(pid)).status_code == 200
+    assert _post_a(auth_client, uid, _abody(pid)).status_code == 200
+    assert [kwargs.get("user_id") for kwargs in fake.kwargs] == [uid, uid]
 
 
 # ---- answer: proposed
@@ -768,8 +787,137 @@ def test_route_invalid_user_id_with_an_invalid_body_is_422_first(auth_client, ui
 
 # ---- LLM failures
 
+def _real_gateway_client(monkeypatch, content_builder, usage=(100, 50)):
+    import types
+
+    from app.services import llm_service
+
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        content = content_builder()
+        u = types.SimpleNamespace(
+            prompt_tokens=usage[0],
+            completion_tokens=usage[1],
+            total_tokens=sum(usage),
+            completion_details=None,
+            prompt_tokens_details=None,
+        )
+        return types.SimpleNamespace(
+            choices=[types.SimpleNamespace(
+                message=types.SimpleNamespace(content=content))],
+            usage=u,
+        )
+
+    fake = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))
+    )
+    monkeypatch.setattr(llm_service, "get_async_openai_client", lambda: fake)
+    return calls
+
+
+def _assert_charged_once(uid, purpose):
+    assert wallet_rows()[0]["balance"] == 99
+    transactions = credit_transaction_rows(uid)
+    assert [row["action"] for row in transactions] == ["signup", "usage"]
+    charge = transactions[1]
+    assert charge["delta"] == -1
+    assert charge["balance_after"] == 99
+    assert charge["purpose"] == purpose
+    assert charge["model"] == settings.INSTRUCTOR_MODEL
+    assert charge["total_tokens"] == 150
+    rows = [row for row in usage_rows() if row["purpose"] == purpose]
+    assert len(rows) == 1
+    assert rows[0]["total_tokens"] == 150
+    assert charge["usage_event_id"] == rows[0]["id"]
+
+
+def test_route_questions_with_real_gateway_charges_once(auth_client, uid, monkeypatch):
+    uid, pid = _gap_user(auth_client, uid)
+    ensure_wallet(uid)
+    before = business_digest(exclude=(
+        "llm_usage_events", "credit_wallets", "credit_transactions"
+    ))
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key")
+    calls = _real_gateway_client(
+        monkeypatch,
+        lambda: json.dumps({"questions": ["你做了什么？", "结果如何？"]},
+                           ensure_ascii=False),
+    )
+    resp = _post_q(auth_client, uid, _qbody(pid))
+    assert resp.status_code == 200
+    assert resp.json()["questions"] == ["你做了什么？", "结果如何？"]
+    assert len(calls) == 1
+    assert business_digest(exclude=(
+        "llm_usage_events", "credit_wallets", "credit_transactions"
+    )) == before
+    _assert_charged_once(uid, "gap_fill")
+
+
+def test_route_answer_with_real_gateway_charges_once(auth_client, uid, monkeypatch):
+    uid, pid = _gap_user(auth_client, uid)
+    ensure_wallet(uid)
+    before_other = business_digest(exclude=(
+        "point_libraries",
+        "llm_usage_events",
+        "credit_wallets",
+        "credit_transactions",
+    ))
+    before_lib = _lib_json(uid)
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key")
+    calls = _real_gateway_client(
+        monkeypatch,
+        lambda: json.dumps({
+            "enough": True,
+            "points": [{"line": "带领 3 人团队，转化率提升 30%", "tags": ["数据分析"]}],
+        }, ensure_ascii=False),
+    )
+    resp = _post_a(auth_client, uid, _abody(pid))
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "proposed"
+    assert len(calls) == 1
+    assert business_digest(exclude=(
+        "point_libraries",
+        "llm_usage_events",
+        "credit_wallets",
+        "credit_transactions",
+    )) == before_other
+    assert _lib_json(uid) != before_lib
+    _assert_charged_once(uid, "gap_fill")
+
+
+@pytest.mark.parametrize("which", ["questions", "answer"])
+def test_route_insufficient_credits_is_402_without_upstream(
+    auth_client, uid, monkeypatch, which
+):
+    uid, pid = _gap_user(auth_client, uid)
+    ensure_wallet(uid, 0)
+    monkeypatch.setattr(settings, "FLUXCV_API_KEY", "test-key")
+    calls = _real_gateway_client(
+        monkeypatch,
+        lambda: json.dumps({"questions": ["不会调用"]}, ensure_ascii=False),
+    )
+    before_lib = _lib_json(uid)
+    if which == "questions":
+        resp = _post_q(auth_client, uid, _qbody(pid))
+    else:
+        resp = _post_a(auth_client, uid, _abody(pid))
+    assert resp.status_code == 402
+    body = resp.json()
+    assert body["code"] == "INSUFFICIENT_CREDITS"
+    assert body["message"] == "积分不足，请联系管理员调整后再试"
+    assert body["details"] == {"balance": 0, "required": 1}
+    assert calls == []
+    assert usage_rows() == []
+    assert credit_transaction_rows(uid) == []
+    assert wallet_rows()[0]["balance"] == 0
+    assert _lib_json(uid) == before_lib
+
+
 def test_route_without_an_api_key_is_503_and_writes_nothing(auth_client, uid):
     uid, pid = _gap_user(auth_client, uid)
+    ensure_wallet(uid)
     before = _business_digest_without_usage()
     for post, make in ((_post_q, _qbody), (_post_a, _abody)):
         resp = post(auth_client, uid, make(pid))
@@ -779,6 +927,7 @@ def test_route_without_an_api_key_is_503_and_writes_nothing(auth_client, uid):
 
 def test_route_upstream_failure_is_502_without_the_upstream_text(auth_client, uid, monkeypatch):
     uid, pid = _gap_user(auth_client, uid)
+    ensure_wallet(uid)
     before = _business_digest_without_usage()
     settings.FLUXCV_API_KEY = "test-key"
 
@@ -811,6 +960,7 @@ class TestGapLLMFailureMapping:
         from app.services.llm_gateway import GatewayError
 
         uid, pid = _gap_user(auth_client, uid)
+        ensure_wallet(uid)
         before = _business_digest_without_usage()
         settings.FLUXCV_API_KEY = "test-key"
 

@@ -17,7 +17,7 @@ from app.models.experience_structure import (
     ExperienceStructureResponse,
     LLMExperienceDraft,
 )
-from app.exceptions import ExperienceStructureException
+from app.exceptions import ExperienceStructureException, FluxCVException
 from app.modules.point_library.service import line_key
 from app.modules.resume_selection.prompts import DATA_BEGIN, DATA_END, _block, _clean
 from app.services import llm_gateway, llm_redact
@@ -164,18 +164,23 @@ class ExperienceService:
     """经历导入抽取服务"""
 
     @staticmethod
-    async def structure_experience(raw_input: str) -> ExperienceStructureResponse:
+    async def structure_experience(
+        raw_input: str, *, user_id: str
+    ) -> ExperienceStructureResponse:
         """将原始经历整理为项目信息与多条点草稿（AI处理，不写点库或旧档案）"""
         messages = _structure_messages(raw_input)
         try:
             draft = await llm_gateway.structured(
                 "experience_structuring", LLMExperienceDraft, messages,
+                user_id=user_id,
             )
         except GatewayError as exc:
             if exc.kind == "not_configured":
                 raise _not_configured()
             logger.error("LLM call failed: %s", exc.kind)
             raise _failed(exc.kind)
+        except FluxCVException:
+            raise
         except Exception as exc:  # the original text goes to the log only, redacted
             logger.error("LLM call failed: %s", llm_redact.redact(str(exc)))
             raise _failed("upstream_error")
