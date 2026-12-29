@@ -105,7 +105,7 @@
   - Verify: QA 脚本全部断言通过且输出保存到 `verification.md`；对 QA 库查询确认无部分状态/敏感信息泄露
   - Depends on: 4.1
 
-- [ ] 4.3 真实浏览器 QA（工作区与管理页）
+- [x] 4.3 真实浏览器 QA（工作区与管理页）
   - Files: 临时 QA 脚本与截图、`.viberigor/changes/credits-billing/verification.md`
   - Steps: 用本地构建后的前端与单 worker 后端、独立 QA 数据库启动真实服务；用真实 Chromium 覆盖：工作区普通账号余额显示与成功后刷新/手动刷新/聚焦刷新/加载失败保留旧值与重试/负值显示、演示账号免扣徽标、选点/缺口/经历整理/导入抽取/建议任务 402 统一固定提示且保留输入不跳登录不弹令牌、建议任务 `insufficient_credits` 提示、`/admin/accounts` 余额与演示免扣展示、调整积分校验/提交中禁用/成功刷新/422 与 409 内联错误/演示无调整入口、流水查看 loading/空态/错误重试/数据展示、既有停用/解封/撤销/删除与令牌 401/503/跨标签清理、390px 无横向溢出；如实记录未执行项，不伪造浏览器结果
   - Verify: 浏览器 QA 脚本输出全部断言通过、截图与关键观察写入 `verification.md`；`cd frontend && npm run build` 产物静态路由数仍为 7

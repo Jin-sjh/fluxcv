@@ -25,6 +25,7 @@
 
 | 4.1 | `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q -rs tests`；逐能力 219 场景映射写入下方章节；回退自检见下 | `1814 passed, 1 skipped in 963.96s`，唯一 skip 为既有 `test_model_config_service.py:191`（POSIX mode bits），退出 0；映射表覆盖 10 能力 43 需求 219 场景，无伪造覆盖 | 补齐 6 个测试文件（`test_db_migrations.py` 新增 v1 存量登录 200、v2 存量普通账号首次按配置发放 250/单条 `signup`/幂等、唯一约束重复键拒绝；`test_credits_service.py` 新增调整注入 `admin_adjust` 流水失败回滚钱包与 `signup` 参数化未初始化/已初始化；`test_demo_account.py` 补充演示会话读取预置档案/点库/简历展示数据断言；`test_postgres_storage.py` 三表 pool 重启持久化 + 旧文件/API 写入断言补积分；`test_demo_seed.py` 白名单外文件/旧表含积分 0 行/旧文件字节不变；`test_auth_api.py` 注册不自动开钱包、首次余额 100 单条 `signup`），6 个修改文件 `153 passed in 136.18s`；回退自检：临时 `git checkout b0d9793 -- backend/app/services/llm_gateway.py` 后 `test_credits_billing.py` 收集期 `ImportError: cannot import name 'BILLABLE_PURPOSES'`（exit=2），改跑 `test_llm_call_sites.py tests/test_experience_structure.py` 出现多项失败（含 `TypeError: structured() got an unexpected keyword argument 'user_id'`），已 `git checkout a7134b3 -- app/services/llm_gateway.py` 还原，工作区仅 6 个测试修改文件；前端交互场景由任务 4.3 真实浏览器 QA 验收，尚未执行处已如实标注 |
 | 4.2 | 临时 QA 脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\credits_pg_api_qa.py`（本地 PG18.6 `127.0.0.1:55600` 库 `fluxcv_qa_d`，v2 存量夹具后单 worker uvicorn 触发迁移 v3，本地 OpenAI 兼容 mock 上游 `127.0.0.1:8771`，应用 `127.0.0.1:8772`；脚本输出 `credits_pg_api_qa.log`/`credits_pg_api_qa_checks.txt`，QA 库只读查询 `credits_pg_api_qa_dbquery.txt`） | 脚本退出 0，`ALL 110 CHECKS PASSED`；关键断言见下方「任务 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA」；QA 库复查无部分状态/敏感信息泄露 | 覆盖存量 v2 保留与 11 表/版本 `[1,2,3]`、注册与首次/重复余额/单条 `signup`、`FLUXCV_SIGNUP_CREDITS=0` 二次启动、普通账号 5 个活动用途成功扣费与 `usage` 流水关联、上游失败免扣、余额 0 与负值 402 且上游零调用、运维列表/流水/正负调整/非法输入/404/409、演示免扣不开钱包、删除清理钱包流水保留事件、旧 `DELETE /api/profile` 不动积分；建议任务执行 `insufficient_credits` 分支用临时 PostgreSQL AFTER INSERT 触发器模拟并发余额变化并已清理（详见下文） |
+| 4.3 | 临时 QA 脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\credits_browser_qa.py`（本地构建 `frontend/dist` + 单 worker 后端 `127.0.0.1:8770` + 静态服务 `127.0.0.1:3101` + mock 上游 `127.0.0.1:8771` + 独立 QA 库 `fluxcv_qa_browser_d` + 真实 headless Chromium）；QA 后默认环境重跑 `cd frontend && npm run build` | 脚本退出 0，`ALL BROWSER QA CHECKS PASSED: 115`（111 条 `OK`）；默认环境 `npm run build` 成功，静态路由仍为 `/`、`/_not-found`、`/admin/accounts`、`/login`、`/register`、`/resumes`、`/workspace` 共 7 条 | 详见下方「任务 4.3 真实浏览器 QA（工作区与管理页）」；QA 构建曾使用 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8770`，最终已按默认环境重建；219 场景映射中前端行已据本次运行更新，未纳入路径的交互如实标注「4.3 未覆盖/部分覆盖」 |
 
 ## 任务 4.1 规格场景与测试覆盖映射
 
@@ -33,7 +34,7 @@
 说明：
 
 - 后端用例写作 `文件::用例`（类内用例写作 `文件::类::用例`），文件位于 `backend/tests/`。
-- 前端交互场景由任务 4.3 真实浏览器 QA 验收；任务 4.3 尚未执行，下表统一标注「4.3 真实浏览器 QA（待执行）」，不视为已有通过证据。前端纯函数/错误映射用例写作 `frontend/...test.ts`。
+- 前端交互场景由任务 4.3 真实浏览器 QA 验收（2026-12-29 已执行，见下方「任务 4.3 真实浏览器 QA」）；下表已覆盖的场景标注「4.3 真实浏览器 QA」，未纳入本次路径清单的界面交互如实标注「4.3 未覆盖」或「部分覆盖」，不视为已有通过证据。前端纯函数/错误映射用例写作 `frontend/...test.ts`。
 - 「部分覆盖/既有行为」如实注明实现或测试未直接断言该场景字面条件的情况。
 
 ### 1. account-governance（3 需求 / 22 场景）
@@ -50,25 +51,25 @@
 | 演示账号治理约束 | 停用演示账号后启动不解封 | `test_demo_account.py::test_restart_keeps_manual_disabled_demo_and_blocks_login`、`test_rerun_preserves_manual_disabled_status_and_details` |
 | 演示账号治理约束 | 解封演示账号后可登录 | `test_demo_account.py::test_admin_api_enables_disabled_demo_account_and_login_succeeds` |
 | 演示账号治理约束 | 演示账号不可调整积分 | `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_credits_service.py::test_adjust_credits_rejects_unknown_and_demo_accounts` |
-| 前端账号管理页 | 查看账号并停用 | 4.3 真实浏览器 QA（待执行）；既有停用接口行为见 `test_account_governance.py::test_admin_account_action_endpoints_match_list_and_are_idempotent` |
-| 前端账号管理页 | 删除需二次确认且演示账号禁删 | 4.3 真实浏览器 QA（待执行）；服务端拒绝演示删除见 `test_account_governance.py::test_delete_demo_account_is_refused_without_changing_data` |
-| 前端账号管理页 | 加载与错误状态可见 | 4.3 真实浏览器 QA（待执行）；401/503 后端语义见 `test_admin_auth.py::test_missing_token_returns_401`、`test_unset_token_returns_503_even_with_a_token` |
-| 前端账号管理页 | 提交中禁用并内联展示失败 | 4.3 真实浏览器 QA（待执行） |
-| 前端账号管理页 | 动作无变化时提示并刷新 | 4.3 真实浏览器 QA（待执行）；无变化响应见 `test_account_governance.py::test_enable_active_account_is_noop_and_missing_returns_404`、`test_revoke_sessions_without_active_sessions_is_noop` |
-| 前端账号管理页 | 从首页进入账号管理 | 4.3 真实浏览器 QA（待执行） |
-| 前端账号管理页 | 展示积分余额与免扣标识 | 4.3 真实浏览器 QA（待执行）；数据合并/白名单接口见 `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets` |
-| 前端账号管理页 | 调整积分成功与刷新 | 4.3 真实浏览器 QA（待执行）；服务端调增/调减见 `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open` |
-| 前端账号管理页 | 调整积分校验与失败内联 | 4.3 真实浏览器 QA（待执行）；服务端 422/409 见 `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_admin_adjust_reduction_below_zero_rolls_back` |
-| 前端账号管理页 | 演示账号无调整入口 | 4.3 真实浏览器 QA（待执行） |
-| 前端账号管理页 | 查看积分流水 | 4.3 真实浏览器 QA（待执行）；流水查询见 `test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
-| 前端账号管理页 | 令牌变更清理对话框 | 4.3 真实浏览器 QA（待执行） |
+| 前端账号管理页 | 查看账号并停用 | 4.3 真实浏览器 QA（无令牌/错令牌 401 提示后保存有效令牌加载账号，停用含原因、重复停用无变化提示、解封后重新登录成功、撤销全部会话后旧令牌 401 与重复撤销无变化、删除）；既有停用接口行为见 `test_account_governance.py::test_admin_account_action_endpoints_match_list_and_are_idempotent` |
+| 前端账号管理页 | 删除需二次确认且演示账号禁删 | 4.3 真实浏览器 QA（删除先取消保留账号，确认对话框含不可恢复/清理范围/治理事件保留/用户名释放说明，删除后行移除、事件保留、账号计数 3→2；演示行无「调整积分」按钮、删除按钮禁用且 title 为「演示账号不可删除」）；服务端拒绝演示删除见 `test_account_governance.py::test_delete_demo_account_is_refused_without_changing_data` |
+| 前端账号管理页 | 加载与错误状态可见 | 4.3 真实浏览器 QA（无令牌与错令牌 401 提示、同标签与跨标签清除令牌后「加载失败：…」、服务端未配置令牌 503 配置横幅且无令牌弹窗、数据行清空；主列表加载中骨架未单独延迟断言）；401/503 后端语义见 `test_admin_auth.py::test_missing_token_returns_401`、`test_unset_token_returns_503_even_with_a_token` |
+| 前端账号管理页 | 提交中禁用并内联展示失败 | 4.3 真实浏览器 QA（调整积分提交中确认/取消/输入与所有行按钮禁用并显示「提交中…」/「调整中…」，成功前 Dialog 不可关闭；真实 422 与模拟 409 内联错误且保留输入；停用/撤销提交中禁用与失败内联未单独延迟验证） |
+| 前端账号管理页 | 动作无变化时提示并刷新 | 4.3 真实浏览器 QA（重复停用、重复撤销无活跃会话显示固定「账号已是目标状态或无活跃会话，未产生变化」提示并刷新行/事件）；无变化响应见 `test_account_governance.py::test_enable_active_account_is_noop_and_missing_returns_404`、`test_revoke_sessions_without_active_sessions_is_noop` |
+| 前端账号管理页 | 从首页进入账号管理 | 4.3 未覆盖（直接打开 `/admin/accounts`，未点击首页入口） |
+| 前端账号管理页 | 展示积分余额与免扣标识 | 4.3 真实浏览器 QA（普通账号显示 9/100 积分并在调整后刷新为 59 积分，演示账号显示「演示账号」「免扣」且无数字；缺失数据「积分未知」未通过浏览器夹具触发）；数据合并/白名单接口见 `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets` |
+| 前端账号管理页 | 调整积分成功与刷新 | 4.3 真实浏览器 QA（+50 成功后关闭 Dialog、显示「已调整 … 当前余额 59」、行刷新为 59 积分且余额接口返回 59）；服务端调增/调减见 `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open` |
+| 前端账号管理页 | 调整积分校验与失败内联 | 4.3 真实浏览器 QA（客户端校验非整数/超安全整数/0/超 1000000/空白与超 200 字原因且保留输入，真实 422 调减致负与模拟 409 演示保护内联展示并保留输入）；服务端 422/409 见 `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_admin_adjust_reduction_below_zero_rolls_back` |
+| 前端账号管理页 | 演示账号无调整入口 | 4.3 真实浏览器 QA（演示行不渲染「调整积分」按钮，显示「演示账号免扣，不可调整积分；演示账号不可删除」，删除按钮禁用） |
+| 前端账号管理页 | 查看积分流水 | 4.3 真实浏览器 QA（延迟加载显示「正在加载积分流水…」，12 条流水展示动作/带符号变动/变动后余额/时间/原因/用途/模型/token/关联用量事件 id/流水 id，模拟 500 错误显示「加载失败：…」与重试后恢复，演示账号真实空态「暂无积分流水记录。」）；流水查询见 `test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
+| 前端账号管理页 | 令牌变更清理对话框 | 4.3 真实浏览器 QA（同标签与跨标签程序化 DOM click 清除管理令牌后 401 提示、加载失败、账号/事件行清空、已打开的调整与流水 Dialog 及输入清空，保存有效令牌后双标签重载；清除按钮位于 Dialog 遮罩下，故用 DOM click 复现令牌在弹窗打开期间被清除） |
 
 ### 2. api-access-control（4 需求 / 22 场景）
 
 | 需求 | 场景 | 测试或证据 |
 |---|---|---|
-| 前端积分接口凭据与 402 门禁语义 | 余额与积分运维请求各用各的凭据 | 4.3 真实浏览器 QA（待执行，核对请求头）；后端凭据隔离见 `test_credits_api.py::test_session_balance_requires_session_and_rejects_admin_token`、`test_admin_credit_routes_accept_admin_token` |
-| 前端积分接口凭据与 402 门禁语义 | 402 不触发登录失效或管理令牌事件 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」 |
+| 前端积分接口凭据与 402 门禁语义 | 余额与积分运维请求各用各的凭据 | 4.3 真实浏览器 QA（工作区仅凭 localStorage 业务会话读取余额成功，管理页仅凭 localStorage 管理令牌加载积分/调整/流水成功；未逐请求抓包核对请求头）；后端凭据隔离见 `test_credits_api.py::test_session_balance_requires_session_and_rejects_admin_token`、`test_admin_credit_routes_accept_admin_token` |
+| 前端积分接口凭据与 402 门禁语义 | 402 不触发登录失效或管理令牌事件 | 4.3 真实浏览器 QA（选点/缺口/经历整理/导入抽取/建议任务创建 402 与建议任务终态 insufficient_credits 后均停留 `/workspace`、无管理令牌提示、业务会话保留）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」 |
 | 受保护接口需要管理令牌 | 无令牌访问运维面接口 | `test_admin_auth.py::test_every_api_route_requires_token_except_open_list`、`test_missing_token_returns_401`、`test_route_table_is_discovered` |
 | 受保护接口需要管理令牌 | 用户列表接口在运维面 | `test_admin_auth.py::test_every_api_route_requires_token_except_open_list`、`test_missing_token_returns_401`（`/api/profiles`） |
 | 受保护接口需要管理令牌 | 账号治理接口在运维面 | `test_account_governance.py::test_admin_governance_routes_refuse_missing_wrong_and_session_credentials`、`test_session_gate.py::test_valid_session_does_not_open_admin_governance_routes` |
@@ -231,7 +232,7 @@
 |---|---|---|
 | 抽取失败与错误分类 | 未配置返回 503 | `test_resume_import_extract.py::TestExtractExperienceErrors::test_not_configured_returns_503` |
 | 抽取失败与错误分类 | 上游失败分类 | `test_resume_import_extract.py::TestExtractExperienceErrors::test_gateway_error_returns_502_with_reason`、`test_invalid_output_returns_502`、`test_unexpected_exception_returns_502_upstream_error` |
-| 抽取失败与错误分类 | 失败保留快照并可重试 | 4.3 真实浏览器 QA（待执行，界面保留快照与「重新抽取」只重发 `extract-experience`）；后端抽取失败不写点库/档案见 `test_resume_import_extract.py::TestExtractExperienceErrors::test_*`，原文快照保存见 `test_resume_import_source.py::TestSourceSaveSuccess::test_explicit_scenario`；无独立后端「抽取失败后旧快照保留」断言 |
+| 抽取失败与错误分类 | 失败保留快照并可重试 | 4.3 真实浏览器 QA（余额 0 时完整导入保存快照 200 后自动抽取 402，显示「抽取失败：积分不足，请联系管理员调整后再试（原文快照已保存）」，保留绿色快照卡、原文提示与「重新抽取」；余额 1 时点击「重新抽取」成功进入建议任务 402 分支）。后端抽取失败不写点库/档案见 `test_resume_import_extract.py::TestExtractExperienceErrors::test_*`，原文快照保存见 `test_resume_import_source.py::TestSourceSaveSuccess::test_explicit_scenario`；无独立后端「抽取失败后旧快照保留」断言 |
 | 抽取失败与错误分类 | 余额不足返回 402 | `test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge` |
 | 现有点建议后台任务 | 创建并轮询到成功 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_lifecycle_succeeded_and_compact_response`、`TestSuggestionTaskRoutes::test_create_poll_succeeded_compact_and_readonly`、`test_real_gateway_call_writes_one_suggestion_usage_row` |
 | 现有点建议后台任务 | 失败分类固定 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_gateway_error_reason_mapping`、`test_unknown_gateway_kind_and_unexpected_error_map_to_upstream`、`TestSuggestionTaskRoutes::test_failure_reason_fixed_and_no_leak` |
@@ -241,12 +242,12 @@
 | 现有点建议后台任务 | 只读与用量 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_create_poll_succeeded_compact_and_readonly`、`test_no_eligible_points_succeeds_empty_without_llm_or_usage`、`test_real_gateway_call_writes_one_suggestion_usage_row`、`TestAnalyzeSuggestedUpdatesService::test_no_eligible_points_skips_llm` |
 | 现有点建议后台任务 | 创建时余额不足不建任务 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_create_insufficient_credits_raises_before_record_or_runner`、`TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm` |
 | 现有点建议后台任务 | 执行中余额不足任务失败 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_runner_insufficient_credits_maps_to_fixed_reason`、`TestSuggestionTaskRoutes::test_task_fails_with_insufficient_credits_after_creation_balance_switch` |
-| 界面建议分析状态与陈旧结果防护 | 主结果先展示并可保存 | 4.3 真实浏览器 QA（待执行） |
-| 界面建议分析状态与陈旧结果防护 | 建议成功追加默认不勾选 | 4.3 真实浏览器 QA（待执行） |
-| 界面建议分析状态与陈旧结果防护 | 建议失败独立提示并可重试 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「建议任务 404 与 SUGGESTION_TASK_NOT_FOUND 中断文案不变」「建议任务 402 固定提示」 |
-| 界面建议分析状态与陈旧结果防护 | 积分不足提示保留状态 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」「建议任务 insufficient_credits 原因映射固定提示」 |
-| 界面建议分析状态与陈旧结果防护 | 重新抽取丢弃旧任务结果 | 4.3 真实浏览器 QA（待执行） |
-| 界面建议分析状态与陈旧结果防护 | 保存后迟到建议被忽略 | 4.3 真实浏览器 QA（待执行） |
+| 界面建议分析状态与陈旧结果防护 | 主结果先展示并可保存 | 4.3 部分覆盖（抽取成功且无项目时显示「未识别到经历类段落」并与建议更新区并存，未在该夹具点击「确认保存」） |
+| 界面建议分析状态与陈旧结果防护 | 建议成功追加默认不勾选 | 4.3 未覆盖（未执行建议成功更新渲染；3.2 代码审阅） |
+| 界面建议分析状态与陈旧结果防护 | 建议失败独立提示并可重试 | 4.3 真实浏览器 QA（建议创建 402 与模拟轮询终态 failed/insufficient_credits 均在建议更新区独立提示并显示「重试分析建议」，主抽取结果保留；终态为模拟 route）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「建议任务 404 与 SUGGESTION_TASK_NOT_FOUND 中断文案不变」「建议任务 402 固定提示」 |
+| 界面建议分析状态与陈旧结果防护 | 积分不足提示保留状态 | 4.3 真实浏览器 QA（建议创建 402 真实后端与轮询终态 insufficient_credits 模拟 route 均显示统一固定提示并保留主结果与重试入口）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」「建议任务 insufficient_credits 原因映射固定提示」 |
+| 界面建议分析状态与陈旧结果防护 | 重新抽取丢弃旧任务结果 | 4.3 未覆盖（未在浏览器验证旧任务迟到结果丢弃；3.2 实现） |
+| 界面建议分析状态与陈旧结果防护 | 保存后迟到建议被忽略 | 4.3 未覆盖（未在浏览器验证保存后迟到建议被忽略；3.2 实现） |
 
 ### 8. resume-selection（2 需求 / 10 场景）
 
@@ -283,27 +284,27 @@
 
 | 需求 | 场景 | 测试或证据 |
 |---|---|---|
-| 工作区积分余额展示与刷新 | 普通账号显示积分数量 | 4.3 真实浏览器 QA（待执行，含负值 `-2 积分`） |
-| 工作区积分余额展示与刷新 | 演示账号显示免扣标识 | 4.3 真实浏览器 QA（待执行）；数据接口见 `test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet` |
-| 工作区积分余额展示与刷新 | 已登录工作区的余额在调用后刷新 | 4.3 真实浏览器 QA（待执行） |
-| 工作区积分余额展示与刷新 | 手动刷新与聚焦刷新 | 4.3 真实浏览器 QA（待执行） |
-| 工作区积分余额展示与刷新 | 读取失败保留旧值并可重试 | 4.3 真实浏览器 QA（待执行） |
-| 工作区积分余额展示与刷新 | 窄屏不横向溢出 | 4.3 真实浏览器 QA（待执行） |
+| 工作区积分余额展示与刷新 | 普通账号显示积分数量 | 4.3 真实浏览器 QA（初始加载占位「读取积分…」后 100 积分，成功调用扣 2 变 98 积分；真实成功调用使余额 1→-1 显示 `-1 积分`） |
+| 工作区积分余额展示与刷新 | 演示账号显示免扣标识 | 4.3 真实浏览器 QA（演示账号工作区仅显示「免扣」徽标、无数字积分）；数据接口见 `test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet` |
+| 工作区积分余额展示与刷新 | 已登录工作区的余额在调用后刷新 | 4.3 真实浏览器 QA（单条经历整理成功后自动刷新 100→98；建议任务创建 402 前成功抽取扣 2 后自动刷新为 `-1 积分`） |
+| 工作区积分余额展示与刷新 | 手动刷新与聚焦刷新 | 4.3 真实浏览器 QA（关闭「工作区功能」弹窗后点击「刷新积分」由 60 更新，派发 window `focus` 后由 40 更新） |
+| 工作区积分余额展示与刷新 | 读取失败保留旧值并可重试 | 4.3 真实浏览器 QA（模拟 `GET /api/credits/balance` 500 一次：保留旧值 40、显示「积分读取失败」与「重试」，重试后更新为 30 并清除错误） |
+| 工作区积分余额展示与刷新 | 窄屏不横向溢出 | 4.3 真实浏览器 QA（390x844 演示工作区 `documentElement.scrollWidth/clientWidth/body.scrollWidth` 均为 390；普通账号工作区 390px 未单独执行） |
 | 导入抽取接口契约 | JSON 请求返回项目与多条点草稿 | `test_experience_structure.py::TestStructureRoute::test_json_request_returns_project_and_points_without_writing_old_experience`、`test_route_charges_the_session_user` |
 | 导入抽取接口契约 | 静态路由唯一命中 | `test_experience_structure.py::TestStructureRoute::test_json_request_returns_project_and_points_without_writing_old_experience`、`test_no_admin_token_returns_401` |
 | 导入抽取接口契约 | 请求校验失败不调用模型 | `test_experience_structure.py::TestStructureRoute::test_invalid_body_returns_422_without_calling_llm`、`test_malformed_json_returns_422_without_calling_llm`、`TestStructureModels::test_request_strips_raw_input`、`test_request_rejects_blank_raw_input`、`test_request_length_limit_is_inclusive`、`test_request_rejects_extra_fields` |
 | 导入抽取接口契约 | 输出清洗 | `test_experience_structure.py::TestCleanExperienceDraft::test_cleans_project_and_points`、`test_keeps_valid_project_type_and_up_to_ten_points`、`test_bad_project_is_invalid_output`、`test_no_valid_points_is_invalid_output`、`TestStructureRoute::test_empty_after_cleaning_returns_502_invalid_output` |
 | 导入抽取接口契约 | 抽取接口错误分类与不泄露 | `test_experience_structure.py::TestStructureRoute::test_without_api_key_returns_503`、`test_upstream_error_returns_502_and_hides_secret_and_text`、`test_timeout_returns_502_timeout`、`test_invalid_llm_json_returns_502_invalid_output_without_echo`、`test_gateway_upstream_causes_are_502_upstream_error`、`test_local_provider_without_key_is_not_503` |
 | 导入抽取接口契约 | 经历整理余额不足返回 402 | `test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream` |
-| AI 错误提示不泄露输入与上游 | 本地校验先拦截 | 4.3 真实浏览器 QA（待执行）；输入上限纯函数见 `frontend/src/app/workspace/ai-composer.test.ts`、`gap-prefill.test.ts` |
-| AI 错误提示不泄露输入与上游 | LLM 失败固定提示 | `frontend/src/app/workspace/ai-errors.test.ts`「既有 AI 422/503/502 固定提示不变」；DOM 不泄露检查 4.3 真实浏览器 QA（待执行） |
-| AI 错误提示不泄露输入与上游 | 业务错误可读展示 | 4.3 真实浏览器 QA（待执行） |
-| AI 错误提示不泄露输入与上游 | 积分不足统一提示且保留状态 | `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」；五入口面板与状态保留 4.3 真实浏览器 QA（待执行） |
-| 缺口追问补点 | 空 JD 不发送空字符串 | 4.3 真实浏览器 QA（待执行，核对请求体）；后端空 JD 见 `test_gap_fill.py::test_route_jd_text_null_is_fine`、`test_model_jd_text_absent_or_null_is_fine_but_blank_is_not` |
-| 缺口追问补点 | need_more 展示追问与警告且不写库 | 4.3 真实浏览器 QA（待执行）；后端见 `test_gap_fill.py::test_route_answer_not_enough_returns_the_follow_up_and_writes_nothing` |
-| 缺口追问补点 | 多轮回答带回历史 | 4.3 真实浏览器 QA（待执行，核对请求历史上限 6 轮与截断）；后端历史见 `test_gap_fill.py::test_route_answer_history_answers_count_for_numbers_and_reach_the_prompt`、`test_model_history_limits`、`test_model_history_items_are_stripped` |
-| 缺口追问补点 | proposed 展示新点并刷新点库 | 4.3 真实浏览器 QA（待执行）；后端见 `test_gap_fill.py::test_route_answer_enough_stores_suggested_points` |
-| 缺口追问补点 | 本地校验与失败保留状态 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts` |
+| AI 错误提示不泄露输入与上游 | 本地校验先拦截 | 4.3 部分覆盖（缺口未选目标项目内联「请选择目标项目」且不调用接口；JD/经历/导入输入上限与空输入校验未在本次浏览器路径逐项触发）；输入上限纯函数见 `frontend/src/app/workspace/ai-composer.test.ts`、`gap-prefill.test.ts` |
+| AI 错误提示不泄露输入与上游 | LLM 失败固定提示 | 4.3 未覆盖（本次浏览器只触发 402；422/503/502 固定提示由 `frontend/src/app/workspace/ai-errors.test.ts`「既有 AI 422/503/502 固定提示不变」覆盖，DOM 未泄露未单独验证） |
+| AI 错误提示不泄露输入与上游 | 业务错误可读展示 | 4.3 未覆盖（浏览器仅覆盖 402 与缺口本地校验，未触发选点/缺口其他业务错误） |
+| AI 错误提示不泄露输入与上游 | 积分不足统一提示且保留状态 | 4.3 真实浏览器 QA（JD 选点保留载入 JD 原文与匹配按钮、缺口保留当前需求与已选项目、单条经历保留已载入原文提示、完整导入保留快照卡与原文提示及「重新抽取」、建议任务创建与终态保留主结果并显示「重试分析建议」；均显示固定提示且不跳登录/不弹管理令牌）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」 |
+| 缺口追问补点 | 空 JD 不发送空字符串 | 4.3 未覆盖（未抓包空 JD 请求体）；后端空 JD 见 `test_gap_fill.py::test_route_jd_text_null_is_fine`、`test_model_jd_text_absent_or_null_is_fine_but_blank_is_not` |
+| 缺口追问补点 | need_more 展示追问与警告且不写库 | 4.3 未覆盖（未执行追问 need_more 界面流程）；后端见 `test_gap_fill.py::test_route_answer_not_enough_returns_the_follow_up_and_writes_nothing` |
+| 缺口追问补点 | 多轮回答带回历史 | 4.3 未覆盖（未执行多轮回答界面流程）；后端历史见 `test_gap_fill.py::test_route_answer_history_answers_count_for_numbers_and_reach_the_prompt`、`test_model_history_limits`、`test_model_history_items_are_stripped` |
+| 缺口追问补点 | proposed 展示新点并刷新点库 | 4.3 未覆盖（未执行 proposed 新点界面流程）；后端见 `test_gap_fill.py::test_route_answer_enough_stores_suggested_points` |
+| 缺口追问补点 | 本地校验与失败保留状态 | 4.3 真实浏览器 QA（缺口未选目标项目时内联「请选择目标项目」且不请求；余额 0 真实 402 显示固定提示并保留当前需求与已选项目；未覆盖「开始新追问」与其他业务失败）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts` |
 
 ## 任务 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA
 
@@ -330,3 +331,82 @@
 11. 旧档案删除与治理删除：旧 `DELETE /api/profile/{uid}` 返回 `{"success":true,"user_id":...}`，档案与点库被删、账号仍在、钱包 100 且仅 `signup` 流水不变；带钱包 98（`signup`+`usage`）的账号经停用/解封/`POST /api/admin/accounts/delete` 后，账号/档案/点库/钱包/积分流水全部清空，`account_events` 保留 `delete/enable/disable` 及原因，删除后按 `user_id` 查流水为空。
 12. 终态与敏感信息复查：脚本断言所有钱包都属于现存非演示账号（无演示/孤儿钱包）、无演示或不存在账号的积分流水、所有 `usage` 流水都有 `usage_event_id` 且关联用量行 `purpose/model/total_tokens` 一致、`outcome='ok'`、`delta == -max(1, ceil(total_tokens/1000))`、无孤立关联；每个账号流水 `balance_after` 链与钱包余额一致（无部分状态）；存量 v2 账号/业务/事件/用量行仍保留；所有捕获 HTTP 响应与流水 `reason` 不含密钥/密码哈希前缀/原始输入/回答/简历文本/管理令牌标记。QA 库只读复查：11 表、版本 `[(1,'create_storage_tables'),(2,'account_governance'),(3,'credits_billing')]`、行数 `{"account_events":7,"accounts":7,"chat_sessions":0,"credit_transactions":17,"credit_wallets":6,"llm_usage_events":13,"point_libraries":3,"point_library_backups":1,"resume_snapshots":1,"schema_migrations":3,"user_profiles":3}`、`custom_triggers []`、6 个钱包均属非演示账号（`qa_bill_user=40, qa_lazy_wallet=100, qa_profile_user=100, qa_zero_user=-1, Legacy_Disabled=100, Legacy_Normal=100`）、`demo_wallet_rows=0`、`orphan_wallet_rows=0`、`bad_usage_links=0`、`sensitive_markers_in_db []`。
 13. 未覆盖/如实标注：本 QA 使用本地 mock 上游而非真实外部模型服务；`point_tagging` 与 `connection_test` 不纳入本次计费范围未作为 HTTP 扣费项；`GET /api/admin/credits` 对停用普通账号也按「普通账号首次需要开钱包」开立了 100 分钱包（与设计一致，脚本断言所有钱包非演示且存在）；`FLUXCV_SIGNUP_CREDITS` 非法值启动拒绝由任务 1.2 单测覆盖，本次 HTTP QA 只覆盖默认 100 与 0 两个合法配置。
+
+## 任务 4.3 真实浏览器 QA（工作区与管理页）
+
+执行环境与方式：
+- 提交：`818cb9f`（任务 4.3 执行期间未修改业务文件，工作区干净）。QA 前用 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8770` 重新构建 `frontend/dist` 并确认 JS 含该地址；QA 全部通过后取消该环境变量按正常方式重跑 `cd frontend && npm run build`，静态导出仍为 7 条路由（`/`、`/_not-found`、`/admin/accounts`、`/login`、`/register`、`/resumes`、`/workspace`）。
+- 浏览器：Playwright 驱动的真实 headless Chromium `C:\Users\ThinkPad\AppData\Local\ms-playwright\chromium-1260\chrome-win64\chrome.exe`（不是 jsdom，也不是 DOM 模拟器）。
+- 服务：单 worker 后端 `uvicorn app.main:app --host 127.0.0.1 --port 8770 --workers 1`；Python 静态服务 `127.0.0.1:3101` 提供 `frontend/dist` 静态导出；本地 OpenAI 兼容 mock 上游 `127.0.0.1:8771/v1`（成功响应带 `usage.prompt_tokens=1000, completion_tokens=500, total_tokens=1500`，即每次成功调用扣 2 分；失败模式返回 401 且错误文本含 `sk-qa-mock-secret-abcdef123456` 用于脱敏断言）；独立 QA 库 `fluxcv_qa_browser_d`（本地 PostgreSQL 18.6 临时实例 `127.0.0.1:55600`，脚本每轮先 drop/create 重建）。
+- 后端环境：`FLUXCV_ENV_FILE` 指向空临时 env 文件；`FLUXCV_PROVIDER=custom`、`FLUXCV_BASE_URL=http://127.0.0.1:8771/v1`、`FLUXCV_SIGNUP_CREDITS=100`、`FLUXCV_DEMO_ACCOUNT_ENABLED=true`、`FLUXCV_SEED_DEMO_DATA=false`、`CORS_ORIGINS` 指向静态页地址；管理令牌、JWT 密钥与演示密码仅经进程环境变量注入，不写入仓库。
+- 测试数据：普通账号 `browser_qa_credit_user`（首次余额 100）、删除候选账号 `browser_qa_del_user`、演示账号 `demo`（`user_demo_showcase`）；通过真实 API 为普通账号写入 `default_scenario=campus_recruit` 档案、项目 `QA Campus Project`、已确认点 `Built Python data pipeline` 与 AI 来源 `suggested` 点 `AI suggested point for browser QA`。工作区与部分管理页用例通过 `localStorage` 注入业务会话/管理令牌，其余均走真实 HTTP。
+- 脚本、输出与截图：脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\credits_browser_qa.py`；完整输出 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\s68-credit-browser\qa_output.txt`（289 行，111 条 `OK`，摘要行后 `ALL BROWSER QA CHECKS PASSED: 115`，退出码 0）；服务日志 `s68-credit-browser\server1.log`、`s68-credit-browser\server2-no-admin.log`；截图目录 `s68-credit-browser\shots\`（11 张，仅作辅助材料，不提交）。
+
+路径清单与逐项结果：
+
+1. `/workspace?tab=ai` 普通账号余额显示与刷新
+   - 操作：注入业务会话打开页面；首屏观察余额加载占位、加载完成；进入导入面板切「单条经历导入」，输入单条原文点「抽取草稿」成功预览后「放弃预览」；点「收起」关闭「工作区功能」Dialog，点「刷新积分」；把后端余额调为 60 后刷新；调为 40 后派发 `window` `focus`；Playwright 拦截一次 `GET /api/credits/balance` 返回 500（模拟）观察保留旧值与错误；解除拦截后余额调 30 点「重试」；重开 Dialog，把余额调 1 后再次单条抽取成功。
+   - 观察与网络：首屏先显示 `读取积分…`（用 fetch wrapper 延迟首次余额响应 1800ms 以稳定观察占位）后显示 `100 积分`；单条抽取成功 mock 上游调用计数恰 +1，余额自动刷新为 `98 积分`；放弃预览显示「已放弃预览，未写入点库。」且不清余额；手动刷新读到 60、focus 读到 40；模拟 500 保留旧值 `40 积分`，出现 `role=alert`「积分读取失败」与「重试」，重试后恢复 `30 积分` 并清除错误；真实成功调用扣 2 使余额 1→-1，界面显示 `-1 积分`。
+   - 结论：通过。其中首屏延迟与 500 失败响应为注入模拟，其余扣费与刷新均为真实后端+真实数据库。
+   - 截图：`01-workspace-balance.png`。
+
+2. `/workspace?tab=ai` 五个计费入口与建议任务的 402 / `insufficient_credits`
+   - 操作与观察（余额置 0，逐项触发真实 402）：
+     - JD 选点：输入 JD 点「解析 JD」自动发 `POST /api/resume-selection/{uid}`。面板内 `role=alert` 显示统一固定提示「积分不足，请联系管理员调整后再试」；mock 上游调用计数未增加；保留「JD 已载入 N 字」「JD 匹配选点」与「匹配选点」按钮、可展开查看完整 JD 原文，未渲染「JD 诊断概览」。
+     - 缺口补点：输入需求点「补充项目细节」，未选目标项目点「获取追问」先内联「请选择目标项目」且不请求；选择 `QA Campus Project` 后点「获取追问」返回 402，显示固定提示，mock 调用未增加，保留当前需求与已选项目。
+     - 单条经历整理：输入单条原文点「导入简历」→「抽取草稿」返回 402，显示固定提示，mock 调用未增加，保留「已载入经历原文 N/10000 字」提示且不产生预览。
+     - 完整导入抽取：切「完整简历导入」，输入原文并选场景「社招」点「保存原文并抽取经历」；快照保存成功（200）后自动抽取返回 402，显示「抽取失败：积分不足，请联系管理员调整后再试（原文快照已保存）」；mock 调用未增加；保留「原文已保存为草稿快照」、原文提示、`打开简历编辑器` 与「重新抽取」按钮。
+     - 建议任务创建 402：在完整导入余额置 1 后点「重新抽取」，成功抽取（`projects: []`）扣 2 使余额变为 `-1 积分` 并自动刷新，随后创建建议任务 `POST /api/import/{uid}/suggestion-tasks` 返回 402；期间用 fetch wrapper 延迟该 POST 1500ms 观察到「正在分析现有点更新建议…」的 `role=status` 加载态；随后建议区 `role=alert` 显示固定提示，保留主抽取结果「未识别到经历类段落」与「重试分析建议」，余额保持 `-1 积分`。
+     - 建议任务终态 `insufficient_credits`（模拟轮询）：余额置 9（界面仍显示旧的 -1），Playwright `page.route` 拦截 `GET /api/import/{uid}/suggestion-tasks/*` 返回 200 `{"task_id":"qa-suggestion-task","status":"failed","reason":"insufficient_credits"}`（带 CORS 头），并用 fetch wrapper 延迟该 GET 1500ms 观察加载态后点「重试分析建议」；建议区显示同一固定提示并保留主抽取结果与重试入口；终态 failed 触发余额重新读取，界面从旧值 `-1 积分` 更新为 `9 积分`。
+   - 网络与控制台：以上真实 402 路径网络记录为 `POST /api/resume-selection/...`、`POST /api/gap-fill/.../questions`、`POST /api/experience/structure`、`POST /api/import/.../extract-experience`、`POST /api/import/.../suggestion-tasks` 各返回 402；每条路径后断言 URL 仍在 `/workspace?...`、无「请输入管理令牌」提示、`localStorage` 业务会话 token 未变化。未捕获未预期的控制台错误或 pageerror。
+   - 结论：通过。建议任务终态轮询为 route 模拟；其余 402 均为后端真实返回（上游未被调用）。
+   - 截图：`02-jd-402.png`、`03-import-402.png`、`04-suggestion-failed.png`。
+
+3. `/workspace?tab=ai` 演示账号与 390px 窄屏
+   - 操作：390×844 视口注入演示账号 `demo` 业务会话打开工作区。
+   - 观察：余额区只显示「免扣」徽标，无数字积分；`documentElement.scrollWidth/clientWidth/body.scrollWidth` 均为 390，无横向溢出；AI 输入区可见。
+   - 结论：通过。截图 `05-demo-workspace-390.png`。
+
+4. `/admin/accounts` 管理令牌门禁、列表与演示账号保护
+   - 操作：1280×900 直接打开 `/admin/accounts`；无令牌观察；输入错误令牌；输入正确令牌加载；检查普通/演示行与行操作；断言页面未写入业务会话。
+   - 观察与网络：无令牌出现「请输入管理令牌」Dialog 且停留 `/admin/accounts`；错误令牌触发三个运维 GET 均 401 并重新显示令牌弹窗；正确令牌后账号列表加载，普通账号行显示 `N 积分`（`browser_qa_credit_user` 显示 9 积分），演示行显示「演示账号」「免扣」且无数字；演示行不渲染「调整积分」按钮，显示「演示账号免扣，不可调整积分；演示账号不可删除」，删除按钮禁用且 `title="演示账号不可删除"`；全程 `localStorage` 无 `fluxcv_session`（管理页不写业务会话/令牌到业务键）。
+   - 结论：通过。截图 `06-admin-loaded.png`。
+
+5. `/admin/accounts` 调整积分校验、提交中禁用、成功刷新、422 与 409
+   - 操作：打开普通账号「调整积分」Dialog 检查标题/说明/当前积分/提示；依次提交空值、`abc`、`9007199254740992`、`0`、`1000001`、空白原因、`"   "`、201 字原因；输入 `-100` 与原因提交触发真实 422；Playwright `admin.route` 拦截 POST `/api/admin/credits/adjust` 返回一次 409 `{"code":"DEMO_ACCOUNT_PROTECTED",...}`（模拟）后提交 `10`；解除拦截，用 fetch wrapper 延迟 POST 1500ms 后提交 `+50` 成功。
+   - 观察与网络：Dialog 精确显示「为 browser_qa_credit_user 人工调整积分，正数增加、负数扣减，调整会写入积分流水。」「当前积分：9 积分」「可填 -1000000 至 1000000，调减后余额不能为负。」「去除首尾空白后不超过 200 字。」；客户端依次提示「积分变动必须是整数（如 50 或 -30）」「积分变动不能为 0」「积分变动绝对值不能超过 1000000」「请填写调整原因」「调整原因不能超过 200 字」并保留输入；真实 422 内联显示含 `reduction must not make the balance negative` 且保留 `-100` 与原因；模拟 409 内联显示「演示账号不可调整积分」且保留 `10` 与原因；提交中「确认调整」变为禁用的「提交中…」，取消与两个输入禁用，行内按钮显示禁用的「调整中…」；成功后 Dialog 关闭，出现 `role=status`「已调整 browser_qa_credit_user 积分，当前余额 59」，行与 `GET /api/credits/balance` 均刷新为 59。
+   - 结论：通过。409、错误提示与延迟为模拟，422 与成功调整为真实后端。
+   - 截图：`07-admin-adjusted.png`。
+
+6. `/admin/accounts` 积分流水加载、数据、错误重试与演示空态
+   - 操作：fetch wrapper 延迟流水 GET 1500ms 后打开普通账号「流水」；检查描述、条目数量与三类动作；关闭后用 Playwright `admin.route` 拦截一次流水 GET 返回 500 再打开并点「重试」；关闭后打开演示账号「流水」。
+   - 观察与网络：加载中显示 `role=status`「正在加载积分流水…」；描述为「browser_qa_credit_user（user_id：…）最近 100 条积分流水。」；加载出 12 条 `ul.space-y-2 > li`，同时含「初始发放」`+100`、「调用扣费」`-2`、「人工调整」`+50` 与带符号 delta；调用扣费卡展示 `变动后余额：`、`原因：`、`用途：resume_import`、`模型：qa-model`、`总 token 数：1500`、`关联用量事件 id：`、`流水 id：` 与 `<time>`；人工调整卡展示 `+50`、`变动后余额：59`、原因「浏览器 QA 调整」；每张卡均有 `<time>`；模拟 500 显示 `div[role=alert]`「加载失败：模拟流水失败」+「重试」，列表清空；重试后列表恢复、alert 消失；演示账号显示真实空态「暂无积分流水记录。」且无条目，描述含其真实 `user_id`。
+   - 结论：通过。500 与延迟为模拟，流水数据与演示空态为真实后端查询。
+   - 截图：`08-admin-transactions.png`。
+
+7. `/admin/accounts` 既有治理动作（停用、重复停用、解封、撤销、重复撤销、删除）
+   - 操作：停用 `browser_qa_credit_user` 填原因「浏览器 QA 停用」确认；检查行、治理事件与被停用账号登录；再次停用观察无变化提示；解封后重新登录；「撤销全部会话」检查旧 JWT；再次撤销观察无变化提示；删除 `browser_qa_del_user` 先取消确认再确认删除。
+   - 观察与网络：停用后行显示「停用」、原因与「活跃会话：0」，停用事件出现在治理事件列表，旧 JWT 请求返回 401，登录返回 401 `INVALID_CREDENTIALS`；重复停用显示固定无变化提示；解封后行清除停用原因，重新登录返回 200；撤销后旧会话 JWT 立即 401，重复撤销显示固定无变化提示；删除取消保留账号；确认对话框说明不可恢复、清理档案/点库备份/简历快照并保留治理事件、用户名释放；确认后行移除、账号计数 3→2、治理列表保留 `删除` 事件。
+   - 结论：通过。截图 `09-admin-after-actions.png`。
+
+8. `/admin/accounts` 令牌 401/503 与同标签/跨标签清理
+   - 操作：同标签打开调整 Dialog 并填入输入后，通过 DOM click 触发「清除管理令牌」（该按钮位于 Dialog 遮罩之后，普通点击不可达，故用 `element.click()` 复现令牌在弹窗打开期间被清除）；再次保存令牌重载；第二个标签页同时打开后，在一个标签清除令牌再保存令牌；随后启动无 `FLUXCV_ADMIN_TOKEN` 的第二个后端（同库，`server2-no-admin.log`）并在新页面加载 `/admin/accounts`。
+   - 观察：同标签清除后出现 401 令牌弹窗与「加载失败：…」，已打开的调整 Dialog 与输入被清空，账号/事件行隐藏；保存令牌后数据重新加载。跨标签清除后两个标签都出现令牌弹窗、已打开 Dialog 关闭、旧行隐藏；跨标签保存后两个标签都重新加载数据。503 场景显示 `role=alert`「服务端未设置 FLUXCV_ADMIN_TOKEN，请在服务端 .env 中配置后重启」配置横幅，不显示令牌输入弹窗。
+   - 结论：通过。503 为真实无令牌后端进程；401 为真实后端响应；令牌清除/保存为真实 `localStorage` 事件。
+   - 截图：`11-admin-503.png`。
+
+9. 窄屏管理页与日志/响应脱敏
+   - 操作：390×844 视口打开 `/admin/accounts` 并加载数据；扫描服务日志、捕获的 HTTP 响应。
+   - 观察：`documentElement.scrollWidth/clientWidth/body.scrollWidth` 均为 390；`server1.log` 与 `server2-no-admin.log` 不含 `sk-qa-mock-secret`、管理令牌、JWT 密钥、演示密码或原始输入标记；直连 HTTP 响应断言不含上述敏感标记。
+   - 结论：通过。截图 `10-admin-390px.png`。
+
+控制台与网络总结：允许的预期失败状态为故意触发的 401（管理令牌/被停用登录/撤销后会话）、402（五个计费入口与建议任务）、409（模拟）、422（真实非法调整）、500（模拟余额/流水失败）、503（无令牌后端）；另有两个 Next 静态导出对 `/resumes/__next.resumes.__PAGE__.txt?_rsc=...` 的预取 404（`ws`/`ws-demo` 各一，属静态导出既有行为，脚本断言除这些 RSC 预取外没有其他 404），无其他未预期控制台错误或 pageerror。
+
+未执行/未覆盖的范围（如实标注）：
+- 未从首页点击入口进入 `/admin/accounts`，而是直接打开该 URL。
+- 管理页主列表的加载中骨架、「积分未知」缺失数据状态未用浏览器夹具单独断言；停用/撤销提交中禁用与失败内联未单独延迟验证。
+- 工作区未执行非 402 的场景：need_more 追问/多轮回答/proposed 新点与「开始新追问」、输入上限与空输入逐项校验（仅验证缺口未选项目本地校验）、503/502/422 的 DOM 固定提示与是否泄露输入、建议成功更新渲染/默认不勾选、「重新抽取」丢弃旧任务迟到结果、保存后迟到建议忽略。
+- 普通账号 390px 工作区未单独执行（仅演示账号在 390px 下验证）。
+- 未调用真实外部模型服务，扣费与失败路径均通过本地 mock 上游；任务 4.2 已覆盖真实 PostgreSQL 层面的上游失败/并发夹具。
+- 未覆盖在线支付（首发不在范围）。
+- 未执行项均未伪造浏览器结果；未纳入上述路径清单的界面交互已在场景映射中标注「4.3 未覆盖/部分覆盖」。
