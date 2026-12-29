@@ -1,6 +1,7 @@
 """Credit service wallet, balance admission and view tests (change credits-billing)."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from threading import Barrier
 
@@ -1026,3 +1027,48 @@ def test_adjust_credits_reduction_below_zero_rolls_back_first_time_wallet_open()
     assert info.value.details == {"field": "delta"}
     assert db_helpers.wallet_rows() == []
     assert db_helpers.credit_transaction_rows() == []
+
+
+@pytest.mark.parametrize("initialized", [False, True])
+def test_adjust_credits_injected_ledger_failure_rolls_back_wallet_and_signup(
+    monkeypatch, initialized
+):
+    user = _create_account()
+    uid = user["user_id"]
+    if initialized:
+        assert credits.get_balance(uid) == {"balance": 100, "exempt": False}
+    real_get_connection = credits.get_connection
+
+    class FailingConnection:
+        def __init__(self, wrapped):
+            self._wrapped = wrapped
+
+        def execute(self, sql, *args, **kwargs):
+            if "INSERT INTO credit_transactions" in sql and "admin_adjust" in sql:
+                raise RuntimeError("injected adjust ledger failure")
+            return self._wrapped.execute(sql, *args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self._wrapped, name)
+
+    @contextmanager
+    def patched_get_connection():
+        with real_get_connection() as connection:
+            yield FailingConnection(connection)
+
+    monkeypatch.setattr(credits, "get_connection", patched_get_connection)
+    with pytest.raises(RuntimeError, match="injected adjust ledger failure"):
+        credits.adjust_user_credits(uid, 50, "injected failure")
+
+    monkeypatch.setattr(credits, "get_connection", real_get_connection)
+    if initialized:
+        assert [
+            (row["user_id"], row["balance"]) for row in db_helpers.wallet_rows()
+        ] == [(uid, 100)]
+        assert [
+            (row["action"], row["delta"], row["balance_after"])
+            for row in db_helpers.credit_transaction_rows(uid)
+        ] == [("signup", 100, 100)]
+    else:
+        assert db_helpers.wallet_rows() == []
+        assert db_helpers.credit_transaction_rows(uid) == []

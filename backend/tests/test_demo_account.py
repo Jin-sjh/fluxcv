@@ -12,6 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.db.connection import get_connection, jsonb
+from app.db.documents import legacy_profile_document
 from app.main import app
 from app.services import accounts
 from app.services.accounts import (
@@ -19,7 +21,7 @@ from app.services.accounts import (
     find_account_by_username,
     record_session,
 )
-from db_helpers import account_rows
+from db_helpers import account_rows, credit_transaction_rows, wallet_rows
 
 PASSWORD = "demo-pass-1"
 
@@ -54,11 +56,115 @@ def test_enabled_creates_loginable_demo(client, monkeypatch):
     assert rows[0]["user_id"] == DEMO_USER_ID
     assert rows[0]["is_demo"] is True
 
+    with get_connection() as connection:
+        connection.execute(
+            "INSERT INTO user_profiles (user_id, profile) VALUES (%s, %s)",
+            (
+                DEMO_USER_ID,
+                jsonb(
+                    legacy_profile_document(
+                        DEMO_USER_ID,
+                        {
+                            "user_id": DEMO_USER_ID,
+                            "user_profile": {
+                                "basic_info": {
+                                    "name": "演示用户",
+                                    "phone": "",
+                                    "email": "",
+                                },
+                                "education": [],
+                                "honors": [],
+                                "skills": [],
+                            },
+                        },
+                    )
+                ),
+            ),
+        )
+        connection.execute(
+            "INSERT INTO point_libraries (user_id, data) VALUES (%s, %s)",
+            (
+                DEMO_USER_ID,
+                jsonb(
+                    {
+                        "schema_version": 1,
+                        "user_id": DEMO_USER_ID,
+                        "projects": {
+                            "p-demo": {
+                                "id": "p-demo",
+                                "name": "演示项目",
+                                "organization": "",
+                                "role": "",
+                                "time": "",
+                                "type": "project",
+                                "created_at": "2026-01-01T00:00:00+00:00",
+                                "updated_at": "2026-01-01T00:00:00+00:00",
+                            }
+                        },
+                        "points": {},
+                        "history": {},
+                    }
+                ),
+            ),
+        )
+        connection.execute(
+            "INSERT INTO resume_snapshots (user_id, data) VALUES (%s, %s)",
+            (
+                DEMO_USER_ID,
+                jsonb(
+                    {
+                        "schema_version": 1,
+                        "user_id": DEMO_USER_ID,
+                        "resumes": {
+                            "r-demo": {
+                                "id": "r-demo",
+                                "title": "演示简历",
+                                "status": "draft",
+                                "scenario": "campus_recruit",
+                                "jd": {
+                                    "company": "示例公司",
+                                    "position": "实习生",
+                                    "text": "",
+                                },
+                                "modules": [],
+                                "markup": None,
+                                "applied_to": None,
+                                "created_at": "2026-01-01T00:00:00+00:00",
+                                "updated_at": "2026-01-01T00:00:00+00:00",
+                            }
+                        },
+                    }
+                ),
+            ),
+        )
+
     response = client.post(
         "/api/auth/login", json={"username": "demo", "password": PASSWORD}
     )
     assert response.status_code == 200
     assert response.json()["user_id"] == DEMO_USER_ID
+    assert wallet_rows() == []
+    assert credit_transaction_rows(DEMO_USER_ID) == []
+
+    session = TestClient(
+        app, headers={"Authorization": f"Bearer {response.json()['token']}"}
+    )
+    balance = session.get("/api/credits/balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json() == {"balance": None, "exempt": True}
+    assert wallet_rows() == []
+    assert credit_transaction_rows(DEMO_USER_ID) == []
+
+    profile = session.get(f"/api/profile/{DEMO_USER_ID}")
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["basic_info"]["name"] == "演示用户"
+    projects = session.get(f"/api/points/{DEMO_USER_ID}/projects")
+    assert projects.status_code == 200, projects.text
+    assert [item["id"] for item in projects.json()] == ["p-demo"]
+    resumes = session.get(f"/api/resumes/{DEMO_USER_ID}")
+    assert resumes.status_code == 200, resumes.text
+    assert [item["id"] for item in resumes.json()] == ["r-demo"]
+    assert resumes.json()[0]["title"] == "演示简历"
 
 
 def test_rerun_syncs_password_without_touching_sessions_or_version(
@@ -156,6 +262,33 @@ def test_restart_keeps_manual_disabled_demo_and_blocks_login(
     accounts.enable_account(account["user_id"], "appeal accepted")
     ok = client.post(
         "/api/auth/login", json={"username": "demo", "password": "demo-pass-2"}
+    )
+    assert ok.status_code == 200
+    assert ok.json()["user_id"] == DEMO_USER_ID
+
+
+def test_admin_api_enables_disabled_demo_account_and_login_succeeds(
+    client, monkeypatch
+):
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_ENABLED", True)
+    monkeypatch.setattr(settings, "FLUXCV_DEMO_ACCOUNT_PASSWORD", PASSWORD)
+    _startup()
+    accounts.disable_account(DEMO_USER_ID, "manual hold")
+    blocked = client.post(
+        "/api/auth/login", json={"username": "demo", "password": PASSWORD}
+    )
+    assert blocked.status_code == 401
+    assert blocked.json()["code"] == "INVALID_CREDENTIALS"
+
+    enabled = client.post(
+        "/api/admin/accounts/enable",
+        json={"user_id": DEMO_USER_ID, "reason": "appeal accepted"},
+    )
+    assert enabled.status_code == 200, enabled.text
+    assert enabled.json()["changed"] is True
+    assert enabled.json()["account"]["status"] == "active"
+    ok = client.post(
+        "/api/auth/login", json={"username": "demo", "password": PASSWORD}
     )
     assert ok.status_code == 200
     assert ok.json()["user_id"] == DEMO_USER_ID

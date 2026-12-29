@@ -22,3 +22,284 @@
 | 3.2 | `cd frontend && npm run lint`；`npx tsc --noEmit`；`node --experimental-strip-types` 逐个运行既有前端单元测试 | lint 退出 0；tsc 退出 0；既有 Node 测试 53 passed；`plain-text-to-source.test.ts` 第 5 个 CASE 因缺失本地 `backend/data/resumes/user_1798036151206_c5n1pm.json` 样本失败（既有环境夹具缺失，与本变更无关） | 新增 `components/credits-balance.tsx`：挂载/`focus`/`visibilitychange(visible)`/`CREDITS_CHANGED_EVENT`/手动刷新（`aria-label="刷新积分"`）读取余额，初始加载占位并禁用刷新，普通账号显示 `N 积分`（负值真实显示）、演示账号仅显示「免扣」徽标，读取失败保留上次值并显示内联「积分读取失败」+「重试」，递增序号丢弃过期/卸载后响应；挂载到工作区 `ResumeEditor` `headerActions` 会话操作旁；`use-resume-import.ts` 任务创建失败改用 `suggestionTaskErrorMessage(err)`，轮询终态 `succeeded`/`failed` 后 `notifyCreditsChanged()`，`failed` 的 `insufficient_credits` 经 `fixedLlmReasonMessage` 显示统一固定提示并保留输入/主结果；核对选点、缺口、经历整理、导入抽取、建议任务面板错误均经 `aiErrorMessage`/固定映射，402 不触发登录失效或管理令牌事件 |
 | 3.3 | `cd frontend && npm run lint`；`npx tsc --noEmit` | lint 退出 0；tsc 退出 0 | 扩展 `components/admin-accounts-view.tsx`：`load` 并行加载账号、最近 50 条治理事件与 `listAdminCredits()`，任一失败清空三组数据并显示错误/重试，401/503 触发管理令牌事件并统一清理全部对话框与输入；每行按 `user_id` 合并积分列表，普通账号显示 `N 积分`（含负数）、演示账号显示「免扣」徽标无数字、缺失显示「积分未知」；非演示账号提供「调整积分」Dialog（文本 `inputMode="numeric"` 严格 `^[+-]?\d+$`、安全整数、非零、绝对值≤1,000,000，原因去空白非空≤200 字，提交中禁用输入/取消/确认并阻止关闭，客户端与服务端错误内联且保留输入，成功关闭并提示「已调整 username 积分，当前余额 N」后重载积分列表与已打开流水）；演示账号不渲染调整入口并显示「演示账号免扣，不可调整积分；演示账号不可删除」；每行「流水」Dialog 调用 `listAdminCreditTransactions(user_id, 100)`，展示加载/错误重试/空态/流水列表（时间、动作中文标签、带正负号变动、变动后余额、原因、用途、模型、token 数、关联用量事件 id、流水 id），演示账号展示真实空流水；令牌同标签保存/清除或跨标签 `storage` 变化时重载并清理调整/流水对话框及输入，丢弃过期流水响应；既有停用/解封/撤销/删除确认、`changed=false` 提示、提交中禁用与窄屏布局保持不变 |
 | 3.4 | `cd frontend && npm run lint && npx tsc --noEmit && npm run build`；`git status --short`；`git check-ignore -v frontend/dist` | lint 退出 0；tsc 退出 0；构建成功，`/`、`/_not-found`、`/admin/accounts`、`/login`、`/register`、`/resumes`、`/workspace` 共 7 条静态路由；工作区干净；`.gitignore:39:frontend/dist/` 确认忽略 | 已确认无 `next dev` 进程；静态导出成功；`frontend/dist` 未进入工作区/提交；CP3 小结见 `workflow-state.md` |
+
+| 4.1 | `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q -rs tests`；逐能力 219 场景映射写入下方章节；回退自检见下 | `1814 passed, 1 skipped in 963.96s`，唯一 skip 为既有 `test_model_config_service.py:191`（POSIX mode bits），退出 0；映射表覆盖 10 能力 43 需求 219 场景，无伪造覆盖 | 补齐 6 个测试文件（`test_db_migrations.py` 新增 v1 存量登录 200、v2 存量普通账号首次按配置发放 250/单条 `signup`/幂等、唯一约束重复键拒绝；`test_credits_service.py` 新增调整注入 `admin_adjust` 流水失败回滚钱包与 `signup` 参数化未初始化/已初始化；`test_demo_account.py` 补充演示会话读取预置档案/点库/简历展示数据断言；`test_postgres_storage.py` 三表 pool 重启持久化 + 旧文件/API 写入断言补积分；`test_demo_seed.py` 白名单外文件/旧表含积分 0 行/旧文件字节不变；`test_auth_api.py` 注册不自动开钱包、首次余额 100 单条 `signup`），6 个修改文件 `153 passed in 136.18s`；回退自检：临时 `git checkout b0d9793 -- backend/app/services/llm_gateway.py` 后 `test_credits_billing.py` 收集期 `ImportError: cannot import name 'BILLABLE_PURPOSES'`（exit=2），改跑 `test_llm_call_sites.py tests/test_experience_structure.py` 出现多项失败（含 `TypeError: structured() got an unexpected keyword argument 'user_id'`），已 `git checkout a7134b3 -- app/services/llm_gateway.py` 还原，工作区仅 6 个测试修改文件；前端交互场景由任务 4.3 真实浏览器 QA 验收，尚未执行处已如实标注 |
+
+## 任务 4.1 规格场景与测试覆盖映射
+
+映射依据：`.viberigor/changes/credits-billing/specs/` 下 10 份 delta 规格，共 10 个能力、43 条需求、219 个场景（`account-governance` 3/22、`api-access-control` 4/22、`credits-billing` 11/45、`data-storage` 6/30、`gap-fill` 3/14、`llm-management` 5/26、`resume-import` 3/18、`resume-selection` 2/10、`user-auth` 2/11、`workspace-ai` 4/21）。
+
+说明：
+
+- 后端用例写作 `文件::用例`（类内用例写作 `文件::类::用例`），文件位于 `backend/tests/`。
+- 前端交互场景由任务 4.3 真实浏览器 QA 验收；任务 4.3 尚未执行，下表统一标注「4.3 真实浏览器 QA（待执行）」，不视为已有通过证据。前端纯函数/错误映射用例写作 `frontend/...test.ts`。
+- 「部分覆盖/既有行为」如实注明实现或测试未直接断言该场景字面条件的情况。
+
+### 1. account-governance（3 需求 / 22 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 删除账号与数据 | 删除清理账号与业务数据并保留事件 | `test_account_governance.py::test_admin_delete_api_cleans_business_rows_frees_username_and_rejects_old_jwt`、`test_delete_account_cleans_five_tables_and_keeps_events` |
+| 删除账号与数据 | 删除后用户名可重新注册 | `test_account_governance.py::test_admin_delete_api_cleans_business_rows_frees_username_and_rejects_old_jwt`（重名释放、新 `user_id` 不同；旧钱包与流水已在删除中断言清空） |
+| 删除账号与数据 | 删除事务失败整体回滚 | `test_account_governance.py::test_delete_rolls_back_when_business_table_delete_fails`、`test_delete_rolls_back_when_event_insert_fails`、`test_delete_rolls_back_when_credit_table_delete_fails` |
+| 删除账号与数据 | 拒绝删除演示账号 | `test_account_governance.py::test_delete_demo_account_is_refused_without_changing_data` |
+| 删除账号与数据 | 删除不存在的账号 | `test_account_governance.py::test_admin_account_action_errors_404_409_422` |
+| 删除账号与数据 | 非法输入被拒绝 | `test_account_governance.py::test_delete_account_rejects_invalid_input_without_changes`、`test_admin_account_action_errors_404_409_422` |
+| 删除账号与数据 | 旧档案删除接口不影响积分 | `test_accounts.py::test_legacy_profile_delete_route_does_not_touch_credits` |
+| 演示账号治理约束 | 停用演示账号后启动不解封 | `test_demo_account.py::test_restart_keeps_manual_disabled_demo_and_blocks_login`、`test_rerun_preserves_manual_disabled_status_and_details` |
+| 演示账号治理约束 | 解封演示账号后可登录 | `test_demo_account.py::test_admin_api_enables_disabled_demo_account_and_login_succeeds` |
+| 演示账号治理约束 | 演示账号不可调整积分 | `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_credits_service.py::test_adjust_credits_rejects_unknown_and_demo_accounts` |
+| 前端账号管理页 | 查看账号并停用 | 4.3 真实浏览器 QA（待执行）；既有停用接口行为见 `test_account_governance.py::test_admin_account_action_endpoints_match_list_and_are_idempotent` |
+| 前端账号管理页 | 删除需二次确认且演示账号禁删 | 4.3 真实浏览器 QA（待执行）；服务端拒绝演示删除见 `test_account_governance.py::test_delete_demo_account_is_refused_without_changing_data` |
+| 前端账号管理页 | 加载与错误状态可见 | 4.3 真实浏览器 QA（待执行）；401/503 后端语义见 `test_admin_auth.py::test_missing_token_returns_401`、`test_unset_token_returns_503_even_with_a_token` |
+| 前端账号管理页 | 提交中禁用并内联展示失败 | 4.3 真实浏览器 QA（待执行） |
+| 前端账号管理页 | 动作无变化时提示并刷新 | 4.3 真实浏览器 QA（待执行）；无变化响应见 `test_account_governance.py::test_enable_active_account_is_noop_and_missing_returns_404`、`test_revoke_sessions_without_active_sessions_is_noop` |
+| 前端账号管理页 | 从首页进入账号管理 | 4.3 真实浏览器 QA（待执行） |
+| 前端账号管理页 | 展示积分余额与免扣标识 | 4.3 真实浏览器 QA（待执行）；数据合并/白名单接口见 `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets` |
+| 前端账号管理页 | 调整积分成功与刷新 | 4.3 真实浏览器 QA（待执行）；服务端调增/调减见 `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open` |
+| 前端账号管理页 | 调整积分校验与失败内联 | 4.3 真实浏览器 QA（待执行）；服务端 422/409 见 `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_admin_adjust_reduction_below_zero_rolls_back` |
+| 前端账号管理页 | 演示账号无调整入口 | 4.3 真实浏览器 QA（待执行） |
+| 前端账号管理页 | 查看积分流水 | 4.3 真实浏览器 QA（待执行）；流水查询见 `test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
+| 前端账号管理页 | 令牌变更清理对话框 | 4.3 真实浏览器 QA（待执行） |
+
+### 2. api-access-control（4 需求 / 22 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 前端积分接口凭据与 402 门禁语义 | 余额与积分运维请求各用各的凭据 | 4.3 真实浏览器 QA（待执行，核对请求头）；后端凭据隔离见 `test_credits_api.py::test_session_balance_requires_session_and_rejects_admin_token`、`test_admin_credit_routes_accept_admin_token` |
+| 前端积分接口凭据与 402 门禁语义 | 402 不触发登录失效或管理令牌事件 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」 |
+| 受保护接口需要管理令牌 | 无令牌访问运维面接口 | `test_admin_auth.py::test_every_api_route_requires_token_except_open_list`、`test_missing_token_returns_401`、`test_route_table_is_discovered` |
+| 受保护接口需要管理令牌 | 用户列表接口在运维面 | `test_admin_auth.py::test_every_api_route_requires_token_except_open_list`、`test_missing_token_returns_401`（`/api/profiles`） |
+| 受保护接口需要管理令牌 | 账号治理接口在运维面 | `test_account_governance.py::test_admin_governance_routes_refuse_missing_wrong_and_session_credentials`、`test_session_gate.py::test_valid_session_does_not_open_admin_governance_routes` |
+| 受保护接口需要管理令牌 | 积分运维接口在运维面 | `test_credits_api.py::test_admin_credit_routes_refuse_missing_wrong_and_session_credentials`、`test_session_gate.py::test_valid_session_does_not_open_ops_face` |
+| 受保护接口需要管理令牌 | 用请求头 X-Admin-Token 通过 | `test_admin_auth.py::test_x_admin_token_header_accepted`、`test_credits_api.py::test_admin_credit_routes_accept_admin_token`、`test_session_gate.py::test_ops_face_with_admin_token_passes_gate` |
+| 受保护接口需要管理令牌 | 用 Bearer 令牌通过 | `test_admin_auth.py::test_bearer_token_accepted`、`test_blank_x_admin_token_falls_back_to_bearer` |
+| 受保护接口需要管理令牌 | 错误令牌被拒绝 | `test_admin_auth.py::test_wrong_token_returns_401`、`test_credits_api.py::test_admin_credit_routes_refuse_missing_wrong_and_session_credentials`、`test_account_governance.py::test_admin_governance_routes_refuse_missing_wrong_and_session_credentials` |
+| 受保护接口需要管理令牌 | 管理令牌不能访问业务接口 | `test_session_gate.py::test_admin_token_alone_does_not_open_business`、`test_admin_token_alone_does_not_open_session_balance`、`test_credits_api.py::test_session_balance_requires_session_and_rejects_admin_token` |
+| 受保护接口需要管理令牌 | 无请求体的写入请求先被拒绝 | `test_admin_auth.py::test_post_without_body_or_token_returns_401_not_422`；积分调整畸形/缺失凭据见 `test_credits_api.py::test_admin_credit_routes_refuse_missing_wrong_and_session_credentials`（空体 401 由通用网关用例覆盖） |
+| 受保护接口需要管理令牌 | 畸形请求体在鉴权前被拒绝 | `test_admin_auth.py::test_malformed_json_without_token_returns_401_not_422`、`test_credits_api.py::test_admin_credit_routes_refuse_missing_wrong_and_session_credentials`（`POST /api/admin/credits/adjust` 畸形 JSON + 缺失/错误令牌均 401） |
+| 业务接口需要登录会话 | 无会话访问业务接口 | `test_session_gate.py::test_business_route_without_session_is_401`、`test_admin_token_alone_does_not_open_business` |
+| 业务接口需要登录会话 | 用有效会话访问业务接口 | `test_session_gate.py::test_valid_session_reaches_business_route` |
+| 业务接口需要登录会话 | 无请求体的写入请求先被拒绝 | `test_session_gate.py::test_empty_body_post_without_session_is_401_not_422` |
+| 业务接口需要登录会话 | 畸形请求体在鉴权前被拒绝 | `test_session_gate.py::test_malformed_json_without_session_is_401_not_422` |
+| 业务接口需要登录会话 | 未知路径默认拒绝 | `test_session_gate.py::test_unknown_api_path_without_session_is_401_not_404` |
+| 业务接口需要登录会话 | 余额接口需要业务会话 | `test_credits_api.py::test_session_balance_requires_session_and_rejects_admin_token`、`test_session_gate.py::test_admin_token_alone_does_not_open_session_balance` |
+| 请求身份与会话一致 | 路径身份不一致 | `test_point_api.py::test_api_invalid_user_id`、`test_api_case_variant_user_id_is_isolated`；各业务套件同类 403 用例，如 `test_gap_fill.py::test_route_invalid_user_id_is_400_and_unknown_project_is_404`（用例名沿用历史，断言 403）、`test_resume_selection.py::test_route_invalid_user_id_is_400`、`test_resume_import_extract.py::TestExtractExperienceAuth::test_cross_user` |
+| 请求身份与会话一致 | 请求体身份不一致 | **部分覆盖/既有行为**：档案 `POST /api/profile/{user_id}` 忽略请求体 `user_id` 并重写为路径会话身份（`test_characterization.py::test_profile_roundtrip` 请求体带 `ignored-by-route` 返回 200 且写回会话 uid）；经历整理禁止多余 `user_id` 字段返回 422（`test_experience_structure.py::TestStructureModels::test_request_rejects_extra_fields`）；余额接口忽略请求体/查询其他 `user_id`（`test_credits_api.py::test_session_balance_ignores_other_user_id_in_body`）。没有独立的「请求体身份不一致返回 403」用例，本变更未改动既有请求体身份策略，不伪造覆盖 |
+| 请求身份与会话一致 | 会话身份与路径一致时正常处理 | `test_session_gate.py::test_valid_session_reaches_business_route`、`test_characterization.py::test_profile_roundtrip`、`test_resume_selection.py::test_route_success_response_has_every_field` |
+| 请求身份与会话一致 | 会话身份只取自会话 | `test_credits_api.py::test_session_balance_first_read_opens_wallet_and_returns_only_own`、`test_session_balance_ignores_other_user_id_in_body`、`test_experience_structure.py::TestStructureRoute::test_route_charges_the_session_user`、`test_invalid_body_returns_422_without_calling_llm` |
+
+### 3. credits-billing（11 需求 / 45 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 积分单位与初始积分配置 | 默认初始积分为 100 | `test_config_loading.py::test_signup_credits_defaults_range_and_process_env_priority`、`test_credits_service.py::test_first_balance_read_issues_default_signup_once`、`test_credits_api.py::test_session_balance_first_read_opens_wallet_and_returns_only_own` |
+| 积分单位与初始积分配置 | 配置为 0 只建钱包 | `test_credits_service.py::test_zero_signup_credits_creates_zero_wallet_without_signup_row` |
+| 积分单位与初始积分配置 | 非法配置被拒绝或忽略 | `test_config_loading.py::test_signup_credits_startup_rejects_invalid_values_without_leaking_secret`、`test_refresh_signup_credits_applies_valid_ignores_invalid_and_restores_default` |
+| 积分单位与初始积分配置 | 配置变更不追发 | `test_credits_service.py::test_existing_wallet_keeps_balance_when_config_changes` |
+| 钱包首次开立与幂等发放 | 首次读取余额发放初始积分 | `test_credits_service.py::test_first_balance_read_issues_default_signup_once`、`test_ensure_can_call_issues_initial_credits_then_checks_balance` |
+| 钱包首次开立与幂等发放 | 并发首次访问只发放一次 | `test_credits_service.py::test_concurrent_first_access_issues_wallet_and_signup_once` |
+| 钱包首次开立与幂等发放 | 存量普通账号升级后发放 | `test_db_migrations.py::test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage`（存量普通账号升级后首次读取按配置发放 250、重复不发、钱包一行、仅一条 `signup`） |
+| 钱包首次开立与幂等发放 | 演示账号不开钱包 | `test_credits_service.py::test_demo_account_never_gets_wallet_and_is_exempt`、`test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet`、`test_admin_credits_list_orders_whitelists_and_opens_wallets`、`test_demo_account.py::test_enabled_creates_loginable_demo` |
+| 成功扣费规则与流水 | 按总 token 扣费并写流水 | `test_credits_service.py::test_successful_charge_updates_wallet_and_writes_related_usage_row`、`test_credits_billing.py::test_billable_success_with_user_charges_and_links_usage_row` |
+| 成功扣费规则与流水 | 无 usage 按估算扣费与最少 1 分 | `test_credits_billing.py::test_missing_usage_is_estimated_and_billed`、`test_credits_service.py::test_charge_amount_uses_ceiling_and_at_least_one_credit`、`test_llm_usage.py::test_estimate_when_usage_missing` |
+| 成功扣费规则与流水 | 内部重试只扣一次 | `test_credits_billing.py::test_internal_retry_success_charges_once_and_writes_one_usage_row` |
+| 成功扣费规则与流水 | 五个活动用途均计费 | `test_credits_billing.py::test_billable_purposes_are_the_five_active_business_purposes`、`test_resume_selection.py::test_route_real_gateway_charges_each_of_three_calls`、`test_gap_fill.py::test_route_questions_with_real_gateway_charges_once`、`test_route_answer_with_real_gateway_charges_once`、`test_experience_structure.py::TestStructureRoute::test_route_charges_the_session_user`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_real_gateway_success_charges_once_and_records_usage`、`test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_real_gateway_call_writes_one_suggestion_usage_row` |
+| 成功扣费规则与流水 | 连接测试与预留用途不计费 | `test_credits_billing.py::test_non_billable_purposes_and_missing_user_only_record_usage` |
+| 成功扣费规则与流水 | 演示账号免扣 | `test_credits_billing.py::test_demo_account_success_is_exempt_and_never_creates_wallet`、`test_demo_account.py::test_enabled_creates_loginable_demo` |
+| 成功扣费规则与流水 | 选点多次调用分别扣费 | `test_resume_selection.py::test_route_real_gateway_charges_each_of_three_calls` |
+| 失败与取消不扣费 | 未配置或上游失败不扣费 | `test_credits_billing.py::test_not_configured_failure_keeps_signup_only`、`test_timeout_failure_keeps_signup_only`、`test_upstream_and_invalid_output_failures_never_add_usage_ledger` |
+| 失败与取消不扣费 | 取消不扣费 | `test_credits_billing.py::test_cancelled_call_keeps_signup_only` |
+| 失败与取消不扣费 | 首次失败只留初始发放 | `test_credits_billing.py::test_not_configured_failure_keeps_signup_only`、`test_timeout_failure_keeps_signup_only`、`test_upstream_and_invalid_output_failures_never_add_usage_ledger`（同一账号第二次失败后流水仍仅 `signup`） |
+| 余额不足准入与 402 语义 | 余额 0 在调用上游前被拒绝 | `test_credits_billing.py::test_balance_below_one_returns_402_without_calling_upstream`、`test_text_sync_admission_blocks_before_client_call`、`test_credits_service.py::test_ensure_can_call_issues_initial_credits_then_checks_balance`、`test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`、`test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge`、`test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm` |
+| 余额不足准入与 402 语义 | 业务入口原样透传 402 | `test_resume_selection.py::test_route_midway_insufficient_credits_is_402_without_partial_result`、`test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`、`test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge`、`test_llm_call_sites.py::test_call_llm_forwards_user_id_and_reraises_insufficient_credits`、`test_resume_import_extract_reraises_insufficient_credits`、`test_experience_structure.py::TestCleanExperienceDraft::test_service_passes_through_insufficient_credits` |
+| 余额不足准入与 402 语义 | 余额为负后阻断直到调增至至少 1 | `test_credits_service.py::test_charge_may_take_balance_negative_then_admission_blocks`、`test_adjust_credits_negative_and_positive_from_negative` |
+| 余额不足准入与 402 语义 | 演示账号不受余额限制 | `test_credits_service.py::test_demo_account_never_gets_wallet_and_is_exempt`、`test_credits_billing.py::test_demo_account_success_is_exempt_and_never_creates_wallet`、`test_demo_account.py::test_enabled_creates_loginable_demo` |
+| 余额不足准入与 402 语义 | 建议任务创建与执行的 402 语义 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_create_insufficient_credits_raises_before_record_or_runner`、`test_runner_insufficient_credits_maps_to_fixed_reason`、`TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm`、`test_task_fails_with_insufficient_credits_after_creation_balance_switch` |
+| 用量与扣费原子事务 | 注入用量写入失败整体回滚 | `test_credits_service.py::test_injected_usage_insert_failure_rolls_back_balance_and_ledger`、`test_credits_billing.py::test_billing_failure_does_not_break_result_or_leak_secrets` |
+| 用量与扣费原子事务 | 注入余额更新或流水写入失败整体回滚 | `test_credits_service.py::test_injected_balance_update_failure_rolls_back_usage_and_ledger`、`test_injected_ledger_insert_failure_rolls_back_usage_and_balance`、`test_credits_billing.py::test_billing_failure_does_not_break_result_or_leak_secrets` |
+| 用量与扣费原子事务 | 用量事件唯一关联一条流水 | `test_credits_service.py::test_duplicate_usage_event_id_is_rejected_by_partial_unique_index`、`test_db_migrations.py::test_credit_transaction_constraints_reject_invalid_rows` |
+| 并发扣费一致性 | 并发成功调用无丢失扣费 | `test_credits_service.py::test_concurrent_successful_charges_do_not_lose_updates`（含 `balance_after` 链与最终余额一致断言） |
+| 会话面余额接口 | 普通账号首次读取余额 | `test_credits_api.py::test_session_balance_first_read_opens_wallet_and_returns_only_own` |
+| 会话面余额接口 | 演示账号返回免扣标识 | `test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet` |
+| 会话面余额接口 | 只返回本人余额 | `test_credits_api.py::test_session_balance_first_read_opens_wallet_and_returns_only_own`、`test_session_balance_ignores_other_user_id_in_body` |
+| 会话面余额接口 | 停用、删除账号或仅管理令牌被拒绝 | `test_credits_api.py::test_session_balance_disabled_and_deleted_sessions_rejected`、`test_session_balance_requires_session_and_rejects_admin_token`、`test_session_gate.py::test_admin_token_alone_does_not_open_session_balance` |
+| 运维积分列表 | 列出普通与演示账号积分 | `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets`、`test_credits_service.py::test_admin_credit_list_orders_opens_wallets_and_whitelists_fields`、`test_account_view_whitelist_and_demo_projection` |
+| 运维积分列表 | 首次列表查询开立钱包 | `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets`、`test_credits_service.py::test_admin_credit_list_orders_opens_wallets_and_whitelists_fields`、`test_admin_credit_list_rolls_back_all_wallet_openings_on_failure` |
+| 运维积分列表 | 列表不泄露凭据 | `test_credits_api.py::test_admin_credits_list_orders_whitelists_and_opens_wallets`、`test_credits_service.py::test_admin_credit_list_orders_opens_wallets_and_whitelists_fields`、`test_account_view_whitelist_and_demo_projection` |
+| 运维积分流水查询 | 按时间与 id 倒序返回流水 | `test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates`、`test_credits_service.py::test_admin_transaction_list_orders_by_time_then_id_and_filters` |
+| 运维积分流水查询 | 条数与时间相同都稳定排序 | `test_credits_service.py::test_admin_transaction_list_default_limit_bounds_and_tie_order`、`test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
+| 运维积分流水查询 | limit 边界与默认值 | `test_credits_service.py::test_admin_transaction_list_default_limit_bounds_and_tie_order`、`test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
+| 运维积分流水查询 | user_id 过滤与非法值 | `test_credits_service.py::test_admin_transaction_list_orders_by_time_then_id_and_filters`、`test_admin_transaction_list_default_limit_bounds_and_tie_order`、`test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates` |
+| 运维积分流水查询 | 流水不泄露敏感内容 | `test_credits_service.py::test_transaction_view_whitelist_and_timestamp_conversion`、`test_credits_api.py::test_admin_transactions_orders_limits_filters_and_validates`、`test_llm_usage.py::test_usage_row_never_contains_prompts_answers_or_keys` |
+| 运维积分调整 | 调增积分并写入流水 | `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open`、`test_credits_service.py::test_adjust_credits_opens_wallet_and_writes_admin_adjust_atomically` |
+| 运维积分调整 | 调减积分 | `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open`、`test_credits_service.py::test_adjust_credits_negative_and_positive_from_negative` |
+| 运维积分调整 | 首次开立与调整同事务 | `test_credits_api.py::test_admin_adjust_positive_negative_and_first_open`、`test_credits_service.py::test_adjust_credits_opens_wallet_and_writes_admin_adjust_atomically` |
+| 运维积分调整 | 调减导致负余额被拒绝且不留痕迹 | `test_credits_api.py::test_admin_adjust_reduction_below_zero_rolls_back`、`test_credits_service.py::test_adjust_credits_rejects_reduction_below_zero_for_existing_wallet`、`test_adjust_credits_reduction_below_zero_rolls_back_first_time_wallet_open` |
+| 运维积分调整 | 未知账号与演示账号 | `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_credits_service.py::test_adjust_credits_rejects_unknown_and_demo_accounts` |
+| 运维积分调整 | 非法调整输入被拒绝 | `test_credits_api.py::test_admin_adjust_validation_unknown_and_demo`、`test_credits_service.py::test_admin_credit_adjust_request_is_strict_and_forbids_extra_fields`、`test_adjust_credits_rejects_invalid_inputs_without_touching_wallet`、`test_adjust_credits_allows_trimmed_200_char_reason_and_max_delta` |
+
+### 4. data-storage（6 需求 / 30 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| PostgreSQL 唯一运行时存储 | 数据在服务重启后仍存在 | `test_postgres_storage.py::test_api_data_persists_after_pool_restart` |
+| PostgreSQL 唯一运行时存储 | 账号治理数据在服务重启后仍存在 | `test_postgres_storage.py::test_account_governance_persists_after_pool_restart` |
+| PostgreSQL 唯一运行时存储 | 积分数据在服务重启后仍存在 | `test_postgres_storage.py::test_credit_data_persists_after_pool_restart` |
+| PostgreSQL 唯一运行时存储 | 运行时写入不生成数据文件 | `test_postgres_storage.py::test_runtime_storage_writes_no_legacy_files`、`test_api_writes_store_only_in_database_not_legacy_files`（写入账号、档案、点库、标签迁移、简历快照、聊天会话、LLM 用量、积分余额/调整后 `DATA_DIR` 零变化）、`test_llm_usage.py::test_record_does_not_create_usage_file` |
+| PostgreSQL 唯一运行时存储 | 旧本地运行数据不被导入 | `test_demo_seed.py::test_seed_ignores_non_whitelisted_files_and_directories`（预置 `accounts.json`/`user_extra.json`/点库/简历/`llm_usage.jsonl`，迁移+seed 后旧表（含积分两表）0 行且旧文件字节不变）、`test_llm_usage.py::test_old_local_usage_file_is_not_read_and_summarize_shape_unchanged` |
+| 数据库表与写入原子性 | 唯一约束阻止重复账号键 | `test_db_migrations.py::test_account_unique_constraints_reject_duplicate_keys` |
+| 数据库表与写入原子性 | 账号治理列与事件表存在 | `test_db_migrations.py::test_apply_migrations_creates_all_tables_and_records_version`、`test_v1_database_upgrades_to_v2_preserving_existing_accounts` |
+| 数据库表与写入原子性 | 积分钱包与流水表存在及约束 | `test_db_migrations.py::test_apply_migrations_creates_all_tables_and_records_version`、`test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage` |
+| 数据库表与写入原子性 | 积分约束拒绝违规流水 | `test_db_migrations.py::test_credit_transaction_constraints_reject_invalid_rows` |
+| 数据库表与写入原子性 | 写入失败保留旧文档 | `test_postgres_storage.py::test_point_library_crud_and_failed_write_keeps_old_row`、`test_resume_snapshot_crud_and_failed_write_keeps_old_row` |
+| 数据库表与写入原子性 | 账号治理事务失败整体回滚 | `test_account_governance.py::test_delete_rolls_back_when_business_table_delete_fails`、`test_delete_rolls_back_when_event_insert_fails`、`test_delete_rolls_back_when_credit_table_delete_fails` |
+| 数据库表与写入原子性 | 积分扣费事务失败整体回滚 | `test_credits_service.py::test_injected_usage_insert_failure_rolls_back_balance_and_ledger`、`test_injected_balance_update_failure_rolls_back_usage_and_ledger`、`test_injected_ledger_insert_failure_rolls_back_usage_and_balance` |
+| 数据库表与写入原子性 | 积分调整失败整体回滚 | `test_credits_service.py::test_adjust_credits_rejects_reduction_below_zero_for_existing_wallet`、`test_adjust_credits_reduction_below_zero_rolls_back_first_time_wallet_open`、`test_adjust_credits_injected_ledger_failure_rolls_back_wallet_and_signup`（参数化未初始化/已初始化，`admin_adjust` 流水插入失败回滚钱包与 `signup`）、`test_credits_api.py::test_admin_adjust_reduction_below_zero_rolls_back` |
+| 数据库表与写入原子性 | JSONB 文档往返 | `test_postgres_storage.py::test_profile_document_roundtrips_exact_values`（档案）；点库、简历快照 JSONB 往返见 `test_point_library_crud_and_failed_write_keeps_old_row`、`test_resume_snapshot_crud_and_failed_write_keeps_old_row` |
+| 数据库迁移与版本记录 | 空库自动迁移到版本 3 | `test_db_migrations.py::test_apply_migrations_creates_all_tables_and_records_version`、`test_migrate_cli_reports_version_and_is_idempotent` |
+| 数据库迁移与版本记录 | 版本 1 数据库原地升级到版本 3 | `test_db_migrations.py::test_v1_database_upgrades_to_v2_preserving_existing_accounts`（用例名沿用历史，实际断言升级到版本 `[1,2,3]`、存量登录 200、新表空、重复迁移幂等） |
+| 数据库迁移与版本记录 | 版本 2 数据库原地升级到版本 3 | `test_db_migrations.py::test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage` |
+| 数据库迁移与版本记录 | 重复迁移幂等 | `test_db_migrations.py::test_apply_migrations_is_idempotent`、`test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage`、`test_migrate_cli_reports_version_and_is_idempotent` |
+| 数据库迁移与版本记录 | 迁移失败回滚且错误脱敏 | `test_db_migrations.py::test_failed_credits_billing_migration_rolls_back_cleanly`、`test_failed_migration_rolls_back_new_tables_and_versions`、`test_failed_account_governance_migration_rolls_back_cleanly`、`test_migrate_cli_missing_url_fails_with_fixed_error`、`test_unreachable_database_error_hides_credentials` |
+| 测试数据库隔离 | 拒绝非测试库名 | `test_db_isolation.py::test_resolver_rejects_database_not_ending_in_test` |
+| 测试数据库隔离 | 逐测试清库 | `test_db_isolation.py::test_previous_test_rows_are_truncated_and_migrations_remain`、`test_every_business_table_is_writable_with_one_row` |
+| 测试数据库隔离 | 不读取生产连接串 | `test_db_isolation.py::test_resolver_ignores_production_database_url`、`test_conftest_subprocess_does_not_read_production_url` |
+| 数据库备份脚本 | URL 模式生成 dump 与校验文件 | `test_backup_db_scripts.py::test_backup_db_real_pg_dump_produces_verified_archive`、`test_restore_db_backup_restore_round_trips_all_tables` |
+| 数据库备份脚本 | 拒绝覆盖已有归档 | `test_backup_db_scripts.py::test_backup_db_refuses_to_overwrite_existing_archive` |
+| 数据库备份脚本 | 无 URL 时走 Compose 模式且不泄露密码 | `test_backup_db_scripts.py::test_backup_db_compose_mode_pipes_docker_stdout_without_password`、`test_backup_db_reports_compose_unavailable_without_url_or_docker`、`test_backup_db_compose_failure_is_sanitized` |
+| 数据库恢复脚本 | 恢复到空库 | `test_backup_db_scripts.py::test_restore_db_backup_restore_round_trips_all_tables` |
+| 数据库恢复脚本 | 积分表随备份恢复一致 | `test_backup_db_scripts.py::test_restore_db_backup_restore_round_trips_all_tables`（含钱包余额、三类流水、关联 `usage_event_id` 与演示账号无钱包断言） |
+| 数据库恢复脚本 | 校验和缺失或被篡改 | `test_backup_db_scripts.py::test_restore_db_rejects_bad_checksum_without_connecting` |
+| 数据库恢复脚本 | 拒绝非空目标库 | `test_backup_db_scripts.py::test_restore_db_rejects_non_empty_target_and_keeps_existing_data` |
+| 数据库恢复脚本 | 损坏 dump 不留下半恢复 | `test_backup_db_scripts.py::test_restore_db_corrupt_dump_fails_and_leaves_target_empty` |
+
+### 5. gap-fill（3 需求 / 14 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 追问接口 | 正常追问 | `test_gap_fill.py::test_route_questions_returns_the_llm_questions_and_writes_nothing`、`test_route_questions_with_real_gateway_charges_once` |
+| 追问接口 | 追问多于 3 个 | `test_gap_fill.py::test_route_questions_keep_the_first_three`、`test_questions_take_only_the_first_three` |
+| 追问接口 | 追问里有空的、重复的、不是文字的 | `test_gap_fill.py::test_questions_drop_blank_duplicate_and_non_text_items`、`test_questions_fewer_than_two_valid_is_invalid_output`、`test_route_questions_with_unusable_output_is_502_invalid_output` |
+| 追问接口 | 没有 JD 原文 | `test_gap_fill.py::test_route_questions_jd_is_optional_and_reaches_the_prompt`、`test_model_jd_text_absent_or_null_is_fine_but_blank_is_not`、`test_route_jd_text_null_is_fine` |
+| 回答接口 | 信息够，存成建议点 | `test_gap_fill.py::test_route_answer_enough_stores_suggested_points`、`test_route_answer_with_real_gateway_charges_once` |
+| 回答接口 | 信息不够 | `test_gap_fill.py::test_route_answer_not_enough_returns_the_follow_up_and_writes_nothing` |
+| 回答接口 | 不够却没有追问 | `test_gap_fill.py::test_route_answer_not_enough_without_a_follow_up_is_502`、`test_follow_up_missing_blank_or_overlong_is_invalid_output` |
+| 回答接口 | 草稿多于 3 条 | `test_gap_fill.py::test_route_answer_more_than_three_drafts_keeps_three`、`test_route_answer_warns_about_dropped_drafts_but_keeps_the_good_ones`、`test_drafts_more_than_three_keeps_the_first_three_and_warns` |
+| 回答接口 | 草稿全部不合格 | `test_gap_fill.py::test_route_answer_all_drafts_dropped_falls_back_to_a_fixed_follow_up` |
+| 回答接口 | 多轮 | `test_gap_fill.py::test_route_answer_history_answers_count_for_numbers_and_reach_the_prompt`、`test_prompt_answer_messages_add_history_and_the_new_answer` |
+| LLM 失败 | 没配 Key | `test_gap_fill.py::test_route_without_an_api_key_is_503_and_writes_nothing` |
+| LLM 失败 | 本地模型免密钥可调用 | `test_gap_fill.py::TestGapLLMFailureMapping::test_local_provider_without_key_question_route_succeeds` |
+| LLM 失败 | 上游失败 | `test_gap_fill.py::test_route_upstream_failure_is_502_without_the_upstream_text`、`TestGapLLMFailureMapping::test_gateway_upstream_causes_are_502_upstream_error`、`test_route_llm_exception_from_the_wrapper_is_passed_through` |
+| LLM 失败 | 余额不足返回 402 | `test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`（参数化 `questions`/`answer`） |
+
+### 6. llm-management（5 需求 / 26 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 积分计费与余额准入 | 携带用户的成功调用扣费 | `test_credits_billing.py::test_billable_success_with_user_charges_and_links_usage_row`、`test_credits_service.py::test_successful_charge_updates_wallet_and_writes_related_usage_row` |
+| 积分计费与余额准入 | 余额不足在调用上游前拒绝 | `test_credits_billing.py::test_balance_below_one_returns_402_without_calling_upstream`、`test_text_sync_admission_blocks_before_client_call`、`test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`、`test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge` |
+| 积分计费与余额准入 | 非活动用途与无用户不扣费 | `test_credits_billing.py::test_non_billable_purposes_and_missing_user_only_record_usage`、`test_billable_purposes_are_the_five_active_business_purposes` |
+| 积分计费与余额准入 | 失败取消不扣费 | `test_credits_billing.py::test_not_configured_failure_keeps_signup_only`、`test_timeout_failure_keeps_signup_only`、`test_upstream_and_invalid_output_failures_never_add_usage_ledger`、`test_cancelled_call_keeps_signup_only` |
+| 积分计费与余额准入 | 内部重试只扣一次 | `test_credits_billing.py::test_internal_retry_success_charges_once_and_writes_one_usage_row` |
+| 积分计费与余额准入 | 演示账号免扣 | `test_credits_billing.py::test_demo_account_success_is_exempt_and_never_creates_wallet` |
+| 统一调用入口 | 业务模块不直接调用客户端 | `test_llm_gateway.py::test_no_business_module_builds_or_calls_a_client`、`test_llm_no_text_classification.py::test_business_modules_do_not_match_upstream_text_directly`、`test_llm_no_text_classification.py::test_only_adapter_probes_temperature_text_and_no_module_matches_upstream_text` |
+| 统一调用入口 | 同步路径仍是同步的 | `test_llm_gateway.py::test_text_sync_uses_purpose_timeout_and_single_attempt`、`test_credits_billing.py::test_text_sync_billable_with_user_charges` |
+| 统一调用入口 | 业务调用携带当前用户 | `test_llm_call_sites.py::test_call_llm_forwards_user_id_and_reraises_insufficient_credits`、`test_gap_fill_call_llm_with_account_user_charges`、`test_resume_import_extract_forwards_user_id_and_purpose`、`test_resume_import_suggestions_forward_user_id_and_purpose`、`test_gap_fill.py::test_route_questions_and_answer_pass_session_user_to_call_llm`、`test_experience_structure.py::TestStructureRoute::test_route_charges_the_session_user`、`test_resume_selection.py::test_route_real_gateway_charges_each_of_three_calls` |
+| 输出校验与失败分类 | 未配置密钥 | `test_llm_gateway.py::test_not_configured_makes_no_request`、`test_credits_billing.py::test_not_configured_failure_keeps_signup_only` |
+| 输出校验与失败分类 | 输出不合格 | `test_llm_gateway.py::test_bad_output_is_invalid_output`、`test_credits_billing.py::test_upstream_and_invalid_output_failures_never_add_usage_ledger` |
+| 输出校验与失败分类 | 下游只看到公共失败类别 | `test_llm_gateway.py::test_failure_text_hides_upstream_wording`、`test_llm_errors.py::test_failure_text_hides_upstream_wording`、`test_resume_selection.py::test_route_llm_failure_is_502_with_category_only`、`test_gap_fill.py::test_route_upstream_failure_is_502_without_the_upstream_text`、`test_resume_import_extract.py::TestExtractExperienceErrors::test_gateway_error_returns_502_with_reason`、`test_experience_structure.py::TestStructureRoute::test_upstream_error_returns_502_and_hides_secret_and_text` |
+| 输出校验与失败分类 | 内容拦截不重试 | `test_llm_gateway.py::test_content_filter_is_not_retried` |
+| 输出校验与失败分类 | 余额不足不归为 LLM 失败 | `test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`、`test_resume_selection.py::test_route_midway_insufficient_credits_is_402_without_partial_result`、`test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge`、`test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm` |
+| 用量记录 | 超时也记录 | `test_llm_gateway.py::test_gateway_usage_row_timeout_has_timeout_reason`、`test_gateway_usage_row_records_failure_cause_as_outcome_reason` |
+| 用量记录 | 估算标记 | `test_llm_usage.py::test_estimate_when_usage_missing`、`test_llm_usage.py::test_build_row_is_pure_normalizes_tokens_and_cost`、`test_credits_billing.py::test_missing_usage_is_estimated_and_billed` |
+| 用量记录 | 写入失败不影响结果 | `test_llm_gateway.py::test_gateway_usage_write_failure_does_not_break_the_call`、`test_llm_usage.py::test_write_failure_is_logged_not_raised`、`test_credits_billing.py::test_billing_failure_does_not_break_result_or_leak_secrets`、`test_credits_service.py::test_injected_usage_insert_failure_rolls_back_balance_and_ledger` |
+| 用量记录 | 新增用量字段 | `test_llm_gateway.py::test_gateway_usage_row_records_full_usage_provider_latency_and_cost`、`test_llm_usage.py::test_build_row_prefers_explicit_total_tokens_and_explicit_cost`、`test_record_accepts_extended_fields_and_preserves_explicit_cost` |
+| 用量记录 | 费用估算 | `test_llm_usage.py::test_pricing_file_from_env_setting_computes_cost_and_currency`、`test_pricing_defaults_to_env_path_parent`、`test_missing_invalid_or_unmatched_pricing_leaves_cost_null`、`test_zero_rates_produce_zero_cost_with_currency`、`test_pricing_table_is_cached_by_path_mtime_and_size` |
+| 用量记录 | 失败记录细分原因 | `test_llm_gateway.py::test_gateway_usage_row_records_failure_cause_as_outcome_reason`、`test_gateway_usage_row_timeout_has_timeout_reason`、`test_llm_gateway.py::test_failure_writes_usage_row` |
+| 用量记录 | 不读取本地旧用量文件 | `test_llm_usage.py::test_old_local_usage_file_is_not_read_and_summarize_shape_unchanged` |
+| 用量记录 | 成功计费用的用量与流水原子关联 | `test_credits_billing.py::test_billable_success_with_user_charges_and_links_usage_row`、`test_credits_service.py::test_successful_charge_updates_wallet_and_writes_related_usage_row`、`test_credits_service.py::test_injected_usage_insert_failure_rolls_back_balance_and_ledger` |
+| 现有行为不变 | 选点接口行为不变 | `test_resume_selection.py::test_route_without_api_key_is_503`、`test_route_validation_errors_are_422_and_call_nothing` |
+| 现有行为不变 | 旧密钥继续有效 | `test_config_loading.py::test_env_file_only_keys_are_loaded_into_settings_and_environ`、`test_process_env_wins_over_env_file`、`test_llm_gateway.py::test_structured_success_returns_model`（既有 `FLUXCV_API_KEY` 配置与调用路径未改） |
+| 现有行为不变 | 导入抽取接口按新契约 | `test_experience_structure.py::TestStructureRoute::test_json_request_returns_project_and_points_without_writing_old_experience`、`test_without_api_key_returns_503`、`test_insufficient_credits_returns_402_without_upstream`、`test_route_charges_the_session_user` |
+| 现有行为不变 | 余额不足返回 402 | `test_gap_fill.py::test_route_insufficient_credits_is_402_without_upstream`、`test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream`、`test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge`、`test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm`、`test_resume_selection.py::test_route_midway_insufficient_credits_is_402_without_partial_result`、`test_llm_call_sites.py::test_call_llm_forwards_user_id_and_reraises_insufficient_credits` |
+
+### 7. resume-import（3 需求 / 18 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 抽取失败与错误分类 | 未配置返回 503 | `test_resume_import_extract.py::TestExtractExperienceErrors::test_not_configured_returns_503` |
+| 抽取失败与错误分类 | 上游失败分类 | `test_resume_import_extract.py::TestExtractExperienceErrors::test_gateway_error_returns_502_with_reason`、`test_invalid_output_returns_502`、`test_unexpected_exception_returns_502_upstream_error` |
+| 抽取失败与错误分类 | 失败保留快照并可重试 | 4.3 真实浏览器 QA（待执行，界面保留快照与「重新抽取」只重发 `extract-experience`）；后端抽取失败不写点库/档案见 `test_resume_import_extract.py::TestExtractExperienceErrors::test_*`，原文快照保存见 `test_resume_import_source.py::TestSourceSaveSuccess::test_explicit_scenario`；无独立后端「抽取失败后旧快照保留」断言 |
+| 抽取失败与错误分类 | 余额不足返回 402 | `test_resume_import_extract.py::TestExtractExperienceSuccess::test_insufficient_credits_returns_402_without_upstream_or_charge` |
+| 现有点建议后台任务 | 创建并轮询到成功 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_lifecycle_succeeded_and_compact_response`、`TestSuggestionTaskRoutes::test_create_poll_succeeded_compact_and_readonly`、`test_real_gateway_call_writes_one_suggestion_usage_row` |
+| 现有点建议后台任务 | 失败分类固定 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_gateway_error_reason_mapping`、`test_unknown_gateway_kind_and_unexpected_error_map_to_upstream`、`TestSuggestionTaskRoutes::test_failure_reason_fixed_and_no_leak` |
+| 现有点建议后台任务 | 建议提示词边界清洗与精简 payload | `test_resume_import_suggestion_tasks.py::TestAnalyzeSuggestedUpdatesService::test_payload_compact_eligibility_filtering_and_purpose` |
+| 现有点建议后台任务 | 权限与不存在统一 404 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_auth_403_404_and_isolation`、`test_expired_terminal_task_returns_404` |
+| 现有点建议后台任务 | 过期与关闭清理 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_terminal_record_expires_after_ttl_but_running_does_not`、`test_ttl_default_is_1800_seconds`、`test_shutdown_cancels_waits_and_clears`、`test_shutdown_rejects_new_tasks`、`test_external_cancel_removes_record_without_dangling_state`、`TestSuggestionTaskRoutes::test_expired_terminal_task_returns_404`、`test_lifespan_shutdown_cancels_running_tasks` |
+| 现有点建议后台任务 | 只读与用量 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskRoutes::test_create_poll_succeeded_compact_and_readonly`、`test_no_eligible_points_succeeds_empty_without_llm_or_usage`、`test_real_gateway_call_writes_one_suggestion_usage_row`、`TestAnalyzeSuggestedUpdatesService::test_no_eligible_points_skips_llm` |
+| 现有点建议后台任务 | 创建时余额不足不建任务 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_create_insufficient_credits_raises_before_record_or_runner`、`TestSuggestionTaskRoutes::test_create_insufficient_credits_returns_402_without_task_or_llm` |
+| 现有点建议后台任务 | 执行中余额不足任务失败 | `test_resume_import_suggestion_tasks.py::TestSuggestionTaskManager::test_runner_insufficient_credits_maps_to_fixed_reason`、`TestSuggestionTaskRoutes::test_task_fails_with_insufficient_credits_after_creation_balance_switch` |
+| 界面建议分析状态与陈旧结果防护 | 主结果先展示并可保存 | 4.3 真实浏览器 QA（待执行） |
+| 界面建议分析状态与陈旧结果防护 | 建议成功追加默认不勾选 | 4.3 真实浏览器 QA（待执行） |
+| 界面建议分析状态与陈旧结果防护 | 建议失败独立提示并可重试 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「建议任务 404 与 SUGGESTION_TASK_NOT_FOUND 中断文案不变」「建议任务 402 固定提示」 |
+| 界面建议分析状态与陈旧结果防护 | 积分不足提示保留状态 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」「建议任务 insufficient_credits 原因映射固定提示」 |
+| 界面建议分析状态与陈旧结果防护 | 重新抽取丢弃旧任务结果 | 4.3 真实浏览器 QA（待执行） |
+| 界面建议分析状态与陈旧结果防护 | 保存后迟到建议被忽略 | 4.3 真实浏览器 QA（待执行） |
+
+### 8. resume-selection（2 需求 / 10 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| LLM 失败的处理 | 没有配置 Key | `test_resume_selection.py::test_route_without_api_key_is_503`、`test_call_llm_without_key_is_503` |
+| LLM 失败的处理 | 本地模型免密钥可调用 | `test_resume_selection.py::test_route_local_provider_without_key_is_not_503`、`test_call_llm_local_provider_without_key_succeeds` |
+| LLM 失败的处理 | 调用失败 | `test_resume_selection.py::test_service_layer2_failure_raises_without_partial_result`、`test_route_llm_failure_is_502_with_category_only`、`test_call_llm_upstream_error_hides_the_original_text` |
+| LLM 失败的处理 | 超时 | `test_resume_selection.py::test_call_llm_timeout`、`test_call_llm_invalid_output_and_timeout_mapping_unchanged`、`test_llm_call_sites.py::test_resume_selection_timeout_is_recorded_as_timeout` |
+| LLM 失败的处理 | 不泄露上游错误 | `test_resume_selection.py::test_call_llm_upstream_error_hides_the_original_text`、`test_route_llm_failure_is_502_with_category_only`、`test_llm_gateway.py::test_failure_text_hides_upstream_wording` |
+| LLM 失败的处理 | 结构不合规 | `test_resume_selection.py::test_call_llm_invalid_output`、`test_call_llm_invalid_output_and_timeout_mapping_unchanged` |
+| LLM 失败的处理 | 单个坏项 | `test_resume_selection.py::test_layer1_malformed_item_is_dropped_with_warning`、`test_layer2_malformed_point_is_dropped`、`test_layer2_malformed_group_is_dropped` |
+| LLM 失败的处理 | 余额不足返回 402 | `test_llm_call_sites.py::test_call_llm_forwards_user_id_and_reraises_insufficient_credits`（调用层原样透传 402）、`test_credits_billing.py::test_balance_below_one_returns_402_without_calling_upstream`（网关余额 0 前置拒绝上游）、`test_resume_selection.py::test_route_midway_insufficient_credits_is_402_without_partial_result`（路由 402 且不返回部分结果）；**注**：路由层初始余额 <1 的独立用例未单列，由网关准入 + 调用层透传 + 路由中途 402 三段组合覆盖 |
+| LLM 失败的处理 | 多次内部调用中途余额不足 | `test_resume_selection.py::test_route_midway_insufficient_credits_is_402_without_partial_result`（余额 2 两次成功扣至 0 后第三次 402、上游仅 2 次、不退款、不返回部分结果） |
+| 选择只读 | 调用不改业务数据 | `test_resume_selection.py::test_route_is_read_only_on_success_and_on_failure` |
+
+### 9. user-auth（2 需求 / 11 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 账号注册 | 注册成功并获得会话 | `test_auth_api.py::test_register_returns_session_and_stores_account`、`test_login_after_register_with_case_variant` |
+| 账号注册 | 大小写折叠的重名被拒绝 | `test_auth_api.py::test_register_duplicate_case_folded_conflict` |
+| 账号注册 | 停用账号仍占用用户名 | `test_auth_api.py::test_register_same_username_while_disabled_is_409` |
+| 账号注册 | 删除后用户名释放 | `test_account_governance.py::test_admin_delete_api_cleans_business_rows_frees_username_and_rejects_old_jwt` |
+| 账号注册 | 用户名或密码不合法 | `test_auth_api.py::test_register_invalid_credentials_rejected_with_422`、`test_accounts.py::test_invalid_username_rejected_with_422`、`test_invalid_password_rejected_with_422`、`test_password_boundary_72_bytes_ok_and_75_bytes_rejected` |
+| 账号注册 | 注册不自动发放积分 | `test_auth_api.py::test_register_does_not_open_wallet_until_first_credit_use` |
+| 预置演示账号 | 启用时演示账号可登录并看到展示数据 | `test_demo_account.py::test_enabled_creates_loginable_demo`（预置档案/点库/简历并通过演示会话读取验证展示数据；无钱包/流水） |
+| 预置演示账号 | 未启用时无法登录 | `test_demo_account.py::test_disabled_creates_no_account`、`test_demo_login_requires_runtime_switch`、`test_auth_api.py::test_login_disabled_demo_account_is_rejected` |
+| 预置演示账号 | 启用但密码空白 | `test_demo_account.py::test_blank_password_warns_and_creates_nothing` |
+| 预置演示账号 | 启动不自动解封人工停用的演示账号 | `test_demo_account.py::test_restart_keeps_manual_disabled_demo_and_blocks_login`、`test_rerun_preserves_manual_disabled_status_and_details` |
+| 预置演示账号 | 演示账号不开钱包且免扣 | `test_demo_account.py::test_enabled_creates_loginable_demo`、`test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet`、`test_credits_billing.py::test_demo_account_success_is_exempt_and_never_creates_wallet` |
+
+### 10. workspace-ai（4 需求 / 21 场景）
+
+| 需求 | 场景 | 测试或证据 |
+|---|---|---|
+| 工作区积分余额展示与刷新 | 普通账号显示积分数量 | 4.3 真实浏览器 QA（待执行，含负值 `-2 积分`） |
+| 工作区积分余额展示与刷新 | 演示账号显示免扣标识 | 4.3 真实浏览器 QA（待执行）；数据接口见 `test_credits_api.py::test_session_balance_demo_returns_exempt_without_wallet` |
+| 工作区积分余额展示与刷新 | 已登录工作区的余额在调用后刷新 | 4.3 真实浏览器 QA（待执行） |
+| 工作区积分余额展示与刷新 | 手动刷新与聚焦刷新 | 4.3 真实浏览器 QA（待执行） |
+| 工作区积分余额展示与刷新 | 读取失败保留旧值并可重试 | 4.3 真实浏览器 QA（待执行） |
+| 工作区积分余额展示与刷新 | 窄屏不横向溢出 | 4.3 真实浏览器 QA（待执行） |
+| 导入抽取接口契约 | JSON 请求返回项目与多条点草稿 | `test_experience_structure.py::TestStructureRoute::test_json_request_returns_project_and_points_without_writing_old_experience`、`test_route_charges_the_session_user` |
+| 导入抽取接口契约 | 静态路由唯一命中 | `test_experience_structure.py::TestStructureRoute::test_json_request_returns_project_and_points_without_writing_old_experience`、`test_no_admin_token_returns_401` |
+| 导入抽取接口契约 | 请求校验失败不调用模型 | `test_experience_structure.py::TestStructureRoute::test_invalid_body_returns_422_without_calling_llm`、`test_malformed_json_returns_422_without_calling_llm`、`TestStructureModels::test_request_strips_raw_input`、`test_request_rejects_blank_raw_input`、`test_request_length_limit_is_inclusive`、`test_request_rejects_extra_fields` |
+| 导入抽取接口契约 | 输出清洗 | `test_experience_structure.py::TestCleanExperienceDraft::test_cleans_project_and_points`、`test_keeps_valid_project_type_and_up_to_ten_points`、`test_bad_project_is_invalid_output`、`test_no_valid_points_is_invalid_output`、`TestStructureRoute::test_empty_after_cleaning_returns_502_invalid_output` |
+| 导入抽取接口契约 | 抽取接口错误分类与不泄露 | `test_experience_structure.py::TestStructureRoute::test_without_api_key_returns_503`、`test_upstream_error_returns_502_and_hides_secret_and_text`、`test_timeout_returns_502_timeout`、`test_invalid_llm_json_returns_502_invalid_output_without_echo`、`test_gateway_upstream_causes_are_502_upstream_error`、`test_local_provider_without_key_is_not_503` |
+| 导入抽取接口契约 | 经历整理余额不足返回 402 | `test_experience_structure.py::TestStructureRoute::test_insufficient_credits_returns_402_without_upstream` |
+| AI 错误提示不泄露输入与上游 | 本地校验先拦截 | 4.3 真实浏览器 QA（待执行）；输入上限纯函数见 `frontend/src/app/workspace/ai-composer.test.ts`、`gap-prefill.test.ts` |
+| AI 错误提示不泄露输入与上游 | LLM 失败固定提示 | `frontend/src/app/workspace/ai-errors.test.ts`「既有 AI 422/503/502 固定提示不变」；DOM 不泄露检查 4.3 真实浏览器 QA（待执行） |
+| AI 错误提示不泄露输入与上游 | 业务错误可读展示 | 4.3 真实浏览器 QA（待执行） |
+| AI 错误提示不泄露输入与上游 | 积分不足统一提示且保留状态 | `frontend/src/app/workspace/ai-errors.test.ts`「402 INSUFFICIENT_CREDITS 显示统一积分不足提示」；五入口面板与状态保留 4.3 真实浏览器 QA（待执行） |
+| 缺口追问补点 | 空 JD 不发送空字符串 | 4.3 真实浏览器 QA（待执行，核对请求体）；后端空 JD 见 `test_gap_fill.py::test_route_jd_text_null_is_fine`、`test_model_jd_text_absent_or_null_is_fine_but_blank_is_not` |
+| 缺口追问补点 | need_more 展示追问与警告且不写库 | 4.3 真实浏览器 QA（待执行）；后端见 `test_gap_fill.py::test_route_answer_not_enough_returns_the_follow_up_and_writes_nothing` |
+| 缺口追问补点 | 多轮回答带回历史 | 4.3 真实浏览器 QA（待执行，核对请求历史上限 6 轮与截断）；后端历史见 `test_gap_fill.py::test_route_answer_history_answers_count_for_numbers_and_reach_the_prompt`、`test_model_history_limits`、`test_model_history_items_are_stripped` |
+| 缺口追问补点 | proposed 展示新点并刷新点库 | 4.3 真实浏览器 QA（待执行）；后端见 `test_gap_fill.py::test_route_answer_enough_stores_suggested_points` |
+| 缺口追问补点 | 本地校验与失败保留状态 | 4.3 真实浏览器 QA（待执行）；错误映射见 `frontend/src/app/workspace/ai-errors.test.ts` |

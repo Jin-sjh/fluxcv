@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app.config import settings
+from app.db.migrations import apply_migrations
 from app.db.seed import DEMO_PROFILE_FILES, seed_demo_data
 from db_helpers import profile_documents
 from app.db.connection import get_connection
@@ -158,7 +159,13 @@ def test_seed_ignores_non_whitelisted_files_and_directories(tmp_path):
     )
     (source / "llm_usage.jsonl").write_text("{}\n", encoding="utf-8")
     _write_json(source / "chat_sessions.json", {"session_a": [{"role": "user"}]})
+    before_files = {
+        path.relative_to(source).as_posix(): path.read_bytes()
+        for path in source.rglob("*")
+        if path.is_file()
+    }
 
+    assert apply_migrations() == 3
     result = seed_demo_data(source)
 
     assert result["profiles_inserted"] == 1
@@ -168,6 +175,26 @@ def test_seed_ignores_non_whitelisted_files_and_directories(tmp_path):
             row["session_id"]
             for row in conn.execute("SELECT session_id FROM chat_sessions").fetchall()
         }
+        legacy_tables = (
+            "accounts",
+            "account_events",
+            "credit_wallets",
+            "credit_transactions",
+            "point_libraries",
+            "point_library_backups",
+            "resume_snapshots",
+            "llm_usage_events",
+        )
+        for table in legacy_tables:
+            assert conn.execute(
+                f"SELECT count(*) AS count FROM {table}"
+            ).fetchone()["count"] == 0, table
+    after_files = {
+        path.relative_to(source).as_posix(): path.read_bytes()
+        for path in source.rglob("*")
+        if path.is_file()
+    }
+    assert after_files == before_files
     assert counts == {"session_a"}
 
 

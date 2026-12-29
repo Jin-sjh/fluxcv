@@ -93,7 +93,7 @@
 
 ## 4. 端到端集成检查
 
-- [ ] 4.1 后端规格场景逐条核对与全量回归
+- [x] 4.1 后端规格场景逐条核对与全量回归
   - Files: `backend/tests/`、`.viberigor/changes/credits-billing/verification.md`
   - Steps: 按 `specs/` 逐能力列出场景与测试覆盖映射，补齐遗漏的断言（积分钱包/初始额度/402/原子/并发/运维接口/删除/导入/建议任务/配置），运行全量后端 pytest；按本需求端到端自检要求临时将核心实现文件（如 `services/credits.py` 的扣费或 `llm_gateway.py` 的准入）换回任务起点版本确认相关测试失败后换回（记录失败证据），确保工作区仅含本次改动
   - Verify: `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q tests`（条件 skip 如实记录）；场景覆盖映射写入 `verification.md`

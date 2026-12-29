@@ -13,12 +13,14 @@ import logging
 
 import jwt as pyjwt
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.db.connection import get_connection
 from app.exceptions import FluxCVException
+from app.main import app
 from app.services import accounts, tokens
-from db_helpers import account_rows
+from db_helpers import account_rows, credit_transaction_rows, wallet_rows
 
 SECRET = "test-secret-for-auth-api-0123456789"
 
@@ -63,6 +65,33 @@ def test_register_returns_session_and_stores_account(client):
     payload = pyjwt.decode(body["token"], SECRET, algorithms=["HS256"])
     assert payload["sub"] == body["user_id"]
     assert payload["sid"] in rows[0]["active_sessions"]
+
+
+def test_register_does_not_open_wallet_until_first_credit_use(client):
+    response = _register(client, username="credit_register")
+    assert response.status_code == 201
+    body = response.json()
+    uid = body["user_id"]
+    assert wallet_rows() == []
+    assert credit_transaction_rows(uid) == []
+
+    session = TestClient(
+        app, headers={"Authorization": f"Bearer {body['token']}"}
+    )
+    balance = session.get("/api/credits/balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json() == {"balance": 100, "exempt": False}
+    assert [(row["user_id"], row["balance"]) for row in wallet_rows()] == [
+        (uid, 100)
+    ]
+    rows = credit_transaction_rows(uid)
+    assert [
+        (row["action"], row["delta"], row["balance_after"]) for row in rows
+    ] == [("signup", 100, 100)]
+    again = session.get("/api/credits/balance")
+    assert again.status_code == 200
+    assert again.json() == {"balance": 100, "exempt": False}
+    assert len(credit_transaction_rows(uid)) == 1
 
 
 def test_login_after_register_with_case_variant(client):

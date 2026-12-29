@@ -9,12 +9,16 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import bcrypt
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.db import migrations
 from app.db.connection import close_database, get_connection
 from app.db.migrations import MIGRATION_LOCK_KEY, apply_migrations
+from app.main import app
+from app.services import credits
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -384,6 +388,18 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
             """
         )
         conn.execute(
+            """
+            INSERT INTO accounts (
+                username_lower, username, user_id, password_hash,
+                password_version, active_sessions, is_demo, created_at
+            ) VALUES (
+                'legacy_login', 'Legacy_Login', 'user_legacy_login', %s,
+                5, '["legacy-login-session"]'::jsonb, false, '2026-01-02T03:04:06+00:00'
+            )
+            """,
+            (bcrypt.hashpw(b"LegacyPass-1", bcrypt.gensalt()).decode("utf-8"),),
+        )
+        conn.execute(
             "INSERT INTO user_profiles (user_id, profile) "
             "VALUES ('user_legacy', '{\"user_id\": \"user_legacy\"}'::jsonb)"
         )
@@ -432,6 +448,14 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
             ).fetchall()
         ]
         assert versions == [1, 2, 3]
+
+    login = TestClient(app).post(
+        "/api/auth/login",
+        json={"username": "legacy_login", "password": "LegacyPass-1"},
+    )
+    assert login.status_code == 200, login.text
+    assert login.json()["user_id"] == "user_legacy_login"
+    assert login.json()["username"] == "Legacy_Login"
 
     assert apply_migrations() == 3
     with get_connection() as conn:
@@ -631,6 +655,19 @@ def test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage(mon
             "'2026-01-03T00:00:01+00:00')"
         )
         conn.execute(
+            """
+            INSERT INTO accounts (
+                username_lower, username, user_id, password_hash,
+                password_version, active_sessions, is_demo, created_at,
+                status, disabled_at, disabled_reason
+            ) VALUES (
+                'legacy_v2_normal', 'Legacy_V2_Normal', 'user_legacy_v2_normal',
+                '$2b$12$v2normalhash', 1, '[]'::jsonb, false,
+                '2026-01-02T03:04:06+00:00', 'active', NULL, NULL
+            )
+            """
+        )
+        conn.execute(
             "INSERT INTO user_profiles (user_id, profile) "
             "VALUES ('user_legacy_v2', '{\"name\": \"Legacy\", \"skills\": [\"Python\"]}'::jsonb)"
         )
@@ -698,16 +735,51 @@ def test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage(mon
         ]
         assert versions == [1, 2, 3]
 
+    monkeypatch.setattr(settings, "FLUXCV_SIGNUP_CREDITS", 250)
+    assert credits.get_balance("user_legacy_v2_normal") == {
+        "balance": 250,
+        "exempt": False,
+    }
+    assert credits.get_balance("user_legacy_v2_normal") == {
+        "balance": 250,
+        "exempt": False,
+    }
+    with get_connection() as conn:
+        wallet = conn.execute(
+            "SELECT user_id, balance FROM credit_wallets"
+        ).fetchall()
+        assert [(row["user_id"], row["balance"]) for row in wallet] == [
+            ("user_legacy_v2_normal", 250)
+        ]
+        transactions = conn.execute(
+            "SELECT user_id, action, delta, balance_after FROM credit_transactions"
+        ).fetchall()
+        assert [
+            (
+                row["user_id"],
+                row["action"],
+                row["delta"],
+                row["balance_after"],
+            )
+            for row in transactions
+        ] == [("user_legacy_v2_normal", "signup", 250, 250)]
+
     assert apply_migrations() == 3
     with get_connection() as conn:
         assert conn.execute(
             "SELECT count(*) AS count FROM accounts"
-        ).fetchone()["count"] == 1
+        ).fetchone()["count"] == 2
         assert conn.execute(
             "SELECT count(*) AS count FROM account_events"
         ).fetchone()["count"] == 1
         assert conn.execute(
             "SELECT count(*) AS count FROM llm_usage_events"
+        ).fetchone()["count"] == 1
+        assert conn.execute(
+            "SELECT count(*) AS count FROM credit_wallets"
+        ).fetchone()["count"] == 1
+        assert conn.execute(
+            "SELECT count(*) AS count FROM credit_transactions"
         ).fetchone()["count"] == 1
 
 
@@ -795,3 +867,29 @@ def test_credit_transaction_constraints_reject_invalid_rows():
             "(user_id, action, delta, balance_after, usage_event_id) "
             "VALUES ('user_credit', 'admin_adjust', 1, 6, NULL)"
         )
+
+
+def test_account_unique_constraints_reject_duplicate_keys():
+    assert apply_migrations() == 3
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO accounts (username_lower, username, user_id, password_hash, created_at) "
+            "VALUES ('dup_user', 'Dup_User', 'user_dup', 'hash', now())"
+        )
+        with pytest.raises(Exception) as username_info:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO accounts (username_lower, username, user_id, password_hash, created_at) "
+                    "VALUES ('dup_user', 'Dup_Other', 'user_dup_other', 'hash', now())"
+                )
+        assert "accounts_pkey" in str(username_info.value)
+        with pytest.raises(Exception) as user_id_info:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO accounts (username_lower, username, user_id, password_hash, created_at) "
+                    "VALUES ('other_user', 'Other_User', 'user_dup', 'hash', now())"
+                )
+        assert "accounts_user_id_key" in str(user_id_info.value)
+        assert conn.execute(
+            "SELECT count(*) AS count FROM accounts"
+        ).fetchone()["count"] == 1

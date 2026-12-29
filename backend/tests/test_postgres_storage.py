@@ -12,18 +12,20 @@ from app import database
 from app.config import settings
 from app.database import Database
 from app.main import app
-from app.services import llm_usage
-from app.db.connection import get_connection
+from app.services import accounts, credits, llm_usage
+from app.db.connection import close_database, get_connection
 from app.db.documents import PROFILE_EXTRA_KEYS, legacy_profile_document
 from app.db.ids import USER_ID_MAX_CHARS, _encoded_user_id, validate_user_id
 from app.exceptions import PointLibraryException
 from db_helpers import (
     backup_rows,
     business_digest,
+    credit_transaction_rows,
     point_library_row,
     profile_documents,
     resume_row,
     usage_rows,
+    wallet_rows,
 )
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -531,6 +533,14 @@ def test_runtime_storage_writes_no_legacy_files():
     asyncio.run(Database.save_chat_session("user_no_legacy_files", []))
     Database.backup_point_library(uid)
     database.insert_llm_usage(_usage_row())
+    _insert_account("NoLegacyCredit", uid)
+    credits.ensure_can_call(uid)
+    credits.adjust_user_credits(uid, 5, "legacy file check")
+    assert wallet_rows()[0]["balance"] == 105
+    assert [row["action"] for row in credit_transaction_rows(uid)] == [
+        "signup",
+        "admin_adjust",
+    ]
     asyncio.run(Database.delete_user(uid))
 
     assert _data_tree(data_dir) == before
@@ -541,10 +551,10 @@ def test_runtime_storage_writes_no_legacy_files():
         assert not (data_dir / "llm_usage.jsonl").exists()
 
 
-def test_api_writes_store_only_in_database_not_legacy_files():
+def test_api_writes_store_only_in_database_not_legacy_files(client):
     data_dir = Path(settings.DATA_DIR)
-    client = TestClient(app)
-    registered = client.post(
+    raw_client = TestClient(app)
+    registered = raw_client.post(
         "/api/auth/register",
         json={"username": "api_legacy_check", "password": "super-secret-1"},
     )
@@ -606,12 +616,27 @@ def test_api_writes_store_only_in_database_not_legacy_files():
         prompt_tokens=1,
         completion_tokens=1,
     )
+    balance = auth_client.get("/api/credits/balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json() == {"balance": 100, "exempt": False}
+    adjusted = client.post(
+        "/api/admin/credits/adjust",
+        json={"user_id": uid, "delta": 5, "reason": "legacy file check"},
+    )
+    assert adjusted.status_code == 200, adjusted.text
 
     assert profile_documents()[uid]["name"] == "接口"
     assert point_library_row(uid) is not None
     assert backup_rows(uid) and backup_rows(uid)[0]["name"].endswith(".json")
     assert resume_row(uid) is not None
     assert usage_rows()
+    assert [(row["user_id"], row["balance"]) for row in wallet_rows()] == [
+        (uid, 105)
+    ]
+    assert [row["action"] for row in credit_transaction_rows(uid)] == [
+        "signup",
+        "admin_adjust",
+    ]
     assert _data_tree(data_dir) == before
     for forbidden in ("accounts.json", f"{uid}.json", "llm_usage.jsonl"):
         assert not (data_dir / forbidden).exists(), forbidden
@@ -619,3 +644,111 @@ def test_api_writes_store_only_in_database_not_legacy_files():
     assert not (data_dir / "resumes").exists()
     if data_dir.exists():
         assert list(data_dir.glob("user_*.json")) == []
+
+
+def test_api_data_persists_after_pool_restart(auth_client, uid):
+    profile_payload = {
+        "user_id": uid,
+        "basic_info": {"name": "重启用户", "phone": "13800000000", "email": "r@example.com"},
+        "education": [{"school": "某大学", "major": "计算机"}],
+        "skills": ["Python", "SQL"],
+        "honors": ["一等奖"],
+    }
+    assert auth_client.post(f"/api/profile/{uid}", json=profile_payload).status_code == 200
+    project = auth_client.post(
+        f"/api/points/{uid}/projects", json={"name": "重启项目", "type": "campus"}
+    )
+    assert project.status_code == 200, project.text
+    project_id = project.json()["id"]
+    point = auth_client.post(
+        f"/api/points/{uid}",
+        json={"project_id": project_id, "line": "实现持久化", "tags": ["PostgreSQL"]},
+    )
+    assert point.status_code == 200, point.text
+    snapshot = auth_client.post(
+        f"/api/resumes/{uid}",
+        json={"title": "重启简历", "scenario": "campus_recruit", "selection": []},
+    )
+    assert snapshot.status_code == 201, snapshot.text
+    chat_id = "restart-chat-session"
+    chat_payload = {"user_id": uid, "messages": [{"role": "user", "content": "hello"}]}
+    assert asyncio.run(Database.save_chat_session(chat_id, chat_payload)) is True
+
+    profile_before = auth_client.get(f"/api/profile/{uid}").json()
+    points_before = auth_client.get(f"/api/points/{uid}").json()
+    resumes_before = auth_client.get(f"/api/resumes/{uid}").json()
+    chat_before = asyncio.run(Database.get_chat_session(chat_id))
+    assert points_before and resumes_before and chat_before == chat_payload
+
+    close_database()
+
+    assert auth_client.get(f"/api/profile/{uid}").json() == profile_before
+    assert auth_client.get(f"/api/points/{uid}").json() == points_before
+    assert auth_client.get(f"/api/resumes/{uid}").json() == resumes_before
+    assert asyncio.run(Database.get_chat_session(chat_id)) == chat_before
+    assert profile_documents()[uid]["name"] == "重启用户"
+    assert point_library_row(uid) is not None
+    assert resume_row(uid) is not None
+
+
+def test_account_governance_persists_after_pool_restart():
+    held = accounts.create_account("held_acct", "super-secret-1")
+    gone = accounts.create_account("gone_acct", "super-secret-1")
+    accounts.record_session("held_acct", "sid-held")
+    disabled = accounts.disable_account(held["user_id"], "policy hold")
+    deleted = accounts.delete_account(gone["user_id"], "user request")
+    assert disabled["changed"] is True
+    assert deleted["changed"] is True
+
+    close_database()
+
+    reloaded = accounts.find_account_by_username("held_acct")
+    assert reloaded["user_id"] == held["user_id"]
+    assert reloaded["status"] == "disabled"
+    assert reloaded["disabled_at"] == disabled["account"]["disabled_at"]
+    assert reloaded["disabled_reason"] == "policy hold"
+    assert reloaded["active_sessions"] == []
+    assert accounts.find_account_by_username("gone_acct") is None
+    assert accounts.find_account_by_user_id(gone["user_id"]) is None
+    events = accounts.list_account_events(limit=50)
+    triples = [(event["user_id"], event["action"], event["reason"]) for event in events]
+    assert (held["user_id"], "disable", "policy hold") in triples
+    assert (gone["user_id"], "delete", "user request") in triples
+
+
+def test_credit_data_persists_after_pool_restart():
+    user = accounts.create_account("credit_restart", "super-secret-1")
+    uid = user["user_id"]
+    assert credits.get_balance(uid) == {"balance": 100, "exempt": False}
+    credits.record_usage_and_charge(
+        user_id=uid,
+        usage_row=_usage_row(
+            purpose="resume_selection",
+            outcome="ok",
+            prompt_tokens=1200,
+            completion_tokens=1300,
+            total_tokens=2500,
+        ),
+    )
+    usage_id = usage_rows()[0]["id"]
+    before_balance = credits.get_balance(uid)
+    before_transactions = credits.list_credit_transactions(user_id=uid, limit=200)
+    assert before_balance == {"balance": 97, "exempt": False}
+    usage_tx = next(
+        tx for tx in before_transactions["transactions"] if tx["action"] == "usage"
+    )
+    assert usage_tx["delta"] == -3
+    assert usage_tx["balance_after"] == 97
+    assert usage_tx["purpose"] == "resume_selection"
+    assert usage_tx["model"] == "model-a"
+    assert usage_tx["total_tokens"] == 2500
+    assert usage_tx["usage_event_id"] == usage_id
+
+    close_database()
+
+    assert credits.get_balance(uid) == before_balance
+    assert credits.list_credit_transactions(user_id=uid, limit=200) == before_transactions
+    assert [(row["user_id"], row["balance"]) for row in wallet_rows()] == [(uid, 97)]
+    raw_rows = credit_transaction_rows(uid)
+    assert [row["action"] for row in raw_rows] == ["signup", "usage"]
+    assert raw_rows[1]["usage_event_id"] == usage_id
