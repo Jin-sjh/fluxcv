@@ -20,7 +20,7 @@
 
 1. **积分账户、流水与迁移 v3**
    - 追加迁移版本 3，新建 `credit_wallets`（每个普通账号一行余额）与 `credit_transactions`（只追加的积分流水，含动作、变动积分、变动后余额、可选原因与关联用量事件标识），并为按用户和时间查询建索引；不改版本 1/2 已发布 DDL，不改变现有 9 张表的字段与存量数据。
-   - 普通账号在首次需要积分账户时（读取余额、发起 AI 调用、运维查询或调整）幂等开立钱包，按 `FLUXCV_SIGNUP_CREDITS`（默认 100，非负整数）发放初始积分并写入一条 `signup` 流水，只发一次；迁移前已存在的普通账号同样适用。演示账号（`is_demo=true`）不开钱包、不发放初始积分。
+   - 普通账号在首次需要积分账户时（读取余额、发起 AI 调用、运维查询或调整）幂等开立钱包，按 `FLUXCV_SIGNUP_CREDITS`（默认 100，整数范围 0..1,000,000）发放初始积分并写入一条 `signup` 流水，只发一次；配置为 0 时只建余额 0 钱包、不写 `signup` 流水；迁移前已存在的普通账号同样适用。演示账号（`is_demo=true`）不开钱包、不发放初始积分。
    - 运维面删除账号时，在同一事务中一并清理该用户的 `credit_wallets` 与 `credit_transactions`；`account_events` 继续保留。旧 `DELETE /api/profile/{user_id}` 仍只删除档案/点库/备份/快照，不动账号与积分。
 
 2. **积分单位、获取与消耗规则**
@@ -33,6 +33,7 @@
 
 3. **全部业务 LLM 调用接入计费**
    - 选点、缺口追问/回答、经历整理（`POST /api/experience/structure`）、导入抽取和后台现有点建议任务都携带当前登录用户的 `user_id` 给网关；`POST /api/experience/structure` 增加会话身份依赖并按当前用户计费；已有路径含 `{user_id}` 的接口继续校验本人（403 `ACCESS_DENIED`）。
+   - 当前活动业务用途为 5 个：`resume_selection`、`gap_fill`、`experience_structuring`、`resume_import`、`resume_import_suggestions`，全部接入计费；用途表预留的 `point_tagging` 当前没有业务调用方，不在本次计费接入范围，也不新增调用；`connection_test` 不计费。
    - 各业务模块不得把积分不足吞成 502/503，统一返回 402 `INSUFFICIENT_CREDITS`；后台建议任务创建前余额不足时直接返回 402 不创建任务；若后台执行时余额已不足，任务失败原因新增 `insufficient_credits`。
    - 网关仍是唯一 LLM 入口；用途表、超时重试、失败分类、密钥边界与用量记录（含写入失败不影响业务）保持不变；成功调用的用量事件与积分流水可按标识追溯关联。
    - 扣减余额与写入流水必须原子完成，任一步失败整体回滚，不产生只扣余额不记流水或只记流水不改余额；并发成功调用使用锁定/原子更新，避免丢失扣费。
@@ -63,14 +64,14 @@
 
 1. **迁移 v3 与存储基线**：空库迁移到版本 3 得到 11 张表（原 9 张 + `credit_wallets` + `credit_transactions`），`schema_migrations` 记录 1/2/3；版本 2 库原地升级保留全部存量账号、治理列/事件、JSONB 文档与用量行；重复迁移幂等；任一语句失败整次回滚且不残留新表/新版本；迁移/隔离/启动/备份相关测试硬编码表清单与版本断言同步，真实 PostgreSQL 18 `pg_dump`/`pg_restore` 往返包含新表。
 2. **初始积分与钱包**：新注册普通账号首次读取余额（或首次 AI 调用/运维查询）得到 `FLUXCV_SIGNUP_CREDITS` 积分（默认 100），流水恰有一条 `signup`；已有普通账号首次同样只发一次；配置为 0 时余额 0 且无 `signup` 流水；并发首次访问不会重复发放；演示账号不开钱包、余额接口返回免扣标识且无初始发放。
-3. **成功扣费与失败免扣**：普通账号每次成功业务 LLM 调用扣 `max(1, ceil(total_tokens/1000))` 积分并恰写一条 `usage` 流水，6 类业务用途（含后台建议任务）均生效；上游未返回 usage 时按估算 token 扣费；同一调用内部重试只扣一次；`not_configured`、`timeout`、`upstream_error`、`invalid_output` 与取消均不扣费、不写积分流水；管理员连接测试不扣费。
-4. **余额不足语义**：普通账号余额 < 1 时调用任一 AI 接口在调用上游前返回 402 `INSUFFICIENT_CREDITS`，`details` 含当前余额与所需最低积分，上游被调用次数为 0、无积分扣减；选点、缺口追问/回答、经历整理、导入抽取均原样返回 402 而非 502/503；后台建议任务创建时余额不足返回 402 且不创建任务，执行时余额不足任务状态为 failed 且 `reason=insufficient_credits`；运维调增到 ≥ 1 后可正常调用。
+3. **成功扣费与失败免扣**：普通账号每次成功业务 LLM 调用扣 `max(1, ceil(total_tokens/1000))` 积分并恰写一条 `usage` 流水，5 个活动业务用途（`resume_selection`、`gap_fill`、`experience_structuring`、`resume_import`、`resume_import_suggestions`）均生效，`point_tagging` 当前无业务调用方不纳入本次接入，`connection_test` 不扣费；上游未返回 usage 时按估算 token 扣费；同一调用内部重试只扣一次；`not_configured`、`timeout`、`upstream_error`、`invalid_output` 与取消均不扣费、不写 `usage` 积分流水；首次准入仍可按 AC2 开立钱包并写一条 `signup`（余额不变）。
+4. **余额不足语义**：普通账号余额 < 1 时调用任一 AI 接口在调用上游前返回 402 `INSUFFICIENT_CREDITS`，`details` 含当前余额与所需最低积分，上游被调用次数为 0、无积分扣减（首次准入若尚未开立钱包会按 AC2 开立，余额判定基于开立后的余额）；选点、缺口追问/回答、经历整理、导入抽取均原样返回 402 而非 502/503；后台建议任务创建时余额不足返回 402 且不创建任务，执行时余额不足任务状态为 failed 且 `reason=insufficient_credits`；运维调增到 ≥ 1 后可正常调用。
 5. **余额一致性与并发**：余额扣减与流水写入在同一事务，注入任一步失败后余额与流水均保持调用前状态；并发成功调用后余额等于初始值减各次扣费之和、流水条数与扣费总额一致，无丢失更新；单次实际扣费超过余额时允许余额为负并按规则阻止后续调用直到余额 ≥ 1。
-6. **运维面积分接口**：三个运维接口未带/错带管理令牌仍分别 503/401 且不影响业务会话；`GET /api/admin/credits` 返回字段白名单含余额与免扣标识；`GET /api/admin/credit-transactions` 按时间和 id 倒序、limit 边界校验（1–200，默认 50）、支持 `user_id` 过滤；`POST /api/admin/credits/adjust` 正负调整均原子更新余额并写带必填原因的流水，未知账号 404、演示账号 409、非法 delta/reason 422、调减超过余额 422 且余额与流水不变。
+6. **运维面积分接口**：三个运维接口沿用既有管理令牌语义——服务端未配置管理令牌返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`，缺失或错误管理令牌返回 401 `UNAUTHORIZED`，且不影响业务会话；`GET /api/admin/credits` 返回字段白名单含余额与免扣标识；`GET /api/admin/credit-transactions` 按时间和 id 倒序、limit 边界校验（1–200，默认 50）、支持 `user_id` 过滤；`POST /api/admin/credits/adjust` 正负调整均原子更新余额并写带必填原因的流水，未知账号 404、演示账号 409、非法 delta/reason 422、调减超过余额 422 且余额与流水不变。
 7. **账号删除与兼容**：运维删除普通账号在同一事务清除其钱包、积分流水与既有业务数据，保留治理事件，任一步失败整体回滚；删除演示账号仍 409；旧 `DELETE /api/profile/{user_id}` 不影响账号、钱包与流水；被停用/删除账号的旧会话访问余额接口仍 401。
 8. **用户端界面**：工作区顶部显示当前积分余额（演示账号显示免扣标识），加载/聚焦/刷新/成功 AI 调用后更新；积分不足时各 AI 面板与后台建议任务显示统一中文提示且保留输入，不触发登录跳转或管理令牌事件；余额接口失败显示轻量可重试提示且不妨碍编辑；静态构建通过且既有页面不回归。
 9. **管理页界面**：`/admin/accounts` 展示普通账号余额与演示免扣标识，可完成发放（调增）与调减并展示更新后余额、查看流水；原因必填、整数校验、提交中禁用、成功后刷新、失败内联可见，演示账号无调整入口；既有治理动作与跨标签/401/503 管理令牌行为不变；前端 `lint`、`tsc --noEmit`、`build` 通过。
-10. **new-api 与商业边界**：不新增在线支付、订阅、套餐商品表、兑换码、订单或 new-api 管理 API 调用；现有 Base URL/API Key/Provider 配置指向任何 OpenAI 兼容端点（包括本地桩或 new-api）时调用与计费规则成立；新增配置 `FLUXCV_SIGNUP_CREDITS` 仅在示例文件写占位/默认说明，非法值启动即拒绝且不输出密钥。
+10. **new-api 与商业边界**：不新增在线支付、订阅、套餐商品表、兑换码、订单或 new-api 管理 API 调用；现有 Base URL/API Key/Provider 配置指向任何 OpenAI 兼容端点（包括本地桩或 new-api）时调用与计费规则成立；新增配置 `FLUXCV_SIGNUP_CREDITS`（默认 100，整数 0..1,000,000）仅在示例文件写占位/默认说明，非法值（负数、非整数、超上限或非法文本）启动即拒绝且不输出密钥。
 11. **回归与质量门禁**：后端全量 pytest 通过（仅已有条件 skip），既有认证/鉴权/门禁/LLM/存储/业务功能测试无新增失败；真实 PostgreSQL 单 worker API 与真实浏览器 QA 覆盖计费、余额不足、运维调整和管理页；独立只读代码审查处理完毕，提交信息检查通过；无敏感数据/提示词/密钥进入登录、流水、测试或日志。
 12. **规格与文档同步（阶段 6）**：正式规格新建 `credits-billing` 并同步 `llm-management`、`api-access-control`、`data-storage`、`user-auth`、`account-governance`、`workspace-ai`、`resume-selection`、`gap-fill`、`resume-import`；`backend/API.md`、`README.md`、架构/术语、环境变量示例与项目规则同步 11 张表、v3 迁移、新接口、402 错误与积分规则。
 
