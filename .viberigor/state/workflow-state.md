@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 68 已关闭；To C 小规模公网首发第四个变更 `credits-billing` 阶段 1–7 全部完成并本地提交，已归档；路线 A/B/C/D 四个变更全部归档，等待用户指示是否推送/开 PR）
-- 分支：main；变更 D 任务起点提交：`d29008a`（阶段 1 提案提交见 `git log`）
-- 当前需求及其目录：无进行中需求；`.viberigor/changes/archive/2026-12-29-credits-billing/`（变更 D 已归档）
+- 活跃执行段：无（执行段 69 已关闭：正式运营就绪需求已记录，用户要求“先记下之后再做”，阶段 1 门禁未确认；执行段 68 已关闭，路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD `6814f48`（执行段 68 归档提交），阶段 1 需求记录随本次本地提交入库
+- 当前需求及其目录：`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
 - 正式规格：变更 D 阶段 6 已同步（新建 `.viberigor/specs/credits-billing/spec.md` 11 需求/45 场景；合并 `llm-management` 12/67、`api-access-control` 15/53、`data-storage` 8/38、`user-auth` 10/40、`account-governance` 8/37、`workspace-ai` 13/69、`resume-selection` 9/48、`gap-fill` 8/36、`resume-import` 22/118；自检 10 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
-- 本任务起点提交与最近一次提交：`d29008a`（变更 C 阶段 7 归档）→ `0877488`（变更 D 阶段 1 提案）→ 阶段 2 设计提交 `38fb83c` → 阶段 3 `b0d9793` → 任务 1.1–4.4 与审查修复提交至 `b6421ee` → 阶段 6 规格与文档同步 `906ea64` → 阶段 7 归档与基线更新提交（见 `git log`）
-- 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；本变更完整 WCAG 2.2 AA 专项未做（仅 headless Chromium 桌面与 390px 模拟视口）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
+- 本任务起点提交与最近一次提交：阶段 1 起点 `6814f48`（需求记录提交见 `git log`）
+- 阻塞与所需输入：用户已要求暂缓，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入本提案）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
 - 最后更新时间：2026-12-29
 
 ## 安装结果
@@ -2421,3 +2421,29 @@
 - 验证：`vr-spec-archive` 核对 `tasks.md` 18/18 勾选、正式规格已同步且自足、无缺失文件警告；`vr-test-baseline` 更新依据阶段 5 实际结果（后端 `1814 passed, 1 skipped in 963.96s`；前端 lint/tsc 退出 0、build 7 条静态路由、`ai-errors.test.ts` 6 tests；`pip_audit` 无已知漏洞、`npm audit` 0 vulnerabilities；真实 PG18.6 v2→v3 API QA 110 项与 Chromium 浏览器 QA 115 项）；`git diff --check` 与 UTF-8 `\ufffd` 扫描通过；本地提交后重跑 `check-commit-msg.sh --range b0d9793..HEAD` 退出 0。
 - 未解决：无门禁阻塞；变更 B/C/D 仍未推送、未开 PR、未合并、未发布（等待用户当次明确同意）；遗留发布前检查与未覆盖项沿用 `baseline.md`/归档 `verification.md` 如实记录。
 - 下一阶段：执行段 68 已关闭；路线 A/B/C/D 四个变更全部归档，待用户决定是否推送、创建 PR、合并或发布。
+
+## 执行段 69
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务（正式运营就绪需求整理）
+- 目标与范围：把前面讨论的正式运营考虑事项整理为一个需求提案，覆盖真机部署/备份恢复与回滚演练、备份运营机制、合规法律文本与同意、账号闭环与注册防护、管理员身份与操作审计、LLM 成本与滥用控制、可观测性与告警、商业化闭环（收费时）、前端质量门禁与遗留小问题、运维手册；本阶段只写阶段 1 提案，不做实现
+- 关联需求或任务编号、需求目录：`.viberigor/changes/public-operation-readiness/`
+- 任务等级（L0–L4）：L4（C4 系统级跨部署/认证/运维/计费/前端；R4 涉及生产稳定性、用户数据与隐私、权限与资金、公网合规）
+- 开始时间：2026-12-29
+- 结束时间：2026-12-29（已关闭，需求记录后暂停）
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S69-1 | 1. 需求与分级 | 调查现有部署/备份/认证/运维/积分/前端质量现状，把正式运营考虑事项整理为阶段 1 提案与 `change.yaml`，输出阶段 1 小结待用户确认范围与验收 | vr-spec-propose | 已完成 | `.viberigor/changes/public-operation-readiness/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L4，C4/R4，10 组 What Changes、11 条 AC、New `legal-compliance`/`admin-identity`/`service-observability`/`credit-payments` + Modified `production-deployment`/`user-auth`/`api-access-control`/`account-governance`/`llm-management`/`credits-billing`/`data-storage`/`resume-editor`）；用户要求先记下之后再做，阶段 1 门禁未确认，需求已记录并暂停 | 以后启动时再确认范围与验收，本地提交后进入阶段 2 |
+
+### 事件历史
+
+- `2026-12-29` `S69-1`：按用户要求把正式运营考虑事项整理为一个任务需求。只读核实现状：`production-deployment` 规格已要求 Compose/Caddy/备份恢复/CI，但 `baseline.md` 记录真机 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远端 CI 首跑、生产备份恢复与镜像回退演练未验证；`tools/` 仅 `backup-db.sh`/`backup-data.sh`/`restore-*` 与检查脚本，无定时/异地/加密备份方案；仓库无隐私政策/用户协议/个人信息/第三方 LLM 数据处理说明/投诉渠道；`routes/auth.py` 仅 register/login/logout/change-password，无邮箱绑定/验证、忘记密码、自助注销、人机校验，注册限流为内存 IP 维度；运维面为共享 `FLUXCV_ADMIN_TOKEN`（`api-access-control` 要求前端存 `localStorage`），`account_events` 无操作人/IP；`credits-billing` 规格与归档审查 S3 记录钱包余额 `integer` 溢出残留风险，无 LLM 频控/全局日上限/成本告警；`docker-compose.yml` 仅 `json-file` 10MB×3 日志，无指标/错误上报/告警；`credits-billing` 明确首发无在线支付/套餐/兑换码/退款发票；前端测试未接入 npm scripts/CI 且 `plain-text-to-source.test.ts` 有已知失败，`I-022` 375px 溢出待处理。写出 `change.yaml` 与 `proposal.md`；未改业务代码、未改正式规格、未跑测试、未提交。
+
+### 本次小结（阶段 1）
+
+- 产物：`.viberigor/changes/public-operation-readiness/change.yaml`、`proposal.md`（L4；范围按 10 组列出；11 条验收条件；4 个新增能力与 8 个修改能力；Impact 覆盖后端/前端/数据与运维/外部合规/兼容回退）。
+- 验证：本阶段仅文档规划与只读代码/规格调查，未改业务代码、未改正式规格、未跑测试。
+- 未解决：用户要求先记下之后再做，阶段 1 门禁未确认，需求已记录并暂停；以后启动时需确认范围与验收条件、收费运营是否纳入首个交付批次、旧共享管理令牌兼容窗口、具体法律文本与支付/邮件/监控服务选型；未推送/PR/合并/发布。
+- 下一阶段：暂停；以后启动时先确认阶段 1 范围与验收，再本地提交阶段 1 产物并进入阶段 2 写 `design.md` 和做 L4 独立工程评审。
