@@ -25,7 +25,7 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_credits_service.py tests/test_account_governance.py tests/test_accounts.py`
   - Depends on: 1.3
 
-- [ ] 1.5 检查点 CP1 小结与恢复点
+- [x] 1.5 检查点 CP1 小结与恢复点
   - Files: `.viberigor/state/workflow-state.md`
   - Steps: 确认 1.1–1.4 测试通过，记录 CP1 小结（迁移 v3、钱包/扣费事务/运维服务/删除清理已验证），本地提交作为恢复点
   - Verify: `git status --short` 检查工作区干净；提交信息检查命令通过

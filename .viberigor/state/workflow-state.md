@@ -2341,7 +2341,7 @@
 | S68-1 | 1. 需求与分级 | 调查积分/LLM/迁移/门禁/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结；用户确认推荐默认后提交 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/credits-billing/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3、12 条 AC、New `credits-billing`，Modified `llm-management`/`api-access-control`/`data-storage`/`user-auth`/`account-governance`/`workspace-ai`/`resume-selection`/`gap-fill`/`resume-import`）；用户已回复“好的，继续”确认按推荐默认推进，阶段 1 门禁通过 | 本地提交阶段 1 产物并进阶段 2 |
 | S68-2 | 2. 方案 | 写 `design.md`（迁移 v3、积分账本与并发事务、网关计费上下文、全部调用方与错误映射、接口契约、前端状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 已完成 | `.viberigor/changes/credits-billing/design.md`（D1 迁移 v3 增量 DDL、D2 钱包开立/初始积分/演示账号、D3 扣费规则与用量/流水原子事务、D4 并发与事务边界、D5 网关与调用方改造、D6 接口契约与两层门、D7 前端展示/错误映射/管理页、D8 测试与验证设计、兼容/回归/回退/CP1–CP4/风险/开放问题）；`proposal.md` 同步 5 个活动用途（`point_tagging` 不纳入）、`FLUXCV_SIGNUP_CREDITS` 范围 `0..1,000,000`、AC3/AC4/AC6 失败免扣与管理令牌 503/401 口径；独立只读评审子 agent `ses_d4085cf43ffeJ2Jz7O5f2F7Vum` 两轮意见全部处理并复审结论“通过”（0 必须 / 0 建议 / 2 可不管）；本地提交见 `git log` | 写阶段 3 规格增量与任务清单并提交 |
 | S68-3 | 3. 规格与任务 | 写规格增量（`credits-billing` 新增，9 个能力修改）与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 已完成 | 10 份规格增量（新能力 `credits-billing` 11 需求/45 场景 + 9 个能力 32 需求/174 场景，全量 43 需求/219 场景）与 `tasks.md`（4 组 18 项，CP1–CP3 + 端到端集成检查，每项含 Files/Steps/Verify/Depends on 或 No test needed）；格式与正式规格同名需求/全部场景保留自检通过；本地提交见 `git log` | 进入阶段 4 按任务 1.1 开始先红后绿实现 |
-| S68-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付迁移/积分服务/网关/接口/前端 | vr-implement、vr-verify-done | 进行中 | 任务 1.1–1.4 已完成（迁移 v3 与存储同步 45 passed；配置/异常/模型/钱包准入视图 30 passed；扣费合并事务与失败注入/并发/唯一约束 40 passed；运维列表/流水/调整与删除清理 95 passed；记录见 `verification.md`）；任务 1.5–4.4 待执行 | 按 `tasks.md` 完成 1.5 CP1 小结与恢复点 |
+| S68-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付迁移/积分服务/网关/接口/前端 | vr-implement、vr-verify-done | 进行中 | CP1 完成：任务 1.1–1.5 已勾选（迁移 v3 与存储 45 passed；配置/异常/模型/钱包准入视图 30 passed；扣费事务 40 passed；运维列表/流水/调整与删除清理 95 passed；CP1 小结与恢复点见 `workflow-state.md`/`verification.md`）；任务 2.1–4.4 待执行 | 进入 CP2，按 `tasks.md` 继续 2.1 |
 | S68-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | 待产出 | 阶段 6 |
 | S68-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构/术语/环境变量/规则文档 | vr-spec-sync、vr-git | 待开始 | 待产出 | 阶段 7 |
 | S68-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | 待产出 | 完成并关闭执行段 68 |
@@ -2372,3 +2372,10 @@
 - 验证：按 `change-format.md` 自查：所有需求标题在正式规格存在且原场景标题全部保留、每条需求至少 1 场景且场景含 WHEN/GIVEN 与 THEN；新能力只含 `## Purpose`（107 字≥50）与 `## ADDED Requirements`，已有能力不含 Purpose；任务清单依赖无循环、Verify 均为具体命令或可见结果；本地提交前 `git diff --check` 通过并跑提交信息检查。本阶段仅文档规划，未改业务代码、未跑测试。
 - 未解决：无阻塞；未推送/未创建 PR/未合并/未发布（待用户当次明确同意）。
 - 下一阶段：本地提交阶段 3 产物后进入阶段 4，按 `tasks.md` 从 1.1 开始先写失败测试再实现，逐任务打勾、记录 `verification.md`，按 CP1–CP3 保留恢复点，随后阶段 5–7。
+
+### 检查点 CP1 小结（阶段 4）
+
+- 已交付：迁移版本 3（`credit_wallets`/`credit_transactions`、三动作约束、`delta <> 0`、`usage_event_id` 部分唯一索引；11 张表、版本 `[1,2,3]`）；`FLUXCV_SIGNUP_CREDITS`（默认 100、范围 0..1,000,000、启动校验、热更新显式整数范围校验）；`InsufficientCredits`/`DemoAccountProtected` 扩展与 `AdminCreditAdjustRequest`；`services/credits.py` 校验、幂等钱包开立与 `signup`、余额/准入、单事务成功扣费（用量行+余额+`usage` 流水）、运维列表/流水/调整；`accounts._DELETABLE_USER_TABLES` 清理积分两表。
+- 验证：1.1 存储/迁移/隔离/启动/备份 `45 passed`（含本机 PG18 真实备份恢复往返）；1.2 配置与钱包准入视图 `30 passed`；1.3 扣费/失败注入/并发/唯一约束 `40 passed`；1.4 运维与删除清理 `95 passed`；记录见 `verification.md`。恢复点本地提交。
+- 未解决：无阻塞；任务 2.1–4.4 待执行；未推送/未创建 PR/未合并/未发布（待用户当次明确同意）。
+- 下一阶段：进入 CP2（2.1 网关计费与调用点改造）。

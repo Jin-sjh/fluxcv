@@ -1026,4 +1026,3 @@ def test_adjust_credits_reduction_below_zero_rolls_back_first_time_wallet_open()
     assert info.value.details == {"field": "delta"}
     assert db_helpers.wallet_rows() == []
     assert db_helpers.credit_transaction_rows() == []
-
