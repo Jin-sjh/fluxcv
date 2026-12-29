@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：67（To C 小规模公网首发第三个变更 `account-governance`：阶段 1–7 本地完成并归档，待用户当次明确同意推送/PR/合并/发布；下一步可进入变更 D `credits-billing`）
-- 分支：main；任务起点提交：`7434f6e`（阶段 7 归档与基线更新见 `git log`）
-- 当前需求及其目录：`.viberigor/changes/archive/2026-12-29-account-governance/`（已归档关闭）
-- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/account-governance/spec.md` 8 需求/29 场景，合并 `user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31；自检 4 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
-- 本任务起点提交与最近一次提交：`7434f6e` → `b79ee20`（阶段 6 规格与文档同步），阶段 7 归档与基线提交见 `git log`
-- 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；本变更完整 WCAG 2.2 AA 专项未做（仅 headless Chromium 桌面与 390px 模拟视口）；变更 B/C 未推送、未开 PR，不得自动推送/PR/合并/发布
+- 活跃执行段：68（To C 小规模公网首发第四个变更 `credits-billing`：阶段 1 提案已建立，按用户“好的，继续”确认推荐默认，进入阶段 2 设计）
+- 分支：main；变更 D 任务起点提交：`d29008a`（阶段 1 提案提交见 `git log`）
+- 当前需求及其目录：`.viberigor/changes/credits-billing/`（进行中）
+- 正式规格：阶段 6 已同步（新建 `.viberigor/specs/account-governance/spec.md` 8 需求/29 场景，合并 `user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31；自检 4 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）；变更 D 将在阶段 6 新建 `credits-billing` 并修改相关能力
+- 本任务起点提交与最近一次提交：`d29008a`（变更 C 阶段 7 归档）→ 阶段 1 提案提交见 `git log`
+- 阻塞与所需输入：无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（列入发布前检查）；本变更完整 WCAG 2.2 AA 专项未做（仅 headless Chromium 桌面与 390px 模拟视口）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
 - 最后更新时间：2026-12-29
 
 ## 安装结果
@@ -2324,3 +2324,35 @@
 - 验证：归档前 `check_synced_specs.py` 复核 4 份正式规格全部 OK（`user-auth` 10/38、`api-access-control` 14/48、`data-storage` 8/31、`account-governance` 8/29），第 5 步最终判断全部“已一致”；`tasks.md` 10/10 勾选；目录文件齐全；归档目标事先确认不存在；归档未修改目录内任何文件内容；`git diff --check` 与提交信息检查（`7434f6e..HEAD`）退出 0。
 - 未解决：目录齐全、任务全部完成，无归档警告；未覆盖的真实 Docker/Caddy/远端 CI/生产主机备份恢复演练与完整 WCAG 专项仍列入未覆盖范围；未推送/未创建 PR/未合并/未发布（未获用户当次明确同意）。
 - 下一阶段：执行段 67 关闭；路线下一变更 D `credits-billing` 待用户指示进入阶段 1。
+
+## 执行段 68
+
+- 类型：功能（积分计费与余额控制，L3；To C 小规模公网首发路线变更 D）
+- 目标与范围：在保留现有用户名 + 密码认证、两层门、LLM 统一网关与全部业务功能的前提下建立自管积分账本：迁移 v3 新增 `credit_wallets`/`credit_transactions`；普通账号首次使用幂等发放 `FLUXCV_SIGNUP_CREDITS` 初始积分（默认 100），演示账号免扣；全部业务 LLM 调用按总 token 整数扣费（`max(1, ceil(total_tokens/1000))`），余额不足在调用上游前返回 402 `INSUFFICIENT_CREDITS`；运维面积分列表/流水查询/调整；工作区余额展示与统一不足提示；`/admin/accounts` 展示余额、调整与流水。首发不做在线支付、套餐商品、兑换码、订阅或 new-api 管理 API 对接
+- 关联需求或任务编号、需求目录：`.viberigor/changes/credits-billing/`（进行中）
+- 任务等级（L0–L4）：L3（C3 跨数据库迁移 v3、积分账本/网关计费、全部业务 LLM 调用路径、会话面与运维面接口、前端工作区与账号管理页；R3 涉及资金类积分余额一致性、全部 AI 调用准入、运维调整权限与账号删除数据；取高 L3）
+- 开始时间：2026-12-29
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S68-1 | 1. 需求与分级 | 调查积分/LLM/迁移/门禁/前端现状，写阶段 1 提案与 `change.yaml`，输出阶段 1 小结；用户确认推荐默认后提交 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/credits-billing/change.yaml`（`created: 2026-12-29`）、`proposal.md`（L3、12 条 AC、New `credits-billing`，Modified `llm-management`/`api-access-control`/`data-storage`/`user-auth`/`account-governance`/`workspace-ai`/`resume-selection`/`gap-fill`/`resume-import`）；用户已回复“好的，继续”确认按推荐默认推进，阶段 1 门禁通过 | 本地提交阶段 1 产物并进阶段 2 |
+| S68-2 | 2. 方案 | 写 `design.md`（迁移 v3、积分账本与并发事务、网关计费上下文、全部调用方与错误映射、接口契约、前端状态、兼容/回退/检查点/风险），L3 独立工程评审并处理 | vr-spec-propose、vr-interface-design、vr-security、vr-frontend、vr-critique | 进行中 | 待产出 | 写 `design.md` 并评审 |
+| S68-3 | 3. 规格与任务 | 写规格增量（`credits-billing` 新增，9 个能力修改）与 `tasks.md` | vr-spec-propose、vr-task-breakdown | 待开始 | 待产出 | 规格增量与任务清单 |
+| S68-4 | 4. 实现 | 按 `tasks.md` 先红后绿，按检查点分段交付迁移/积分服务/网关/接口/前端 | vr-implement、vr-verify-done | 待开始 | 待产出 | 阶段 5 |
+| S68-5 | 5. 回归、QA 与验证 | 规格一致性、全量 pytest、安全与凭证泄露检查、前端 lint/tsc/build、真实浏览器与真实 PostgreSQL 单 worker QA、独立代码审查、`verification.md` | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 待开始 | 待产出 | 阶段 6 |
+| S68-6 | 6. 规格同步与交付 | 同步正式规格与 API/README/架构/术语/环境变量/规则文档 | vr-spec-sync、vr-git | 待开始 | 待产出 | 阶段 7 |
+| S68-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 待开始 | 待产出 | 完成并关闭执行段 68 |
+
+### 事件历史
+
+- `2026-12-29` `S68-1`：按用户授权进入变更 D `credits-billing`（路线 A/B/C 已归档，C 本地提交 `d29008a` 待推送）。只读核实现状：尚无积分/套餐/余额/扣费表或前端余额页；`llm_usage_events` 仅记录用量元数据且 `llm_usage.record` 永不抛错；LLM 业务调用统一经 `llm_gateway.structured/text/text_sync`，用途为 `resume_selection`/`gap_fill`/`point_tagging`/`experience_structuring`/`resume_import`/`resume_import_suggestions`/`connection_test`，网关当前无用户上下文与余额检查；`POST /api/experience/structure` 不接收 `user_id`；`check_connection` 为运维面连接测试；迁移当前版本 2、9 张表；`OPS_REQUESTS` 为精确方法+路径集合；工作区头部与 `ai-errors.ts`/`api-client.ts`/`types` 为前端扩展点；账号删除清理 5 张表并保留 `account_events`。写出阶段 1 `change.yaml` 与 `proposal.md`（推荐默认：整数积分 1 分=1000 总 token、`max(1, ceil(total/1000))`、默认初始 100、首次访问幂等开钱包、失败不扣不预扣、余额可负但后续需 ≥1、演示账号免扣不可调整、运维 3 个接口、经历整理改按当前会话用户计费、首发无支付/套餐商品/new-api 管理接口）。未改业务代码，未提交。
+
+### 本次小结（阶段 1）
+
+- 已交付范围与证据：`.viberigor/changes/credits-billing/change.yaml`、`proposal.md`（L3、C3/R3、12 条验收条件、New `credits-billing` + Modified `llm-management`/`api-access-control`/`data-storage`/`user-auth`/`account-governance`/`workspace-ai`/`resume-selection`/`gap-fill`/`resume-import`）；范围与验收写成可逐条测试/观察的形式；用户已回复“好的，继续”确认按推荐默认推进，阶段 1 门禁通过。
+- 验证：本阶段仅文档规划与只读代码/规格调查，未改业务代码、未跑测试。已核实 `llm_gateway.py`、`llm_usage.py`、`llm_purposes.py`、`db/migrations.py`、`config.py`、`exceptions.py`、`security.py`、`routes/__init__.py`、`routes/auth.py`、`routes/admin_accounts.py`、`services/accounts.py`、`database.py`、LLM 调用模块与前端 `workspace/page.tsx`/`ai-errors.ts`/`api-client.ts`/`types/index.ts`。
+- 未解决：无阻塞；阶段 2 需重点核实计费事务失败语义、后台任务并发扣费、测试打桩改造范围并落实独立评审建议；未推送/PR/合并/发布。
+- 下一阶段：本地提交阶段 1 产物，进入阶段 2 写 `design.md` 并按 L3 做独立工程评审。
