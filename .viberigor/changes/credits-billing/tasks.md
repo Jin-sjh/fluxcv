@@ -13,13 +13,13 @@
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_config_loading.py tests/test_credits_service.py`
   - Depends on: 1.1
 
-- [ ] 1.3 实现成功扣费合并事务（用量行+余额+`usage` 流水）及失败注入/并发/唯一约束测试
+- [x] 1.3 实现成功扣费合并事务（用量行+余额+`usage` 流水）及失败注入/并发/唯一约束测试
   - Files: `backend/app/database.py`、`backend/app/services/credits.py`、`backend/tests/test_credits_service.py`
   - Steps: 在 `database.py` 保留 `insert_llm_usage(row)` 既有签名与自开事务行为，新增在给定连接内插入用量行并返回 id 的辅助函数；在 `services/credits.py` 实现 `record_usage_and_charge(...)`（锁账号行 `FOR UPDATE`、演示账号只插用量行、普通账号确保/锁钱包、事务内插用量行、相对更新余额 `RETURNING`、插入 `action=usage` 且 `delta=-cost` 的流水含 `balance_after`/`purpose`/`model`/`total_tokens`/`usage_event_id`；`cost = max(1, (total_tokens + 999) // 1000)`）。先写失败测试覆盖：成功调用按 `total_tokens` 扣费并恰写一条 `usage` 流水且 `usage_event_id` 指向该用量行；0 token 至少扣 1 分；余额允许扣成负数；分别注入用量插入失败、余额更新失败、流水插入失败时余额、流水与该事务用量行整体回滚；同一 `usage_event_id` 第二次写流水被部分唯一索引拒绝；并发多线程成功扣费后最终余额 = 初始 - 各次扣费之和、流水条数与扣费总额一致、`balance_after` 链与最终余额一致；演示账号只写用量不扣费不开钱包；账号不存在抛 `AccountNotFound`。运行积分服务测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_credits_service.py`
   - Depends on: 1.2
 
-- [ ] 1.4 实现运维面积分服务操作（列表/流水查询/调整）与账号删除清理积分两表
+- [x] 1.4 实现运维面积分服务操作（列表/流水查询/调整）与账号删除清理积分两表
   - Files: `backend/app/services/credits.py`、`backend/app/services/accounts.py`、`backend/tests/test_credits_service.py`、`backend/tests/test_account_governance.py`、`backend/tests/test_accounts.py`
   - Steps: 先写失败测试：运维列表按账号 `created_at` 倒序、`user_id` 升序排序、字段白名单 `{user_id, username, status, is_demo, exempt, balance, created_at}`、普通账号整数余额与 `exempt=false`、演示账号 `balance=null`/`exempt=true`/`is_demo=true`、首次列表查询为普通账号幂等开立钱包并写 `signup`、列表失败整次回滚、不泄露密码哈希/密码版本/活跃会话/令牌；流水查询按 `created_at` 倒序与 `id` 倒序、`limit` 默认 50 且 1..200 越界/非整数 422、`user_id` 过滤合法/不存在返回空/非法格式 422 `details.field=user_id`、字段白名单、不含提示词/回答/密钥/连接串/管理令牌；调整正负积分并写 `admin_adjust` 流水（`reason` 去首尾空白）、首次开立与调整同事务、`delta=0`/`|delta|>1_000_000`/严格整数与布尔/空白或超 200 字 `reason`/多余字段 422、未知账号 404 `ACCOUNT_NOT_FOUND`、演示账号 409 `DEMO_ACCOUNT_PROTECTED` 消息「演示账号不可调整积分」且不建钱包不写流水、调减致负 422 `details.field=delta` 且余额/流水/首次开立与 `signup` 全部回滚、正调整允许负余额继续为负；`delete_account` 事务内先删 `credit_transactions`/`credit_wallets` 再删账号并写事件、任一步失败整体回滚、`account_events` 保留、旧 `DELETE /api/profile/{user_id}` 不动积分。实现 `services/credits.py` 运维函数与 `accounts.py` 的 `_DELETABLE_USER_TABLES` 清理两积分表；运行积分服务、账号治理与账号测试
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_credits_service.py tests/test_account_governance.py tests/test_accounts.py`

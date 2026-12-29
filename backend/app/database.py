@@ -62,42 +62,49 @@ def _backup_stamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
 
-def insert_llm_usage(row: dict) -> None:
-    """Insert one structured usage event row."""
-    with get_connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO llm_usage_events (
-                "time", purpose, model, attempts, outcome,
-                prompt_tokens, completion_tokens, tokens_estimated,
-                total_tokens, reasoning_tokens, cached_tokens, latency_ms,
-                provider, outcome_reason, cost, currency
-            ) VALUES (
-                %s, %s, %s, %s, %s,
-                %s, %s, %s,
-                %s, %s, %s, %s,
-                %s, %s, %s, %s
-            )
-            """,
-            (
-                row["time"],
-                row["purpose"],
-                row["model"],
-                row["attempts"],
-                row["outcome"],
-                row["prompt_tokens"],
-                row["completion_tokens"],
-                row["tokens_estimated"],
-                row.get("total_tokens"),
-                row.get("reasoning_tokens"),
-                row.get("cached_tokens"),
-                row.get("latency_ms"),
-                row.get("provider"),
-                row.get("outcome_reason"),
-                row.get("cost"),
-                row.get("currency"),
-            ),
+def insert_llm_usage_row(connection: Any, row: dict) -> int:
+    """Insert one usage event inside the caller's transaction and return its id."""
+    inserted = connection.execute(
+        """
+        INSERT INTO llm_usage_events (
+            "time", purpose, model, attempts, outcome,
+            prompt_tokens, completion_tokens, tokens_estimated,
+            total_tokens, reasoning_tokens, cached_tokens, latency_ms,
+            provider, outcome_reason, cost, currency
+        ) VALUES (
+            %s, %s, %s, %s, %s,
+            %s, %s, %s,
+            %s, %s, %s, %s,
+            %s, %s, %s, %s
         )
+        RETURNING id
+        """,
+        (
+            row["time"],
+            row["purpose"],
+            row["model"],
+            row["attempts"],
+            row["outcome"],
+            row["prompt_tokens"],
+            row["completion_tokens"],
+            row["tokens_estimated"],
+            row.get("total_tokens"),
+            row.get("reasoning_tokens"),
+            row.get("cached_tokens"),
+            row.get("latency_ms"),
+            row.get("provider"),
+            row.get("outcome_reason"),
+            row.get("cost"),
+            row.get("currency"),
+        ),
+    ).fetchone()
+    return int(inserted["id"])
+
+
+def insert_llm_usage(row: dict) -> None:
+    """Insert one structured usage event row in its own transaction."""
+    with get_connection() as connection:
+        insert_llm_usage_row(connection, row)
 
 
 def summarize_llm_usage(purpose: Optional[str] = None) -> Dict[str, int]:

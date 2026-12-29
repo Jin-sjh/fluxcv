@@ -72,6 +72,17 @@ def _seed_business_rows(user_id, label="sample"):
             "INSERT INTO resume_snapshots (user_id, data) VALUES (%s, %s)",
             (user_id, jsonb({"label": label})),
         )
+        connection.execute(
+            "INSERT INTO credit_wallets (user_id, balance) VALUES (%s, 100) "
+            "ON CONFLICT (user_id) DO NOTHING",
+            (user_id,),
+        )
+        connection.execute(
+            "INSERT INTO credit_transactions "
+            "(user_id, action, delta, balance_after) "
+            "VALUES (%s, 'signup', 100, 100)",
+            (user_id,),
+        )
 
 
 def _business_rows_for(user_id):
@@ -80,6 +91,8 @@ def _business_rows_for(user_id):
         "point_libraries",
         "point_library_backups",
         "resume_snapshots",
+        "credit_wallets",
+        "credit_transactions",
     )
     with get_connection() as connection:
         return {
@@ -508,6 +521,8 @@ def test_delete_account_cleans_five_tables_and_keeps_events():
         "point_libraries": [],
         "point_library_backups": [],
         "resume_snapshots": [],
+        "credit_wallets": [],
+        "credit_transactions": [],
     }
 
     other_row = _account_row(other["user_id"])
@@ -915,6 +930,8 @@ def test_admin_delete_api_cleans_business_rows_frees_username_and_rejects_old_jw
         "point_libraries": [],
         "point_library_backups": [],
         "resume_snapshots": [],
+        "credit_wallets": [],
+        "credit_transactions": [],
     }
     assert client.get(f"{ADMIN}/accounts").json() == {"accounts": [], "total": 0}
     events = client.get(f"{ADMIN}/account-events").json()
@@ -944,3 +961,32 @@ def test_existing_profiles_ops_endpoint_unchanged(client):
 
     assert resp.status_code == 200
     assert resp.json() == {"users": [{"user_id": user["user_id"]}]}
+
+
+def test_delete_rolls_back_when_credit_table_delete_fails(monkeypatch):
+    user = accounts.create_account("alice", PASSWORD)
+    _seed_business_rows(user["user_id"], "alice")
+    with get_connection() as connection:
+        connection.execute(
+            "INSERT INTO account_events (user_id, username, action, reason) "
+            "VALUES (%s, %s, 'enable', 'prior')",
+            (user["user_id"], "alice"),
+        )
+    account_before = _account_row(user["user_id"])
+    business_before = _business_rows_for(user["user_id"])
+    events_before = _events(user["user_id"])
+
+    original = accounts._delete_rows_for_table
+
+    def failing_delete(connection, table, user_id):
+        if table == "credit_transactions":
+            raise RuntimeError("injected credit delete failure")
+        return original(connection, table, user_id)
+
+    monkeypatch.setattr(accounts, "_delete_rows_for_table", failing_delete)
+    with pytest.raises(RuntimeError, match="injected credit delete failure"):
+        accounts.delete_account(user["user_id"], "cleanup")
+
+    assert _account_row(user["user_id"]) == account_before
+    assert _business_rows_for(user["user_id"]) == business_before
+    assert _events(user["user_id"]) == events_before

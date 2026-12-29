@@ -11,12 +11,14 @@ import threading
 
 import bcrypt
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.db.connection import get_connection
 from app.exceptions import FluxCVException, UsernameTaken
-from app.services import accounts
-from db_helpers import account_rows
+from app.main import app
+from app.services import accounts, credits
+from db_helpers import account_rows, credit_transaction_rows, wallet_rows
 
 PASSWORD = "super-secret-1"
 
@@ -307,3 +309,32 @@ def test_ensure_demo_account_concurrent_startups_insert_once(monkeypatch):
     assert accounts.verify_password(
         accounts.find_account_by_username("demo"), "demo-pass-1"
     )
+
+
+def test_legacy_profile_delete_route_does_not_touch_credits(auth_user):
+    uid = auth_user["user_id"]
+    token = auth_user["token"]
+    credits.get_balance(uid)
+    with get_connection() as connection:
+        connection.execute(
+            "INSERT INTO user_profiles (user_id, profile) "
+            "VALUES (%s, '{\"name\": \"keep\"}'::jsonb)",
+            (uid,),
+        )
+
+    raw_client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
+    response = raw_client.delete(f"/api/profile/{uid}")
+
+    assert response.status_code == 200
+    assert response.json() == {"success": True, "user_id": uid}
+    with get_connection() as connection:
+        assert connection.execute(
+            "SELECT count(*) AS count FROM user_profiles WHERE user_id = %s",
+            (uid,),
+        ).fetchone()["count"] == 0
+    assert [(row["user_id"], row["balance"]) for row in wallet_rows()] == [
+        (uid, 100)
+    ]
+    assert [row["action"] for row in credit_transaction_rows(uid)] == [
+        "signup"
+    ]

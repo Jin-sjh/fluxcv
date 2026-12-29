@@ -63,6 +63,8 @@ _DELETABLE_USER_TABLES = (
     "point_libraries",
     "point_library_backups",
     "resume_snapshots",
+    "credit_transactions",
+    "credit_wallets",
 )
 
 
