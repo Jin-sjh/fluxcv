@@ -26,6 +26,7 @@
 | 4.1 | `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q -rs tests`；逐能力 219 场景映射写入下方章节；回退自检见下 | `1814 passed, 1 skipped in 963.96s`，唯一 skip 为既有 `test_model_config_service.py:191`（POSIX mode bits），退出 0；映射表覆盖 10 能力 43 需求 219 场景，无伪造覆盖 | 补齐 6 个测试文件（`test_db_migrations.py` 新增 v1 存量登录 200、v2 存量普通账号首次按配置发放 250/单条 `signup`/幂等、唯一约束重复键拒绝；`test_credits_service.py` 新增调整注入 `admin_adjust` 流水失败回滚钱包与 `signup` 参数化未初始化/已初始化；`test_demo_account.py` 补充演示会话读取预置档案/点库/简历展示数据断言；`test_postgres_storage.py` 三表 pool 重启持久化 + 旧文件/API 写入断言补积分；`test_demo_seed.py` 白名单外文件/旧表含积分 0 行/旧文件字节不变；`test_auth_api.py` 注册不自动开钱包、首次余额 100 单条 `signup`），6 个修改文件 `153 passed in 136.18s`；回退自检：临时 `git checkout b0d9793 -- backend/app/services/llm_gateway.py` 后 `test_credits_billing.py` 收集期 `ImportError: cannot import name 'BILLABLE_PURPOSES'`（exit=2），改跑 `test_llm_call_sites.py tests/test_experience_structure.py` 出现多项失败（含 `TypeError: structured() got an unexpected keyword argument 'user_id'`），已 `git checkout a7134b3 -- app/services/llm_gateway.py` 还原，工作区仅 6 个测试修改文件；前端交互场景由任务 4.3 真实浏览器 QA 验收，尚未执行处已如实标注 |
 | 4.2 | 临时 QA 脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\credits_pg_api_qa.py`（本地 PG18.6 `127.0.0.1:55600` 库 `fluxcv_qa_d`，v2 存量夹具后单 worker uvicorn 触发迁移 v3，本地 OpenAI 兼容 mock 上游 `127.0.0.1:8771`，应用 `127.0.0.1:8772`；脚本输出 `credits_pg_api_qa.log`/`credits_pg_api_qa_checks.txt`，QA 库只读查询 `credits_pg_api_qa_dbquery.txt`） | 脚本退出 0，`ALL 110 CHECKS PASSED`；关键断言见下方「任务 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA」；QA 库复查无部分状态/敏感信息泄露 | 覆盖存量 v2 保留与 11 表/版本 `[1,2,3]`、注册与首次/重复余额/单条 `signup`、`FLUXCV_SIGNUP_CREDITS=0` 二次启动、普通账号 5 个活动用途成功扣费与 `usage` 流水关联、上游失败免扣、余额 0 与负值 402 且上游零调用、运维列表/流水/正负调整/非法输入/404/409、演示免扣不开钱包、删除清理钱包流水保留事件、旧 `DELETE /api/profile` 不动积分；建议任务执行 `insufficient_credits` 分支用临时 PostgreSQL AFTER INSERT 触发器模拟并发余额变化并已清理（详见下文） |
 | 4.3 | 临时 QA 脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\credits_browser_qa.py`（本地构建 `frontend/dist` + 单 worker 后端 `127.0.0.1:8770` + 静态服务 `127.0.0.1:3101` + mock 上游 `127.0.0.1:8771` + 独立 QA 库 `fluxcv_qa_browser_d` + 真实 headless Chromium）；QA 后默认环境重跑 `cd frontend && npm run build` | 脚本退出 0，`ALL BROWSER QA CHECKS PASSED: 115`（111 条 `OK`）；默认环境 `npm run build` 成功，静态路由仍为 `/`、`/_not-found`、`/admin/accounts`、`/login`、`/register`、`/resumes`、`/workspace` 共 7 条 | 详见下方「任务 4.3 真实浏览器 QA（工作区与管理页）」；QA 构建曾使用 `NEXT_PUBLIC_API_URL=http://127.0.0.1:8770`，最终已按默认环境重建；219 场景映射中前端行已据本次运行更新，未纳入路径的交互如实标注「4.3 未覆盖/部分覆盖」 |
+| 4.4 | 规格一致性检查（只读对照 `tasks.md`、10 份规格增量 43 需求 / 219 场景、`design.md` D1–D8 与 `b0d9793..396ed93` 代码/测试/QA 记录）；独立只读代码审查（全新上下文子 agent `ses_d3efb72edffetMjE3t5QDVTqwC`，审查基线 `b0d9793..e3d4df5` 16 个提交 / 59 个文件，最终范围 18 个提交 / 61 个文件）；敏感信息扫描（`s68_scan_44.sh` 输出 `s68_scan_out2.txt`、`s68_build_scan.sh`、`s68_next_scan.sh`）；`bash tools/check-commit-msg.sh --range b0d9793..HEAD`；`git diff --check` 与 `git diff --check b0d9793..HEAD` | 规格一致性：18/18 任务、43/43 需求、219/219 场景、8/8 设计决定符合，0 CRITICAL / 0 WARNING / 0 SUGGESTION；独立审查：0 CRITICAL / 0 WARNING / 4 SUGGESTION（S1、S2 已修复，S3、S4 核实后记录不处理）；敏感信息扫描未发现真实密钥、连接串、提示词、回答或管理令牌；提交信息检查 18 个提交全部合法退出 0；`git diff --check` 与范围 diff 检查退出 0 | 修复提交：`4224172`（`admin-accounts-view.tsx` 删除确认文案补充积分钱包与流水；lint/tsc/build 通过；`HEAD=396ed93` 重跑真实浏览器 QA `ALL BROWSER QA CHECKS PASSED: 115`，随后默认环境重建 7 条静态路由）、`396ed93`（两个环境变量示例补充 `FLUXCV_SIGNUP_CREDITS` 占位说明）；规格一致性报告与审查记录见下方；扫描命中的 diff 假值均为测试夹具/记录文本（`secret-pass@db.invalid`、`sk-LEAK123456`、`FLUXCV_API_KEY = None`），无真实凭据；S3 余额累计溢出、S4 未覆盖前端交互为残留风险/未覆盖项，未伪造证据 |
 
 ## 任务 4.1 规格场景与测试覆盖映射
 
@@ -410,3 +411,75 @@
 - 未调用真实外部模型服务，扣费与失败路径均通过本地 mock 上游；任务 4.2 已覆盖真实 PostgreSQL 层面的上游失败/并发夹具。
 - 未覆盖在线支付（首发不在范围）。
 - 未执行项均未伪造浏览器结果；未纳入上述路径清单的界面交互已在场景映射中标注「4.3 未覆盖/部分覆盖」。
+
+审查修复后复跑（`HEAD=396ed93`，含 `4224172` 删除确认文案修复）：删除确认文案补充「积分钱包与积分流水」，QA 脚本加入该文案断言后重跑真实浏览器 QA，`ALL BROWSER QA CHECKS PASSED: 115` 通过；随后默认环境 `npm run build` 重建，静态路由仍为 7 条，`frontend/dist` 无 QA 地址或密钥标记。
+
+## 规格一致性
+
+检查时间：2026-12-29　轮次：第 1 轮（在独立审查建议修复完成后执行）
+改动范围：`b0d9793..396ed93`，共 18 个提交、61 个文件
+检查方式：按规格一致性检查逐条对照 `tasks.md`、10 份规格增量（43 需求 / 219 场景）、`design.md` D1–D8 与改动范围内的代码/测试/QA 记录；只阅读与搜索，未运行测试
+
+### 对照汇总
+
+| 承诺来源 | 行数 | 符合 | 有问题 | 不适用 | 未核实 |
+|---|---|---|---|---|---|
+| 任务 | 18 | 18 | 0 | 0 | 0 |
+| 需求（新增、修改） | 43 | 43 | 0 | 0 | 0 |
+| 需求（删除） | 0 | — | — | 无删除需求 | — |
+| 需求（改名） | 0 | — | — | 无改名需求 | — |
+| 场景 | 219 | 219 | 0 | 0 | 0 |
+| 设计决定 | 8 | 8 | 0 | 0 | 0 |
+| 规格外行为 | — | — | 0 | — | — |
+
+- **任务 18/18 符合**：`tasks.md` 1.1–4.4 全部完成；1.1–4.3 的“任务验证”均有通过记录（1.1 45 passed、1.2 30 passed/1.4 追加后 40 passed、1.3/1.4 95 passed、2.1 97 passed、2.2 350 passed、2.3 64 passed、2.4 60 passed、2.5 全量 1806 passed/1 skipped、3.1–3.4 lint/tsc/build、4.1 全量 1814 passed/1 skipped、4.2 真实 PG18 v2→v3 单 worker 110 项、4.3 真实 Chromium 浏览器 115 项并审查修复后复跑 115 项），4.4 的规格一致性、独立审查、敏感信息扫描、提交信息与 diff 检查在本文件记录；CP1–CP3 检查点各有恢复点提交与 `workflow-state.md` 小结。
+- **需求 43 条符合（新增 11 + 修改 32）**：10 份 delta 规格均有对应实现、测试或 QA 证据，具体分布如下：
+  - `account-governance`（3 需求 / 22 场景，修改）：`backend/app/services/accounts.py:61-68,486` 的 `_DELETABLE_USER_TABLES` 与 `delete_account` 在单事务内删除四张业务表及 `credit_wallets`/`credit_transactions` 并保留治理事件；`frontend/src/components/admin-accounts-view.tsx:423` 删除二次确认文案已补充积分钱包与流水（`4224172`）；演示账号禁删/禁调、回滚、事件保留见 `backend/tests/test_account_governance.py`、`test_demo_account.py`、`test_credits_service.py` 与 4.2/4.3 QA。
+  - `api-access-control`（4 需求 / 22 场景，修改）：`backend/app/security.py:119-134` 的 `OPS_REQUESTS` 精确 14 条（新增 `GET /api/admin/credits`、`GET /api/admin/credit-transactions`、`POST /api/admin/credits/adjust` 三条）；`backend/app/routes/admin_credits.py` 运维面受 `require_admin_token` 保护且未配置 503、缺失/错误/仅会话 401；`backend/app/routes/credits.py:19-24` 会话余额仅用 `require_current_user` 身份、不接受客户端 `user_id` 且拒绝仅管理令牌；前端 `face="business"`/`face="admin"` 凭据隔离与 401/503 事件分流见 `frontend/src/lib/api-client.ts:90-120,205,284-299`；测试见 `test_admin_auth.py`、`test_session_gate.py`、`test_credits_api.py`，QA 覆盖 401/503。
+  - `credits-billing`（11 需求 / 45 场景，新增）：迁移 DDL/索引 `backend/app/db/migrations.py:131-168`；服务 `backend/app/services/credits.py`（`get_balance:109`、`ensure_can_call:120`、`calculate_cost:137`、`record_usage_and_charge:192`、`list_credit_accounts:229`、`list_credit_transactions:260`、`adjust_user_credits:310`、`account_view:356`、`transaction_view:372`）；路由 `backend/app/routes/credits.py`、`admin_credits.py`；请求模型 `backend/app/models/credits.py`；异常 `backend/app/exceptions.py`；前端 `frontend/src/components/credits-balance.tsx`（113 行）、`credits-events.ts:6`、`ai-errors.ts:8,15,34,47`、`api-client.ts:145-155,205,284-299,310,396,407,418,546,554`、`admin-accounts-view.tsx` 调整/流水对话框；测试见 `test_credits_service.py`、`test_credits_api.py`、`test_credits_billing.py`，QA 见 4.2/4.3 与下方审查复跑。
+  - `data-storage`（6 需求 / 30 场景，修改）：`migrations.py:72-170` 版本 3 纯增量 DDL、约束与索引；测试硬编码同步与升级/幂等/失败回滚/约束/隔离/启动/备份恢复见 `test_db_migrations.py`（v1→v3、v2→v3 存量保留、v3 失败整次回滚、broken v4）、`test_db_isolation.py`（10 张业务表、版本 `[1,2,3]`）、`test_database_startup.py`（启动输出 `"3 1 1"`）、`test_backup_db_scripts.py`（11 张表含 `schema_migrations`、真实 PG18 往返）与 `test_postgres_storage.py`（钱包/流水持久化）；4.2 API QA 覆盖 v2→v3 真实升级。
+  - `gap-fill`（3 需求 / 14 场景，修改）：`gap_fill/service.py` 的 `ask`/`answer` 透传当前 `user_id` 并保留 `FluxCVException` 原样抛出，余额不足 402 不调用上游；测试见 `tests/test_gap_fill.py` 与 `test_llm_call_sites.py`，4.2/4.3 QA 覆盖扣费与真实 402。
+  - `llm-management`（5 需求 / 26 场景，修改）：`backend/app/services/llm_gateway.py:57,66,164,194-225,336-374` 定义 5 个 `BILLABLE_PURPOSES`、`_admit` 在构造调用/上游前准入、成功走 `credits.record_usage_and_charge`、失败/取消/无用户走 `llm_usage.record` 不扣费、`text_sync` 支持可选 `user_id`；`llm_usage.py:118,180` 新增 `build_row` 复用并保留 `record` 契约与 `total_tokens`/`reasoning_tokens`/`cached_tokens`/`outcome_reason` 字段（`migrations.py:85-90`）；`config.py:74,182,211-217` 的 `FLUXCV_SIGNUP_CREDITS` 默认 100、范围 0..1,000,000、启动拒绝与热更新非法值忽略；示例文件占位由 `396ed93` 补充；测试见 `test_llm_gateway.py`、`test_llm_usage.py`、`test_config_loading.py`。
+  - `resume-import`（3 需求 / 18 场景，修改）：`resume_import/service.py` 抽取透传 `user_id` 并原样透传 402；`suggestion_tasks.py` 创建前 `ensure_can_call`、执行期捕获 `InsufficientCredits` 映射 `failed`/`reason=insufficient_credits` 且日志不含原文；前端 `use-resume-import.ts:265-327` 创建失败使用 `suggestionTaskErrorMessage`、轮询终态通知余额刷新、generation/taskId 丢弃陈旧结果、succeeded 写回建议并默认未勾选；测试见 `test_resume_import_extract.py`、`test_resume_import_suggestion_tasks.py`、`test_llm_call_sites.py` 与 4.2/4.3 QA（建议成功渲染与陈旧结果丢弃的浏览器断言未覆盖，已在 `verification.md:246,249-250,408` 如实标注）。
+  - `resume-selection`（2 需求 / 10 场景，修改）：`resume_selection/llm.py` 的 `call_llm` 接收并透传 `user_id`，`FluxCVException` 在兜底异常前原样抛出；`resume_selection/service.py` 三次内部 LLM 调用均传当前用户，各扣一次费，中途不足 402 不返回部分结果不退款；测试见 `test_resume_selection.py`、`test_llm_call_sites.py` 与 4.2/4.3 QA。
+  - `user-auth`（2 需求 / 11 场景，修改）：注册不自动开立钱包；普通账号首次需要时幂等开立并按配置写入恰一条 `signup`，配置 0 只建余额 0 钱包不写流水，旧普通账号首次同样适用；停用/删除账号旧会话与仅管理令牌访问余额均为 401；演示账号不开钱包、登录/治理保护不变；测试见 `test_auth_api.py`、`test_credits_service.py`、`test_credits_api.py`、`test_demo_account.py`、`test_db_migrations.py`、`test_account_governance.py`。
+  - `workspace-ai`（4 需求 / 21 场景，修改）：`credits-balance.tsx` 实现普通账号 `N 积分`/负值、演示账号仅「免扣」、加载占位、挂载/手动/聚焦/可见性/积分变化事件刷新、读取失败保留旧值并重试、过期响应丢弃；工作区头部挂载与 402 统一固定提示见 `frontend/src/app/workspace/page.tsx`、`ai-errors.ts` 与各 AI 面板；4.3 真实浏览器 QA 覆盖余额展示/刷新/失败重试/5 个 402 入口/建议任务失败/390px；未纳入路径的界面交互在场景映射标注「4.3 未覆盖/部分覆盖」，不视为已有通过证据。
+- **设计决定 8/8 符合**：D1 迁移版本 3 纯增量（`migrations.py:131-168`）；D2 钱包首次需要时幂等开立、`signup` 仅 `initial > 0` 写入、演示账号豁免不开钱包（`credits.py:79-135`）；D3 扣费 `max(1, ceil(total_tokens/1000))`、准入余额 `<1` 返回 402、成功合并事务与失败整体回滚、失败/取消不写 `usage` 流水（`credits.py:120-225`、`llm_gateway.py:194-225`）；D4 账户→钱包锁序、列表先锁账号再逐户开立、调整/删除单事务（`credits.py:192-353`、`accounts.py:476-500`）；D5 网关 `_admit` 与 5 个业务调用点传用户、`POST /api/experience/structure` 按会话身份计费、`point_tagging` 不入 `BILLABLE_PURPOSES`、`connection_test` 不扣（`llm_gateway.py:57-75,336-374`、`routes/data_entry/experience.py`）；D6 4 个新端点契约、严格整数/禁多余字段/422 细节、14 条运维门与 401/503（`admin_credits.py`、`routes/credits.py`、`security.py:119-134`、`models/credits.py`）；D7 前端余额组件、402 固定提示、管理页积分/调整/流水/令牌/390px（`credits-balance.tsx`、`ai-errors.ts`、`admin-accounts-view.tsx`、`api-client.ts`）；D8 测试夹具/迁移版本/表清单同步、配置与业务摘要适配、服务/网关/HTTP/前端/真实 PG18 与 Chromium 验证（测试文件与 4.1–4.3 验证记录、审查修复复跑）。
+- **规格外行为**：检查改动范围全部新增/修改的对外行为（HTTP 路由与状态码/字段、环境变量 `FLUXCV_SIGNUP_CREDITS`、前端余额与 402 提示、管理页调整/流水/删除文案、示例环境文件占位）均能在规格增量或 proposal/design 已确认决定中找到对应；未发现未登记的公开端点、响应字段或行为。两个审查修复仅补充既定规格/验收条件要求的文案与示例占位，不新增对外契约。
+
+### CRITICAL
+
+无
+
+### WARNING
+
+无
+
+### SUGGESTION
+
+无（代码审查提出的 4 条 SUGGESTION 见下方「审查」；其中 S1、S2 已修复，S3、S4 经核实后按建议不处理并记录残留风险/未覆盖项）
+
+### 未核实
+
+无
+
+### 结论
+
+没有 CRITICAL。WARNING 0 个，SUGGESTION 0 个。本检查未运行测试，验收证据见本文件后续各节。
+
+## 审查
+
+- 审查范围：任务起点 `b0d9793` 到审查基线 `e3d4df5` 全部 16 个提交、59 个文件；独立只读子 agent `ses_d3efb72edffetMjE3t5QDVTqwC`（全新上下文，未创建 worktree、未修改文件、未运行测试）。建议修复后的最终范围为 `b0d9793..396ed93`，共 18 个提交、61 个文件。
+- 审查结论：**0 CRITICAL / 0 WARNING / 4 SUGGESTION**。
+
+| 编号 | 级别 | 位置 | 意见 | 核实与处置 | 修复提交 |
+|---|---|---|---|---|---|
+| S1 | SUGGESTION | `backend/.env.example`、`deploy/config.env.example` | 未写入新增配置 `FLUXCV_SIGNUP_CREDITS` 的占位/默认说明；依据 proposal 验收条件第 10 条（design CP4 原排阶段 6 同步） | 已核实成立：两份示例文件此前均无该配置。已修复：两文件补充注释占位 `# FLUXCV_SIGNUP_CREDITS=100` 及范围/默认/校验说明；仅示例文本变更，无运行行为改变，`git diff --check` 通过 | `396ed93` |
+| S2 | SUGGESTION | `frontend/src/components/admin-accounts-view.tsx:423` | 删除二次确认文案仍只列「档案、经历点库、点库备份与简历快照」，而本变更删除账号时同时清理 `credit_wallets` 与 `credit_transactions`；依据 account-governance 规格「删除清理账号与业务数据并保留事件」 | 已核实成立：`backend/app/services/accounts.py:61-68,486` 已清理积分两表，确认文案未告知管理员。已修复：文案补充「积分钱包与积分流水」；`npm run lint`、`npx tsc --noEmit`、`npm run build` 通过；QA 脚本加入该文案断言后重跑真实浏览器 QA `ALL BROWSER QA CHECKS PASSED: 115` 通过（`HEAD=396ed93`），随后默认环境重建 7 条静态路由 | `4224172` |
+| S3 | SUGGESTION | `backend/app/services/credits.py:310-353`；`backend/app/db/migrations.py:136,148` | 调整积分仅校验单次 `delta` 绝对值上限 1,000,000，未校验调整后的结果余额；`credit_wallets.balance` 与 `credit_transactions.balance_after` 为 PostgreSQL `integer`，同一账号累计大额调增可能触发整数溢出 | 经核实理论上成立：代码只校验单次 delta（`_validate_adjust_delta`），累计余额无上限；但当前规格只约束单次 `delta` 非零且绝对值 ≤1,000,000 且允许余额累计，修复需改 DDL 为 `bigint` 或新增余额上限校验（改变对外行为，须先改规格并征得同意），超出本轮“只纠正实现”范围。**不处理**（SUGGESTION 可不管）：记为残留风险——同一账号累计调增约 2,147 次最大 delta 后 `UPDATE` 将因 `integer` 溢出回滚并返回 500，首发小规模人工运维概率极低；后续可另立迁移改 `bigint` 或定义余额上限 | — |
+| S4 | SUGGESTION | `frontend/src/app/workspace/use-resume-import.ts:265-327`；`verification.md:246,249-250,408` | 建议任务陈旧结果防护（重新抽取、保存后迟到响应按 generation/taskId 丢弃）与建议成功追加渲染目前只有代码审阅，没有自动化 DOM 测试或浏览器断言覆盖 | 经核实成立：`use-resume-import.ts` 已实现 generation/taskId 守卫、成功后写回 `suggested_updates`、`setUpdateConfirms({})` 与 `notifyCreditsChanged()`，但 4.3 浏览器 QA 未纳入这些路径，已在 `verification.md:246,249-250,408` 如实标注「4.3 未覆盖」；项目无前端 DOM 自动化测试框架（baseline 缺口）。**不处理**（SUGGESTION 可不管）：保留为未覆盖项，不伪造浏览器结果，后续前端测试专项再补自动化断言 | — |
+
+门禁提示：CRITICAL 0 条、WARNING 0 条、SUGGESTION 4 条（2 条已修复、2 条不处理）。
+
+- 修复后复查：主执行者重读 `admin-accounts-view.tsx:423` 与两份示例文件；`4224172` 后重跑 `npm run lint`、`npx tsc --noEmit`、`npm run build`，`HEAD=396ed93` 重跑真实浏览器 QA（115 项全过），QA 后默认环境重建 7 条静态路由并复扫 `frontend/dist`/`frontend/.next`（无 QA 地址/密钥）；`396ed93` 后 `git diff --check`、范围 diff 检查与提交信息检查均退出 0。修复只改文案与示例说明，不改变规格层面行为，未追加 `tasks.md` 任务或修改规格。
+- 审查过程未发现 `design.md` 需要改正的事实判断；无新增范围外问题条目；未由独立子 agent 对修复提交做第二轮只读审查（修复仅 2 个前端/文档小改动，已由主执行者逐行复核、静态检查与浏览器 QA 重跑覆盖）。

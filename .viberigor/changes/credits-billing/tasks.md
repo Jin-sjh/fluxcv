@@ -111,7 +111,7 @@
   - Verify: 浏览器 QA 脚本输出全部断言通过、截图与关键观察写入 `verification.md`；`cd frontend && npm run build` 产物静态路由数仍为 7
   - Depends on: 4.2
 
-- [ ] 4.4 规格一致性、独立只读代码审查与敏感信息扫描
+- [x] 4.4 规格一致性、独立只读代码审查与敏感信息扫描
   - Files: `.viberigor/changes/credits-billing/verification.md`
   - Steps: 运行规格一致性检查对照 `tasks.md`、全部 `specs/` 变更与代码；发起独立只读代码审查（任务起点到当前 `HEAD` 全部提交），按 CRITICAL/WARNING/SUGGESTION 分级记录问题并逐条核实修复，新增或改变行为的修复先更新规格/任务再执行；扫描 diff、响应、流水、日志、测试输出与前端构建产物确认不含密钥/连接串/提示词/回答/管理令牌；运行提交信息检查与 `git diff --check`；按需在 `verification.md` 写明未覆盖范围，未经执行的验证不伪造
   - Verify: 规格场景覆盖与残留问题记录在 `verification.md`；`bash tools/check-commit-msg.sh --range <任务起点>..HEAD` 退出 0；`git diff --check` 通过；独立审查记录含范围、结论与修复提交
