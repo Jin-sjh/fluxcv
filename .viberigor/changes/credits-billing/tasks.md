@@ -99,7 +99,7 @@
   - Verify: `cd backend && FLUXCV_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55600/fluxcv_test PATH=D:\Postgres\bin;D:\Git\usr\bin;$env:PATH ./venv/Scripts/python -m pytest -q tests`（条件 skip 如实记录）；场景覆盖映射写入 `verification.md`
   - Depends on: 1.5, 2.5, 3.4
 
-- [ ] 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA
+- [x] 4.2 真实 PostgreSQL 18 v2→v3 单 worker API QA
   - Files: 临时 QA 脚本（记录路径与输出）、`.viberigor/changes/credits-billing/verification.md`
   - Steps: 在本地 PostgreSQL 18.6 实例创建版本 2 数据库并写入存量账号（普通/演示/停用）、治理事件、业务数据与用量行；启动单 worker 后端执行迁移到版本 3，验证存量保留、11 张表与版本 `[1,2,3]`；通过真实 HTTP 覆盖注册/登录（不自动发积分）、首次余额 100 与单条 `signup`、配置 0 场景、普通账号 AI 成功扣费与 `usage` 流水关联、上游失败不扣费、余额不足 402 上游不调用、调增后恢复、后台建议任务创建 402/执行 `failed`+`insufficient_credits`/成功扣费、运维列表/流水/正负调整/非法输入/404/409、演示账号免扣不开钱包、删除账号清理钱包流水并保留事件、旧 `DELETE /api/profile` 不动积分；保存脚本输出与关键断言证据，未经执行项如实标注
   - Verify: QA 脚本全部断言通过且输出保存到 `verification.md`；对 QA 库查询确认无部分状态/敏感信息泄露
