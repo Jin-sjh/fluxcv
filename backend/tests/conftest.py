@@ -76,6 +76,7 @@ _CONFIG_FIELDS = (
     "FLUXCV_ADMIN_TOKEN",
     "FLUXCV_DATABASE_URL",
     "FLUXCV_SEED_DEMO_DATA",
+    "FLUXCV_SIGNUP_CREDITS",
     "DATA_DIR",
 )
 _ENV_VARS = (
@@ -88,6 +89,7 @@ _ENV_VARS = (
     "FLUXCV_ENV_FILE",
     "FLUXCV_DATABASE_URL",
     "FLUXCV_SEED_DEMO_DATA",
+    "FLUXCV_SIGNUP_CREDITS",
 )
 
 _BUSINESS_TABLES = (
@@ -130,6 +132,7 @@ def _restore_config():
     saved_env_signature = app_config._ENV_SIGNATURE
     saved_env_snapshot = dict(app_config._ENV_SNAPSHOT)
     settings.FLUXCV_API_KEY = None
+    settings.FLUXCV_SIGNUP_CREDITS = 100
     reset_clients()
     yield
     for name, value in saved_settings.items():

@@ -4,6 +4,7 @@ Centralized configuration management with environment variables
 """
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from pydantic import Field, TypeAdapter, ValidationError
@@ -66,6 +67,16 @@ class Settings(BaseSettings):
     FLUXCV_DATABASE_URL: Optional[str] = Field(default=None, alias="FLUXCV_DATABASE_URL")
     # Seed tracked demo JSON from DATA_DIR at startup (off by default).
     FLUXCV_SEED_DEMO_DATA: bool = Field(default=False, alias="FLUXCV_SEED_DEMO_DATA")
+
+    # Initial credits issued when a normal account's wallet is first opened.
+    # Integer 0..1,000,000; invalid values fail startup, invalid .env hot updates
+    # are ignored with a warning (previous value kept).
+    FLUXCV_SIGNUP_CREDITS: int = Field(
+        default=100,
+        ge=0,
+        le=1_000_000,
+        alias="FLUXCV_SIGNUP_CREDITS",
+    )
 
     # Admin token for every /api route except the open list (see app/security.py).
     # Empty or whitespace-only means unset: protected routes then return 503.
@@ -165,6 +176,20 @@ def _field_default(info: Any) -> Any:
     return info.default
 
 
+_SIGNUP_CREDITS_PATTERN = re.compile(r"^[+-]?[0-9]+$")
+
+
+def _parse_signup_credits(value: str) -> Optional[int]:
+    """Parse FLUXCV_SIGNUP_CREDITS text strictly and enforce 0..1,000,000."""
+    text = value.strip()
+    if not _SIGNUP_CREDITS_PATTERN.fullmatch(text):
+        return None
+    parsed = int(text)
+    if not 0 <= parsed <= 1_000_000:
+        return None
+    return parsed
+
+
 def _apply_env_change(key: str, value: Optional[str],
                       fields: Dict[str, Tuple[str, Any]]) -> bool:
     """Apply one .env key (None means deleted) unless the process env owns it."""
@@ -183,6 +208,16 @@ def _apply_env_change(key: str, value: Optional[str],
                 logger.warning("忽略 .env 中非法的 FLUXCV_PROVIDER 配置")
                 return False
             value = normalized or "auto"
+        if key == "FLUXCV_SIGNUP_CREDITS":
+            parsed = _parse_signup_credits(value)
+            if parsed is None:
+                logger.warning("忽略 .env 中无效的 FLUXCV_SIGNUP_CREDITS 配置")
+                return False
+            if getattr(settings, "FLUXCV_SIGNUP_CREDITS") != parsed or os.environ.get(key) != value:
+                setattr(settings, "FLUXCV_SIGNUP_CREDITS", parsed)
+                os.environ[key] = value
+                return True
+            return False
         if field is not None:
             name, info = field
             try:

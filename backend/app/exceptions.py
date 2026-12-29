@@ -182,16 +182,34 @@ class AccountNotFound(FluxCVException):
 
 
 class DemoAccountProtected(FluxCVException):
-    """The preset demo account cannot be deleted by admin governance."""
+    """The preset demo account cannot be deleted or adjusted by admin governance."""
 
     log_level = "warning"
 
-    def __init__(self, user_id: Optional[str] = None):
+    def __init__(
+        self,
+        user_id: Optional[str] = None,
+        message: str = "演示账号不可删除",
+    ):
         super().__init__(
-            message="演示账号不可删除",
+            message=message,
             code="DEMO_ACCOUNT_PROTECTED",
             details={"user_id": user_id} if user_id else {},
             status_code=409,
+        )
+
+
+class InsufficientCredits(FluxCVException):
+    """A normal account has fewer than one credit; refuse before calling upstream."""
+
+    log_level = "warning"
+
+    def __init__(self, balance: int, required: int = 1):
+        super().__init__(
+            message="积分不足，请联系管理员调整后再试",
+            code="INSUFFICIENT_CREDITS",
+            details={"balance": int(balance), "required": int(required)},
+            status_code=402,
         )
 
 

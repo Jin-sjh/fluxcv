@@ -18,6 +18,7 @@ _CLEAN_KEYS = (
     "INSTRUCTOR_MODEL",
     "FLUXCV_PROVIDER",
     "FLUXCV_PRICING_FILE",
+    "FLUXCV_SIGNUP_CREDITS",
 )
 
 
@@ -41,7 +42,8 @@ def _run_import(env_file: Path, extra: dict = None) -> list:
         "print(c.settings.FLUXCV_PRICING_FILE); "
         "print(c.settings.FLUXCV_API_KEY); "
         "print(os.environ.get('FLUXCV_BASE_URL')); "
-        "print(os.environ.get('LLM_PURPOSE_RESUME_SELECTION_TIMEOUT'))"
+        "print(os.environ.get('LLM_PURPOSE_RESUME_SELECTION_TIMEOUT')); "
+        "print(c.settings.FLUXCV_SIGNUP_CREDITS)"
     )
     out = subprocess.run(
         [sys.executable, "-c", script],
@@ -299,3 +301,95 @@ def test_refresh_ignores_invalid_provider_and_warns(tmp_path, monkeypatch, caplo
         record.levelno == logging.WARNING and "FLUXCV_PROVIDER" in record.getMessage()
         for record in caplog.records
     )
+
+
+
+def test_signup_credits_defaults_range_and_process_env_priority(tmp_path, monkeypatch):
+    monkeypatch.delenv("FLUXCV_SIGNUP_CREDITS", raising=False)
+    default = Settings(_env_file=None)
+    assert default.FLUXCV_SIGNUP_CREDITS == 100
+
+    path = tmp_path / "credits.env"
+    path.write_text("FLUXCV_SIGNUP_CREDITS=250\n", encoding="utf-8")
+    out = _run_import(path)
+    assert out[8] == "250"
+
+    process_out = _run_import(path, {"FLUXCV_SIGNUP_CREDITS": "7"})
+    assert process_out[8] == "7"
+
+    boundary_zero = _run_import(path, {"FLUXCV_SIGNUP_CREDITS": "0"})
+    assert boundary_zero[8] == "0"
+    boundary_max = _run_import(path, {"FLUXCV_SIGNUP_CREDITS": "1000000"})
+    assert boundary_max[8] == "1000000"
+
+
+def test_signup_credits_startup_rejects_invalid_values_without_leaking_secret(tmp_path):
+    path = tmp_path / "empty.env"
+    path.write_text("", encoding="utf-8")
+    secret = "signup-secret-sentinel"
+    for invalid in ("-1", "abc", "1000001", "1.5", "true", ""):
+        result = subprocess.run(
+            [sys.executable, "-c", "import app.config"],
+            cwd=BACKEND_DIR,
+            env=_subprocess_env(
+                path,
+                {
+                    "FLUXCV_SIGNUP_CREDITS": invalid,
+                    "FLUXCV_API_KEY": secret,
+                },
+            ),
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0, invalid
+        combined = result.stdout + result.stderr
+        assert secret not in combined
+        assert "FLUXCV_API_KEY" not in combined or secret not in combined
+
+
+def test_refresh_signup_credits_applies_valid_ignores_invalid_and_restores_default(
+    tmp_path, monkeypatch, caplog
+):
+    _clean_process_keys(monkeypatch)
+    path = tmp_path / ".env"
+    path.write_text("DEFAULT_MODEL=seed\n", encoding="utf-8")
+    monkeypatch.setattr(app_config, "ENV_PATH", path)
+    assert app_config.refresh_settings_from_env_file() is False
+    assert settings.FLUXCV_SIGNUP_CREDITS == 100
+
+    path.write_text(
+        "DEFAULT_MODEL=first\nFLUXCV_SIGNUP_CREDITS=250\n", encoding="utf-8"
+    )
+    assert app_config.refresh_settings_from_env_file() is True
+    assert settings.FLUXCV_SIGNUP_CREDITS == 250
+    assert os.environ["FLUXCV_SIGNUP_CREDITS"] == "250"
+
+    caplog.set_level(logging.WARNING)
+    remaining = "250"
+    for index, invalid in enumerate(("-1", "abc", "1000001", "1.5", "")):
+        path.write_text(
+            f"DEFAULT_MODEL=model-{index}\nFLUXCV_SIGNUP_CREDITS={invalid}\n",
+            encoding="utf-8",
+        )
+        if invalid == "":
+            assert app_config.refresh_settings_from_env_file() is True
+        else:
+            assert app_config.refresh_settings_from_env_file() is True
+        assert settings.DEFAULT_MODEL == f"model-{index}"
+        assert settings.FLUXCV_SIGNUP_CREDITS == 250
+        assert remaining == "250"
+    assert any(
+        record.levelno == logging.WARNING
+        and "FLUXCV_SIGNUP_CREDITS" in record.getMessage()
+        for record in caplog.records
+    )
+
+    path.write_text("DEFAULT_MODEL=second\nFLUXCV_SIGNUP_CREDITS=0\n", encoding="utf-8")
+    assert app_config.refresh_settings_from_env_file() is True
+    assert settings.FLUXCV_SIGNUP_CREDITS == 0
+    assert os.environ["FLUXCV_SIGNUP_CREDITS"] == "0"
+
+    path.write_text("DEFAULT_MODEL=only\n", encoding="utf-8")
+    assert app_config.refresh_settings_from_env_file() is True
+    assert settings.FLUXCV_SIGNUP_CREDITS == 100
+    assert "FLUXCV_SIGNUP_CREDITS" not in os.environ
