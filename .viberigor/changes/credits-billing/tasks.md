@@ -84,7 +84,7 @@
   - Verify: `cd frontend && npm run lint`、`cd frontend && npx tsc --noEmit`
   - Depends on: 3.1, 3.2
 
-- [ ] 3.4 前端静态构建验证与 CP3 检查点小结
+- [x] 3.4 前端静态构建验证与 CP3 检查点小结
   - Files: `.viberigor/state/workflow-state.md`、前端相关改动
   - Steps: 确保没有同时运行 `next dev`，运行 `npm run lint`、`npx tsc --noEmit`、`npm run build`，确认静态导出仍为 7 个路由且 `frontend/dist` 被忽略不进提交；记录 CP3 小结并本地提交作为恢复点
   - Verify: `cd frontend && npm run lint && npx tsc --noEmit && npm run build`；`git status --short`（不提交 `frontend/dist`）
