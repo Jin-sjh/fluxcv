@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: 账号注册
-系统 SHALL 提供 `POST /api/auth/register`（公开接口，无需任何凭据）：接收 `{"username": ..., "password": ...}`，创建账号并直接返回可用的登录会话。用户名 MUST 为 3–32 个字符、仅含 `A-Z`、`a-z`、`0-9`、`_`；密码长度 MUST 不小于 8 且不超过 72 字节。用户名唯一性按小写折叠判断：仅大小写不同的用户名视为同一个用户名，重复时返回 HTTP 409，错误码 `USERNAME_TAKEN`；停用账号仍占用用户名，只有账号被删除后才释放。用户名或密码格式不合法返回 422 校验错误。创建的账号 SHALL 分配不可变的内部 `user_id`（沿用 `user_<epoch_ms>_<rand>` 格式），它此后作为该账号全部业务数据的键，初始状态为 `active`。注册成功 SHALL 返回 JWT 会话令牌、`user_id` 与用户名。
+系统 SHALL 提供 `POST /api/auth/register`（公开接口，无需任何凭据）：接收 `{"username": ..., "password": ...}`，创建账号并直接返回可用的登录会话。用户名 MUST 为 3–32 个字符、仅含 `A-Z`、`a-z`、`0-9`、`_`；密码长度 MUST 不小于 8 且不超过 72 字节。用户名唯一性按小写折叠判断：仅大小写不同的用户名视为同一个用户名，重复时返回 HTTP 409，错误码 `USERNAME_TAKEN`；停用账号仍占用用户名，只有账号被删除后才释放。用户名或密码格式不合法返回 422 校验错误。创建的账号 SHALL 分配不可变的内部 `user_id`（沿用 `user_<epoch_ms>_<rand>` 格式），它此后作为该账号全部业务数据的键，初始状态为 `active`。注册只创建账号，不自动开立积分钱包或发放初始积分；初始积分在首次需要积分数据时按 `credits-billing` 开立钱包并发放。注册成功 SHALL 返回 JWT 会话令牌、`user_id` 与用户名。
 
 #### Scenario: 注册成功并获得会话
 - **WHEN** 用未占用的用户名 `alice_dev` 与长度 10 的密码调用注册
@@ -30,6 +30,10 @@
 #### Scenario: 用户名或密码不合法
 - **WHEN** 用户名为 `a`（过短）或含 `-`（字符不合法）；或密码长度小于 8、超过 72 字节
 - **THEN** 返回 422 校验错误，不创建账号
+
+#### Scenario: 注册不自动发放积分
+- **WHEN** 用合法用户名与密码注册新账号
+- **THEN** 注册成功且数据库中没有该账号的积分钱包或积分流水；首次读取余额或调用 AI 时按 `FLUXCV_SIGNUP_CREDITS` 开立钱包并发放一次初始积分
 
 ### Requirement: 登录
 系统 SHALL 提供 `POST /api/auth/login`（公开接口）：用户名按小写折叠匹配账号，密码经哈希校验。成功 SHALL 返回 JWT 会话令牌、`user_id` 与用户名，并将会话加入该账号的有效会话列表。凭据错误（用户名不存在或密码错误）、停用账号（即使密码正确）与未启用的演示账号 MUST 返回 HTTP 401，错误码 `INVALID_CREDENTIALS`，提示统一为“用户名或密码不正确”，不签发会话且不区分账号是否存在或状态；这些失败尝试 MUST 计入既有登录失败限流。服务端 `FLUXCV_JWT_SECRET` 未设置或为空白时，登录 MUST 返回 HTTP 503，错误码 `AUTH_NOT_CONFIGURED`（见 `api-access-control`）。
@@ -107,7 +111,7 @@
 - **THEN** 返回 HTTP 401，错误码 `INVALID_CREDENTIALS`（按账号不存在处理），档案与点库数据仍在
 
 ### Requirement: 预置演示账号
-环境变量 `FLUXCV_DEMO_ACCOUNT_ENABLED`（默认 `false`）与 `FLUXCV_DEMO_ACCOUNT_PASSWORD` SHALL 控制演示账号：enabled 为 true 且密码非空时，服务端启动 SHALL 确保存在用户名 `demo`、`user_id` 固定为 `user_demo_showcase`、`is_demo` 为 `true` 的账号，其密码哈希按当前环境变量值同步（`.env` 改密后重启即更新）；enabled 为 true 但密码空白时视为未启用并输出启动警告。启动同步 MUST 只更新 `is_demo` 与密码哈希，不得把人工停用的演示账号状态改为 `active`，也不改动 `password_version`、`active_sessions` 与停用信息。登录时对 `is_demo` 账号 SHALL 再查运行时开关：未启用时按凭据错误拒绝。演示账号可被治理停用、解封与撤销会话，但不可被删除（见 `account-governance`）。演示账号的数据键为 `user_demo_showcase`，登录后档案、点库与简历即该数据键下的现有展示数据。
+环境变量 `FLUXCV_DEMO_ACCOUNT_ENABLED`（默认 `false`）与 `FLUXCV_DEMO_ACCOUNT_PASSWORD` SHALL 控制演示账号：enabled 为 true 且密码非空时，服务端启动 SHALL 确保存在用户名 `demo`、`user_id` 固定为 `user_demo_showcase`、`is_demo` 为 `true` 的账号，其密码哈希按当前环境变量值同步（`.env` 改密后重启即更新）；enabled 为 true 但密码空白时视为未启用并输出启动警告。启动同步 MUST 只更新 `is_demo` 与密码哈希，不得把人工停用的演示账号状态改为 `active`，也不改动 `password_version`、`active_sessions` 与停用信息；启动同步 MUST NOT 开立积分钱包或发放初始积分。登录时对 `is_demo` 账号 SHALL 再查运行时开关：未启用时按凭据错误拒绝。演示账号可被治理停用、解封与撤销会话，但不可被删除且不可调整积分（见 `account-governance`）；演示账号 AI 调用免扣且不检查余额（见 `credits-billing`）。演示账号的数据键为 `user_demo_showcase`，登录后档案、点库与简历即该数据键下的现有展示数据。
 
 #### Scenario: 启用时演示账号可登录并看到展示数据
 - **WHEN** enabled 为 true 且密码非空，服务端启动后用用户名 `demo` 与该密码登录
@@ -125,6 +129,10 @@
 - **GIVEN** 演示账号处于 `disabled` 状态且 enabled 为 true、密码非空
 - **WHEN** 服务端重新启动
 - **THEN** 演示账号仍为 `disabled`，停用时间与原因不变，密码哈希按配置同步；登录仍返回 401 `INVALID_CREDENTIALS`
+
+#### Scenario: 演示账号不开钱包且免扣
+- **WHEN** 启用演示账号并登录后读取余额或调用 AI 接口
+- **THEN** 余额接口返回 `exempt=true`、`balance=null`，数据库中没有演示账号钱包与积分流水，AI 调用不扣费且正常返回
 
 ### Requirement: 前端登录、注册页与会话门
 前端 SHALL 提供 `/login` 与 `/register` 页面：表单提交调用对应 auth 接口；成功后 SHALL 保存会话（localStorage 的 `fluxcv_session`，含令牌、`user_id` 与用户名）、清除废弃的 `fluxcv_current_user` 旧键，并跳转来源目标页或 `/workspace`；接口错误（401 `INVALID_CREDENTIALS`、409 `USERNAME_TAKEN`、422、429 `RATE_LIMITED`、503 `AUTH_NOT_CONFIGURED`）SHALL 在页面内联展示，不触发全局跳转；收到 429 时 MUST 保留已输入的用户名与密码并展示限流提示。未登录访问 `/workspace` 或 `/resumes` SHALL 跳转登录页，登录成功后回到原目标页。会话 SHALL 持久保存，刷新页面不丢失。设置区 SHALL 提供修改密码入口（旧密码、新密码、确认新密码），改密成功后清除本地会话并回到登录页。工作区 SHALL 提供登出入口，登出后清除本地会话并回到登录页。

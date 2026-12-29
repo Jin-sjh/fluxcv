@@ -12,6 +12,7 @@
 - **简历编辑与预览**：工作区以简历编辑页为主体（在「我的简历」管理页可打开指定简历），左侧表单/源码双视图与模块快捷插入，右侧字体、字号、行距、主题色与 A4 实时预览；教育经历按学校自动显示 985/211/双一流/QS 标签并支持手动覆盖，公司 Logo 支持内置库选择与本地图片上传；草稿可保存源码，已投递/已淘汰只读。
 - **导出**：从简历快照导出源码稿（Markdown 源码格式）或纯文本。
 - **完整简历导入**：粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx`（≤ 5 MB），原文逐字保存为草稿快照（不依赖 AI）；配置 LLM 后一次主抽取返回经历候选与六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价），经历候选带去重标注、逐项确认后写入点库，档案建议在预览中逐子字段/逐条目勾选后由独立「应用到档案」写入档案（空写入、非空去重追加，不静默覆盖）；现有点改写建议由独立后台任务异步分析、轮询取回且不阻塞主抽取与保存；单条经历导入保留。
+- **积分计费与余额**：普通账号首次使用积分时按 `FLUXCV_SIGNUP_CREDITS`（默认 100）幂等发放初始积分；5 个业务 LLM 用途成功调用按总 token 整数扣费（1 积分 = 1,000 token，`max(1, ceil(total_tokens/1000))`），失败不扣费；余额不足在调用上游前返回 402 `INSUFFICIENT_CREDITS`；演示账号免扣。工作区顶部显示余额并在调用后刷新，`/admin/accounts` 可查看余额、人工调整与积分流水。首发不含在线支付、套餐商品、兑换码或 new-api 管理接口。
 - **模型配置**：在首页配置弹窗中测试连接、保存或清除服务端 LLM 配置；API 密钥只保存在服务端 `.env`，不进入浏览器。
 
 ## 技术栈
@@ -21,8 +22,8 @@
 | 前端 | Next.js 16（App Router，静态导出）+ React 19 + TypeScript + Tailwind CSS + shadcn/ui + ESLint 9 |
 | 后端 | Python 3.12 + FastAPI + Pydantic 2 + Uvicorn |
 | AI | OpenAI 兼容接口，经统一 LLM 网关与用途表调用 |
-| 存储 | PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填；账号与治理事件、档案、点库与备份、简历快照、会话、用量存数据库，启动时幂等迁移，当前版本 2）；`DATA_DIR` 仅保存 Logo 上传等文件产物与演示 seed 来源（默认 `backend/data`；生产容器挂载 `backend-data` 卷） |
-| 鉴权 | 两层门：业务面用用户名/密码登录会话（JWT，`FLUXCV_JWT_SECRET`，停用或删除账号后旧会话立即失效），运维面（模型配置/连接测试/账号治理）用管理令牌 `FLUXCV_ADMIN_TOKEN`；注册/登录按 IP 与用户名限流；响应统一带 CSP 等安全头 |
+| 存储 | PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填；账号与治理事件、积分钱包与流水、档案、点库与备份、简历快照、会话、用量存数据库，启动时幂等迁移，当前版本 3）；`DATA_DIR` 仅保存 Logo 上传等文件产物与演示 seed 来源（默认 `backend/data`；生产容器挂载 `backend-data` 卷） |
+| 鉴权 | 两层门：业务面用用户名/密码登录会话（JWT，`FLUXCV_JWT_SECRET`，停用或删除账号后旧会话立即失效），运维面（模型配置/连接测试/账号治理/积分运维）用管理令牌 `FLUXCV_ADMIN_TOKEN`；注册/登录按 IP 与用户名限流；响应统一带 CSP 等安全头 |
 | 部署 | 单机 Docker Compose + Caddy 同源 HTTPS（自动签发证书、静态前端 + `/api` 反向代理）+ `postgres:18-alpine` 数据库服务；`frontend/dist` 由构建生成、不再入库 |
 
 ## 项目结构
@@ -32,9 +33,9 @@ fluxCV/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py          # FastAPI 应用入口（lifespan 迁移/seed/演示账号、安全头、异常处理）
-│   │   ├── routes/          # /api 路由（登录注册、档案、点库、简历结构、选点、快照、导出、补点、标签、Logo 上传、配置、运维面账号治理）
-│   │   ├── modules/         # 业务模块（data_entry、point_library、resume_structure、resume_selection、gap_fill、resume_snapshot、resume_export、tag_vocabulary）
-│   │   ├── services/        # LLM 网关、用途表、密钥脱敏、用量记录、模型配置、限流器（rate_limit.py）
+│   │   ├── routes/          # /api 路由（登录注册、档案、点库、简历结构、选点、快照、导出、补点、标签、Logo 上传、配置、运维面账号治理与积分）
+│   │   ├── modules/         # 业务模块（data_entry、point_library、resume_structure、resume_selection、gap_fill、resume_snapshot、resume_export、tag_vocabulary、resume_import）
+│   │   ├── services/        # LLM 网关、用途表、密钥脱敏、用量记录、模型配置、积分账本（credits.py）、账号、限流器（rate_limit.py）
 │   │   ├── middleware/      # 统一安全响应头（security_headers.py）
 │   │   ├── models/          # Pydantic 数据模型
 │   │   ├── db/              # PostgreSQL 存储层（connection、ids、documents、migrations、migrate/seed 命令）
@@ -187,7 +188,7 @@ curl -I https://resume.example.com/     # 应有 CSP、X-Content-Type-Options、
 
 生产数据分两部分，分别备份：
 
-- **PostgreSQL 数据库**（账号与治理事件、档案、点库与点库备份、简历快照、会话、LLM 用量）：用 `tools/backup-db.sh` 与 `tools/restore-db.sh`。
+- **PostgreSQL 数据库**（账号与治理事件、积分钱包与流水、档案、点库与点库备份、简历快照、会话、LLM 用量）：用 `tools/backup-db.sh` 与 `tools/restore-db.sh`。
 - **`DATA_DIR` 文件产物**（`uploads/logos/` 上传图片与演示 seed JSON 来源；Compose 即 `backend-data` 卷）：用 `tools/backup-data.sh` 与 `tools/restore-data.sh`。文件备份仅覆盖 `DATA_DIR`，不包含 PostgreSQL 数据库数据；数据库数据不能依赖该脚本。
 
 备份归档未加密，含账号哈希与用户数据，请限制 `backups/` 目录访问权限（依赖宿主盘加密与目录权限）。
@@ -219,7 +220,7 @@ createdb -h 127.0.0.1 -p 55600 -U postgres fluxcv_test_restore
 ./tools/restore-db.sh backups/fluxcv-db-<UTC>.dump postgresql://postgres@127.0.0.1:55600/fluxcv_test_restore
 ```
 
-当前 Windows 临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上的恢复演练已完成：`tools/backup-db.sh` 生成成对 dump + `.sha256`（`sha256sum -c` 通过），`tools/restore-db.sh` 恢复到全新空库退出 0 且 stdout 仅输出 `restored <DUMP 文件名>`，恢复后 9 张表（含 `account_events` 与账号状态列）行数与完整行内容均与源库一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均被拒绝且目标库保持空或原样。演练命令、负例与结果见变更 `verification.md` 阶段 5。
+当前 Windows 临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上的恢复演练与自动化测试已完成：`tools/backup-db.sh` 生成成对 dump + `.sha256`（`sha256sum -c` 通过），`tools/restore-db.sh` 恢复到全新空库退出 0 且 stdout 仅输出 `restored <DUMP 文件名>`；当前 schema（版本 3）共 11 张表（含 `account_events`、`credit_wallets`、`credit_transactions`），备份恢复往返测试核对 11 张表行数与完整行内容一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均被拒绝且目标库保持空或原样。演练命令、负例与结果见变更 `verification.md` 阶段 5 与各任务验证。
 
 #### Compose 部署备份与恢复步骤
 
@@ -262,8 +263,8 @@ docker run --rm \
 
 #### 恢复演练、目标主机检查点与未验证项
 
-- 数据库备份恢复演练：已在临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上实测通过——备份 → `sha256sum -c` 校验 → 恢复到全新空库（退出 0，stdout 仅 `restored <DUMP 文件名>`）→ 9 张表行数与完整行内容均与源库一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均退出 1 且目标库保持空或原样；输出不含连接串或密码、无临时文件残留。命令与结果见变更 `verification.md` 阶段 5。
-- 目标主机放量前硬门槛：在目标主机生产 Compose 环境执行一次备份 → 恢复到全新临时库或重建空库 → 核对 9 张表行数与抽样 JSON → 重启 backend 后数据仍在 → 切回正式库；确认 `schema_migrations` 存在版本 2、`user_profiles` 演示档案数符合预期，并复核备份/恢复输出不含连接串或密码。
+- 数据库备份恢复演练：已在临时 PostgreSQL 18.6 实例（127.0.0.1:55600）上实测通过——备份 → `sha256sum -c` 校验 → 恢复到全新空库（退出 0，stdout 仅 `restored <DUMP 文件名>`）→ 当前版本 3 的 11 张表行数与完整行内容均与源库一致；篡改/缺失校验和、非空目标库、校验和匹配但损坏的 dump 均退出 1 且目标库保持空或原样；输出不含连接串或密码、无临时文件残留。命令与结果见变更 `verification.md` 阶段 5 与任务验证。
+- 目标主机放量前硬门槛：在目标主机生产 Compose 环境执行一次备份 → 恢复到全新临时库或重建空库 → 核对 11 张表行数与抽样 JSON → 重启 backend 后数据仍在 → 切回正式库；确认 `schema_migrations` 存在版本 3、`user_profiles` 演示档案数符合预期，并复核备份/恢复输出不含连接串或密码。
 - 未验证项：本机无 Docker/Caddy，Compose 容器启动、`postgres:18-alpine` 首次拉取 digest 记录、Compose 恢复步骤与远端 GitHub Actions 首跑未在本地验证（按阶段 5 `verification.md` 如实记录，列入发布前检查）；`pg_dump`/`pg_restore` 在本地使用 PostgreSQL 18.6 客户端与临时实例验证。
 
 ## 功能页面
@@ -271,10 +272,10 @@ docker run --rm \
 | 页面 | 路径 | 功能描述 |
 |------|------|----------|
 | 首页 | `/` | 产品介绍与模型配置入口（弹窗内含账号管理入口），导航链接进入「我的简历」与工作区 |
-| 账号管理 | `/admin/accounts` | 运维面（管理令牌）账号治理页：账号列表与状态/停用信息/活跃会话数、最近治理事件，停用（可填原因）、解封、撤销全部会话、删除（二次确认，演示账号禁删）；401 打开令牌输入框、503 显示未配置提示，不清除业务登录会话 |
+| 账号管理 | `/admin/accounts` | 运维面（管理令牌）账号治理页：账号列表与状态/停用信息/活跃会话数/积分余额，最近治理事件，停用（可填原因）、解封、撤销全部会话、删除（二次确认，演示账号禁删）、调整积分与查看积分流水；401 打开令牌输入框、503 显示未配置提示，不清除业务登录会话 |
 | 登录 / 注册 | `/login`、`/register` | 用户名 + 密码登录/注册；限流时内联显示 429 提示（含等待秒数）并保留输入 |
 | 我的简历 | `/resumes` | 列出全部简历（草稿/已投递/已淘汰），支持新建空白简历、打开编辑或只读查看、重命名、标记已投递、标记已淘汰、复制与删除；顶部可返回编辑 |
-| 工作区 | `/workspace` | 简历编辑页：表单/源码双视图、模块快捷插入、样式工具栏与 A4 实时预览，草稿保存源码；没有草稿时自动创建空白草稿 |
+| 工作区 | `/workspace` | 简历编辑页：表单/源码双视图、模块快捷插入、样式工具栏与 A4 实时预览，草稿保存源码；没有草稿时自动创建空白草稿；顶部显示当前账号积分余额（演示账号显示「免扣」），可手动刷新，AI 调用成功后或 402 时自动刷新并统一提示「积分不足，请联系管理员调整后再试」 |
 | 工作区功能模态框 | `/workspace?tab=overview\|profile\|entry\|ai\|select\|snapshot\|export` | 居中模态框单层四个一级入口「简历信息库 / AI 增强 / 快照 / 导出」，默认简历信息库：档案、项目点库与选点合并在单一折叠面板——摘要条（统计与新建项目）、档案区（折叠看概况/展开编辑）、项目卡（展开即点列表：勾选、就地编辑、确认/锁定/归档、版本历史与回滚）、归档区与底部「已选 N 个点」操作条；`profile/entry/select` 深链自动展开对应区段；配置服务端 LLM Key 后显示「AI 增强」（JD 匹配选点、缺口追问补点、完整简历导入、AI 草稿审阅）；快照创建（用选点创建快照并提供前往简历管理入口）与导出各自独立入口 |
 | 打开指定简历 | `/workspace?resume_id=...` | 从「我的简历」管理页的「编辑/查看」进入 |
 
@@ -289,6 +290,7 @@ DEFAULT_MODEL=gpt-4o-mini
 INSTRUCTOR_MODEL=gpt-4o-mini
 FLUXCV_DATABASE_URL=postgresql://fluxcv:replace_me@127.0.0.1:5432/fluxcv
 # FLUXCV_SEED_DEMO_DATA=false
+# FLUXCV_SIGNUP_CREDITS=100
 FLUXCV_JWT_SECRET=
 FLUXCV_ADMIN_TOKEN=
 # FLUXCV_DEMO_ACCOUNT_ENABLED=false
@@ -296,11 +298,12 @@ FLUXCV_ADMIN_TOKEN=
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 ```
 
-- `FLUXCV_DATABASE_URL`：必填的 PostgreSQL 连接串（至少带 `psycopg[binary,pool]>=3.2,<4.0`）；缺失、空白或不可连时启动、迁移与存储路由快速失败，错误与日志不输出连接串/密码。Compose 自动注入；非 Compose 在 `.env` 或进程环境设置。表结构由版本化迁移（advisory lock + `schema_migrations`，当前版本 2：`accounts` 增加 `status`/`disabled_at`/`disabled_reason` 并新增 `account_events`）创建和升级，也可用 `python -m app.db.migrate` 单独执行。
+- `FLUXCV_DATABASE_URL`：必填的 PostgreSQL 连接串（至少带 `psycopg[binary,pool]>=3.2,<4.0`）；缺失、空白或不可连时启动、迁移与存储路由快速失败，错误与日志不输出连接串/密码。Compose 自动注入；非 Compose 在 `.env` 或进程环境设置。表结构由版本化迁移（advisory lock + `schema_migrations`，当前版本 3：v2 新增账号状态列与 `account_events`，v3 新增 `credit_wallets` 与 `credit_transactions`，共 11 张表）创建和升级，也可用 `python -m app.db.migrate` 单独执行。
+- `FLUXCV_SIGNUP_CREDITS`：普通账号首次需要时开立钱包发放的初始积分，默认 100，整数范围 0..1,000,000；0 只建余额 0 钱包不写 `signup` 流水；启动时非法值拒绝启动，运行中热更新非法值记录警告并保留上一有效值，删除配置恢复默认；已有钱包不追发或追扣。
 - `FLUXCV_SEED_DEMO_DATA`：默认 `false`；为 `true` 时启动在迁移后从 `DATA_DIR` 白名单幂等导入演示档案与会话，再执行演示账号开关；Compose 设为 `true`。也可手动执行 `python -m app.db.seed`。白名单 `user_demo_*.json`、`user_fullstack_001.json`、`user_foauujth.json`、`chat_sessions.json`，不导入旧本地运行数据。
 - `DATA_DIR`：仍用于 Logo 上传等文件产物与演示 seed 来源（默认 `backend/data`；生产挂载 `backend-data` 卷），不再存储账号、档案、点库、快照或用量。
 - `FLUXCV_JWT_SECRET`：登录会话（JWT）签名密钥，业务接口凭它鉴权；为空时认证与业务接口返回 503 `AUTH_NOT_CONFIGURED`。建议用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成长随机值。
-- `FLUXCV_ADMIN_TOKEN`：仅运维面（模型配置读写、清除 API Key、连接测试、用户列表、账号治理）需要；为空时运维面接口返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`；前端首次使用配置页或账号管理页时会要求输入令牌并保存在浏览器本地。普通用户经注册/登录获得 Bearer 会话访问业务接口，与管理令牌相互独立。
+- `FLUXCV_ADMIN_TOKEN`：仅运维面（模型配置读写、清除 API Key、连接测试、用户列表、账号治理、积分列表/流水/调整）需要；为空时运维面接口返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`；前端首次使用配置页或账号管理页时会要求输入令牌并保存在浏览器本地。普通用户经注册/登录获得 Bearer 会话访问业务接口，与管理令牌相互独立。
 - 限流配置（均有默认值）：`FLUXCV_LOGIN_MAX_FAILURES`（5）、`FLUXCV_LOGIN_FAILURE_WINDOW_SECONDS`（900）、`FLUXCV_LOGIN_LOCKOUT_SECONDS`（900）、`FLUXCV_REGISTER_MAX_ATTEMPTS`（10）、`FLUXCV_REGISTER_WINDOW_SECONDS`（600）。超限返回 429 `RATE_LIMITED`、`Retry-After` 响应头与 `details.retry_after`，见 `backend/API.md`。
 - 演示账号：`FLUXCV_DEMO_ACCOUNT_ENABLED=true` 且 `FLUXCV_DEMO_ACCOUNT_PASSWORD` 非空时，服务启动创建用户名 `demo` 的演示账号（数据键 `user_demo_showcase`）；登录时会再次检查开关，开关停用后该账号无法登录。运维面账号治理允许停用/解封演示账号但禁止删除；被人工停用的演示账号在服务重启时不会被自动解封。
 - 前端通过构建时变量 `NEXT_PUBLIC_API_URL` 指定后端地址：未设置（undefined）默认 `http://localhost:8000`；显式空值 `NEXT_PUBLIC_API_URL=` 表示同源相对路径（`/api/...`、`/uploads/...`），生产镜像即按空值构建。示例见 `frontend/.env.example`。
@@ -322,7 +325,7 @@ cd ../frontend && npm audit --omit=dev --audit-level=high --registry=https://reg
 cd ../ && sh tools/check-commit-msg.sh --range <起点>..HEAD
 ```
 
-- **测试数据库隔离**：`backend/tests/conftest.py` 只读取 `FLUXCV_TEST_DATABASE_URL`（未设置时默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`；库名必须以 `_test` 结尾否则拒绝运行；绝不读取 `FLUXCV_DATABASE_URL`）。会话开始执行迁移，每个测试前对 8 张业务表（含 `account_events`）执行 `TRUNCATE ... RESTART IDENTITY`（保留 `schema_migrations`），会话结束关闭连接池。本机自建示例可用 `createdb -U postgres fluxcv_test` 或临时实例端口 `55600`；PowerShell 写法：`$env:FLUXCV_TEST_DATABASE_URL = 'postgresql://postgres@127.0.0.1:55600/fluxcv_test'`。连接不上时错误提示检查 `FLUXCV_TEST_DATABASE_URL`（不含连接串）。
+- **测试数据库隔离**：`backend/tests/conftest.py` 只读取 `FLUXCV_TEST_DATABASE_URL`（未设置时默认 `postgresql://postgres@127.0.0.1:5432/fluxcv_test`；库名必须以 `_test` 结尾否则拒绝运行；绝不读取 `FLUXCV_DATABASE_URL`）。会话开始执行迁移，每个测试前对 10 张业务表（含 `account_events`、`credit_wallets`、`credit_transactions`）执行 `TRUNCATE ... RESTART IDENTITY`（保留 `schema_migrations`），会话结束关闭连接池。本机自建示例可用 `createdb -U postgres fluxcv_test` 或临时实例端口 `55600`；PowerShell 写法：`$env:FLUXCV_TEST_DATABASE_URL = 'postgresql://postgres@127.0.0.1:55600/fluxcv_test'`。连接不上时错误提示检查 `FLUXCV_TEST_DATABASE_URL`（不含连接串）。
 - **数据库备份恢复脚本测试**：`tests/test_backup_db_scripts.py` 的假工具用例不依赖 PG 客户端；真实 dump/restore 用例要求 PATH 中有 PostgreSQL 18 的 `pg_dump`/`pg_restore`/`psql`（或通过 `PG_DUMP`/`PG_RESTORE`/`PSQL` 指定），否则显式 skip 并在测试输出与 `verification.md` 如实登记。PowerShell 可用 `$env:PATH="D:\Postgres\bin;$env:PATH"`，Git Bash 可用 `export PATH="/d/Postgres/bin:$PATH"`，并需 Git Bash 工具目录提供 `sha256sum`/`awk`/`date` 等。
 - `frontend/dist` 是构建产物，已从 Git 跟踪中移除并被 `.gitignore` 忽略（**BREAKING**：不再依赖仓库内旧 `dist` 的部署方式）。本地静态托管前先执行 `npm run build`；标准部署使用 `docker compose up -d --build` 在 Caddy 镜像内构建。
 - GitHub Actions 在 push/PR 上运行三个 job：后端（`services.postgres` 使用 `postgres:18-alpine` 并健康检查，job env 设置 `FLUXCV_TEST_DATABASE_URL` 指向 `127.0.0.1:5432/fluxcv_test`、不设置 `FLUXCV_DATABASE_URL`；安装依赖、`pip-audit`、全量 pytest）、前端（`npm ci`、`tsc`、Lint、静态构建、`npm audit`）与提交信息格式检查（`fetch-depth: 0`，push 用 `before..after`，新分支在 `HEAD~1` 可用时用 `HEAD~1..HEAD`、否则只查 `HEAD`，PR 用 `base..head`）；Actions 固定到核实的 commit SHA。CI runner 通常缺 PostgreSQL 18 客户端工具，备份恢复脚本的真实工具用例会显式跳过；远端 CI 首跑尚未验证。

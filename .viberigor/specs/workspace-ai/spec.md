@@ -33,18 +33,18 @@
 - **THEN** 页面不显示「AI 增强」一级入口，也不在 AI 区域展示错误；信息库面板、快照、导出仍按既有行为可用
 
 ### Requirement: 导入抽取接口契约
-`POST /api/experience/structure` SHALL 是 `/api/experience` 路由组下唯一的端点；动态 `POST /api/experience/{user_id}` 等旧 CRUD 路由已移除（带会话请求返回 404，见 `legacy-cleanup`），静态抽取路由不再需要防动态路由抢占的注册顺序防御。该接口对应 `resume-import` 的「单条经历导入」模式，不再是唯一导入入口，契约不变。请求 MUST 为 JSON `{raw_input}`（禁止多余字段；去首尾空白后非空且不超过 10000 字），响应 SHALL 返回 `{project:{name,organization,role,time,type}, points:[{line,tags,metric?}]}`。LLM 输出经网关 `experience_structuring` 宽松承接并清洗：项目名为空按无效输出；非法类型回退 `other`；坏点、空行、重复行丢弃，`line` 非空且不超过 2000 字，`tags` 单个不超过 20 字且最多 5 个，`metric` 空串或超过 100 字变为 `null`，`points` 最多保留 10 条；清洗后无有效点按无效输出。抽取接口 MUST NOT 写入点库或档案。
+`POST /api/experience/structure` SHALL 是 `/api/experience` 路由组下唯一的端点；动态 `POST /api/experience/{user_id}` 等旧 CRUD 路由已移除（带会话请求返回 404，见 `legacy-cleanup`），静态抽取路由不再需要防动态路由抢占的注册顺序防御。该接口对应 `resume-import` 的「单条经历导入」模式，不再是唯一导入入口。接口 MUST 需要有效登录会话，按当前会话用户以 `experience_structuring` 用途计费，请求体 MUST NOT 接收客户端 `user_id`。请求 MUST 为 JSON `{raw_input}`（禁止多余字段；去首尾空白后非空且不超过 10000 字），响应 SHALL 返回 `{project:{name,organization,role,time,type}, points:[{line,tags,metric?}]}`。LLM 输出经网关 `experience_structuring` 宽松承接并清洗：项目名为空按无效输出；非法类型回退 `other`；坏点、空行、重复行丢弃，`line` 非空且不超过 2000 字，`tags` 单个不超过 20 字且最多 5 个，`metric` 空串或超过 100 字变为 `null`，`points` 最多保留 10 条；清洗后无有效点按无效输出。普通账号余额小于 1 时 MUST 返回 402 `INSUFFICIENT_CREDITS` 且不调用上游、不清洗输出；抽取接口 MUST NOT 写入点库或档案（用量与积分计费记录按 `llm-management` 与 `credits-billing` 除外）。
 
 #### Scenario: JSON 请求返回项目与多条点草稿
-- **WHEN** 受登录会话保护调用 `POST /api/experience/structure`，请求体为 `{"raw_input":"一段经历原文"}`，LLM 返回合法项目信息与多条 `line/tags/metric`
-- **THEN** 返回 200 和项目信息（名称、组织、角色、时间、类型为合法六种之一）及多条点草稿（每条含 `line`、`tags` 与可选 `metric`）；点库与档案不新增记录
+- **WHEN** 受登录会话保护调用 `POST /api/experience/structure`，请求体为 `{"raw_input":"一段经历原文"}`，普通账号余额足够，LLM 返回合法项目信息与多条 `line/tags/metric`
+- **THEN** 返回 200 和项目信息（名称、组织、角色、时间、类型为合法六种之一）及多条点草稿（每条含 `line`、`tags` 与可选 `metric`）；点库与档案不新增记录；按会话用户扣费并写一条 `usage` 流水
 
 #### Scenario: 静态路由唯一命中
 - **WHEN** 调用 `POST /api/experience/structure` 并提交合法 JSON 请求体
-- **THEN** 请求命中抽取接口并返回 200，不返回 404，也不会命中任何按 `user_id` 的动态路由
+- **THEN** 请求命中抽取接口并返回 200（未登录返回 401），不返回 404，也不会命中任何按 `user_id` 的动态路由
 
 #### Scenario: 请求校验失败不调用模型
-- **WHEN** 请求体为空、`raw_input` 为空白或超过 10000 字、含多余字段或 JSON 畸形
+- **WHEN** 请求体为空、`raw_input` 为空白或超过 10000 字、含多余字段（包括客户端 `user_id`）或 JSON 畸形
 - **THEN** 返回 422，且不调用 LLM、不写入点库或档案
 
 #### Scenario: 输出清洗
@@ -54,6 +54,11 @@
 #### Scenario: 抽取接口错误分类与不泄露
 - **WHEN** 抽取时未配置 Key，或上游失败、超时、返回无效输出，且上游错误文本含有密钥
 - **THEN** 未配置 Key 返回 503 `LLM_NOT_CONFIGURED`；超时、上游错误、输出无效返回 502 `LLM_FAILED` 且 `details` 只含对应的 `reason`；响应与错误详情不包含密钥或上游原文，日志经脱敏不包含密钥（非密钥上游文本按网关既有规则写入日志）
+
+#### Scenario: 经历整理余额不足返回 402
+- **GIVEN** 普通账号余额小于 1，且尚未开立钱包时按 `credits-billing` 开立后余额仍不足
+- **WHEN** 调用 `POST /api/experience/structure` 并提交合法 `raw_input`
+- **THEN** 返回 402 `INSUFFICIENT_CREDITS`，`details` 含当前余额与 `required: 1`，不发起上游请求，不写用量事件或 `usage` 积分流水，点库与档案不变
 
 ### Requirement: 导入预览编辑与保存
 工作区「完整简历导入 → 单条经历导入」模式 SHALL 展示可编辑的项目信息（名称、组织、角色、时间、类型）与多条点草稿（`line`、`tags`、`metric`），支持增删点与放弃预览；保存前 MUST 校验项目名称非空、至少一条点且每条 `line` 非空后，经既有 `POST /api/points/{user_id}/projects` 创建一次项目，再经 `POST /api/points/{user_id}` 逐条创建 `status=draft` 的点（不指定 `actor`）。点击保存前或放弃预览 MUST NOT 写入点库或档案。部分保存失败时，已创建项目与已保存行 MUST 锁定保留并刷新点库；重试 SHALL 只补建未保存项，并在创建前按该项目现有点与 `line_key` 对账跳过重复行；部分保存后放弃预览 SHALL 提示已保存点保留且不删除；全部成功后 SHALL 清空预览并提示可在 AI 草稿审阅中确认。
@@ -102,7 +107,7 @@
 - **THEN** 切换到缺口追问子区，需求文本预填该要求内容，JD 文本预填本次匹配 JD；不发起写请求
 
 ### Requirement: 缺口追问补点
-工作区缺口追问 SHALL 要求选择目标项目、填写不超过 200 字的非空需求与可选 JD（不超过 10000 字；为空时 MUST 省略 `jd_text` 或传 `null`，不得发送空字符串），经 `POST /api/gap-fill/{user_id}/questions` 获取 2–3 条追问，再经 `/answer` 提交不超过 2000 字的非空回答与 `history`。多轮回答 SHALL 把之前轮次的 `question`/`answer` 放入 `history`（均非空、`question` 不超过 500 字、`answer` 不超过 2000 字，最多保留最近 6 轮；首轮多条追问拼接超 500 时截取前 500 字）。`need_more` SHALL 展示 `follow_up` 与 `warnings` 且不写库；`proposed` SHALL 展示新写入的 `suggested` 点与 `warnings` 并刷新点库。
+工作区缺口追问 SHALL 要求选择目标项目、填写不超过 200 字的非空需求与可选 JD（不超过 10000 字；为空时 MUST 省略 `jd_text` 或传 `null`，不得发送空字符串），经 `POST /api/gap-fill/{user_id}/questions` 获取 2–3 条追问，再经 `/answer` 提交不超过 2000 字的非空回答与 `history`。多轮回答 SHALL 把之前轮次的 `question`/`answer` 放入 `history`（均非空、`question` 不超过 500 字、`answer` 不超过 2000 字，最多保留最近 6 轮；首轮多条追问拼接超 500 时截取前 500 字）。`need_more` SHALL 展示 `follow_up` 与 `warnings` 且不写库；`proposed` SHALL 展示新写入的 `suggested` 点与 `warnings` 并刷新点库。接口返回 402 `INSUFFICIENT_CREDITS` 时 SHALL 显示统一积分不足提示并保留当前状态。
 
 #### Scenario: 空 JD 不发送空字符串
 - **WHEN** 用户选择项目、填写需求但留空 JD 后获取追问
@@ -121,8 +126,8 @@
 - **THEN** 页面展示新点的 line/tags/metric 与警告，调用点库刷新后这些点出现在点库与 AI 草稿审阅中；不重复提交本轮回答
 
 #### Scenario: 本地校验与失败保留状态
-- **WHEN** 项目未选、需求为空或回答为空/超长；或接口返回 503/502 失败
-- **THEN** 本地校验失败时不发请求并显示可读错误；接口失败时显示固定中文错误提示，保留当前问题、已有历史与回答内容，点库不变化
+- **WHEN** 项目未选、需求为空或回答为空/超长；或接口返回 503/502/402 失败
+- **THEN** 本地校验失败时不发请求并显示可读错误；接口失败时显示固定中文错误提示（402 为积分不足提示），保留当前问题、已有历史与回答内容，点库不变化，不跳转登录页
 
 ### Requirement: AI 草稿审阅与确认
 工作区 SHALL 列出点库中状态为 `draft` 或 `suggested` 的点并按项目分组展示，允许编辑 `line`（非空且不超过 2000 字）、`tags`（按中英文逗号分隔去重）与 `metric`（不超过 100 字，空转为 `null`）。保存 SHALL 调用 `PATCH /api/points/{user_id}/{point_id}`，只提交相对原始值实际变化的字段并携带 `expected_version`，无变化 MUST NOT 发送 PATCH。确认 SHALL 调用 `POST /api/points/{user_id}/{point_id}/status`（`action=confirm`、`actor=human`、`expected_version`）；存在未保存修改时 SHALL 先保存并用返回的新版本再确认。成功后 SHALL 刷新点库，点变为 `confirmed` 并可在信息库面板的项目卡中勾选；归档、受保护、版本冲突或不存在等拒绝 SHALL 显示错误并刷新点库，不绕过既有状态与来源规则。
@@ -144,7 +149,7 @@
 - **THEN** 版本冲突显示错误并刷新点库获取最新版本；保存成功确认失败时提示修改已保存但尚未确认，并刷新行内版本与状态
 
 ### Requirement: AI 错误提示不泄露输入与上游
-AI 相关前端操作 SHALL 在本地校验必填与长度上限后再调用接口；服务端返回 503 `LLM_NOT_CONFIGURED` 或 502 `LLM_FAILED` 时 SHALL 显示固定中文提示（按 `reason` 区分超时、服务失败、返回格式错误），其他业务错误 SHALL 显示可读中文说明或 `errorMessage`。界面 MUST NOT 展示上游原文、密钥或 `[object Object]`。
+AI 相关前端操作 SHALL 在本地校验必填与长度上限后再调用接口；服务端返回 503 `LLM_NOT_CONFIGURED` 或 502 `LLM_FAILED` 时 SHALL 显示固定中文提示（按 `reason` 区分超时、服务失败、返回格式错误）；返回 402 `INSUFFICIENT_CREDITS` 或后台建议任务失败原因 `insufficient_credits` 时 SHALL 显示固定中文提示「积分不足，请联系管理员调整后再试」；其他业务错误 SHALL 显示可读中文说明或 `errorMessage`。遇到 402 或 `insufficient_credits` 时 MUST 保留当前输入、已有历史与结果内容，MUST NOT 跳转登录页、清除会话、打开管理令牌输入框或使界面崩溃。界面 MUST NOT 展示上游原文、密钥或 `[object Object]`。
 
 #### Scenario: 本地校验先拦截
 - **WHEN** 用户提交空白或超过长度上限的 JD、需求、追问回答或导入原文
@@ -157,6 +162,10 @@ AI 相关前端操作 SHALL 在本地校验必填与长度上限后再调用接�
 #### Scenario: 业务错误可读展示
 - **WHEN** 匹配返回 400 `SCENARIO_REQUIRED` 或 `NO_CANDIDATE_POINTS`，或点库返回 409 保护/状态错误
 - **THEN** 页面以可读中文或明确错误消息显示在错误区域，不显示原始对象字符串，点库与选择状态不被错误修改
+
+#### Scenario: 积分不足统一提示且保留状态
+- **WHEN** 选点、缺口追问/回答、经历整理或导入抽取接口返回 402 `INSUFFICIENT_CREDITS`
+- **THEN** 对应 AI 面板显示「积分不足，请联系管理员调整后再试」，保留已输入的 JD、需求、回答或原文与已有结果，不跳转登录页、不清除会话、不打开管理令牌输入框
 
 ### Requirement: JD 诊断工作台
 AI 增强选中后 SHALL 在主窗口左侧显示唯一统一输入区（占位文案「粘贴 JD 或简历原文，或描述你想做什么…」）与快捷按钮（「解析 JD」「补充项目细节」「导入简历」「优化项目描述」），右侧为当前处理结果区，不再显示重复的「结果与功能」栏，四个子入口不再使用 Tabs 样式，由主窗口的意图判断/手动点选进入对应处理面板；JD 匹配选点处理面板 MUST NOT 自带 JD 输入框，JD 文本只从统一输入框带入；匹配成功后 SHALL 在原有 JD 要求与推荐项目点之前展示诊断概览：场景、已覆盖要求数、未覆盖要求数、推荐点数与覆盖率；SHALL 将 `jd_requirements` 按 `uncovered_requirements` 拆为「已覆盖要求」（绿色）与「未覆盖要求」（红色）分组，未覆盖要求每条保留「用此要求补点」一键跳转缺口追问，推荐项目与点以紧凑建议卡呈现命中要求、理由与标签/量化信息。「带入选点」、提示码中文映射、警告显示与所有既有接口调用、校验、写入行为 MUST NOT 改变。
@@ -284,3 +293,30 @@ AI 增强主窗口 SHALL 把对话消息（用户输入摘要与 AI 的切换/�
 #### Scenario: 坏数据与超限容错
 - **WHEN** `localStorage` 中该键是坏 JSON、结构不合法的对象，或消息超过 50 条/单条超过 2000 字
 - **THEN** 页面正常打开不报错，非法项被丢弃、超限时只保留最近 50 条并截断正文
+
+### Requirement: 工作区积分余额展示与刷新
+工作区顶部会话操作附近 SHALL 展示当前登录用户的积分状态：普通账号显示 `N 积分`（负值显示真实负数，如 `-2 积分`），演示账号显示「免扣」徽标且不显示数字；数据来自会话面 `GET /api/credits/balance`。组件 SHALL 在挂载、窗口重新聚焦、标签页重新可见、手动点击刷新按钮（`aria-label="刷新积分"`）、可计费 AI 调用成功或收到 402 `INSUFFICIENT_CREDITS`、后台建议任务到达终态后重新读取余额，不轮询；加载中显示轻量占位且禁用刷新按钮并显示加载态；读取失败时保留上一次成功值（若有）并显示可重试的内联提示，MUST NOT 阻断编辑或弹出对话框；过期响应 MUST 按递增序号丢弃；窄屏（390px）MUST NOT 横向溢出。
+
+#### Scenario: 普通账号显示积分数量
+- **WHEN** 已登录普通账号打开工作区且余额接口返回 `{"balance": 100, "exempt": false}`
+- **THEN** 工作区顶部显示 `100 积分`；余额为负时显示如 `-2 积分` 的真实负数
+
+#### Scenario: 演示账号显示免扣标识
+- **WHEN** 已登录演示账号打开工作区且余额接口返回 `{"balance": null, "exempt": true}`
+- **THEN** 工作区顶部显示「免扣」徽标且不显示数字余额
+
+#### Scenario: 已登录工作区的余额在调用后刷新
+- **WHEN** 用户成功执行一次可计费 AI 操作、收到 402，或后台建议任务到达 `succeeded`/`failed`
+- **THEN** 前端重新请求余额接口并更新展示，无需手动刷新页面
+
+#### Scenario: 手动刷新与聚焦刷新
+- **WHEN** 用户点击刷新按钮，或切换页面后窗口重新获得焦点/标签页重新可见
+- **THEN** 前端重新读取余额；加载中按钮禁用并显示加载态
+
+#### Scenario: 读取失败保留旧值并可重试
+- **WHEN** 余额接口失败或网络错误
+- **THEN** 保留上一次成功余额（如有），显示轻量内联「积分读取失败」与「重试」按钮，不阻断编辑、不跳转登录页、不弹出管理令牌输入框
+
+#### Scenario: 窄屏不横向溢出
+- **WHEN** 在 390px 宽度下打开工作区并显示积分余额与刷新按钮
+- **THEN** 头部可换行或紧凑布局，页面不出现横向溢出

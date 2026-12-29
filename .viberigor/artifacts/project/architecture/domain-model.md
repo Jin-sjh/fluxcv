@@ -69,6 +69,51 @@ _Code_: `default_scenario`
 **场景模板**:
 定义某个 **场景** 下模块顺序、项目类型到经历模块的映射、教育模块是否带出主修课程和排名，以及选点建议的配置。
 
+### 积分与计费
+
+**积分**:
+fluxCV 用于计量业务 LLM 调用消耗的整数单位（不存小数），1 积分等于 1,000 总 token；普通账号通过 **积分钱包** 持有，演示账号免扣不持有。首发只做自管积分账本，不含在线支付、套餐商品、兑换码或订阅。
+_Avoid_: 点数、额度、余额（指积分本身时）
+_Code_: `credits`
+
+**积分钱包**:
+普通账号在 `credit_wallets` 表中保存当前 **积分余额** 的记录，每个 **用户标识** 至多一行；账号首次需要积分数据时幂等开立，余额可为负。
+_Avoid_: 账户、账户余额表
+_Code_: `credit_wallets`
+
+**积分余额**:
+**积分钱包** 中的整数余额；普通账号成功计费调用后按 `max(1, ceil(total_tokens/1000))` 扣减（单次可扣至负数），后续调用要求余额至少为 1；**演示账号** 无钱包，接口返回 `balance=null`、`exempt=true`。
+_Avoid_: 积分总数
+_Code_: `balance`
+
+**积分流水**:
+`credit_transactions` 表中每一笔 **积分余额** 变化的记录，含动作（`signup` 初始发放、`usage` 成功调用扣费、`admin_adjust` 运维调整）、非零整数 `delta`、`balance_after`、原因、用途、模型、总 token 与关联用量行；成功计费调用的扣费流水与用量行、余额更新在同一事务中写入。
+_Avoid_: 积分日志、账单
+_Code_: `credit_transactions`
+
+**初始积分**:
+普通账号首次开立 **积分钱包** 时按 `FLUXCV_SIGNUP_CREDITS`（默认 100，整数 0..1,000,000）发放的一次性积分；初始值大于 0 时写一条 `signup` **积分流水**，为 0 时只建余额 0 钱包不写流水；钱包开立后不受配置变更影响，不追发或追扣。
+_Avoid_: 注册奖励、赠送积分
+_Code_: `FLUXCV_SIGNUP_CREDITS`
+
+**免扣**:
+**演示账号** 不创建 **积分钱包**、不写 **积分流水**，业务 LLM 调用成功只写用量行而不扣 **积分**；演示账号不可调整积分（409 `DEMO_ACCOUNT_PROTECTED`）。
+_Avoid_: 免费额度、白名单
+_Code_: `exempt`
+
+**计费用途**:
+当前接入 **积分** 计费的 5 个业务 LLM 用途：`resume_selection`、`gap_fill`、`experience_structuring`、`resume_import`、`resume_import_suggestions`；只有成功调用扣费，失败、超时或取消不扣费、不预扣、不写 `usage` 流水。`point_tagging`（当前无业务调用方）与 `connection_test` 不计费。
+_Avoid_: 收费接口、付费功能
+
+**余额准入**:
+计费用途在每次调用上游前检查当前登录会话用户的 **积分余额**；普通账号余额小于 1 时返回 402 `INSUFFICIENT_CREDITS`（固定消息「积分不足，请联系管理员调整后再试」，`details` 含 `balance` 与 `required: 1`），不调用上游。
+_Avoid_: 预扣、拦截
+_Code_: `INSUFFICIENT_CREDITS`
+
+**积分调整**:
+运维面凭管理令牌在单事务中为普通账号增减 **积分** 并写一条 `admin_adjust` **积分流水**：`delta` 为非零严格整数且绝对值不超过 1,000,000，`reason` 去空白后 1–200 字符，调减不得使余额为负；**演示账号** 禁止调整。
+_Avoid_: 充值、扣款、改余额
+
 ### 点库与标签
 
 **点库**:

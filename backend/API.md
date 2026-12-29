@@ -14,8 +14,8 @@
 
 | 门 | 保护范围 | 凭据 | 服务端未配置时 |
 |---|---|---|---|
-| 运维面（管理令牌） | 模型配置读写（GET/POST `/api/config`）、清除 API Key（DELETE `/api/config/api-key`）、连接测试（POST `/api/test-connection`）、用户列表（GET `/api/profiles`）、账号治理（GET `/api/admin/accounts`、GET `/api/admin/account-events`、POST `/api/admin/accounts/{disable,enable,revoke-sessions,delete}`） | `X-Admin-Token: <管理令牌>` 或 `Authorization: Bearer <管理令牌>` | HTTP 503 `ADMIN_TOKEN_NOT_CONFIGURED` |
-| 会话面（登录会话） | 其余全部 `/api` 业务路由（档案、经历、点库、选点、快照、导出、标签、AI 状态等） | `Authorization: Bearer <会话令牌>`（见下文「登录会话」） | HTTP 503 `AUTH_NOT_CONFIGURED` |
+| 运维面（管理令牌） | 模型配置读写（GET/POST `/api/config`）、清除 API Key（DELETE `/api/config/api-key`）、连接测试（POST `/api/test-connection`）、用户列表（GET `/api/profiles`）、账号治理（GET `/api/admin/accounts`、GET `/api/admin/account-events`、POST `/api/admin/accounts/{disable,enable,revoke-sessions,delete}`）、积分运维（GET `/api/admin/credits`、GET `/api/admin/credit-transactions`、POST `/api/admin/credits/adjust`） | `X-Admin-Token: <管理令牌>` 或 `Authorization: Bearer <管理令牌>` | HTTP 503 `ADMIN_TOKEN_NOT_CONFIGURED` |
+| 会话面（登录会话） | 其余全部 `/api` 业务路由（档案、经历、点库、选点、快照、导出、标签、AI 状态、当前会话积分余额等） | `Authorization: Bearer <会话令牌>`（见下文「登录会话」） | HTTP 503 `AUTH_NOT_CONFIGURED` |
 
 ### 管理令牌（运维面）
 
@@ -174,7 +174,7 @@
 
 #### POST /api/experience/structure
 
-把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受登录会话保护（Bearer），只做整理，不写点库或档案。
+把一段经历原文经 AI 整理成项目信息和若干条经历点草稿，供导入预览编辑后保存。**调用 LLM（按当前登录会话用户计费，成功扣积分）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商如 Ollama/vLLM 或回环地址无需密钥）；受登录会话保护（Bearer），只做整理，不写点库或档案。普通账号余额不足时在调用上游前返回 402 `INSUFFICIENT_CREDITS`（见第 12 节）。
 
 **请求体**（JSON，不允许多余字段）:
 ```json
@@ -222,7 +222,7 @@
 #### POST /api/resume-selection/{user_id}
 按职位描述（JD）先选经历、再在入选经历里选描述，每一项都带命中理由，并列出没被覆盖的 JD 要求。候选只来自简历结构（点库里 `confirmed` 或 `locked` 的点，且场景没有隐藏它的项目类型）。接口只读，不保存结果，不改点库。
 
-**会调用 LLM，产生费用**：每次请求约 3 次调用（提取要求、选经历、选描述），单次调用超时 45 秒，最多尝试 2 次。需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）。
+**会调用 LLM，产生费用**：每次请求约 3 次调用（提取要求、选经历、选描述），单次调用超时 45 秒，最多尝试 2 次。需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）。每次内部成功调用按当前登录会话用户分别扣积分；普通账号余额小于 1（或多次内部调用中途余额不足）时返回 402 `INSUFFICIENT_CREDITS`，不返回部分结果且已成功的内部调用不退款（见第 12 节）。
 
 **请求体**（不允许多余字段）:
 ```json
@@ -288,6 +288,7 @@
 | 当前场景下没有可选的点（含点只在被场景隐藏的类型里） | 400 | `NO_CANDIDATE_POINTS` |
 | `jd_text` 为空或过长、多余字段、`scenario` 取值非法 | 422 | FastAPI 默认格式 |
 | 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`；本地免 Key 服务商不返回 503 |
+| 普通账号余额不足（小于 1） | 402 | `INSUFFICIENT_CREDITS`，`details` 含 `balance` 与 `required: 1`，不调用上游、不返回部分结果 |
 | LLM 调用失败 | 502 | `LLM_FAILED`，`details.reason` 为 `timeout`、`upstream_error` 或 `invalid_output` |
 
 LLM 失败时没有降级结果，也不返回部分结果；上游的原始错误只写日志，不在响应里。
@@ -435,7 +436,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ### 7. Gap 补点追问
 
-对简历选点（第 4 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，产生费用）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。
+对简历选点（第 4 节）返回的 `uncovered_requirements`（没被点库覆盖的 JD 要求），由 AI 追问用户，再把回答整理成补点草稿，**存进点库作为建议（`suggested`、来源 `ai`）**。两个接口都**调用 LLM（每次一次，按当前登录会话用户计费，成功扣积分）**，需要配置可用的 LLM（需要密钥的服务商需配置 `FLUXCV_API_KEY`；本地免 Key 服务商无需密钥）；**服务端不保存对话**，多轮由前端把之前的问答放进 `history` 再调。普通账号余额不足时在调用上游前返回 402 `INSUFFICIENT_CREDITS`（见第 12 节）。
 
 #### POST /api/gap-fill/{user_id}/questions
 
@@ -488,6 +489,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | `user_id` 与登录会话身份不一致（请求体合法时） | 403 | `ACCESS_DENIED` |
 | 项目不存在（包括 LLM 调用期间被删除） | 404 | `PROJECT_NOT_FOUND` |
 | 未配置可用 LLM（需要密钥的服务商未配置密钥） | 503 | `LLM_NOT_CONFIGURED`；本地免 Key 服务商不返回 503 |
+| 普通账号余额不足（小于 1） | 402 | `INSUFFICIENT_CREDITS`，`details` 含 `balance` 与 `required: 1`，不调用上游、不写点库 |
 | LLM 超时、上游出错、输出格式不对 | 502 | `LLM_FAILED`（`details.reason` 是失败类别，不回显上游的原始文字） |
 
 注意：请求体校验（422）在会话身份检查之前，所以请求体不合法时返回 422；请求体合法但 `user_id` 与会话身份不一致时返回 403。任何失败都不写点库。
@@ -525,7 +527,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 成功响应：`{success: true, message: "配置已保存，立即生效", config: {...}}`（`config` 与 `GET /api/config` 同形）。
 保存失败（如写盘错误）返回 HTTP 200 与 `{success: false, message: "保存配置失败"}`，不返回异常原文，原 `.env` 与运行时保持不变。
 
-配置优先级与刷新：进程环境变量优先于 `.env`（`.env` 不再覆盖同名进程环境变量），`.env` 独有的键（含 `LLM_PURPOSE_*`）仍生效。保存/清除配置会更新 `.env` 文件签名快照；其他进程在下一次配置接口或 LLM 调用入口按文件签名（路径、`mtime_ns`、size）发现变更并刷新设置、重置客户端；`.env` 里删除的键恢复默认值，运行时写入的非法 `FLUXCV_PROVIDER` 被忽略并告警。
+配置优先级与刷新：进程环境变量优先于 `.env`（`.env` 不再覆盖同名进程环境变量），`.env` 独有的键（含 `LLM_PURPOSE_*`）仍生效。保存/清除配置会更新 `.env` 文件签名快照；其他进程在下一次配置接口或 LLM 调用入口按文件签名（路径、`mtime_ns`、size）发现变更并刷新设置、重置客户端；`.env` 里删除的键恢复默认值，运行时写入的非法 `FLUXCV_PROVIDER` 被忽略并告警，`FLUXCV_SIGNUP_CREDITS` 非法值记录警告并保留上一有效值。
 
 #### DELETE /api/config/api-key
 
@@ -585,21 +587,23 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 每次调用声明一个用途，超时、最多尝试次数和温度取自用途表。可用环境变量覆盖：`LLM_PURPOSE_<用途>_TIMEOUT`、`LLM_PURPOSE_<用途>_MAX_ATTEMPTS`、`LLM_PURPOSE_<用途>_TEMPERATURE`（用途名大写，如 `LLM_PURPOSE_RESUME_SELECTION_TIMEOUT`）。非法值启动时拒绝。若模型以包含 `temperature` 的错误拒绝请求，网关在该次尝试内去掉 `temperature` 重试一次，使用服务商默认温度。
 
-| 用途 | 模型 | 超时 | 最多尝试 | 温度 |
-|---|---|---|---|---|
-| resume_selection | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
-| gap_fill | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 |
-| point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 |
-| experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 |
-| resume_import | INSTRUCTOR_MODEL | 240 秒 | 3 | 0.2 |
-| resume_import_suggestions | INSTRUCTOR_MODEL | 600 秒 | 3 | 0.2 |
-| connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 |
+| 用途 | 模型 | 超时 | 最多尝试 | 温度 | 计费 |
+|---|---|---|---|---|---|
+| resume_selection | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 | 计费 |
+| gap_fill | INSTRUCTOR_MODEL | 45 秒 | 2 | 0.2 | 计费 |
+| point_tagging | INSTRUCTOR_MODEL | 120 秒 | 2 | 0.2 | 不计费（当前无业务调用方） |
+| experience_structuring | INSTRUCTOR_MODEL | 120 秒 | 3 | 0.2 | 计费（`POST /api/experience/structure`） |
+| resume_import | INSTRUCTOR_MODEL | 240 秒 | 3 | 0.2 | 计费 |
+| resume_import_suggestions | INSTRUCTOR_MODEL | 600 秒 | 3 | 0.2 | 计费 |
+| connection_test | DEFAULT_MODEL | 30 秒 | 1 | 0 | 不计费 |
+
+计费规则、准入与扣费事务见第 12 节。成功计费的业务调用在写入用量行的同一 PostgreSQL 事务中扣减余额并写一条 `action=usage` 的积分流水；失败、超时或取消不写积分流水、不扣余额。演示账号免扣（不创建钱包，只写用量行）。`point_tagging` 与 `connection_test` 不计费。
 
 每次调用向 PostgreSQL 的 `llm_usage_events` 表插入一行（按自增 `id` 升序即调用顺序）：
 
 - 字段：时间（`time`）、用途（`purpose`）、模型（`model`）、尝试次数（`attempts`）、结果（`outcome`：`ok`、`timeout`、`cancelled`、`upstream_error`、`invalid_output`、`not_configured`）、`prompt_tokens`、`completion_tokens`、`tokens_estimated`（token 数是否为估算）、`total_tokens`（未提供时用最终 `prompt_tokens + completion_tokens`，含估算值）、`reasoning_tokens`、`cached_tokens`、`latency_ms`（整数墙钟毫秒，含重试与等待）、`provider`（解析后的档案 id）、`outcome_reason`（失败 cause，成功为 `null`）、`cost`、`currency`。
 
-`summarize` 返回结构不变（`calls`、`prompt_tokens`、`completion_tokens`，从 `llm_usage_events` 聚合，可按用途过滤）。用量表只存元数据，不含提示词、回答或密钥；没有新增生产用量查询 API；用量写入失败只记日志，不影响业务返回。
+`summarize` 返回结构不变（`calls`、`prompt_tokens`、`completion_tokens`，从 `llm_usage_events` 聚合，可按用途过滤）。用量表只存元数据，不含提示词、回答或密钥；没有新增生产用量查询 API；用量写入失败只记日志，不影响业务返回（成功计费调用若合并事务失败则同时回滚余额与积分流水，不留下部分状态，业务结果仍正常返回）。
 
 **本地价格表与费用估算（可选）**：价格表路径优先取环境变量 `FLUXCV_PRICING_FILE`（非空时），否则为 `.env` 同目录的 `llm-pricing.json`（`ENV_PATH` 所在目录）。读取结果按 `(path, mtime_ns, size)` 缓存；按解析后的 `provider` id 与模型名精确匹配。格式示例：
 
@@ -727,7 +731,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 支持粘贴或上传 `.md`/`.txt`/`.pdf`/`.docx` 简历（单文件 ≤ 5 MB），先提取纯文本、再逐字保存为草稿快照的源码（`markup`，不依赖 AI），AI 可用时主抽取一次调用只带简历原文把经历类段落抽取为项目/点候选并给出确定性去重标注，同时抽取六类档案字段候选（基本信息、教育、技能、荣誉、证书、自我评价）；现有点改写建议由独立的后台任务（`resume_import_suggestions` 用途，600 秒预算）异步分析、轮询取回，不阻塞主抽取与保存；经历逐项确认后写入点库，档案候选在导入预览中逐子字段/逐条目勾选后由独立「应用到档案」经 `POST /api/profile/{user_id}` 写入（不静默回填、不标记来源）。全部端点均为会话接口（`require_current_user` + `ensure_own_identity`），未登录 401、跨用户 403 `ACCESS_DENIED`；上传的原始文件不落盘、无公开访问地址，日志只记录 `user_id`、文件名 basename、大小与错误类别，不含原文或文件内容。单条经历导入（`POST /api/experience/structure`）保留不变。
 
-错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`SUGGESTION_TASK_NOT_FOUND`(404，建议分析任务不存在或已过期)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。
+错误码（均为固定中文，不回显输入值或上游原文）：`UNSUPPORTED_FILE_TYPE`(422)、`IMPORT_FILE_TOO_LARGE`(413)、`EMPTY_FILE`(422)、`PARSE_FAILED`(422)、`NO_TEXT_EXTRACTED`(422，含扫描件说明)、`TEXT_TOO_LONG`(422，>30000 字，提示仍可保存快照)、`INVALID_IMPORT_INPUT`(422，结构校验失败)、`SCENARIO_REQUIRED`(400)、`RESUME_NOT_FOUND`(404)、`SUGGESTION_TASK_NOT_FOUND`(404，建议分析任务不存在或已过期)、`LLM_NOT_CONFIGURED`(503)、`LLM_FAILED`(502，`details.reason` 为 `timeout`/`upstream_error`/`invalid_output` 之一)、`INSUFFICIENT_CREDITS`(402，普通账号余额不足，`details` 含 `balance` 与 `required: 1`，不调用上游)。沿用 `ACCESS_DENIED`(403)、`PROJECT_NOT_FOUND`(404)、`POINT_NOT_FOUND`(404)。抽取与建议任务按当前登录会话用户计费，规则见第 12 节。
 
 ### 10.1 提取文件文本
 
@@ -761,7 +765,7 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 ### 10.4 现有点建议后台任务
 
-主抽取成功后由前端自动创建并轮询；也可显式重试创建。任务状态只保存在**当前后端进程内存**中：按 `task_id` 与 `user_id` 双键匹配，终态记录保留 30 分钟后过期清理；**部署约束：后端必须以单 worker/单进程运行**（当前 `uvicorn.run("app.main:app")` 即单进程）；多 worker 或多副本会让 POST 与 GET 落到不同进程而返回 404。进程重启后旧任务查询返回 404（前端按「建议分析已中断」处理并允许重试）。任务运行除按网关规则追加一条 `purpose=resume_import_suggestions` 的用量行外，不写快照、点库或档案；没有可提建议的现有点（`source=ai` 且状态为 `draft`/`suggested`/`confirmed`）时直接成功返回空列表且不调用模型。
+主抽取成功后由前端自动创建并轮询；也可显式重试创建。任务状态只保存在**当前后端进程内存**中：按 `task_id` 与 `user_id` 双键匹配，终态记录保留 30 分钟后过期清理；**部署约束：后端必须以单 worker/单进程运行**（当前 `uvicorn.run("app.main:app")` 即单进程）；多 worker 或多副本会让 POST 与 GET 落到不同进程而返回 404。进程重启后旧任务查询返回 404（前端按「建议分析已中断」处理并允许重试）。任务运行按网关规则追加一条 `purpose=resume_import_suggestions` 的用量行，普通账号成功时同时扣积分并写 `usage` 流水（余额不足时终态 `failed`、`reason=insufficient_credits`，见第 12 节）；不写快照、点库或档案；没有可提建议的现有点（`source=ai` 且状态为 `draft`/`suggested`/`confirmed`）时直接成功返回空列表且不调用模型、不扣费。
 
 #### POST /api/import/{user_id}/suggestion-tasks
 
@@ -775,9 +779,9 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 
 - `pending` / `running`：`{"task_id": "...", "status": "pending"|"running"}`
 - `succeeded`：`{"task_id": "...", "status": "succeeded", "suggested_updates": [SuggestedUpdate...]}`（可为空列表）
-- `failed`：`{"task_id": "...", "status": "failed", "reason": "not_configured"|"timeout"|"upstream_error"|"invalid_output"}`
+- `failed`：`{"task_id": "...", "status": "failed", "reason": "not_configured"|"timeout"|"upstream_error"|"invalid_output"|"insufficient_credits"}`
 
-建议模型只收到简历原文与精简后的可建议现有点（每条仅 `point_id`/`line`/`tags`/`metric`），只输出 `suggested_updates`；模型返回后按最新点库快照逐条做资格、变化与版本校验，不符合的丢弃。未登录 401；路径 `user_id` 非本人 403 `ACCESS_DENIED`；本人路径查询他人、不存在或已过期任务统一 404 `SUGGESTION_TASK_NOT_FOUND`（固定中文「建议分析任务不存在或已过期」）。失败原因只返回固定分类，不含上游原文、密钥、模型名或简历原文。
+创建任务前检查余额：普通账号余额小于 1 时返回 402 `INSUFFICIENT_CREDITS` 且不创建任务、不调用模型；执行期余额不足（如并发调用后）任务终态为 `failed`、`reason` 为 `insufficient_credits`，不扣费。建议模型只收到简历原文与精简后的可建议现有点（每条仅 `point_id`/`line`/`tags`/`metric`），只输出 `suggested_updates`；模型返回后按最新点库快照逐条做资格、变化与版本校验，不符合的丢弃。未登录 401；路径 `user_id` 非本人 403 `ACCESS_DENIED`；本人路径查询他人、不存在或已过期任务统一 404 `SUGGESTION_TASK_NOT_FOUND`（固定中文「建议分析任务不存在或已过期」）。失败原因只返回固定分类，不含上游原文、密钥、模型名或简历原文。
 
 ### 10.5 确认保存
 
@@ -802,14 +806,61 @@ LLM 失败时没有降级结果，也不返回部分结果；上游的原始错�
 | POST | `/api/admin/accounts/disable` | 停用账号：置为 `disabled`、记录停用时间与原因、递增 `password_version`、清空活跃会话并写 `disable` 事件 |
 | POST | `/api/admin/accounts/enable` | 解封账号：恢复 `active` 并清空停用信息，不修改密码哈希与 `password_version`、不恢复旧会话；写 `enable` 事件 |
 | POST | `/api/admin/accounts/revoke-sessions` | 撤销全部会话：递增 `password_version` 并清空活跃会话，保留密码与账号状态；写 `revoke_sessions` 事件 |
-| POST | `/api/admin/accounts/delete` | 删除账号及 `user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots` 中该用户的全部行；治理事件保留；演示账号禁止删除 |
+| POST | `/api/admin/accounts/delete` | 删除账号及 `user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`credit_wallets`、`credit_transactions` 中该用户的全部行；治理事件保留；演示账号禁止删除 |
 
 - 账号视图字段：`user_id`、`username`、`status`（`active`/`disabled`）、`is_demo`、`created_at`、`disabled_at`、`disabled_reason`、`active_session_count`。
 - 治理事件字段：`id`、`user_id`、`username`、`action`（`disable`/`enable`/`revoke_sessions`/`delete`）、`reason`、`created_at`。
 - 四个动作的请求体相同：`{"user_id": "<1-64 位字母/数字/下划线/连字符>", "reason": "<可选，去掉首尾空白后不超过 200 字符>"}`。成功响应 `{"success": true, "changed": true|false, "account": {...}|null}`（删除成功时 `account` 为 `null`；`changed: false` 表示账号已处于目标状态或无活跃会话可撤销，未修改任何字段且不写事件）。
 - 停用或删除后，该账号此前签发的所有 JWT 访问业务接口立即返回 401 `UNAUTHORIZED`；停用账号用正确密码登录返回 401 `INVALID_CREDENTIALS` 并计入登录失败限流；停用账号仍占用用户名（注册返回 409 `USERNAME_TAKEN`），删除后用户名可重新注册。解封不恢复旧会话，需重新登录。启动时 `ensure_demo_account` 不会把人工停用的演示账号重新置为 `active`。
 - 错误：账号不存在返回 404 `ACCOUNT_NOT_FOUND`；删除演示账号返回 409 `DEMO_ACCOUNT_PROTECTED`；`user_id` 格式非法或 `reason` 非字符串/超过 200 字符返回 422 `VALIDATION_ERROR`（`details.field` 标明字段）；请求体缺字段、类型错误等模型校验错误按 FastAPI 422 校验响应返回。
-- 前端管理页位于 `/admin/accounts`（从首页模型配置弹窗进入），使用同一管理令牌；详见 `README.md`。
+- 前端管理页位于 `/admin/accounts`（从首页模型配置弹窗进入），使用同一管理令牌；页面同时展示账号积分余额、调整积分与积分流水（见第 12 节与 `README.md`）。
+
+## 12. 积分计费与余额
+
+普通账号使用积分账本：`credit_wallets` 保存每个用户一个整数余额，`credit_transactions` 记录每一笔余额变化。积分 SHALL 为整数（不存小数），1 积分 = 1,000 总 token。
+
+- **扣费规则**：业务 LLM 调用成功后按 `max(1, ceil(total_tokens / 1000))` 扣积分（`total_tokens` 取用量行的归一化总 token，响应无 usage 时按字数估算并标记）。只有成功调用扣费；失败、超时、取消不扣费、不写 `usage` 流水；不预扣。单次成功扣费后余额可以为负（最多扣至负数），后续调用需余额 ≥ 1。
+- **准入**：计费用途（`resume_selection`、`gap_fill`、`experience_structuring`、`resume_import`、`resume_import_suggestions`）在每次调用上游前检查当前登录会话用户余额；普通账号余额小于 1 时返回 402 `INSUFFICIENT_CREDITS`，固定消息「积分不足，请联系管理员调整后再试」，`details` 为 `{"balance": 当前余额, "required": 1}`，不调用上游。`point_tagging`（当前无业务调用方）与 `connection_test` 不计费。
+- **初始积分**：`FLUXCV_SIGNUP_CREDITS` 控制普通账号首次开立钱包时的初始积分：默认 100，整数范围 0..1,000,000。启动时非法值（负数、非整数、超上限或非法文本）拒绝启动；运行中 `.env` 热更新非法值记录警告并保留上一有效值，删除配置恢复默认 100。普通账号首次需要时（读余额、准入、运维列表、扣费或调整）幂等开立钱包：初始值大于 0 时写一条 `action=signup`、`delta=初始值`、`balance_after=初始值` 的流水；配置为 0 时只建余额 0 钱包、不写 `signup` 流水。钱包开立后不受配置变更影响，不追发或追扣；注册本身不自动开立钱包。演示账号免扣（不创建钱包、不写积分流水，`balance` 为 `null`、`exempt` 为 `true`），不可调整积分。
+- **原子与并发**：成功计费调用把用量行、余额扣减与 `action=usage` 流水写入同一 PostgreSQL 事务，任一步失败整体回滚（用量行也不写入），业务结果仍正常返回；并发扣费以账号→钱包行锁保证余额与流水 `balance_after` 一致。
+
+#### GET /api/credits/balance
+
+会话面接口（`Authorization: Bearer <会话令牌>`，只按当前会话身份，不接受客户端 `user_id`；仅管理令牌访问返回 401，未登录 401）。普通账号首次调用会开立钱包并按配置发放初始积分。
+
+**响应 200**:
+
+- 普通账号：`{"balance": 100, "exempt": false}`
+- 演示账号：`{"balance": null, "exempt": true}`（不创建钱包）
+
+#### GET /api/admin/credits
+
+运维面积分账号列表（管理令牌保护：未配置 `FLUXCV_ADMIN_TOKEN` 返回 503 `ADMIN_TOKEN_NOT_CONFIGURED`，缺失或错误令牌返回 401 `UNAUTHORIZED`，鉴权在请求体解析之前）。按 `created_at` 倒序、`user_id` 升序；首次为普通账号开立钱包（按初始积分配置写 `signup` 流水），演示账号不开钱包。
+
+**响应 200**: `{"accounts": [{"user_id", "username", "status", "is_demo", "exempt", "balance", "created_at"}], "total": N}`；演示账号 `exempt=true`、`balance=null`。不返回密码哈希、会话令牌或管理令牌。
+
+#### GET /api/admin/credit-transactions?user_id=&limit=
+
+运维面积分流水查询（管理令牌保护）。按 `created_at` 倒序、`id` 倒序；`limit` 默认 50、范围 1–200（越界或非整数返回 422）；`user_id` 可选过滤，格式非法返回 422 `VALIDATION_ERROR`（`details.field` 为 `user_id`）。
+
+**响应 200**: `{"transactions": [{"id", "user_id", "action", "delta", "balance_after", "reason", "purpose", "model", "total_tokens", "usage_event_id", "created_at"}], "count": N}`；`action` 取 `signup`/`usage`/`admin_adjust`。不包含提示词、回答或密钥。
+
+#### POST /api/admin/credits/adjust
+
+运维面积分调整（管理令牌保护）。请求体（不允许额外字段）：`{"user_id": "...", "delta": 50, "reason": "人工补偿"}`。`delta` 为非零严格整数且绝对值 ≤ 1,000,000（布尔、小数、字符串、0 均非法）；`reason` 去首尾空白后 1–200 字符。在单事务中锁定账号并更新余额、写一条 `action=admin_adjust` 流水。
+
+**响应 200**: `{"success": true, "balance": 新余额, "transaction": 流水对象}`。
+
+**错误**:
+
+| 情况 | 状态码 | `code` |
+|---|---|---|
+| 未配置管理令牌 / 令牌缺失或错误 | 503 / 401 | `ADMIN_TOKEN_NOT_CONFIGURED` / `UNAUTHORIZED`（鉴权先于请求体解析） |
+| 账号不存在 | 404 | `ACCOUNT_NOT_FOUND` |
+| 演示账号调整积分 | 409 | `DEMO_ACCOUNT_PROTECTED` |
+| `user_id` / `delta` / `reason` 非法或调减后余额为负 | 422 | `VALIDATION_ERROR`，`details.field` 指明字段 |
+
+`GET /api/admin/credits` 与 `GET /api/admin/credit-transactions` 的 `user_id`/`limit` 非法同样返回 422。演示账号余额与调整限制同样适用；前端工作区头部展示当前账号余额并在成功调用或 402 后刷新，402 统一显示「积分不足，请联系管理员调整后再试」；`/admin/accounts` 页面展示积分并支持调整与流水查看。
 
 ## 环境变量配置
 
@@ -843,10 +894,17 @@ INSTRUCTOR_MODEL=gpt-4o-mini
 # FLUXCV_ENV_FILE=C:/path/to/your/.env
 
 # Admin token for the operations surface only (model config read/write,
-# clear API key, connection test, user list, account governance). Business
-# /api routes use Bearer login sessions instead (see the "鉴权（两层门）" section).
+# clear API key, connection test, user list, account governance, credit ops).
+# Business /api routes use Bearer login sessions instead (see the
+# "鉴权（两层门）" section).
 # Unset = operations routes return 503.
 FLUXCV_ADMIN_TOKEN=
+
+# Initial credits for a regular account's wallet when first needed (integer
+# 0..1000000, default 100). 0 opens a zero-balance wallet without a signup
+# transaction; invalid startup values are rejected; invalid hot updates are
+# ignored with a warning. Existing wallets are unaffected.
+# FLUXCV_SIGNUP_CREDITS=100
 
 # Login sessions (business API): JWT HS256 secret. Blank/unset = auth and
 # business endpoints return 503 AUTH_NOT_CONFIGURED. Generate a long random
@@ -904,13 +962,13 @@ python -m app.main
 
 - **框架**: FastAPI + Pydantic 2（Python 3.12）
 - **AI**: OpenAI 兼容接口（`openai` SDK ≥1.3），经统一 LLM 网关与用途表调用，不使用 Instructor
-- **存储**: PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填）；JSONB 保存档案、点库、点库备份、简历快照与会话文档，结构化表保存账号、账号治理事件与 LLM 用量；启动时版本化迁移（advisory lock + `schema_migrations`，当前版本 2）；`DATA_DIR` 仅保存上传 Logo 等文件产物与演示 seed 来源
+- **存储**: PostgreSQL 18（`psycopg[binary,pool]` 连接池，`FLUXCV_DATABASE_URL` 必填）；JSONB 保存档案、点库、点库备份、简历快照与会话文档，结构化表保存账号、账号治理事件、积分钱包与流水、LLM 用量；启动时版本化迁移（advisory lock + `schema_migrations`，当前版本 3）；`DATA_DIR` 仅保存上传 Logo 等文件产物与演示 seed 来源
 - **导出**: 从简历快照渲染 Markdown 协议文本与纯文本，不生成 PDF（`playwright` 等依赖未在业务代码中使用）
 - **鉴权**: 两层门：业务面登录会话 JWT + 运维面管理令牌（见前文“鉴权（两层门）”一节）
 
 ## 数据模型
 
-各接口请求与响应模型定义在 `backend/app/models/`；持久化在 PostgreSQL（表 `accounts`、`account_events`、`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`chat_sessions`、`llm_usage_events`、`schema_migrations`，共 9 张），字段以对应模型和 `.viberigor/specs/` 为准；`DATA_DIR` 只保存文件产物与演示 seed 源。
+各接口请求与响应模型定义在 `backend/app/models/`；持久化在 PostgreSQL（表 `accounts`、`account_events`、`credit_wallets`、`credit_transactions`、`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`chat_sessions`、`llm_usage_events`、`schema_migrations`，共 11 张），字段以对应模型和 `.viberigor/specs/` 为准；`DATA_DIR` 只保存文件产物与演示 seed 源。
 
 ### 档案
 - 表：`user_profiles`（`user_id` 主键、`profile` JSONB 文档、`updated_at`），字段见第 1 节 `/api/profile/{user_id}` 响应。
@@ -925,7 +983,8 @@ python -m app.main
 - 保存时冻结所选项目与经历点副本、档案模块、标题、场景、职位描述、状态（`draft/submitted/archived`）和投递记录；之后点库和档案变化不影响已保存的快照。完整字段见 `backend/app/models/resume_snapshot.py`。
 
 ### 账号、标签词表与运行记录
-- 账号：`accounts`（`username_lower` 主键、`user_id` 唯一、`username`、bcrypt `password_hash`、`password_version`、`active_sessions` JSONB、`is_demo`、`created_at`、`status` 默认 `active`、`disabled_at`、`disabled_reason`）；账号与用户数据按 `user_id` 关联，`DELETE /api/profile/{user_id}` 只删档案/点库/简历快照，不删除账号与点库备份；运维面删除账号会清理该账号与四张业务表行并保留治理事件。
+- 账号：`accounts`（`username_lower` 主键、`user_id` 唯一、`username`、bcrypt `password_hash`、`password_version`、`active_sessions` JSONB、`is_demo`、`created_at`、`status` 默认 `active`、`disabled_at`、`disabled_reason`）；账号与用户数据按 `user_id` 关联，`DELETE /api/profile/{user_id}` 只删档案/点库/简历快照，不删除账号、点库备份与积分数据；运维面删除账号会清理该账号与 6 张业务表行（`user_profiles`、`point_libraries`、`point_library_backups`、`resume_snapshots`、`credit_wallets`、`credit_transactions`）并保留治理事件。
 - 账号治理事件：`account_events`（`id` 自增主键、`user_id`、`username`、`action`、`reason`、`created_at`），无外键，账号删除后事件保留供追溯。
+- 积分：`credit_wallets`（`user_id` 主键、整数 `balance` 默认 0、`created_at`、`updated_at`）；`credit_transactions`（`id` 自增主键、`user_id`、`action` 取 `signup`/`usage`/`admin_adjust`、`delta` 非零整数、`balance_after` 整数、`reason`、`purpose`、`model`、`total_tokens`、`usage_event_id`（部分唯一索引，非空时唯一）、`created_at`）。余额与流水一致性由 `services/credits.py` 在单事务中维护（见第 12 节）。
 - 内置词表：`backend/app/modules/tag_vocabulary/vocabulary.json`，能力域、标准标签与别名随代码发布。
 - LLM 用量：`llm_usage_events`（结构化列）；标签迁移备份：`point_library_backups`；旧辅助会话：`chat_sessions`（`session_id` 主键、`data` JSONB）；迁移状态：`schema_migrations`。

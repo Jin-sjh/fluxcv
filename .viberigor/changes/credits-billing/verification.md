@@ -522,7 +522,7 @@
 | AC9 管理页界面 | `npm run lint`/`npx tsc --noEmit`/`npm run build` 通过；4.3 浏览器 QA 115 项覆盖管理页令牌 401/503/跨标签、积分展示/演示禁调、调整校验/提交中禁用/422/409/成功刷新、流水加载/错误重试/空态/数据、既有治理动作、删除确认文案与 390px 无溢出 | 通过（部分状态未单独浏览器断言，见未覆盖范围） |
 | AC10 new-api 与商业边界 | `test_config_loading.py`（`FLUXCV_SIGNUP_CREDITS` 默认 100、0..1,000,000、非法值启动拒绝不泄露密钥、热更新非法忽略）；`backend/.env.example`/`deploy/config.env.example` 占位由 `396ed93` 补充；代码搜索无支付/套餐/兑换码/订单/new-api 管理 API 调用（`point_tagging` 不入 `BILLABLE_PURPOSES`）；4.2 API QA 使用 `FLUXCV_PROVIDER=custom` 指向本地 OpenAI 兼容 mock 上游成立 | 通过 |
 | AC11 回归与质量门禁 | 全量 pytest `1814 passed, 1 skipped`（既有条件 skip）；真实 PG18 单 worker API QA 110 项；真实浏览器 QA 115 项（修复后复跑 115 项）；独立审查 0 CRITICAL/0 WARNING/4 SUGGESTION 已逐条处置；提交信息检查 `b0d9793..HEAD` 退出 0；`git diff --check` 退出 0；敏感扫描与 QA 日志/响应/流水断言无敏感泄露 | 通过（S3 溢出与 S4 前端交互未覆盖为残留风险/未覆盖项，见下） |
-| AC12 规格与文档同步（阶段 6） | 阶段 6 将用规格同步能力新建正式规格 `credits-billing` 并合并 9 个能力修改，同步 `backend/API.md`、`README.md`、架构/术语、环境变量示例（占位已在 `396ed93` 补充）与项目规则 | 待阶段 6 执行并回填证据 |
+| AC12 规格与文档同步（阶段 6） | 正式规格：新建 `.viberigor/specs/credits-billing/spec.md`（11 需求 / 45 场景），合并 `llm-management`（12/67）、`api-access-control`（15/53）、`data-storage`（8/38）、`user-auth`（10/40）、`account-governance`（8/37）、`workspace-ai`（13/69）、`resume-selection`（9/48）、`gap-fill`（8/36）、`resume-import`（22/118）；自检脚本 `s68_check_synced_specs.py` 输出 `SELF-CHECK OK: all 10 formal specs pass structural + delta + preservation checks`（无 delta 章节标题、唯一 `## Requirements`、每需求有 SHALL/MUST 与 ≥1 个 WHEN/GIVEN+THEN 场景、未提及块逐字节未变、无 `\ufffd`）。文档同步：`backend/API.md`（14 条运维面路径、会话余额接口、新增第 12 节积分计费与余额、402 语义、5 个计费用途与不计费用途、`FLUXCV_SIGNUP_CREDITS`、11 表与 v3）、`README.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（新增“积分与计费”术语）、`.viberigor/rules/project.md`、`.viberigor/rules/scopes/backend.md`；环境变量示例占位已在 `396ed93` 补充。同步报告见下文“阶段 6 规格同步报告” | 通过 |
 
 ## 未覆盖的范围
 
@@ -535,3 +535,71 @@
   - 审查残留风险：S3 同一账号累计大额调增可能触发 `integer` 溢出返回 500（首发小规模人工运维概率极低，后续另立迁移改 `bigint` 或定义余额上限）；S4 建议任务陈旧结果防护与成功追加渲染目前只有代码审阅与规格映射，缺前端自动化 DOM 测试。
   - 无性能基准/压力测试；并发扣费正确性由 10 线程测试与行锁顺序覆盖。
 - **事项范围外（非遗漏）**：在线支付、订阅、套餐商品表、兑换码、订单、自助充值、new-api 管理 API 调用/账号额度同步、多管理员角色体系、`point_tagging` 计费接入（当前无业务调用方）、`connection_test` 计费、普通用户自助注销与找回密码均按提案 Non-Goals 不做。
+
+## 交付
+
+### 变更说明（给使用者与运维）
+
+- 新增自管积分账本：迁移版本 3 新建 `credit_wallets`（每个普通账号一行整数余额）与 `credit_transactions`（只追加流水，动作 `signup`/`usage`/`admin_adjust`，`usage_event_id` 非空时唯一），共 11 张表；不改 v1/v2 DDL 与存量数据。升级前建议先运行 `tools/backup-db.sh`；启动自动迁移到版本 3，存量普通账号在首次需要积分数据时按当时配置发放一次初始积分。
+- 普通账号首次需要积分数据时（读余额、AI 调用准入、运维列表或调整）幂等开立钱包并按 `FLUXCV_SIGNUP_CREDITS`（默认 100，整数 0..1,000,000）发放一次初始积分，初始值 >0 写一条 `signup` 流水、为 0 只建余额 0 钱包不写流水；钱包开立后不受配置变更影响。启动时非法值拒绝启动，运行中 `.env` 热更新非法值记录警告并保留上一有效值，删除配置恢复默认。注册本身不开钱包；演示账号免扣、不创建钱包（`balance=null`、`exempt=true`）且不可调整积分。
+- 5 个活动业务 LLM 用途（`resume_selection`、`gap_fill`、`experience_structuring`、`resume_import`、`resume_import_suggestions`）成功调用按 `max(1, ceil(total_tokens / 1000))` 扣积分（1 积分 = 1,000 总 token），用量行、余额更新与 `usage` 流水在同一 PostgreSQL 事务内写入；失败、超时、取消不扣费、不预扣、不写 `usage` 流水。`point_tagging`（当前无业务调用方）与 `connection_test` 不计费。单次成功扣费后余额可为负，余额小于 1 时在调用上游前返回 402 `INSUFFICIENT_CREDITS`（固定消息「积分不足，请联系管理员调整后再试」，`details` 含 `balance` 与 `required: 1`）；后台建议任务创建前余额不足返回 402 不建任务，执行期不足终态 `failed`、`reason=insufficient_credits`。
+- 接口：会话面新增 `GET /api/credits/balance`（仅按登录会话身份）；运维面新增并登记 `OPS_REQUESTS`（管理令牌，未配置 503 `ADMIN_TOKEN_NOT_CONFIGURED`、缺失或错误 401 `UNAUTHORIZED`）`GET /api/admin/credits`、`GET /api/admin/credit-transactions?user_id=&limit=`（默认 50、1–200，倒序）、`POST /api/admin/credits/adjust`（`delta` 非零严格整数且绝对值 ≤1,000,000、`reason` 去空白后 1–200 字；未知账号 404 `ACCOUNT_NOT_FOUND`、演示账号 409 `DEMO_ACCOUNT_PROTECTED`、调减致负 422 `VALIDATION_ERROR` 且整体回滚；成功写 `admin_adjust` 流水）。运维面删除账号在同一事务中一并清理积分钱包与流水，旧 `DELETE /api/profile/{user_id}` 不动账号与积分。
+- 前端：工作区顶部展示当前账号积分余额（演示账号显示免扣），在挂载、窗口聚焦、标签可见、AI 调用成功或 402 后自动刷新并支持手动刷新；读取失败显示轻量可重试提示且不妨碍编辑；各 AI 面板与后台建议任务遇到 402 或 `insufficient_credits` 统一显示「积分不足，请联系管理员调整后再试」并保留输入，不触发登录跳转或管理令牌事件。`/admin/accounts` 增加余额展示、调整积分对话框（整数校验、原因必填、提交中禁用、成功刷新、内联错误、演示账号无调整入口）与流水查看；不新增页面或路由（静态导出保持 7 条路由）。
+- 新增环境变量 `FLUXCV_SIGNUP_CREDITS`（占位写入 `backend/.env.example` 与 `deploy/config.env.example`）；无新增依赖或第三方服务；不做在线支付、订阅、套餐商品表、兑换码、订单、自助充值或 new-api 管理 API 调用。
+- 规格同步（阶段 6 已完成）：新建正式规格 `.viberigor/specs/credits-billing/spec.md`（11 需求 / 45 场景），合并 `llm-management`（12/67）、`api-access-control`（15/53）、`data-storage`（8/38）、`user-auth`（10/40）、`account-governance`（8/37）、`workspace-ai`（13/69）、`resume-selection`（9/48）、`gap-fill`（8/36）、`resume-import`（22/118）；文档同步 `backend/API.md`（14 条运维面路径、会话余额接口、新增第 12 节积分计费与余额、402 语义、5 个计费用途、`FLUXCV_SIGNUP_CREDITS`、11 表与 v3）、`README.md`、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（新增“积分与计费”术语）、`.viberigor/rules/project.md` 与 `rules/scopes/backend.md`。详见下文“阶段 6 规格同步报告”。
+
+### PR 描述草稿（按 `.viberigor/workflow/templates/pr-template.md`）
+
+- **1. 需求文档与关联任务**：`.viberigor/changes/credits-billing/proposal.md`；关联 Issue：无。
+- **2. 功能描述**：在保留用户名 + 密码认证、两层门、LLM 统一网关与全部业务功能的前提下建立自管积分账本：迁移版本 3 新增 `credit_wallets`/`credit_transactions`（共 11 张表）；普通账号首次需要时按 `FLUXCV_SIGNUP_CREDITS`（默认 100，范围 0..1,000,000）幂等发放初始积分并写一条 `signup` 流水，演示账号免扣不建钱包且不可调整；5 个活动业务 LLM 用途成功调用按 `max(1, ceil(total_tokens/1000))` 扣费并原子写入用量行/余额/`usage` 流水，失败与取消不扣费；余额 <1 在调用上游前返回 402 `INSUFFICIENT_CREDITS`；新增会话面余额接口与 3 个运维面积分接口（列表/流水/调整）；运维删除账号一并清理积分两表；工作区展示并刷新余额、统一积分不足提示；`/admin/accounts` 展示余额、调整积分与查看流水。首发不做在线支付、套餐商品、兑换码、订阅或 new-api 管理 API。
+- **3. 修改范围**：`backend/app/db/migrations.py`（v3 两表/索引/约束，不改 v1/v2）；`backend/app/services/credits.py`（新增账本/准入/扣费合并事务/运维查询调整）；`backend/app/models/credits.py`、`backend/app/routes/credits.py`、`backend/app/routes/admin_credits.py`、`backend/app/routes/__init__.py`、`backend/app/security.py`、`backend/app/exceptions.py`（余额/运维接口、`OPS_REQUESTS` 14 条、`InsufficientCredits` 402）；`backend/app/config.py`、`backend/.env.example`、`deploy/config.env.example`（`FLUXCV_SIGNUP_CREDITS`）；`backend/app/services/llm_gateway.py`、`llm_usage.py` 与业务调用点（`modules/resume_selection`、`modules/gap_fill`、`modules/data_entry/experience_service`、`modules/resume_import/service`、`suggestion_tasks`）及路由层身份传递（5 个用途计费、402 透传、`insufficient_credits`）；`backend/app/services/accounts.py`（删除清理积分两表）；后端测试与 `conftest.py`/`db_helpers.py`；前端 `types/index.ts`、`lib/api-client.ts`（6 个可计费方法 `runBillable` 与 402 映射）、`lib/credits-events.ts`、`components/credits-balance.tsx`、`components/admin-accounts-view.tsx`、`app/workspace/page.tsx`、`use-resume-import.ts`、`ai-errors.ts`/`.test.ts`、`errors.ts`。有意未改动：在线支付/订阅/套餐/兑换码/订单/new-api 管理 API（Non-Goals）；`point_tagging` 计费接入（当前无业务调用方，不新增调用）；`connection_test` 计费；`DELETE /api/profile/{user_id}` 既有语义（不动账号与积分）；既有 7 条静态路由与旧页面清理结果；无新增依赖。
+- **4. 实现方案**：见 `design.md` 与阶段 2 独立工程评审（0 必须/0 建议/2 可不管）。同库整数积分账本（1 分 = 1,000 总 token）；普通账号首次需要时幂等开立钱包并写单条 `signup`（初始 0 不写），注册不自动开立、迁移不批量发放；网关对 5 个活动计费用途在调用上游前 `ensure_can_call`，余额 <1 抛 402 且不调用上游；成功调用把用量行、余额扣减与 `usage` 流水写入同一事务，任一步失败整体回滚且业务结果正常返回；并发写按账号→钱包行锁序保证余额与流水 `balance_after` 一致；单次扣费允许余额为负；`SuggestionTaskManager` 增加可选 `ensure_can_call` 并在创建前/执行期处理 402 与 `insufficient_credits`；`POST /api/experience/structure` 按当前会话用户计费；运维三接口沿用管理令牌 401/503 语义并只返回白名单字段；前端 402 不进入鉴权失败分支，只触发余额刷新与统一提示。放弃方案与取舍见 `design.md`。
+- **5. 测试与验证**：见本文件“任务验证”“回归验证”“QA”“验收条件”；全量 pytest `1814 passed, 1 skipped in 963.96s`（唯一 skip 为既有 Windows/POSIX 条件跳过）；`pip_audit -r requirements.txt` → `No known vulnerabilities found`；`npm audit --omit=dev --audit-level=high` → `found 0 vulnerabilities`；前端 `npm run lint`、`npx tsc --noEmit`、`npm run build` 通过（7 条静态路由）；真实 PG18.6 v2→v3 单 worker API QA `ALL 110 CHECKS PASSED`；真实 Chromium 浏览器 QA `ALL BROWSER QA CHECKS PASSED: 115`（审查修复后复跑仍 115 项）；规格一致性 18/18 任务、43/43 需求、219/219 场景、8/8 设计决定、规格外 0；独立只读审查 0 CRITICAL/0 WARNING/4 SUGGESTION（S1 `396ed93`、S2 `4224172` 已修复，S3/S4 判不处理并记为残留风险/未覆盖项）；对照基线无新增失败；CI 远端尚未运行（未推送），本地等价命令与 `check-commit-msg.sh` 已通过。
+- **6. 影响与风险**：数据库从 9 表/v2 升到 11 表/v3（纯增量，不改旧表旧数据）；存量普通账号首次需要积分数据时按当时配置发放一次初始积分，已有钱包不追发；所有业务 AI 接口在普通账号余额 <1 时新增 402 `INSUFFICIENT_CREDITS`（固定消息），后台建议任务新增 `insufficient_credits` 失败原因；`/api/experience/structure` 由原先无计费改为按当前会话用户计费（需登录会话不变）；运维面新增 3 条管理令牌路由并登记 `OPS_REQUESTS`；账号删除事务扩展清理积分两表；新增环境变量 `FLUXCV_SIGNUP_CREDITS`（启动非法拒绝、热更新非法忽略）；单 worker 部署前提不变。回退：应用回退到不识别 v3 的旧版会忽略积分两表但停止扣费/402，需先评估已发放余额与消费记录并按 `design.md` Rollback 处置（迁移为增量，旧表结构未变）；生产迁移前先备份。
+- **7. 效果展示**：真实浏览器 QA 截图（未入库辅助材料）：`01-workspace-balance.png`、`02-jd-402.png`、`03-import-402.png`、`04-suggestion-failed.png`、`05-demo-workspace-390.png`、`06-admin-loaded.png`、`07-admin-adjusted.png`、`08-admin-transactions.png`、`09-admin-after-actions.png`、`10-admin-390px.png`、`11-admin-503.png`；QA 记录见 `## QA`。
+- **8. 其他说明**：未覆盖的真实 Docker/Compose/Caddy/远端 GitHub Actions/生产主机迁移前备份恢复演练、完整 WCAG 2.2 AA 专项与 4.3 未覆盖前端交互见“未覆盖的范围”；审查 S3（同一账号累计大额调增可能 `integer` 溢出 500）与 S4（建议任务陈旧结果防护与成功追加渲染缺前端自动化 DOM 断言）未处理并记残留风险/未覆盖项；阶段 6 规格与文档同步已完成；阶段 7 归档完成后更新交付状态。
+- **9. 提交前自检**：只勾已实际做到项——PR 仅含本任务改动（待推送前复核）；Lint/类型/测试已在最终提交运行；AC 逐条有证据（AC12 已随阶段 6 关闭）；文档已随阶段 6 更新；第 6 节已写明影响与回退；diff 无密钥/凭证/个人数据/本机路径（阶段 5 与阶段 6 扫描通过）。
+
+### 阶段 6 规格同步报告
+
+#### 一、门禁前要用户处理的
+
+无（全部能力合并/新建成功，无阻塞、无 `TBD` Purpose、无退役能力）。
+
+#### 二、本次同步明细
+
+- `.viberigor/specs/credits-billing/spec.md`：**新建**（11 需求 / 45 场景，Purpose 取自规格变更原文）。
+  - 新增（11 条）：积分单位与初始积分配置、钱包首次开立与幂等发放、成功扣费规则与流水、失败与取消不扣费、余额不足准入与 402 语义、用量与扣费原子事务、并发扣费一致性、会话面余额接口、运维积分列表、运维积分流水查询、运维积分调整。
+- `.viberigor/specs/llm-management/spec.md`：**合并**（12 需求 / 67 场景）。
+  - 新增（1 条）：积分计费与余额准入（6 场景）。
+  - 修改（4 条）：统一调用入口（2→3 场景）、输出校验与失败分类（4→5 场景）、用量记录（7→8 场景）、现有行为不变（3→4 场景）。
+- `.viberigor/specs/api-access-control/spec.md`：**合并**（15 需求 / 53 场景）。
+  - 新增（1 条）：前端积分接口凭据与 402 门禁语义（2 场景）。
+  - 修改（3 条）：受保护接口需要管理令牌（9→10 场景）、业务接口需要登录会话（5→6 场景）、请求身份与会话一致（3→4 场景）。
+- `.viberigor/specs/data-storage/spec.md`：**合并**（8 需求 / 38 场景）。
+  - 修改（6 条）：PostgreSQL 唯一运行时存储（4→5 场景）、数据库表与写入原子性（5→9 场景）、数据库迁移与版本记录（4→5 场景，正式规格旧场景“空库自动迁移到版本 2”“版本 1 数据库原地升级到版本 2”在规格变更中有意改写为版本 3 对应场景，并新增“版本 2 数据库原地升级到版本 3”）、测试数据库隔离（3→3 场景）、数据库备份脚本（3→3 场景）、数据库恢复脚本（4→5 场景）。
+- `.viberigor/specs/user-auth/spec.md`：**合并**（10 需求 / 40 场景）。
+  - 修改（2 条）：账号注册（5→6 场景）、预置演示账号（4→5 场景）。
+- `.viberigor/specs/account-governance/spec.md`：**合并**（8 需求 / 37 场景）。
+  - 修改（3 条）：删除账号与数据（6→7 场景）、演示账号治理约束（2→3 场景）、前端账号管理页（6→12 场景）。
+- `.viberigor/specs/workspace-ai/spec.md`：**合并**（13 需求 / 69 场景）。
+  - 新增（1 条）：工作区积分余额展示与刷新（6 场景）。
+  - 修改（3 条）：导入抽取接口契约（5→6 场景）、AI 错误提示不泄露输入与上游（3→4 场景）、缺口追问补点（5→5 场景）。
+- `.viberigor/specs/resume-selection/spec.md`：**合并**（9 需求 / 48 场景）。
+  - 修改（2 条）：LLM 失败的处理（7→9 场景）、选择只读（1→1 场景）。
+- `.viberigor/specs/gap-fill/spec.md`：**合并**（8 需求 / 36 场景）。
+  - 修改（3 条）：追问接口（4→4 场景）、回答接口（6→6 场景）、LLM 失败（3→4 场景）。
+- `.viberigor/specs/resume-import/spec.md`：**合并**（22 需求 / 118 场景）。
+  - 修改（3 条）：抽取失败与错误分类（3→4 场景）、现有点建议后台任务（6→8 场景）、界面建议分析状态与陈旧结果防护（5→6 场景）。
+
+自检：10 份正式规格均无 `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` 标题，所有需求位于唯一 `## Requirements` 下且含 SHALL/MUST、至少一个符合 WHEN/GIVEN+THEN 的场景；修改/新增块与规格增量逐字节一致，未提及的需求块与改前逐字节一致且顺序不变；无同名需求、无 `\ufffd`；十份均判定为已同步（脚本输出 `SELF-CHECK OK: all 10 formal specs pass structural + delta + preservation checks`）。同步脚本：`C:\Users\ThinkPad\AppData\Local\Temp\opencode\s68_sync_specs.py`，自检脚本：`C:\Users\ThinkPad\AppData\Local\Temp\opencode\s68_check_synced_specs.py`。未改动 `prd.md`、需求目录内的规格增量原文与未涉及的正式规格。
+
+### 交付状态
+
+- **本地提交**：已完成（阶段 1–5 提交见 `git log`；阶段 6 规格与文档同步本地提交）。
+- **推送**：未做（未获用户当次明确同意）。
+- **创建 PR**：未做（未获用户当次明确同意；PR 描述草稿见上）。
+- **合并**：未做（未获用户当次明确同意）。
+- **发布**：未做（未获用户当次明确同意）。
+- **阶段 6（规格与文档同步）**：已完成——正式规格 10 份已更新（见上报告）；`backend/API.md`、`README.md`、架构/领域模型、`.viberigor/rules/project.md` 与 `rules/scopes/backend.md` 已同步并本地提交；环境变量示例占位已在 `396ed93` 补充；未改动需求目录内的规格增量原文。
+- **范围外问题**：`.viberigor/issues.md` 既有条目未变，本变更未新增范围外问题条目。
