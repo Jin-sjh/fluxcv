@@ -39,7 +39,7 @@
 
 ## 4. 独立演示页 `/demo`
 
-- [ ] 4.1 演示预置数据、18 步定义与派生视图纯函数
+- [x] 4.1 演示预置数据、18 步定义与派生视图纯函数
   - Files: `frontend/src/app/demo/demo-data.ts`（新建）、`frontend/src/app/demo/demo-steps.ts`（新建）、`frontend/src/app/demo/demo-steps.test.ts`（新建）
   - Steps: 参考 `fluxcv-demo.html` 与设计 D7 整理类型化只读常量：张明档案（南京大学计算机硕士、东南大学软件本科）、6 个预置项目与 18 个经历点（含 `pt-01`、`pt-02`）、3 份简历摘要与完整快照源码、字节跳动算法 JD、追问与补全经历点、示例简历「李雷 · 算法工程师.pdf」解析预览、草稿审阅原句与建议，使用固定 id 与时间戳，不引入 `apiClient` 或 `localStorage`；定义 18 步数组（索引 0..17 对应第 1..18 步：`targetId`、标题、操作说明、目标按钮文案、`hint` 名称）与 `deriveDemoView(stepIndex)` 纯函数（0..18，18 为完成态）及 `prevStepIndex`/`nextStepIndex` 辅助；先写测试断言：步骤数 18、每步 `targetId` 唯一且非空、第 1 步不可再上一步、`deriveDemoView` 在每个阈值后的模态框开关/tab、勾选点、快照存在与查看态、导出菜单与提示、AI section 与预设结果正确、回退与重新开始清空派生结果、完成态保持。
   - Verify: `cd frontend && node --experimental-strip-types src/app/demo/demo-steps.test.ts` 全部 PASS；`npx tsc --noEmit`、`npm run lint` 通过

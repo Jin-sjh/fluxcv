@@ -14,6 +14,7 @@
 | 2.2 | `npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc/eslint/build 通过；grep 确认 login/register 默认 `/resumes`、互跳条件 `next === "/resumes"` | 深链与非法 next 行为由浏览器走查在 5.2 记录 |
 | 3.1 | `npx tsc --noEmit`；`npm run lint`；`npm run build`；`node --experimental-strip-types src/lib/resume-export.test.ts` | tsc/eslint/build 通过；10 tests passed | 新增 `ExportMenu`（Radix Popover 四项固定标签）、编辑页四格式导出与离屏 `.fluxcv-print-root`/`.fluxcv-png-root`、`globals.css` 离屏/打印/PNG 白底去阴影样式、`captureResumePng` 静态定位与图片占位兜底；浏览器四格式走查见 5.2 |
 | 3.2 | `npx tsc --noEmit`；`npm run lint`；`npm run build`；grep `export-panel|ExportPanel|tab=export` | tsc/eslint/build 通过；grep 0 匹配；`export-panel.tsx` 已删除 | 移除 `TabKey`/`TAB_KEYS`/`LEGACY_TABS` 的 export、导出页签、`ExportPanel` 引入、`printDoc`/`printTitle` 与模态框内打印根；顺带移除仅服务导出面板的 `snapshotsLoading`/`snapshotsError` 状态；`?tab=export` 浏览器行为见 5.2 |
+| 4.1 | `node --experimental-strip-types src/app/demo/demo-steps.test.ts`；`npx tsc --noEmit`；`npm run lint` | 17 tests passed；tsc 0 错误；eslint 0 错误 | 新建 `demo-data.ts`（张明档案、6 项目、18 点、3 简历完整源码、JD/追问/导入预览/草稿审阅，固定 id 与时间戳）、`demo-steps.ts`（18 步定义、`deriveDemoView` 0..18、`prevStepIndex`/`nextStepIndex`）、`demo-steps.test.ts`；不引入 `apiClient` 或存储 |
 
 ## 规格一致性
 
