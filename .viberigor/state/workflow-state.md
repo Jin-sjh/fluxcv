@@ -5,11 +5,11 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 70（用户中心 + 演示模式 + 导出入口调整；阶段 1 提案 `proposal.md` 与 `change.yaml` 已写，阶段 1 门禁待用户确认）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `58c20c2`（执行段 69 需求记录提交），执行段 70 阶段 1 产物尚未提交待用户确认后本地提交
-- 当前需求及其目录：`.viberigor/changes/user-center-demo/`（阶段 1 `change.yaml` + `proposal.md`，待用户确认范围与验收）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
+- 活跃执行段：执行段 70（用户中心 + 演示模式 + 导出入口调整；阶段 1 提案已确认并提交 `981c06b`，阶段 2 `design.md` 已写，阶段 2 门禁待用户确认）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD `981c06b`（阶段 1 提案提交），阶段 2 设计产物尚未提交待用户确认
+- 当前需求及其目录：`.viberigor/changes/user-center-demo/`（`change.yaml` + `proposal.md` 已确认，`design.md` 待确认）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
 - 正式规格：变更 D 阶段 6 已同步（新建 `.viberigor/specs/credits-billing/spec.md` 11 需求/45 场景；合并 `llm-management` 12/67、`api-access-control` 15/53、`data-storage` 8/38、`user-auth` 10/40、`account-governance` 8/37、`workspace-ai` 13/69、`resume-selection` 9/48、`gap-fill` 8/36、`resume-import` 22/118；自检 10 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
-- 本任务起点提交与最近一次提交：阶段 1 起点 `6814f48`（需求记录提交见 `git log`）
+- 本任务起点提交与最近一次提交：任务起点 `6814f48`，最近一次提交 `981c06b`（阶段 1 提案）
 - 阻塞与所需输入：用户已要求暂缓，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入本提案）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
 - 最后更新时间：2026-12-30
 
@@ -2455,18 +2455,21 @@
 - 关联需求或任务编号、需求目录：`.viberigor/changes/user-center-demo/`
 - 任务等级（L0–L4）：L2（C3 跨多个前端页面与模块；R2 仅前端展示与交互，不改后端接口/数据结构/权限/生产数据）
 - 开始时间：2026-12-30
-- 结束时间：进行中（阶段 1 提案已写，阶段 1 门禁待用户确认）
+- 结束时间：进行中（阶段 1 已确认并提交 `981c06b`，阶段 2 设计已写待用户确认）
 
 ### 步骤表
 
 | 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S70-1 | 1. 需求与分级 | 按用户口述需求（用户中心 + 演示使用入口 + 导出迁移与 PNG）逐项澄清范围、验收与保留行为，定级并写 `change.yaml` 与 `proposal.md`，输出阶段 1 小结待用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/user-center-demo/change.yaml`（`created: 2026-12-30`）、`proposal.md`（L2，C3/R2；4 组 What Changes、6 组保留行为、9 条 AC；New `demo-mode`；Modified `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`）；阶段 1 门禁待用户确认 | 用户确认后本地提交阶段 1 产物并进入阶段 2 写 `design.md` |
+| S70-1 | 1. 需求与分级 | 按用户口述需求（用户中心 + 演示使用入口 + 导出迁移与 PNG）逐项澄清范围、验收与保留行为，定级并写 `change.yaml` 与 `proposal.md`，输出阶段 1 小结待用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/user-center-demo/change.yaml`（`created: 2026-12-30`）、`proposal.md`（L2，C3/R2；4 组 What Changes、6 组保留行为、9 条 AC；New `demo-mode`；Modified `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`）；用户已确认提案并本地提交 `981c06b` | 进入阶段 2 写 `design.md` |
+| S70-2 | 2. 方案 | 只读调研前端页面、组件、依赖与正式规格/归档经验，写 `design.md`（用户中心、默认落地、导出菜单与 PNG 方案、演示页 18 步与状态派生、影响/兼容/回归/回退/风险），输出阶段 2 小结待用户确认 | vr-frontend、vr-spec-propose | 已完成（待确认） | `.viberigor/changes/user-center-demo/design.md`（D1–D9：用户中心原地扩展与登出归属、登录默认 `/resumes`、导出菜单迁入编辑页与打印/截图根移出模态框、`html-to-image` 动态加载 PNG 捕获与自适应像素比、移除导出页签与 `?tab=export` 按未知处理、演示页纯前端 `stepIndex` 派生状态、18 步清单与预设结果、引导/高亮/禁用/无障碍、7 份正式规格影响映射）；阶段 2 门禁待用户确认 | 用户确认方案后本地提交阶段 2 设计产物并进入阶段 3 写规格变更与 `tasks.md` |
 
 ### 事件历史
 
 - `2026-12-30` `S70-1`：用户提出把「我的简历」扩展为用户中心、登录初次跳转到这里并提供「演示使用」进入预设演示模式；经逐项澄清确认：原地扩展 `/resumes`（路由不变，标题改「用户中心」，保留简历列表并新增账号信息区与演示入口，登录/注册默认跳转 `/resumes`、`?next=` 优先）；演示为独立前端页 `/demo`，内容全部预置（预置简历 + 用户人设），用户不能修改，只能按步骤引导高亮点击指定控件跟着走，覆盖核心流程 + AI 增强全部，不演示注册登录/修改密码/积分/账号管理；`/demo` 走 `SessionGate`，退出固定回 `/resumes`，演示内导出只显示预设菜单与结果。用户追加要求：工作区顶部「导出 .md」不能只有 md，把功能区导出迁移到这个按钮并去掉功能区导出页签；澄清确认顶部按钮改为「导出」下拉菜单，导出当前打开的简历：Markdown (.md)、纯文本 (.txt)、PDF（打印另存）、PNG（单张完整长图，A4 宽度高度随内容，纯前端生成），删除「功能」弹窗导出页签/`ExportPanel`，旧 `?tab=export` 按未知 tab 处理。只读核实：`frontend/src/app/resumes/page.tsx`、`resume-editor.tsx`（顶部单一 `导出 .md`，`handleExport` 只调 `format=markup`）、`workspace/page.tsx`（`LEGACY_TABS` 含 export、`TabsContent value="export"` 使用 `ExportPanel`、打印根节点在模态框内）、`export-panel.tsx`（每份快照 md/txt/pdf）、`login/page.tsx`/`register/page.tsx`（默认 `/workspace`、`safeNext`）、`session-gate.tsx`、相关正式规格 `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`。写出 `change.yaml` 与 `proposal.md`；未改业务代码、未改正式规格、未跑测试、未提交。
 - `2026-12-30` `S70-1` 澄清记录：用户连续确认 6 项选择（用户中心形态=原地扩展 `/resumes`；演示形态=独立演示页 `/demo`；演示数据=全部预置且不可修改、按指示点击；引导形式=步骤引导 + 高亮指定按钮；覆盖范围=核心流程 + AI 增强全部；导出交互=下拉菜单导出当前简历 + `?tab=export` 按未知处理 + 支持导出 PNG；PNG 形式=单张完整长图），并回复「ok」认可完整澄清结论清单。
+- `2026-12-30` `S70-1` 确认并提交：用户回复「ok」确认阶段 1 提案，本地提交 `981c06b docs(user-center-demo): 记录用户中心与演示模式提案`，进入阶段 2。
+- `2026-12-30` `S70-2`：只读补查 `resume-preview.tsx`（210mm 宽、297mm 最小高、内联主题样式与 Logo `<img>`）、`resumes/page.tsx`、`export-panel.tsx`、`resume-editor.tsx`、`workspace/page.tsx`（`?tab=` effect 对未知值收起、打印根在 `DialogPortal` 内）、`login/register` 的 `safeNext`/互链条件、`session-gate`、`change-password`、`credits-balance`、`globals.css` 打印规则、`snapshot-panel`、`ai-panel` 入口、`fluxcv-demo.html` 预置数据、`frontend/package.json`（已有 `@radix-ui/react-popover`，无截图库）与归档经验（workspace-modal-unified-nav、user-auth、unified-library-panel、credits-billing）。写出 `.viberigor/changes/user-center-demo/design.md`：用户中心原地扩展（登出迁入账号卡）、登录/注册默认 `/resumes`、编辑页顶部 Popover 四项导出菜单、移除 `ExportPanel` 与导出页签、打印/截图根迁出模态框、PNG 采用动态加载 `html-to-image` + 离屏真实 `ResumePreview` + 自适应像素比（不新增后端）、演示页独立 `/demo` + `SessionGate` + `stepIndex` 派生状态 + 18 步引导与预设结果、D9 规格影响映射，以及兼容/回归/回退/风险。未改业务代码、未改正式规格、未跑测试、未提交。
 
 ### 本次小结（阶段 1）
 
@@ -2474,3 +2477,10 @@
 - 验证：本阶段仅只读调查与文档规划，未改业务代码、未改正式规格、未跑测试。
 - 未解决：阶段 1 门禁待用户确认提案；假设 `/demo` 走 `SessionGate`、退出回 `/resumes`、演示内导出只显示预设菜单与结果、PNG 渲染实现（是否引入前端依赖）留方案阶段定；未推送/PR/合并/发布。
 - 下一阶段：用户确认阶段 1 范围与验收后本地提交阶段 1 产物，进入阶段 2 写 `design.md`（含演示页步骤清单、预置数据来源、PNG 渲染方案、影响分析与回归范围）。
+
+### 本次小结（阶段 2）
+
+- 产物：`.viberigor/changes/user-center-demo/design.md`（D1–D9：用户中心原地扩展与登出归属；登录/注册默认 `/resumes` 与深链保留；编辑页顶部「导出」Popover 菜单承接 md/txt/PDF/PNG 并移除 `ExportPanel` 与导出页签、旧 `?tab=export` 按未知值收起；打印/截图根迁到编辑页离屏渲染；PNG 用 `html-to-image` 动态加载 + 真实 `ResumePreview` 离屏捕获、A4 宽 794 CSS px、高度随内容、2x 默认/长内容降 1x 保证不截断，纯前端不新增后端；演示页 `/demo` 独立于工作区、`SessionGate` 保护、零业务 `/api` 请求、`stepIndex` 纯函数派生视图、18 步清单覆盖列表/信息库/快照/导出菜单/AI 四项/完成态、高亮唯一含文字徽标、自由修改控件禁用、错误点击只提示不推进、支持上一步/重新开始/退出；D9 同步 7 份正式规格方向）；兼容、回归范围、回退与风险均已写明）。
+- 验证：本阶段仅只读调研与文档规划，未改业务代码、未改正式规格、未跑测试。
+- 未解决：阶段 2 门禁待用户确认方案（重点确认新增前端依赖 `html-to-image` 与 18 步演示清单；无其它未决问题）；未推送/PR/合并/发布。
+- 下一阶段：用户确认并本地提交阶段 2 设计产物后，进入阶段 3 写 `demo-mode` 新规格与 7 份规格增量、`tasks.md` 并提交。
