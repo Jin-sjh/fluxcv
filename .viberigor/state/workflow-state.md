@@ -5,8 +5,8 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `2d64dc8`（执行段 70 阶段 7 归档提交），已推送至 `origin/main`（2026-12-30 用户当次同意后 `git push origin main`，范围 `6814f48..2d64dc8` 共 22 个提交；`origin` 已按远端提示更新为 `git@github.com:Jin-sjh/fluxcv.git`）
+- 活跃执行段：执行段 71（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD `a0e67cd`（`docs: add upgrade guide for Docker Compose deployment`；执行段 70 之后新增的文档提交），本地工作区有执行段 71 未提交改动
 - 当前需求及其目录：无活跃需求目录；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
 - 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；本地全部提交（含变更 A/B/C/D 与执行段 70）已于 2026-12-30 推送至 `origin/main`，未开 PR、未合并、未发布
@@ -2531,3 +2531,22 @@
 - 验证：`vr-spec-archive` 核对目录 7 类文件齐全、`tasks.md` 10/10 勾选、正式规格 8 份已一致、归档目标不存在后 `git mv`（原位置已不存在、目标文件齐全）；`vr-test-baseline` 更新记录检查计数与已知失败（仅 `plain-text-to-source.test.ts` 历史失败）；`check-commit-msg.sh --range 2ba6ec2..HEAD` 退出 0。
 - 未解决：推送/创建 PR/合并/发布未做（未获用户当次明确同意）；未覆盖项沿用归档 `verification.md`；范围外问题无新增。
 - 下一阶段：执行段 70 已关闭；待用户决定是否推送、创建 PR、合并或发布。
+
+## 执行段 71
+
+| 步骤 | 内容 | 所用 Skill | 产物 | 状态 | 验证证据 | 下一步 |
+|---|---|---|---|---|---|---|
+| S71-1 | 1. 复现 `\u0000` 写库 500、定位根因与同类隐患 | vr-debug | 复现命令、根因证据、会失败的测试 | 已完成 | 真实 PG 18 复现 `选 Eos Editors\u0000` 触发 `psycopg.errors.UntranslatableCharacter`；实测 PG JSONB 仅拒绝 `\u0000` 与孤立 surrogate，`\x01`/`\x7f`/`\x85` 可接受；根因产生处为 `app/db/connection.py::jsonb()` 无清洗，上游 `extract_text`/`save_source` 原样透传；新增 `test_db_jsonb_sanitization.py` 两用例先失败 | 最小修复 |
+| S71-2 | 2. 最小修复 + 回归验证 + B8/B9 清理 | vr-debug、vr-implement、vr-verify-done | `connection.py`、`text_extraction.py`、`requirements.txt`、`.gitignore`、`deploy/config.env.example`、`backend/tests/*` | 已完成 | 定向测试 `test_db_jsonb_sanitization.py` + `test_resume_import_source.py` + `test_resume_import_extraction.py` + `test_deployment_config.py` 45 passed；全量后端测试 `1818 passed, 1 skipped in 1000.78s`（A1+B1+B2+B8+B9）；`pip_audit -r backend/requirements.txt` 0 漏洞；`git diff --check` 无空白问题；提交后按 `check-commit-msg.sh` 核对 | 本地提交；不推送/不开 PR/不发布（未获授权） |
+
+### 事件历史
+
+- `2026-12-30` `S71-1`：用户要求检查处理部署问题清单。核实根因并在隔离 PG 18（127.0.0.1:55600 `fluxcv_diag_test`）复现 `选 Eos Editors\u0000` 导致 `/api/import/{uid}/source` 返回 500（`UntranslatableCharacter`）。逐项验证清单：A1/B1/B2 属实且收口应放在唯一允许导入 psycopg 的 `app/db/connection.py::jsonb()`；A2 上游 Cloudflare 403/1010、A3 Docker 重置丢卷、A4 浏览器 VPN 错页、B3 注册无开关、B4 凭据集中与浏览器令牌、B5 手工备份、B6 公网双链路、B7 cloudflared 过期均为配置/运维/既有 `public-operation-readiness` 范围；B8 `playwright`/`numpy`/`websockets`/`aiohttp` 在 `backend/app` 零导入；B9 `docker-compose.override.yml` 未跟踪也未 gitignore。用户确认本轮只处理 A1+B1+B2+B8+B9。
+- `2026-12-30` `S71-2`：先写 `test_db_jsonb_sanitization.py`（2 失败）与 `test_resume_import_source.py::test_source_with_postgres_illegal_codepoints`（复现 500）；在 `connection.py` 增 `sanitize_for_jsonb()` 递归去掉 NUL 与孤立代理并在 `jsonb()` 调用，在 `text_extraction.extract_text()` 出口归一化提取文本；测试修正（HTTPX 无法编码孤立 surrogate 字节，改用字面 `\u0000` JSON 请求；DOCX 解析不接受 XML 1.0 非法 NUL，改测 PDF）后定向 39 passed、全量 1818 passed/1 skipped。随后按用户选择处理 B8（`requirements.txt` 删 4 个零导入依赖，保留 `pypdf`）、B9（`.gitignore` 加 `docker-compose.override.yml`，`deploy/config.env.example` 补说明与测试断言）；`pip_audit` 0 漏洞、定向 45 passed、全量后端测试再跑，工作区干净（除执行记录）后本地提交。
+
+### 本次小结（L1）
+
+- 产物：`backend/app/db/connection.py`、`backend/app/modules/resume_import/text_extraction.py`、`backend/requirements.txt`、`.gitignore`、`deploy/config.env.example`、`backend/tests/test_db_jsonb_sanitization.py`（新增）、`backend/tests/test_resume_import_source.py`、`backend/tests/test_resume_import_extraction.py`、`backend/tests/test_deployment_config.py`、`.viberigor/state/workflow-state.md`。
+- 验证：`test_db_jsonb_sanitization.py` + `test_resume_import_source.py` + `test_resume_import_extraction.py` + `test_deployment_config.py` 45 passed；全量后端测试 1818 passed、1 skipped（唯一 skip 为 Windows POSIX 权限位用例，沿用基线）；`pip_audit -r backend/requirements.txt` 无已知漏洞；`git diff --check` 无空白问题。
+- 未解决：A2/A3/A4/B3/B4/B5/B6/B7 按用户选择本轮不处理；A2 需提供可用上游 API 地址与密钥，A3/B5 与 B3/B4 已纳入 `.viberigor/changes/public-operation-readiness/proposal.md`，A4/B6/B7 为宿主/浏览器运维动作。未推送/未开 PR/未合并/未发布（未获当次明确同意）。
+- 下一阶段：执行段 71 关闭；等全量回归最终结果与用户后续决定。

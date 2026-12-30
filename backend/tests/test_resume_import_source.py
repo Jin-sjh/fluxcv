@@ -52,6 +52,20 @@ class TestSourceSaveSuccess:
         assert exp.status_code == 200
         assert exp.json()["content"] == text
 
+    def test_source_with_postgres_illegal_codepoints(self, auth_client, uid):
+        """Uploaded resume text containing NUL or lone surrogates must save, not 500."""
+        text_json = '{"text": "选 Eos Editors\\u0000 其他内容", "scenario": "campus_recruit", "title": "孙建昊-南京大学-A"}'
+        resp = auth_client.post(
+            f"/api/import/{uid}/source",
+            content=text_json.encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        assert resp.status_code == 200, resp.text
+        resume_id = resp.json()["id"]
+        src = auth_client.get(f"/api/resumes/{uid}/{resume_id}/source")
+        assert src.status_code == 200
+        assert src.json()["content"] == "选 Eos Editors 其他内容"
+
     def test_profile_default_scenario(self, auth_client, uid):
         """POST without scenario uses the profile's default_scenario."""
         _set_default_scenario(auth_client, uid, "social_recruit")

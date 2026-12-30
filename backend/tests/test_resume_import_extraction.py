@@ -134,6 +134,24 @@ class TestTextExtractionSupported:
         assert "Para1" in text
         assert "Para2" in text
 
+    def test_extracted_text_strips_postgres_illegal_codepoints(self, auth_client, uid):
+        """Extracted .txt/.pdf text must not carry NUL into the editor / JSONB save."""
+        resp = auth_client.post(
+            f"/api/import/{uid}/extract",
+            files={"file": ("resume.txt", "选 Eos Editors\u0000 其他内容".encode("utf-8"), "text/plain")},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["text"] == "选 Eos Editors 其他内容"
+
+        pdf_bytes = _make_pdf_bytes().replace(b"John Smith", b"John\x00Smith")
+        resp2 = auth_client.post(
+            f"/api/import/{uid}/extract",
+            files={"file": ("resume.pdf", pdf_bytes, "application/pdf")},
+        )
+        assert resp2.status_code == 200
+        assert "\u0000" not in resp2.json()["text"]
+        assert "John" in resp2.json()["text"]
+
 
 # --- tests: validation failures --------------------------------------------
 

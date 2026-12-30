@@ -10,7 +10,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
-
+from app.db.connection import sanitize_for_jsonb
 from app.exceptions import ResumeImportException
 from app.models.resume_import import (
     DOCX_MAX_ENTRIES,
@@ -243,4 +243,4 @@ def extract_text(filename: str, data: bytes) -> tuple[str, str]:
             status_code=422,
         )
 
-    return text, name
+    return sanitize_for_jsonb(text), name

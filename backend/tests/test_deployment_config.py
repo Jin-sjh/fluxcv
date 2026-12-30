@@ -122,6 +122,7 @@ def test_gitignore_ignores_runtime_and_backups_but_tracks_demo_fixtures():
     }
     assert "backups/" in ignored_lines
     assert ".env" in ignored_lines
+    assert "docker-compose.override.yml" in ignored_lines
     assert "backend/data/user_*.json" in ignored_lines
     assert "!backend/data/user_demo_*.json" in ignored_lines
     assert "!backend/data/user_fullstack_001.json" in ignored_lines

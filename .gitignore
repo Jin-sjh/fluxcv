@@ -72,6 +72,7 @@ logs/
 # Production deployment secrets and backup archives
 deploy/config/
 backups/
+docker-compose.override.yml
 
 # backend/data tracks demo data only. Everything generated at runtime stays ignored.
 backend/data/accounts.json

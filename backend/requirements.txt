@@ -21,15 +21,9 @@ openai>=1.3.0
 # HTTP & Networking
 python-multipart>=0.0.6
 httpx>=0.24.0
-websockets>=12.0
-aiohttp>=3.9.1
 
 # Utilities
 python-dotenv>=1.0.0
-numpy>=1.24.0
 
 # File parsing (resume import)
 pypdf>=7.4.2,<8.0.0
-
-# Optional: Browser automation for PDF generation
-playwright>=1.40.0

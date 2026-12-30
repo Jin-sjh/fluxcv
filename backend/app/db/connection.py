@@ -107,6 +107,39 @@ def unique_violation_constraint(exc: BaseException) -> Optional[str]:
     return getattr(diagnostics, "constraint_name", None)
 
 
+def sanitize_for_jsonb(value: Any) -> Any:
+    """Recursively drop code points PostgreSQL's jsonb cannot represent.
+
+    PostgreSQL rejects U+0000 (and JSON escapes of it) and lone UTF-16
+    surrogates inside JSON strings. Dropping them at the jsonb() boundary keeps
+    every JSONB write in the app safe regardless of the source (uploaded resume
+    text, profile fields, chat messages, LLM output, seed fixtures).
+    """
+    if isinstance(value, str):
+        chars = []
+        skip_high_surrogate = False
+        for ch in value:
+            code = ord(ch)
+            if skip_high_surrogate:
+                skip_high_surrogate = False
+                if 0xDC00 <= code <= 0xDFFF:
+                    continue  # paired low surrogate: drop the orphaned high half
+            if code == 0 or 0xD800 <= code <= 0xDFFF:
+                if 0xD800 <= code <= 0xDBFF:
+                    skip_high_surrogate = True
+                continue
+            chars.append(ch)
+        return "".join(chars)
+    if isinstance(value, dict):
+        return {
+            sanitize_for_jsonb(key): sanitize_for_jsonb(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [sanitize_for_jsonb(item) for item in value]
+    return value
+
+
 def jsonb(value: Any) -> Jsonb:
     """Wrap a Python value for a JSONB parameter without importing psycopg elsewhere."""
-    return Jsonb(value)
+    return Jsonb(sanitize_for_jsonb(value))
