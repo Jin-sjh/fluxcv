@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | `node --experimental-strip-types src/lib/resume-export.test.ts`；`npx tsc --noEmit`；`npm run lint` | 9 tests passed；tsc 0 错误；eslint 0 错误 | 覆盖 safeFilename/exportFilename/MIME/computePixelRatio/normalizePngError；下载辅助仅调用时访问 DOM |
+| 1.2 | `npm install --save-exact html-to-image`；`npm ls html-to-image`；`npm audit --omit=dev --audit-level=high`；`node --experimental-strip-types src/lib/resume-export.test.ts`；`npx tsc --noEmit`；`npm run lint`；`npm run build` | `html-to-image@2.3.86` 已锁定；10 tests passed；tsc/eslint/build 通过（7 条静态路由）；audit 因 npmmirror 镜像 `NOT_IMPLEMENTED` 无法执行 | 新增 `captureResumePng`（动态 import、等字体/图片/两帧、自适应像素比、toBlob、错误归一）；无 DOM 环境错误归一用例通过 |
 
 ## 规格一致性
 

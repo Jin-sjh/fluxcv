@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   MAX_CANVAS_HEIGHT,
   TEXT_EXPORT_INFO,
+  captureResumePng,
   computePixelRatio,
   exportFilename,
   normalizePngError,
@@ -81,5 +82,14 @@ test("normalizePngError 输出统一可读错误", () => {
     "PNG 导出失败：图片生成超时"
   );
 });
+
+const pngError = await captureResumePng({} as HTMLElement).then(
+  () => null,
+  (error: unknown) => error
+);
+assert.ok(pngError instanceof Error);
+assert.match(pngError.message, /^PNG 导出失败/);
+console.log("PASS captureResumePng 失败时返回归一的可读错误");
+passed += 1;
 
 console.log(`\n${passed} tests passed`);

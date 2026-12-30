@@ -6,7 +6,7 @@
   - Files: `frontend/src/lib/resume-export.ts`（新建）、`frontend/src/lib/resume-export.test.ts`（新建）
   - Steps: 先写 `node:assert/strict` 风格测试覆盖：`safeFilename(title, resumeId)` 去掉 `\ / : * ? " < > |`、去首尾空白、保留中文标题、净化后为空回退 `resume-<resumeId>`；`.md`/`.txt`/`.png` 文件名与 MIME（`text/markdown;charset=utf-8`、`text/plain;charset=utf-8`、`image/png`）；`computePixelRatio(height, maxCanvasHeight)` 默认返回 2、`height * 2` 超过阈值时返回 1、短内容保持 2。再实现 `frontend/src/lib/resume-export.ts` 的纯函数与浏览器下载辅助 `downloadText`/`downloadBlob`（仅在调用时访问 DOM，供编辑页与后续导出复用），删除编辑页内联重复实现留到 3.2。运行测试与静态检查。
   - Verify: `cd frontend && node --experimental-strip-types src/lib/resume-export.test.ts` 全部 PASS；`npx tsc --noEmit`、`npm run lint` 通过
-- [ ] 1.2 引入 `html-to-image` 并实现 PNG 长图捕获封装
+- [x] 1.2 引入 `html-to-image` 并实现 PNG 长图捕获封装
   - Files: `frontend/package.json`、`frontend/package-lock.json`、`frontend/src/lib/resume-export.ts`、`frontend/src/lib/resume-export.test.ts`
   - Steps: 在 `frontend` 安装固定版本的 `html-to-image`（MIT）并更新锁文件；在 `resume-export.ts` 增加 `captureResumePng(node, options)`：仅在被调用时动态 `import("html-to-image")`，等待 `document.fonts?.ready` 与节点内图片 `decode()`/`complete`（带超时兜底），再等两帧布局稳定；读取节点宽度与 `scrollHeight`，用 `computePixelRatio` 决定像素比，调用 `toBlob(node, { pixelRatio, backgroundColor: "#ffffff", width, height })`，返回空或抛错统一转为可读错误（如「PNG 导出失败，请稍后重试」），成功返回 Blob 供调用方下载并回收 URL。测试补充错误归一与像素比/文件名用例，不测真实浏览器绘制。
   - Verify: `cd frontend && npm ls html-to-image` 已安装；`npm audit --omit=dev --audit-level=high` 无新增高危；`node --experimental-strip-types src/lib/resume-export.test.ts` PASS；`npx tsc --noEmit`、`npm run lint`、`npm run build` 通过

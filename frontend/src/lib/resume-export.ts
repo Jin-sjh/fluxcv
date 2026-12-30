@@ -35,6 +35,91 @@ export function normalizePngError(error: unknown): string {
   return "PNG 导出失败，请稍后重试";
 }
 
+async function waitForFonts(timeoutMs: number): Promise<void> {
+  const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+  if (!fonts?.ready) return;
+  await Promise.race([
+    fonts.ready.then(() => undefined),
+    new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+  ]);
+}
+
+async function waitForImages(node: HTMLElement, timeoutMs: number): Promise<void> {
+  const images = Array.from(node.querySelectorAll("img"));
+  if (images.length === 0) return;
+  await Promise.all(
+    images.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          const finish = () => {
+            img.removeEventListener("load", finish);
+            img.removeEventListener("error", finish);
+            window.clearTimeout(timer);
+            resolve();
+          };
+          img.addEventListener("load", finish);
+          img.addEventListener("error", finish);
+          const timer = window.setTimeout(finish, timeoutMs);
+        })
+    )
+  );
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+      resolve();
+      return;
+    }
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+export interface CaptureResumePngOptions {
+  maxCanvasHeight?: number;
+  mediaTimeoutMs?: number;
+}
+
+/**
+ * 用 html-to-image 把离屏预览节点捕获为白底 PNG Blob（完整高度、A4 宽度）。
+ * 库只在调用时动态加载；任何失败都归一为以「PNG 导出失败」开头的可读错误。
+ */
+export async function captureResumePng(
+  node: HTMLElement,
+  options: CaptureResumePngOptions = {}
+): Promise<Blob> {
+  const mediaTimeoutMs = options.mediaTimeoutMs ?? 3000;
+  try {
+    await waitForFonts(mediaTimeoutMs);
+    await waitForImages(node, mediaTimeoutMs);
+    await nextFrame();
+    await nextFrame();
+    const width = node.scrollWidth || node.offsetWidth;
+    const height = node.scrollHeight || node.offsetHeight;
+    if (!width || !height) {
+      throw new Error("PNG 导出失败：渲染区域为空");
+    }
+    const pixelRatio = computePixelRatio(height, options.maxCanvasHeight);
+    const { toBlob } = await import("html-to-image");
+    const blob = await toBlob(node, {
+      width,
+      height,
+      pixelRatio,
+      backgroundColor: "#ffffff",
+    });
+    if (!blob) {
+      throw new Error("PNG 导出失败：未能生成图片");
+    }
+    return blob;
+  } catch (error) {
+    throw new Error(normalizePngError(error));
+  }
+}
+
 export function downloadBlob(filename: string, blob: Blob): void {
   const url = window.URL.createObjectURL(blob);
   const anchor = document.createElement("a");
