@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Download, Plus, Save } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Plus, Save } from "lucide-react";
 import { ReferenceResumeDialog } from "@/components/reference-resume-dialog";
 import {
   ResumeCodeEditor,
@@ -43,6 +43,13 @@ import {
 } from "@/lib/resume-source";
 import { entryFieldTemplate } from "@/components/resume-form-editor";
 import { getUser } from "@/lib/session";
+import {
+  TEXT_EXPORT_INFO,
+  captureResumePng,
+  downloadBlob,
+  downloadText,
+  exportFilename,
+} from "@/lib/resume-export";
 import type {
   ResumeSnapshot,
   ResumeStatus,
@@ -50,6 +57,7 @@ import type {
   ScenarioTemplate,
 } from "@/types";
 import { errorMessage } from "./errors";
+import { ExportMenu, type ExportAction } from "./export-menu";
 import { WorkspaceLoadingScreen } from "./loading-screen";
 
 type EditorMode = "form" | "source";
@@ -132,11 +140,6 @@ function reorderSectionsByTemplate(
   return ordered;
 }
 
-function safeFilename(title: string, resumeId: string): string {
-  const cleaned = title.replace(/[\\/:*?"<>|]/g, "_").trim();
-  return cleaned || `resume-${resumeId}`;
-}
-
 function formatTimeOfDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -144,18 +147,6 @@ function formatTimeOfDay(value: string): string {
   const minutes = String(date.getMinutes()).padStart(2, "0");
   const seconds = String(date.getSeconds()).padStart(2, "0");
   return `${hours}:${minutes}:${seconds}`;
-}
-
-function downloadText(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
-  const url = window.URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(anchor);
 }
 
 /** 左侧/顶部大纲导航：列出所有模块，支持点击定位、折叠/展开。 */
@@ -283,6 +274,12 @@ export function ResumeEditor({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportRender, setExportRender] = useState<{
+    mode: "print" | "png";
+    doc: ResumeDocument;
+    title: string;
+  } | null>(null);
+  const pngRootRef = useRef<HTMLDivElement>(null);
   const [templates, setTemplates] = useState<ScenarioTemplate[]>([]);
   const [scenarioSaving, setScenarioSaving] = useState(false);
   const [scenarioError, setScenarioError] = useState<string | null>(null);
@@ -465,22 +462,97 @@ export function ResumeEditor({
     }
   };
 
-  const handleExport = async () => {
+  const handleExport = async (action: ExportAction) => {
     if (!userId || !resumeId || !snapshot || exporting) return;
     setExporting(true);
     setExportError(null);
     setExportMessage(null);
     try {
+      if (action === "markdown" || action === "text") {
+        const format = action === "markdown" ? "markup" : "text";
+        const content = await apiClient.exportResumeSnapshot(userId, resumeId, format);
+        const info = TEXT_EXPORT_INFO[format];
+        const filename = exportFilename(snapshot.title, resumeId, info.extension);
+        downloadText(filename, content, info.mime);
+        setExportMessage(`已导出“${filename}”`);
+        setExporting(false);
+        return;
+      }
       const content = await apiClient.exportResumeSnapshot(userId, resumeId, "markup");
-      const filename = `${safeFilename(snapshot.title, resumeId)}.md`;
-      downloadText(filename, content, "text/markdown;charset=utf-8");
-      setExportMessage(`已导出“${filename}”`);
+      const doc = parseResumeSource(content);
+      if (action === "pdf") {
+        setExportRender({
+          mode: "print",
+          doc,
+          title: exportFilename(snapshot.title, resumeId, "pdf"),
+        });
+      } else {
+        setExportRender({
+          mode: "png",
+          doc,
+          title: exportFilename(snapshot.title, resumeId, "png"),
+        });
+      }
     } catch (error) {
       setExportError(errorMessage(error));
-    } finally {
       setExporting(false);
     }
   };
+
+  // PDF：离屏打印根渲染完成后临时改标题并触发浏览器打印，afterprint / 5 秒兜底恢复。
+  useEffect(() => {
+    if (exportRender?.mode !== "print") return;
+    const task = exportRender;
+    const previousTitle = document.title;
+    document.title = task.title;
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      window.print();
+      setExportRender(null);
+      setExporting(false);
+    });
+    const restoreTitle = () => {
+      document.title = previousTitle;
+    };
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    const fallback = window.setTimeout(restoreTitle, 5000);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
+      window.removeEventListener("afterprint", restoreTitle);
+      document.title = previousTitle;
+    };
+  }, [exportRender]);
+
+  // PNG：等离屏节点渲染后捕获为完整长图并下载；失败归一为可读错误，不影响其它格式。
+  useEffect(() => {
+    if (exportRender?.mode !== "png") return;
+    const task = exportRender;
+    let active = true;
+    const run = async () => {
+      try {
+        const node = pngRootRef.current;
+        if (!node) throw new Error("PNG 导出失败：渲染节点未就绪");
+        const blob = await captureResumePng(node);
+        if (!active) return;
+        downloadBlob(task.title, blob);
+        setExportMessage(`已导出“${task.title}”`);
+      } catch (error) {
+        if (active) setExportError(errorMessage(error));
+      } finally {
+        if (active) {
+          setExportRender(null);
+          setExporting(false);
+        }
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [exportRender]);
 
   if (loading && snapshot === null) {
     return <WorkspaceLoadingScreen label="正在加载简历…" />;
@@ -579,16 +651,7 @@ export function ResumeEditor({
             <Save className="h-4 w-4" aria-hidden />
             {saving ? "保存中…" : "保存"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void handleExport()}
-            disabled={exporting}
-            className="h-8 gap-1.5 bg-ink text-white hover:bg-ink/85"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            {exporting ? "导出中…" : "导出 .md"}
-          </Button>
+          <ExportMenu onSelect={(action) => void handleExport(action)} busy={exporting} />
         </div>
       </header>
 
@@ -760,6 +823,19 @@ export function ResumeEditor({
         readOnly={readOnly}
         onApply={handleLoadReference}
       />
+
+      {exportRender && (
+        <div
+          ref={exportRender.mode === "png" ? pngRootRef : undefined}
+          className={exportRender.mode === "png" ? "fluxcv-png-root" : "fluxcv-print-root"}
+          aria-hidden
+        >
+          {exportRender.mode === "print" && (
+            <h1 className="fluxcv-print-title">{exportRender.title}</h1>
+          )}
+          <ResumePreview document={exportRender.doc} styleSettings={DEFAULT_RESUME_STYLE} />
+        </div>
+      )}
     </main>
   );
 }

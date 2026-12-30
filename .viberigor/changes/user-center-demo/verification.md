@@ -12,6 +12,7 @@
 | 1.2 | `npm install --save-exact html-to-image`；`npm ls html-to-image`；`npm audit --omit=dev --audit-level=high`；`node --experimental-strip-types src/lib/resume-export.test.ts`；`npx tsc --noEmit`；`npm run lint`；`npm run build` | `html-to-image@2.3.86` 已锁定；10 tests passed；tsc/eslint/build 通过（7 条静态路由）；audit 因 npmmirror 镜像 `NOT_IMPLEMENTED` 无法执行 | 新增 `captureResumePng`（动态 import、等字体/图片/两帧、自适应像素比、toBlob、错误归一）；无 DOM 环境错误归一用例通过 |
 | 2.1 | `npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc/eslint/build 通过 | `/resumes` 标题「用户中心」、账号信息卡（用户名/CreditsBalance/修改密码/登出）与演示使用卡（`/demo`），header 登出移除；浏览器走查见 QA 5.2 |
 | 2.2 | `npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc/eslint/build 通过；grep 确认 login/register 默认 `/resumes`、互跳条件 `next === "/resumes"` | 深链与非法 next 行为由浏览器走查在 5.2 记录 |
+| 3.1 | `npx tsc --noEmit`；`npm run lint`；`npm run build`；`node --experimental-strip-types src/lib/resume-export.test.ts` | tsc/eslint/build 通过；10 tests passed | 新增 `ExportMenu`（Radix Popover 四项固定标签）、编辑页四格式导出与离屏 `.fluxcv-print-root`/`.fluxcv-png-root`、`globals.css` 离屏/打印/PNG 白底去阴影样式、`captureResumePng` 静态定位与图片占位兜底；浏览器四格式走查见 5.2 |
 
 ## 规格一致性
 

@@ -110,6 +110,14 @@ export async function captureResumePng(
       height,
       pixelRatio,
       backgroundColor: "#ffffff",
+      imagePlaceholder:
+        "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+      style: {
+        position: "static",
+        left: "0",
+        top: "0",
+        margin: "0",
+      },
     });
     if (!blob) {
       throw new Error("PNG 导出失败：未能生成图片");

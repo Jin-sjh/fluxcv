@@ -96,8 +96,20 @@
     radial-gradient(ellipse 48% 42% at 8% 92%, rgba(249, 203, 40, 0.10), transparent 64%);
 }
 
-.fluxcv-print-root {
-  display: none;
+.fluxcv-print-root,
+.fluxcv-png-root {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 210mm;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.fluxcv-png-root [data-resume-preview="true"] {
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 @page {
@@ -116,8 +128,12 @@
   .fluxcv-print-root {
     position: static;
     display: block;
+    width: auto;
     z-index: 2147483647;
     background: #ffffff;
+  }
+  .fluxcv-png-root {
+    display: none !important;
   }
   .fluxcv-print-root [data-resume-preview="true"] {
     width: 100%;
