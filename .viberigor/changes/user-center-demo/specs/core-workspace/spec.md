@@ -38,7 +38,7 @@
 - **THEN** 模态框收起、地址栏 `tab` 参数被删除，编辑器主区可正常交互与滚动
 
 ### Requirement: 导出为 Markdown 与纯文本
-工作区编辑页顶部「导出」菜单 SHALL 通过 `GET /api/resumes/{user_id}/{resume_id}/export` 导出当前打开的简历快照：「Markdown (.md)」使用 `format=markup` 保存为 `.md` 文件，「Markdown (.txt)」使用 `format=text` 保存为 `.txt` 文件；文件内容 MUST 与接口响应的 `content` 字段完全一致，文件名 SHALL 使用与简历标题一致的净化标题加扩展名（标题净化后为空时用 `resume-<resume_id>`）。导出只针对当前打开的简历，不包含未保存的修改。
+工作区编辑页顶部「导出」菜单 SHALL 通过 `GET /api/resumes/{user_id}/{resume_id}/export` 导出当前打开的简历快照：「Markdown (.md)」使用 `format=markup` 保存为 `.md` 文件，「纯文本 (.txt)」使用 `format=text` 保存为 `.txt` 文件；文件内容 MUST 与接口响应的 `content` 字段完全一致，文件名 SHALL 使用与简历标题一致的净化标题加扩展名（标题净化后为空时用 `resume-<resume_id>`）。导出只针对当前打开的简历，不包含未保存的修改。
 
 #### Scenario: 导出 Markdown
 - **WHEN** 用户在编辑页顶部「导出」菜单选择 Markdown 导出当前简历

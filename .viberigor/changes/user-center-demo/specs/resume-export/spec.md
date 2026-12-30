@@ -3,11 +3,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: 浏览器打印另存 PDF
-工作区编辑页顶部 SHALL 提供「导出」下拉菜单，仅针对当前打开的简历提供「Markdown (.md)」「Markdown (.txt)」「PDF（打印另存）」「PNG 长图 (.png)」四项；功能区 MUST NOT 再提供导出页签或按快照列表导出入口。导出只读已保存快照冻结的内容，不包含未保存修改，草稿、已投递与已淘汰均可导出。点击 PDF SHALL 以 `GET /api/resumes/{user_id}/{resume_id}/export?format=markup` 取回协议文本，解析后渲染 A4 排版并调用 `window.print()`，由浏览器打印对话框完成「另存为 PDF」；不新增后端接口、PDF 依赖或 `format` 枚举（`format=pdf` 仍返回 422）。打印视图 MUST ONLY 显示简历内容，不显示界面按钮、导航或遮罩；打印标题用于另存默认文件名，不进入正文。接口失败 SHALL 显示可读导出错误且不影响其它格式；取消打印 MUST NOT 改变页面状态或已导出文件内容。
+工作区编辑页顶部 SHALL 提供「导出」下拉菜单，仅针对当前打开的简历提供「Markdown (.md)」「纯文本 (.txt)」「PDF（打印另存）」「PNG 长图 (.png)」四项；功能区 MUST NOT 再提供导出页签或按快照列表导出入口。导出只读已保存快照冻结的内容，不包含未保存修改，草稿、已投递与已淘汰均可导出。点击 PDF SHALL 以 `GET /api/resumes/{user_id}/{resume_id}/export?format=markup` 取回协议文本，解析后渲染 A4 排版并调用 `window.print()`，由浏览器打印对话框完成「另存为 PDF」；不新增后端接口、PDF 依赖或 `format` 枚举（`format=pdf` 仍返回 422）。打印视图 MUST ONLY 显示简历内容，不显示界面按钮、导航或遮罩；打印标题用于另存默认文件名，不进入正文。接口失败 SHALL 显示可读导出错误且不影响其它格式；取消打印 MUST NOT 改变页面状态或已导出文件内容。
 
 #### Scenario: 导出菜单仅四项且只导出当前简历
 - **WHEN** 用户打开任意一份简历并在编辑页顶部点击「导出」
-- **THEN** 下拉菜单只显示「Markdown (.md)」「Markdown (.txt)」「PDF（打印另存）」「PNG 长图 (.png)」四项且不出现导出页签；点击 Markdown 下载名为净化标题的 `.md` 文件，内容与 `format=markup` 响应一致；点击纯文本下载同名 `.txt`，内容与 `format=text` 响应一致
+- **THEN** 下拉菜单只显示「Markdown (.md)」「纯文本 (.txt)」「PDF（打印另存）」「PNG 长图 (.png)」四项且不出现导出页签；点击 Markdown 下载名为净化标题的 `.md` 文件，内容与 `format=markup` 响应一致；点击纯文本下载同名 `.txt`，内容与 `format=text` 响应一致
 
 #### Scenario: 只读简历与未保存修改
 - **GIVEN** 当前打开的是已投递或已淘汰的只读简历，或草稿中存在未保存修改

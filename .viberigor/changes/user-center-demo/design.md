@@ -43,7 +43,7 @@
   - 修改 `frontend/src/app/workspace/resume-editor.tsx`：顶部按钮替换为 `ExportMenu`；`handleExport` 扩展为四种动作（md/txt/PDF/PNG）；在编辑器内挂载离屏渲染根，统一打印/截图；移除重复的 `safeFilename`/`downloadText`、原单格式导出逻辑。
   - 修改 `frontend/src/app/workspace/page.tsx`：从 `TabKey`/`TAB_KEYS`/`LEGACY_TABS` 去掉 `export`；移除 `ExportPanel` 引入与 `TabsContent value="export"`、打印状态与 `DialogPortal` 内的打印根；清理不再使用的导入（`Download`、`ExportPanel`、`ResumePreview` 等），其余信息库/AI/快照逻辑与 `?tab=` 行为不变。
   - 删除 `frontend/src/app/workspace/export-panel.tsx`。
-  - 修改 `frontend/src/app/globals.css`：`.fluxcv-print-root` 改为离屏但参与布局（`position: fixed; left: -10000px; top: 0; width: 210mm; background: #fff; pointer-events: none;`，不再 `display: none`），保留 `@media print` 覆盖；新增 `.fluxcv-png-root [data-resume-preview="true"] { min-height: 0; box-shadow: none !important; }` 与演示高亮/脉冲样式（`demo-highlight` 等）。
+  - 修改 `frontend/src/app/globals.css`：`.fluxcv-print-root` 改为离屏但参与布局（`position: fixed; left: -10000px; top: 0; width: 210mm; background: #fff; pointer-events: none;`，不再 `display: none`）；`@media print` 用 `body > *:not(.fluxcv-print-root) { display: none !important; }` 只保留 portal 到 `body` 顶层的打印根，避免原 `visibility: hidden` 保留整页布局产生空白页；新增 `.fluxcv-png-root [data-resume-preview="true"] { min-height: 0; box-shadow: none !important; }` 与演示高亮/脉冲样式（`demo-highlight` 等）。
   - 修改 `frontend/package.json` 与 `frontend/package-lock.json`：新增 `html-to-image`（MIT，实现时锁定精确版本并审计）；无其他依赖。
   - 不改 `components/resume-preview.tsx`、`components/session-gate.tsx`、`change-password.tsx` 的行为；`credits-balance.tsx` 仅增加无会话时不发起余额请求的守卫，展示与刷新行为不变；`types/index.ts` 的 `ExportFormat` 仍为 `"markup" | "text"`。
   - 规格与文档：阶段 3 新建 `demo-mode` 规格，修改 `resume-management`、`user-auth`、`resume-export`、`core-workspace`、`resume-library`、`resume-editor`、`workspace-ai` 七份；阶段 6 更新 `README.md`、`项目说明文档.md` 的页面与导出描述。
@@ -79,13 +79,13 @@
 
 - 在 `ResumeEditor` 顶部原来的「导出 .md」位置放置 `ExportMenu`，触发按钮文案「导出」（带 Download 图标与下拉指示，`aria-expanded`，导出中显示「导出中…」并禁用菜单项）。菜单项固定顺序：Markdown (.md)、纯文本 (.txt)、PDF（打印另存）、PNG 长图 (.png)。菜单用 `@radix-ui/react-popover`（项目已安装）管理定位、外部点击与 Esc，选中后关闭；不新增 UI 依赖。
 - 导出目标固定为 `ResumeEditor` 当前打开的 `snapshot`（`userId` + `resumeId`）；只读状态（已投递/已淘汰）仍可导出；导出内容以服务端快照为准（未保存的编辑修改不进入导出，保持既有「导出只读快照冻结内容」语义，不给导出加自动保存）。
-- 删除 `ExportPanel` 与工作区「导出」页签；打印根从 `workspace/page.tsx` 的 `DialogPortal` 迁到 `ResumeEditor` 内按需渲染（仅导出期间挂载）的离屏根，不再依赖模态框生命周期，解决原来模态框从未打开时打印根不存在的问题。
+- 删除 `ExportPanel` 与工作区「导出」页签；打印根从 `workspace/page.tsx` 的 `DialogPortal` 迁到 `ResumeEditor` 内按需渲染（仅导出期间挂载）的离屏根，且用 `createPortal` 挂到 `document.body` 顶层（PNG 根留在编辑页内），不再依赖模态框生命周期，解决原来模态框从未打开时打印根不存在的问题。
 - 导出组件拆分：
   - `export-menu.tsx` 只负责菜单 UI 与选择回调（`busyAction` 禁用）；
   - `resume-export.ts` 提供 `safeFilename`/`downloadBlob`/`downloadText`/`captureResumePng` 等可单测纯逻辑；
   - `ResumeEditor` 持有 `exporting`、`exportError`、`exportMessage` 与 `exportRender` 状态，继续用现有提示条展示错误/成功，不改动其它状态。
 - Markdown / 纯文本：分别请求 `format=markup` / `format=text`，文件名 `${safeFilename(snapshot.title, resumeId)}.md|.txt`，MIME 与现有 `ExportPanel` 一致（`text/markdown;charset=utf-8` / `text/plain;charset=utf-8`），下载逻辑从 `ExportPanel` 迁移。
-- PDF：请求 `format=markup` → `parseResumeSource` → 设置离屏打印根（`ResumePreview` + `DEFAULT_RESUME_STYLE` + 隐藏的 `.fluxcv-print-title`），effect 临时把 `document.title` 设为 `${safeFilename}.pdf`，下一帧调用 `window.print()`，`afterprint` 或 5 秒兜底恢复原标题；取消打印不报错、不改状态。沿用现有打印 CSS，不新增 PDF 依赖。
+- PDF：请求 `format=markup` → `parseResumeSource` → 渲染 portal 到 `body` 顶层的离屏打印根（`ResumePreview` + `DEFAULT_RESUME_STYLE` + 隐藏的 `.fluxcv-print-title`），effect 临时把 `document.title` 设为 `${safeFilename}.pdf`，下一帧调用 `window.print()`（抛错时显示可读错误并复位状态），`afterprint` 或 5 秒兜底恢复原标题；取消打印不报错、不改状态。沿用既有打印 CSS 并改为 `display:none` 隐藏其余 `body` 子节点，不新增 PDF 依赖。
 - 放弃方案：把导出菜单继续放在模态框或新增后端 `/export?format=png`。前者违背用户「顶部统一导出、仅当前简历」的要求并保留列表式界面；后者扩大后端契约与图片生成依赖，用户已明确纯前端生成。
 
 ### D4：PNG 用 `html-to-image` 离屏捕获真实预览，自适应像素比保证完整长图
@@ -98,7 +98,7 @@
 - 捕获流程：
   1. 请求 `format=markup` → `parseResumeSource` → 设置 `exportRender { mode: "png", doc, title: safeFilename }`；等待组件渲染完成后取预览节点。
   2. 等待 `document.fonts?.ready` 与节点内所有 `<img>` 完成（`decode()`/`complete`，加超时兜底），再等两帧布局稳定，避免字体未就绪或 Logo 缺失。
-  3. 取节点宽度与 `scrollHeight`；默认 `pixelRatio = 2`（输出约 1588px 宽，清晰），若 `height * 2` 超过安全阈值（如 16000px）则降为 `pixelRatio = 1`，始终保留完整高度，不裁切；`backgroundColor: "#ffffff"`，避免透明底。
+  3. 取节点宽度与 `scrollHeight`；默认 `pixelRatio = 2`（输出约 1588px 宽，清晰），若 `height * 2` 超过安全阈值（如 16000px）或 2 倍画布总面积超过 16,000,000 像素（低于 Safari/移动端 canvas 常见上限）则降为 `pixelRatio = 1`，始终保留完整高度，不裁切；`backgroundColor: "#ffffff"`，避免透明底。
   4. `toBlob(node, options)` 得到 PNG Blob → `URL.createObjectURL` 用 `<a download="${safeFilename(title, id)}.png">` 下载并回收 URL；成功后提示 `已导出“xxx.png”`，清空离屏节点，解锁菜单。
   5. 任一步失败（接口失败、库加载失败、节点未就绪、`toBlob` 返回空/抛错）统一转为可读 `exportError`（如「PNG 导出失败，请稍后重试」），不影响其它三种格式；组件卸载时取消后续 setState 并清理离屏节点。
 - 图片边界：内置 `/company-logos/*` 同源、上传 Logo 走后端 `/uploads/logos/*`（已在 CORS 白名单）；用户源码里任意外链图片若目标站未给 CORS 头，浏览器禁止前端读取像素，可能无法进入 PNG，这是不新增后端代理的前提下的固定限制，记入风险与文档提示。
