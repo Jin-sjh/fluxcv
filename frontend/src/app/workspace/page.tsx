@@ -12,7 +12,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
-  Download,
   FileText,
   LayoutDashboard,
   PanelRight,
@@ -26,8 +25,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api-client";
 import { SESSION_EXPIRED_EVENT, getSession, getUser } from "@/lib/session";
 import { defaultScenario, defaultSnapshotTitle } from "@/lib/resume-meta";
-import { DEFAULT_RESUME_STYLE, ResumePreview } from "@/components/resume-preview";
-import type { ResumeDocument } from "@/lib/resume-source";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import { ChangePasswordButton } from "@/components/change-password";
 import { CreditsBalance } from "@/components/credits-balance";
@@ -41,7 +38,6 @@ import type {
 } from "@/types";
 import { AiPanel, type AiSection } from "./ai-panel";
 import { errorMessage } from "./errors";
-import { ExportPanel } from "./export-panel";
 import { LibraryPanel, type LibraryAnchor } from "./library-panel";
 import { InlineLoading, WorkspaceLoadingScreen } from "./loading-screen";
 import { isSelectablePoint } from "./library-shared";
@@ -50,12 +46,11 @@ import { SnapshotPanel } from "./snapshot-panel";
 import { useResumeImport } from "./use-resume-import";
 import type { BringInResult } from "./jd-match-panel";
 
-type TabKey = "overview" | "profile" | "entry" | "ai" | "select" | "snapshot" | "export";
-type LegacyTabKey = "snapshot" | "export";
+type TabKey = "overview" | "profile" | "entry" | "ai" | "select" | "snapshot";
+type LegacyTabKey = "snapshot";
 
 const LEGACY_TABS: ReadonlyArray<{ value: LegacyTabKey; label: string; icon: typeof FileText }> = [
   { value: "snapshot", label: "快照", icon: FileText },
-  { value: "export", label: "导出", icon: Download },
 ];
 
 const TAB_KEYS: ReadonlyArray<TabKey> = [
@@ -65,7 +60,6 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
   "ai",
   "select",
   "snapshot",
-  "export",
 ];
 
 function isTabKey(value: string | null): value is TabKey {
@@ -141,8 +135,6 @@ function WorkspaceContent() {
   modalOpenRef.current = modalOpen;
   const [anchorNonce, setAnchorNonce] = useState(0);
   const [aiSection, setAiSection] = useState<AiSection | null>(null);
-  const [printDoc, setPrintDoc] = useState<ResumeDocument | null>(null);
-  const [printTitle, setPrintTitle] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [points, setPoints] = useState<ExperiencePoint[]>([]);
   const [archivedPoints, setArchivedPoints] = useState<ExperiencePoint[]>([]);
@@ -150,8 +142,6 @@ function WorkspaceContent() {
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
   const [snapshots, setSnapshots] = useState<ResumeSummary[]>([]);
-  const [snapshotsLoading, setSnapshotsLoading] = useState(true);
-  const [snapshotsError, setSnapshotsError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -189,15 +179,11 @@ function WorkspaceContent() {
 
   const refreshSnapshots = useCallback(async (uid: string) => {
     const seq = ++snapshotsSeq.current;
-    setSnapshotsLoading(true);
-    setSnapshotsError(null);
     try {
       const nextSnapshots = await apiClient.listResumeSnapshots(uid);
       if (seq === snapshotsSeq.current) setSnapshots(nextSnapshots);
-    } catch (error) {
-      if (seq === snapshotsSeq.current) setSnapshotsError(errorMessage(error));
-    } finally {
-      if (seq === snapshotsSeq.current) setSnapshotsLoading(false);
+    } catch {
+      // 快照列表读取失败只影响信息库内快照计数；保留上次结果，不阻塞编辑与导出
     }
   }, []);
 
@@ -423,7 +409,7 @@ function WorkspaceContent() {
   };
 
   const effectiveTab: TabKey = activeTab === "ai" && !aiAvailable ? "overview" : activeTab;
-  const navTab: "overview" | "ai" | "snapshot" | "export" =
+  const navTab: "overview" | "ai" | "snapshot" =
     effectiveTab === "profile" ||
     effectiveTab === "entry" ||
     effectiveTab === "select" ||
@@ -431,7 +417,7 @@ function WorkspaceContent() {
       ? "overview"
       : effectiveTab === "ai"
         ? "ai"
-        : effectiveTab;
+        : "snapshot";
 
   const handleModalScroll = useCallback(
     (event: UIEvent<HTMLDivElement>) => {
@@ -718,41 +704,9 @@ function WorkspaceContent() {
                       )}
                     </TabsContent>
 
-                    <TabsContent value="export" forceMount hidden={navTab !== "export"}>
-                      {userId ? (
-                        <ExportPanel
-                          userId={userId}
-                          snapshots={snapshots}
-                          snapshotsLoading={snapshotsLoading}
-                          snapshotsError={snapshotsError}
-                          onRetrySnapshots={() => void refreshSnapshots(userId)}
-                          onGoSnapshot={() => selectTab("snapshot")}
-                          onPreparePrint={(doc, title) => {
-                            setPrintDoc(doc);
-                            setPrintTitle(title);
-                          }}
-                        />
-                      ) : (
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>导出</CardTitle>
-                            <CardDescription>把快照导出为 Markdown 或纯文本文件。</CardDescription>
-                          </CardHeader>
-                          <CardContent>
-                            <InlineLoading label="正在准备工作区…" />
-                          </CardContent>
-                        </Card>
-                      )}
-                    </TabsContent>
                   </Tabs>
               </DialogPrimitive.Content>
             </div>
-            {printDoc && (
-              <div className="fluxcv-print-root" aria-hidden={!printDoc}>
-                <h1 className="fluxcv-print-title">{printTitle}</h1>
-                <ResumePreview document={printDoc} styleSettings={DEFAULT_RESUME_STYLE} />
-              </div>
-            )}
           </DialogPortal>
         </Dialog>
       )}

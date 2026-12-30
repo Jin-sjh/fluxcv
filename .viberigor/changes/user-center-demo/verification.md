@@ -13,6 +13,7 @@
 | 2.1 | `npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc/eslint/build 通过 | `/resumes` 标题「用户中心」、账号信息卡（用户名/CreditsBalance/修改密码/登出）与演示使用卡（`/demo`），header 登出移除；浏览器走查见 QA 5.2 |
 | 2.2 | `npx tsc --noEmit`；`npm run lint`；`npm run build` | tsc/eslint/build 通过；grep 确认 login/register 默认 `/resumes`、互跳条件 `next === "/resumes"` | 深链与非法 next 行为由浏览器走查在 5.2 记录 |
 | 3.1 | `npx tsc --noEmit`；`npm run lint`；`npm run build`；`node --experimental-strip-types src/lib/resume-export.test.ts` | tsc/eslint/build 通过；10 tests passed | 新增 `ExportMenu`（Radix Popover 四项固定标签）、编辑页四格式导出与离屏 `.fluxcv-print-root`/`.fluxcv-png-root`、`globals.css` 离屏/打印/PNG 白底去阴影样式、`captureResumePng` 静态定位与图片占位兜底；浏览器四格式走查见 5.2 |
+| 3.2 | `npx tsc --noEmit`；`npm run lint`；`npm run build`；grep `export-panel|ExportPanel|tab=export` | tsc/eslint/build 通过；grep 0 匹配；`export-panel.tsx` 已删除 | 移除 `TabKey`/`TAB_KEYS`/`LEGACY_TABS` 的 export、导出页签、`ExportPanel` 引入、`printDoc`/`printTitle` 与模态框内打印根；顺带移除仅服务导出面板的 `snapshotsLoading`/`snapshotsError` 状态；`?tab=export` 浏览器行为见 5.2 |
 
 ## 规格一致性
 
