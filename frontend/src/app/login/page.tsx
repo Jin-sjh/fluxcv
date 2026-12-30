@@ -20,12 +20,12 @@ import { getSession, setSession } from "@/lib/session";
 /** Only same-site absolute paths are accepted as a ?next= target. */
 function safeNext(raw: string | null): string {
   if (raw !== null && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/workspace";
+  return "/resumes";
 }
 
 /** Read once on the client; keeps the page out of Suspense/CSR-bailout territory at build time. */
 function readNextParam(): string {
-  if (typeof window === "undefined") return "/workspace";
+  if (typeof window === "undefined") return "/resumes";
   return safeNext(new URLSearchParams(window.location.search).get("next"));
 }
 
@@ -35,7 +35,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [next, setNext] = useState("/workspace");
+  const [next, setNext] = useState("/resumes");
 
   useEffect(() => {
     const target = readNextParam();
@@ -110,7 +110,7 @@ export default function LoginPage() {
             <p className="text-center text-sm text-body">
               还没有账号？{" "}
               <Link
-                href={next === "/workspace" ? "/register" : `/register?next=${encodeURIComponent(next)}`}
+                href={next === "/resumes" ? "/register" : `/register?next=${encodeURIComponent(next)}`}
                 className="font-medium text-link-deep underline underline-offset-4 hover:text-link"
               >
                 注册
