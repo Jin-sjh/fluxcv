@@ -20,12 +20,21 @@ export function exportFilename(title: string, resumeId: string, extension: strin
   return `${safeFilename(title, resumeId)}.${extension}`;
 }
 
-/** 长图默认 2 倍像素比；高度乘 2 超过安全阈值时降为 1 倍，避免 canvas 尺寸超限截断。 */
+/** 长图默认 2 倍像素比；高度乘 2 超过安全阈值或 2 倍画布总面积超限时降为 1 倍，避免 canvas 截断或失败。 */
 export const MAX_CANVAS_HEIGHT = 16000;
+export const MAX_CANVAS_AREA = 16_000_000;
+export const A4_CAPTURE_WIDTH = 794;
 
-export function computePixelRatio(height: number, maxCanvasHeight = MAX_CANVAS_HEIGHT): number {
+export function computePixelRatio(
+  height: number,
+  maxCanvasHeight = MAX_CANVAS_HEIGHT,
+  width = A4_CAPTURE_WIDTH
+): number {
   if (!Number.isFinite(height) || height <= 0) return 2;
-  return height * 2 > maxCanvasHeight ? 1 : 2;
+  const safeWidth = Number.isFinite(width) && width > 0 ? width : A4_CAPTURE_WIDTH;
+  const tooTall = height * 2 > maxCanvasHeight;
+  const tooLarge = safeWidth * height * 4 > MAX_CANVAS_AREA;
+  return tooTall || tooLarge ? 1 : 2;
 }
 
 export function normalizePngError(error: unknown): string {
@@ -51,7 +60,7 @@ async function waitForImages(node: HTMLElement, timeoutMs: number): Promise<void
     images.map(
       (img) =>
         new Promise<void>((resolve) => {
-          if (img.complete && img.naturalWidth > 0) {
+          if (img.complete) {
             resolve();
             return;
           }
@@ -103,7 +112,7 @@ export async function captureResumePng(
     if (!width || !height) {
       throw new Error("PNG 导出失败：渲染区域为空");
     }
-    const pixelRatio = computePixelRatio(height, options.maxCanvasHeight);
+    const pixelRatio = computePixelRatio(height, options.maxCanvasHeight, width);
     const { toBlob } = await import("html-to-image");
     const blob = await toBlob(node, {
       width,

@@ -162,19 +162,24 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden !important;
-  }
-  .fluxcv-print-root,
-  .fluxcv-print-root * {
-    visibility: visible !important;
+  /* 打印根 portal 到 body 顶层，隐藏其余所有 body 子节点（display:none），避免 visibility:hidden 保留布局产生空白页。 */
+  body > *:not(.fluxcv-print-root) {
+    display: none !important;
   }
   .fluxcv-print-root {
-    position: static;
-    display: block;
-    width: auto;
-    z-index: 2147483647;
-    background: #ffffff;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    display: block !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    pointer-events: auto !important;
+  }
+  .fluxcv-print-root * {
+    visibility: visible !important;
   }
   .fluxcv-png-root {
     display: none !important;

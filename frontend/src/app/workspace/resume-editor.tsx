@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Plus, Save } from "lucide-react";
 import { ReferenceResumeDialog } from "@/components/reference-resume-dialog";
@@ -508,9 +509,14 @@ export function ResumeEditor({
     let cancelled = false;
     const frame = window.requestAnimationFrame(() => {
       if (cancelled) return;
-      window.print();
-      setExportRender(null);
-      setExporting(false);
+      try {
+        window.print();
+      } catch (error) {
+        setExportError(errorMessage(error));
+      } finally {
+        setExportRender(null);
+        setExporting(false);
+      }
     });
     const restoreTitle = () => {
       document.title = previousTitle;
@@ -824,18 +830,20 @@ export function ResumeEditor({
         onApply={handleLoadReference}
       />
 
-      {exportRender && (
-        <div
-          ref={exportRender.mode === "png" ? pngRootRef : undefined}
-          className={exportRender.mode === "png" ? "fluxcv-png-root" : "fluxcv-print-root"}
-          aria-hidden
-        >
-          {exportRender.mode === "print" && (
-            <h1 className="fluxcv-print-title">{exportRender.title}</h1>
-          )}
+      {exportRender?.mode === "png" && (
+        <div ref={pngRootRef} className="fluxcv-png-root" aria-hidden>
           <ResumePreview document={exportRender.doc} styleSettings={DEFAULT_RESUME_STYLE} />
         </div>
       )}
+      {exportRender?.mode === "print" &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fluxcv-print-root" aria-hidden>
+            <h1 className="fluxcv-print-title">{exportRender.title}</h1>
+            <ResumePreview document={exportRender.doc} styleSettings={DEFAULT_RESUME_STYLE} />
+          </div>,
+          document.body
+        )}
     </main>
   );
 }

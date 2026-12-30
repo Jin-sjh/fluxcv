@@ -56,7 +56,7 @@ test("exportFilename 组合净化标题与扩展名", () => {
 test("computePixelRatio 短内容默认 2 倍", () => {
   assert.equal(computePixelRatio(1123), 2);
   assert.equal(computePixelRatio(4000), 2);
-  assert.equal(computePixelRatio(8000), 2);
+  assert.equal(computePixelRatio(5000), 2);
 });
 
 test("computePixelRatio 高度超过安全阈值时降为 1 倍", () => {
@@ -64,6 +64,12 @@ test("computePixelRatio 高度超过安全阈值时降为 1 倍", () => {
   assert.equal(computePixelRatio(8001), 1);
   assert.equal(computePixelRatio(12000), 1);
   assert.equal(computePixelRatio(30000), 1);
+});
+
+test("computePixelRatio 高度未超限但 2 倍画布面积超过上限时降为 1 倍", () => {
+  assert.equal(computePixelRatio(6000), 1);
+  assert.equal(computePixelRatio(7000), 1);
+  assert.equal(computePixelRatio(7000, 16000, 400), 2);
 });
 
 test("computePixelRatio 支持自定义阈值并处理非法高度", () => {

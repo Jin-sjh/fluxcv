@@ -617,7 +617,7 @@ export const DEMO_EXPORT_PNG_MESSAGE =
 
 export const DEMO_EXPORT_MENU_ITEMS = [
   { action: "markdown", label: "Markdown (.md)" },
-  { action: "text", label: "Markdown (.txt)" },
+  { action: "text", label: "纯文本 (.txt)" },
   { action: "pdf", label: "PDF（打印另存）" },
   { action: "png", label: "PNG 长图 (.png)" },
 ] as const;

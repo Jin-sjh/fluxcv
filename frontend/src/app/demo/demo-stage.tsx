@@ -140,7 +140,6 @@ function DemoButton({
   actions,
   variant = "outline",
   activeWhenTarget = true,
-  disabledWhenInactive = false,
   className,
   children,
 }: {
@@ -148,33 +147,17 @@ function DemoButton({
   actions: StageActions;
   variant?: "primary" | "outline" | "ghost";
   activeWhenTarget?: boolean;
-  disabledWhenInactive?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const active = isTarget(actions, id);
-  const disabled = disabledWhenInactive && !active;
   const base = variant === "primary" ? BTN_PRIMARY : variant === "ghost" ? BTN_GHOST : BTN_OUTLINE;
-  if (!active && !disabled) {
-    return (
-      <button
-        type="button"
-        data-demo-target={id}
-        onClick={actions.onWrongClick}
-        className={cn(base, className)}
-      >
-        {children}
-      </button>
-    );
-  }
   return (
     <TargetWrap active={active}>
       <button
         type="button"
         {...targetData(id, active)}
-        onClick={active ? actions.onAdvance : undefined}
-        disabled={disabled}
-        aria-disabled={disabled ? "true" : undefined}
+        onClick={active ? actions.onAdvance : actions.onWrongClick}
         className={cn(base, active && activeWhenTarget && "demo-highlight", className)}
       >
         {children}
@@ -277,7 +260,6 @@ function ResumeListStage({ actions }: { actions: StageActions }) {
                         <Pencil className="h-3.5 w-3.5" aria-hidden />
                         编辑
                       </button>
-                      {active && null}
                     </TargetWrap>
                   ) : (
                     <DisabledButton className="gap-1">
@@ -333,7 +315,7 @@ function CompleteStage() {
             快照：创建并查看「{DEMO_CREATED_SNAPSHOT.title}」（快照已生成，演示未写入真实数据）
           </li>
           <li>
-            导出菜单：Markdown (.md)、Markdown (.txt)、PDF（打印另存）、PNG 长图 (.png)；点击 PNG
+            导出菜单：Markdown (.md)、纯文本 (.txt)、PDF（打印另存）、PNG 长图 (.png)；点击 PNG
             得到预设提示，不产生真实文件
           </li>
           <li>
@@ -563,7 +545,6 @@ function WorkspaceModal({ view, actions }: { view: DemoView; actions: StageActio
       <div className="fixed inset-0 hidden bg-slate-900/30 lg:block" aria-hidden />
       <div
         role="dialog"
-        aria-modal="true"
         aria-label="工作区功能"
         className="relative z-50 flex w-full min-w-0 flex-col rounded-panel border border-hairline bg-elevated p-4 shadow-level-2 focus:outline-none sm:p-6 lg:fixed lg:left-[calc(50%+158px)] lg:top-1/2 lg:max-h-[94vh] lg:w-[min(1100px,calc(100vw-380px))] lg:max-w-none lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-y-auto"
       >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { ChevronDown, Download, FileImage, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ const EXPORT_ITEMS: ReadonlyArray<{
   icon: typeof FileText;
 }> = [
   { action: "markdown", label: "Markdown (.md)", icon: FileText },
-  { action: "text", label: "Markdown (.txt)", icon: FileText },
+  { action: "text", label: "纯文本 (.txt)", icon: FileText },
   { action: "pdf", label: "PDF（打印另存）", icon: Printer },
   { action: "png", label: "PNG 长图 (.png)", icon: FileImage },
 ];
@@ -25,6 +25,37 @@ interface ExportMenuProps {
 
 export function ExportMenu({ onSelect, busy = false }: ExportMenuProps) {
   const [open, setOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const focusItem = (index: number) => {
+    const items = Array.from(
+      contentRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? []
+    );
+    if (items.length === 0) return;
+    const clamped = ((index % items.length) + items.length) % items.length;
+    items[clamped]?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')
+    );
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      focusItem(current < 0 ? 0 : current + 1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      focusItem(current <= 0 ? items.length - 1 : current - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      focusItem(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      focusItem(items.length - 1);
+    }
+  };
 
   return (
     <PopoverPrimitive.Root
@@ -48,10 +79,16 @@ export function ExportMenu({ onSelect, busy = false }: ExportMenuProps) {
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
+          ref={contentRef}
           align="end"
           sideOffset={6}
           role="menu"
           aria-label="导出格式"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            window.requestAnimationFrame(() => focusItem(0));
+          }}
+          onKeyDown={handleKeyDown}
           className="z-50 w-56 rounded-md border border-hairline bg-elevated p-1 shadow-level-2 focus:outline-none"
         >
           {EXPORT_ITEMS.map((item) => {

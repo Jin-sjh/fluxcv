@@ -16,12 +16,7 @@ import { Input } from "@/components/ui/input";
 import { APIError, apiClient } from "@/lib/api-client";
 import { formatRateLimitMessage } from "@/lib/api-error";
 import { getSession, setSession } from "@/lib/session";
-
-/** Only same-site absolute paths are accepted as a ?next= target. */
-function safeNext(raw: string | null): string {
-  if (raw !== null && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/resumes";
-}
+import { safeNext } from "@/lib/safe-next";
 
 /** Read once on the client; keeps the page out of Suspense/CSR-bailout territory at build time. */
 function readNextParam(): string {
@@ -70,7 +65,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm rounded-panel">
         <CardHeader className="p-8 pb-4">
           <CardTitle>登录 fluxCV</CardTitle>
-          <CardDescription>使用用户名和密码登录你的简历工作台</CardDescription>
+          <CardDescription>使用用户名和密码登录你的账号</CardDescription>
         </CardHeader>
         <CardContent className="p-8 pt-0">
           <form className="space-y-4" onSubmit={onSubmit}>
