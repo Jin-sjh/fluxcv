@@ -474,6 +474,8 @@ function WorkspaceStage({ view, actions }: { view: DemoView; actions: StageActio
         </p>
       )}
 
+      {view.modalOpen && <WorkspaceModal view={view} actions={actions} />}
+
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,860px)]">
         <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200/70 bg-white p-3 shadow-level-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -551,21 +553,19 @@ function WorkspaceStage({ view, actions }: { view: DemoView; actions: StageActio
           </div>
         </div>
       </div>
-
-      {view.modalOpen && <WorkspaceModal view={view} actions={actions} />}
     </section>
   );
 }
 
 function WorkspaceModal({ view, actions }: { view: DemoView; actions: StageActions }) {
   return (
-    <div className="fixed inset-0 z-40" data-demo-modal>
-      <div className="fixed inset-0 bg-slate-900/30" aria-hidden />
+    <div className="relative z-40 lg:fixed lg:inset-0" data-demo-modal>
+      <div className="fixed inset-0 hidden bg-slate-900/30 lg:block" aria-hidden />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="工作区功能"
-        className="fixed left-1/2 top-1/2 z-50 flex max-h-[94vh] w-[calc(100%-2rem)] max-w-[1200px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-panel border border-hairline bg-elevated p-4 shadow-level-2 focus:outline-none sm:p-6 lg:left-[calc(50%+158px)] lg:w-[min(1100px,calc(100vw-380px))] lg:max-w-none"
+        className="relative z-50 flex w-full min-w-0 flex-col rounded-panel border border-hairline bg-elevated p-4 shadow-level-2 focus:outline-none sm:p-6 lg:fixed lg:left-[calc(50%+158px)] lg:top-1/2 lg:max-h-[94vh] lg:w-[min(1100px,calc(100vw-380px))] lg:max-w-none lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-y-auto"
       >
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-xl font-semibold text-ink">工作区功能</h2>
