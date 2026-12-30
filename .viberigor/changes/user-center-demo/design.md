@@ -45,7 +45,7 @@
   - 删除 `frontend/src/app/workspace/export-panel.tsx`。
   - 修改 `frontend/src/app/globals.css`：`.fluxcv-print-root` 改为离屏但参与布局（`position: fixed; left: -10000px; top: 0; width: 210mm; background: #fff; pointer-events: none;`，不再 `display: none`），保留 `@media print` 覆盖；新增 `.fluxcv-png-root [data-resume-preview="true"] { min-height: 0; box-shadow: none !important; }` 与演示高亮/脉冲样式（`demo-highlight` 等）。
   - 修改 `frontend/package.json` 与 `frontend/package-lock.json`：新增 `html-to-image`（MIT，实现时锁定精确版本并审计）；无其他依赖。
-  - 不改 `components/resume-preview.tsx`、`components/session-gate.tsx`、`change-password.tsx`、`credits-balance.tsx` 的行为；`types/index.ts` 的 `ExportFormat` 仍为 `"markup" | "text"`。
+  - 不改 `components/resume-preview.tsx`、`components/session-gate.tsx`、`change-password.tsx` 的行为；`credits-balance.tsx` 仅增加无会话时不发起余额请求的守卫，展示与刷新行为不变；`types/index.ts` 的 `ExportFormat` 仍为 `"markup" | "text"`。
   - 规格与文档：阶段 3 新建 `demo-mode` 规格，修改 `resume-management`、`user-auth`、`resume-export`、`core-workspace`、`resume-library`、`resume-editor`、`workspace-ai` 七份；阶段 6 更新 `README.md`、`项目说明文档.md` 的页面与导出描述。
 - **Upstream / downstream and interfaces**：
   - 后端接口契约零改动：导出仍用 `GET .../export?format=markup|text`，账号/积分/会话接口不变；PDF 仍由浏览器打印，`format=pdf` 仍 422。
@@ -79,7 +79,7 @@
 
 - 在 `ResumeEditor` 顶部原来的「导出 .md」位置放置 `ExportMenu`，触发按钮文案「导出」（带 Download 图标与下拉指示，`aria-expanded`，导出中显示「导出中…」并禁用菜单项）。菜单项固定顺序：Markdown (.md)、纯文本 (.txt)、PDF（打印另存）、PNG 长图 (.png)。菜单用 `@radix-ui/react-popover`（项目已安装）管理定位、外部点击与 Esc，选中后关闭；不新增 UI 依赖。
 - 导出目标固定为 `ResumeEditor` 当前打开的 `snapshot`（`userId` + `resumeId`）；只读状态（已投递/已淘汰）仍可导出；导出内容以服务端快照为准（未保存的编辑修改不进入导出，保持既有「导出只读快照冻结内容」语义，不给导出加自动保存）。
-- 删除 `ExportPanel` 与工作区「导出」页签；打印根从 `workspace/page.tsx` 的 `DialogPortal` 迁到 `ResumeEditor` 内始终挂载（按需渲染）的离屏组件 `ExportRenderRoot`，解决原来模态框从未打开时打印根不存在的问题。
+- 删除 `ExportPanel` 与工作区「导出」页签；打印根从 `workspace/page.tsx` 的 `DialogPortal` 迁到 `ResumeEditor` 内按需渲染（仅导出期间挂载）的离屏根，不再依赖模态框生命周期，解决原来模态框从未打开时打印根不存在的问题。
 - 导出组件拆分：
   - `export-menu.tsx` 只负责菜单 UI 与选择回调（`busyAction` 禁用）；
   - `resume-export.ts` 提供 `safeFilename`/`downloadBlob`/`downloadText`/`captureResumePng` 等可单测纯逻辑；
@@ -102,7 +102,7 @@
   4. `toBlob(node, options)` 得到 PNG Blob → `URL.createObjectURL` 用 `<a download="${safeFilename(title, id)}.png">` 下载并回收 URL；成功后提示 `已导出“xxx.png”`，清空离屏节点，解锁菜单。
   5. 任一步失败（接口失败、库加载失败、节点未就绪、`toBlob` 返回空/抛错）统一转为可读 `exportError`（如「PNG 导出失败，请稍后重试」），不影响其它三种格式；组件卸载时取消后续 setState 并清理离屏节点。
 - 图片边界：内置 `/company-logos/*` 同源、上传 Logo 走后端 `/uploads/logos/*`（已在 CORS 白名单）；用户源码里任意外链图片若目标站未给 CORS 头，浏览器禁止前端读取像素，可能无法进入 PNG，这是不新增后端代理的前提下的固定限制，记入风险与文档提示。
-- 文件名：四种格式都使用同一 `safeFilename(title, resumeId)`（去掉 `\ / : * ? " < > |` 并 trim，空则 `resume-${resumeId}`），PNG 为 `${name}.png`，与简历标题一致。
+- 文件名：四种格式都使用同一 `safeFilename(title, resumeId)`（把 `\ / : * ? " < > |` 替换为 `_` 并 trim，沿用既有导出面板的净化规则，空则 `resume-${resumeId}`），PNG 为 `${name}.png`，与简历标题一致。
 
 ### D5：工作区删除导出页签，旧 `?tab=export` 按未知值收起
 
