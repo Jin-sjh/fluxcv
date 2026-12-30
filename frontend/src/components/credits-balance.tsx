@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api-client";
 import { CREDITS_CHANGED_EVENT } from "@/lib/credits-events";
+import { getSession } from "@/lib/session";
 import type { CreditBalanceResponse } from "@/types";
 
 /**
@@ -21,6 +22,11 @@ export function CreditsBalance() {
   const requestSeq = useRef(0);
 
   const load = useCallback(async () => {
+    // 无会话时 SessionGate 正在跳登录页：不发起必然 401 的请求。
+    if (getSession() === null) {
+      setLoading(false);
+      return;
+    }
     const seq = ++requestSeq.current;
     setLoading(true);
     try {
