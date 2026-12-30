@@ -55,7 +55,7 @@
   - Files: 无（仅运行命令；发现问题回到对应任务修复）
   - Steps: 在 `frontend` 依次运行 `npm run lint`、`npx tsc --noEmit`、全部 `node --experimental-strip-types src/**/*.test.ts`（含新增 `src/lib/resume-export.test.ts`、`src/app/demo/demo-steps.test.ts` 与既有 `api-base`、`ai-*`、`plain-text-to-source` 等，已知失败按基线区分）、`npm run build`、`npm audit --omit=dev --audit-level=high`；确认构建输出 8 条静态路由含 `/demo`、`frontend/dist` 不纳入提交、`git diff --stat backend` 为空。
   - Verify: 上述命令全部通过并记录输出；`git status --short` 无 `frontend/dist` 与临时文件；无后端、数据库或配置改动
-- [ ] 5.2 真实浏览器端到端走查并记录验证证据
+- [x] 5.2 真实浏览器端到端走查并记录验证证据
   - Files: `.viberigor/changes/user-center-demo/verification.md`（记录走查证据）
   - Steps: 使用 Edge 单实例按用户路径走查（先清理 :3000 遗留 `next dev`，不同时运行 `next dev` 与 `npm run build`）：登录/注册默认落地 `/resumes` 与 `?next=` 深链/非法 next/互跳；用户中心标题、用户名、积分（普通/演示账号）、修改密码、登出、演示入口与全部原简历操作回归；编辑页顶部「导出」四格式（`.md`/`.txt` 内容与响应一致、PDF 打印媒体只显示简历且取消无报错、PNG 单张完整长图白底 A4 宽文件名同标题、只读快照可导出、未保存修改不进入、接口/捕获失败提示且不影响其它格式）；工作区 `?tab=export` 不展开、其它 `?tab=` 与状态冻结回归、模态框无导出页签；`/demo` 18 步全流程、点错/非高亮不推进、禁用、上一步/重新开始/刷新/退出、完成态、未登录回跳、Network 无业务 `/api`、无下载/打印、存储无业务写入、后端不可用时走通、键盘/`aria-live`/375px 无溢出；把每条结果与观察证据写入 `verification.md`，发现缺陷回到对应任务修复后重跑相关检查。
   - Verify: `verification.md` 中 proposal 的 9 条验收条件与 design 回归项逐条有实际操作/命令证据且全部通过或明确记录非本任务项
