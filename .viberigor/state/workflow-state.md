@@ -6,11 +6,11 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：无（执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD 为执行段 70 阶段 7 归档提交（见 `git log`），未推送
+- 分支：main；当前 HEAD `2d64dc8`（执行段 70 阶段 7 归档提交），已推送至 `origin/main`（2026-12-30 用户当次同意后 `git push origin main`，范围 `6814f48..2d64dc8` 共 22 个提交；`origin` 已按远端提示更新为 `git@github.com:Jin-sjh/fluxcv.git`）
 - 当前需求及其目录：无活跃需求目录；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
-- 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；变更 A/B/C/D 与执行段 70 均未推送、未开 PR、未合并、未发布
-- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入该提案）；所有已完成变更未推送、未开 PR，不得自动推送/PR/合并/发布
+- 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；本地全部提交（含变更 A/B/C/D 与执行段 70）已于 2026-12-30 推送至 `origin/main`，未开 PR、未合并、未发布
+- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、目标主机生产备份恢复演练与 A 镜像回退演练未在本机验证（已纳入该提案）；后续开 PR/合并/发布仍需用户当次明确同意
 - 最后更新时间：2026-12-30
 
 ## 安装结果
