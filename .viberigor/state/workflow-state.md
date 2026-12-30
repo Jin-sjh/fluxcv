@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 70（用户中心 + 演示模式 + 导出入口调整；阶段 1 提案已确认并提交 `981c06b`，阶段 2 方案已确认并提交 `53dcf69`，阶段 3 规格变更与 `tasks.md` 已写，阶段 3 门禁待用户确认）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `53dcf69`（阶段 2 方案提交），阶段 3 规格变更与任务清单尚未提交待用户确认
-- 当前需求及其目录：`.viberigor/changes/user-center-demo/`（`change.yaml` + `proposal.md` + `design.md` 已确认，阶段 3 `specs/` 8 份规格变更与 `tasks.md` 已写待确认）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
-- 正式规格：变更 D 阶段 6 已同步（新建 `.viberigor/specs/credits-billing/spec.md` 11 需求/45 场景；合并 `llm-management` 12/67、`api-access-control` 15/53、`data-storage` 8/38、`user-auth` 10/40、`account-governance` 8/37、`workspace-ai` 13/69、`resume-selection` 9/48、`gap-fill` 8/36、`resume-import` 22/118；自检 10 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
-- 本任务起点提交与最近一次提交：任务起点 `6814f48`，最近一次提交 `53dcf69`（阶段 2 方案）
-- 阻塞与所需输入：用户已要求暂缓，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入本提案）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
+- 活跃执行段：无（执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD 为执行段 70 阶段 7 归档提交（见 `git log`），未推送
+- 当前需求及其目录：无活跃需求目录；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
+- 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
+- 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；变更 A/B/C/D 与执行段 70 均未推送、未开 PR、未合并、未发布
+- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入该提案）；所有已完成变更未推送、未开 PR，不得自动推送/PR/合并/发布
 - 最后更新时间：2026-12-30
 
 ## 安装结果
@@ -2455,7 +2455,7 @@
 - 关联需求或任务编号、需求目录：`.viberigor/changes/user-center-demo/`
 - 任务等级（L0–L4）：L2（C3 跨多个前端页面与模块；R2 仅前端展示与交互，不改后端接口/数据结构/权限/生产数据）
 - 开始时间：2026-12-30
-- 结束时间：进行中（阶段 1 已确认并提交 `981c06b`，阶段 2 已确认并提交 `53dcf69`，阶段 3 规格与任务清单已写待用户确认）
+- 结束时间：2026-12-30（已关闭，阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）
 
 ### 步骤表
 
@@ -2464,6 +2464,10 @@
 | S70-1 | 1. 需求与分级 | 按用户口述需求（用户中心 + 演示使用入口 + 导出迁移与 PNG）逐项澄清范围、验收与保留行为，定级并写 `change.yaml` 与 `proposal.md`，输出阶段 1 小结待用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/user-center-demo/change.yaml`（`created: 2026-12-30`）、`proposal.md`（L2，C3/R2；4 组 What Changes、6 组保留行为、9 条 AC；New `demo-mode`；Modified `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`）；用户已确认提案并本地提交 `981c06b` | 进入阶段 2 写 `design.md` |
 | S70-2 | 2. 方案 | 只读调研前端页面、组件、依赖与正式规格/归档经验，写 `design.md`（用户中心、默认落地、导出菜单与 PNG 方案、演示页 18 步与状态派生、影响/兼容/回归/回退/风险），输出阶段 2 小结待用户确认 | vr-frontend、vr-spec-propose | 已完成 | `.viberigor/changes/user-center-demo/design.md`（D1–D9：用户中心原地扩展与登出归属、登录默认 `/resumes`、导出菜单迁入编辑页与打印/截图根移出模态框、`html-to-image` 动态加载 PNG 捕获与自适应像素比、移除导出页签与 `?tab=export` 按未知处理、演示页纯前端 `stepIndex` 派生状态、18 步清单与预设结果、引导/高亮/禁用/无障碍、7 份正式规格影响映射）；用户已确认并本地提交 `53dcf69` | 进入阶段 3 写规格变更与 `tasks.md` |
 | S70-3 | 3. 规格与任务 | 按已确认的 `proposal.md` 与 `design.md` 写 8 份规格增量（新建 `demo-mode` + 修改 7 份能力）与 `tasks.md`，自检格式与场景覆盖，用 `vr-task-breakdown` 核对粒度与依赖顺序，输出阶段 3 小结待用户确认 | vr-spec-propose、vr-task-breakdown | 已完成（待确认） | `.viberigor/changes/user-center-demo/specs/demo-mode/spec.md`（Purpose 90 字符 + 8 需求/27 场景）、`resume-management`（1/8）、`user-auth`（1/12）、`resume-export`（2/8，新增「PNG 完整长图导出」）、`core-workspace`（3/13）、`resume-library`（2/12）、`resume-editor`（1/8）、`workspace-ai`（2/10）；共 20 需求/98 场景；自检脚本确认 8 份格式 OK、需求说明 ≤500、每条需求含 WHEN/GIVEN+THEN、MODIFIED 标题与正式规格一致、保留原场景（仅两处按行为移除/变更重命名：注册成功进用户中心、切换快照入口）；`tasks.md` 5 组 10 任务（导出工具与 PNG、用户中心与登录默认、导出菜单与清理导出页签、演示页、端到端检查），依赖 1.1←1.2、2.1←2.2、1.1+1.2←3.1←3.2、4.1←4.2、2.1+2.2+3.2+4.2←5.2，无循环；task-breakdown 核对合并未挂载的 `ExportMenu` 到 3.1、演示引导与舞台合并为 4.2 | 用户确认任务顺序后本地提交阶段 3 产物，进入阶段 4 建 `verification.md` 并按 `tasks.md` 实现 |
+| S70-4 | 4. 实现 | 按 `tasks.md` 先红后绿逐任务实现（导出工具与 PNG、用户中心与默认落地、导出菜单与清理页签、演示页），每任务验证后提交 | vr-implement、vr-verify-done | 已完成 | 任务 1.1–4.2 全部勾选并本地提交：`f2b554c`（1.1 `resume-export.ts` + 9 tests）、`5866f2f`（1.2 `html-to-image@2.3.86` + `captureResumePng`，10 tests）、`68bf280`（2.1 用户中心页）、`cd33ce4`（2.2 登录/注册默认 `/resumes`）、`11814bd`（3.1 `export-menu.tsx` 四项菜单）、`e9ff5cb`（3.2 删除 `export-panel.tsx` 与导出页签、`?tab=export` 收起）、`ded2b65`（4.1 `demo-data.ts`/`demo-steps.ts` + 17 tests）、`124c2bd`（4.2 `demo/page.tsx`/`demo-guide.tsx`/`demo-stage.tsx`）；每任务 lint/tsc 通过，纯函数测试用 `node --experimental-strip-types` 直跑（不引入 `apiClient`/存储） | 进入阶段 5 六类验证、隔离环境真实浏览器 QA、规格一致性与独立审查 |
+| S70-5 | 5. 回归、QA 与验证 | lint/tsc/build、全部纯函数测试、隔离环境真实浏览器 QA、规格一致性检查、独立只读代码审查、修复审查意见并复跑、`verification.md` 补齐 | vr-spec-verify、vr-code-review、vr-browser-qa、vr-verify-done、vr-security | 已完成 | 5.1 全量检查（`b94d855`）：lint/tsc/build 8 路由、10 个测试文件通过、audit 0 漏洞、backend diff 为空；5.2 隔离环境 QA（临时 PG 55600 + uvicorn 8000 + dist 静态 3000，Edge Playwright）发现并修复两缺陷：`e3b6863`（375px 演示模态框改为 `< lg` 舞台文档流渲染）、`a3bd6b5`（未登录 `CreditsBalance` 跳过余额请求），复跑 QA 381/381（`99393aa`）；规格一致性 10/10 任务、20/20 需求、98/98 场景、9/9 设计决定（1 WARNING 场景步数文字以 `ac5bda3` 修正）；独立只读审查（`ses_d3ae11357ffemSjK302dfS8trf`，`2ba6ec2..ac5bda3` 13 提交/23 文件）结论 0 CRITICAL/2 WARNING/8 SUGGESTION，全部逐条核实并修复于 `989f898`（含 `safe-next.ts` 抽取、打印根 portal 到 body、PNG 画布面积上限、导出菜单键盘模型等），修复后复跑 lint/tsc/build、12 个测试文件（11 通过，1 历史失败）、QA 全量 381/381（打印断言改 `getClientRects`）、`page.pdf()` 真实打印复核 1 页无空白页、`check_specs.py` `SPEC_SELF_CHECK_OK`；`verification.md` 各节齐全 | 进入阶段 6 规格与文档同步 |
+| S70-6 | 6. 规格同步与交付 | 合并正式规格、同步 README/项目说明/架构、`verification.md` 补交付节与 PR 草稿 | vr-spec-sync、vr-git | 已完成 | 新建 `.viberigor/specs/demo-mode/spec.md`（8 需求/27 场景）并合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69（两处旧场景按新行为有意改写），`check_specs.py` 8 份全部 OK（`SPEC_SELF_CHECK_OK`）；同步 `README.md`、`项目说明文档.md`、`architecture.md`（`backend/API.md` 后端零改动未需更新）；`verification.md` 补审查表、回归/QA/未覆盖/变更说明、PR 描述草稿 9 节与交付状态；提交 `6bb6269`（设计与规格增量）、`7167373`（正式规格）、`56f4fe0`（项目文档） | 进入阶段 7 归档、基线与执行记录更新 |
+| S70-7 | 7. 归档与提交 | 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录、本地提交 | vr-spec-archive、vr-test-baseline、vr-git | 已完成 | `knowledge.md` 已写（`modules`/`tags`/`problem_type` 已填）；按 `vr-spec-archive` 核对目录 7 类文件齐全、`tasks.md` 10/10 勾选、正式规格 8 份已一致、目标不存在后 `git mv` 归档到 `.viberigor/changes/archive/2026-12-30-user-center-demo/`；按 `vr-test-baseline` 更新 `baseline.md`（基于 `56f4fe0`，前端等价检查在 `989f898` 实跑：8 路由、12 测试文件 11 通过共 85 tests、audit 0 漏洞、QA 381/381；后端沿用 1814 passed/1 skipped）；`workflow-state.md` 已更新并关闭执行段 70；本地提交见 `git log`，`check-commit-msg.sh --range 2ba6ec2..HEAD` 退出 0 | 执行段 70 已关闭 |
 
 ### 事件历史
 
@@ -2473,6 +2477,11 @@
 - `2026-12-30` `S70-2`：只读补查 `resume-preview.tsx`（210mm 宽、297mm 最小高、内联主题样式与 Logo `<img>`）、`resumes/page.tsx`、`export-panel.tsx`、`resume-editor.tsx`、`workspace/page.tsx`（`?tab=` effect 对未知值收起、打印根在 `DialogPortal` 内）、`login/register` 的 `safeNext`/互链条件、`session-gate`、`change-password`、`credits-balance`、`globals.css` 打印规则、`snapshot-panel`、`ai-panel` 入口、`fluxcv-demo.html` 预置数据、`frontend/package.json`（已有 `@radix-ui/react-popover`，无截图库）与归档经验（workspace-modal-unified-nav、user-auth、unified-library-panel、credits-billing）。写出 `.viberigor/changes/user-center-demo/design.md`：用户中心原地扩展（登出迁入账号卡）、登录/注册默认 `/resumes`、编辑页顶部 Popover 四项导出菜单、移除 `ExportPanel` 与导出页签、打印/截图根迁出模态框、PNG 采用动态加载 `html-to-image` + 离屏真实 `ResumePreview` + 自适应像素比（不新增后端）、演示页独立 `/demo` + `SessionGate` + `stepIndex` 派生状态 + 18 步引导与预设结果、D9 规格影响映射，以及兼容/回归/回退/风险。未改业务代码、未改正式规格、未跑测试、未提交。
 - `2026-12-30` `S70-2` 确认并提交：用户确认阶段 2 方案，本地提交 `53dcf69 docs(user-center-demo): 阶段 2 方案设计`，进入阶段 3。
 - `2026-12-30` `S70-3`：按 `design.md` D9 与正式规格原文写出 8 份规格增量：新建 `specs/demo-mode/spec.md`（Purpose、演示入口与会话门、零副作用隔离、预置只读数据与刷新重置、步骤引导与唯一高亮、点对推进与点错不推进、18 步覆盖与预设结果、上一步/重新开始/回退、完成态）；`resume-management` 改写「管理页列表与入口」（标题「用户中心」、账号信息区、演示入口，保留列表全部场景并补 4 个账号/演示场景）；`user-auth` 改写「前端登录、注册页与会话门」（默认 `/resumes`、`/demo` 会话门与回跳、改密/登出入口归属，补未登录用户中心/演示回跳/无 next 默认/带 next 深链/非法 next/互跳保留 next 场景）；`resume-export` 改写「浏览器打印另存 PDF」为当前简历顶部四项导出菜单并 ADDED「PNG 完整长图导出」；`core-workspace` 改写入口独立（去 export 与 `?tab=export`）、导出为 Markdown 与纯文本（指顶部菜单）、无 Key 时工作区可用（去导出入口，顶部导出仍可用）；`resume-library` 改写功能区切换（两或三个入口、无导出）与地址栏定位（`?tab=` 去 export、旧 `?tab=export` 收起）；`resume-editor` 改写顶部「导出」四格式菜单；`workspace-ai` 改写 AI 入口与窗口状态冻结的入口清单去「导出」。自检脚本逐份验证 `# Spec Delta`、Purpose 仅新能力且 ≥50 字符、允许标题、SHALL/MUST、需求 ≤500 字符、每需求 ≥1 场景含 WHEN/GIVEN+THEN、MODIFIED 标题与正式规格一致及原场景保留（仅「注册成功直接进入工作区」与「切换到快照或导出入口」按行为变化重命名）；共 20 需求/98 场景。写 `tasks.md` 5 组 10 任务含 Files/Steps/Verify/Depends on；用 `vr-task-breakdown` 自查：两条验收/场景覆盖无缺口，合并未挂载的 `ExportMenu` 到 3.1、演示引导与舞台合并为 4.2，调整依赖为 3.2←3.1、5.2←2.1/2.2/3.2/4.2，无循环且每任务可一轮提交。未改业务代码、未改正式规格、未跑项目测试、未提交。
+- `2026-12-30` `S70-3` 确认并提交：用户指示「一口气开发完，确认」，授权按已写好的阶段 3 产物连续执行阶段 4–7，各阶段门禁由用户本次指示一并覆盖。本地提交 `2ba6ec2 docs(user-center-demo): 阶段 3 规格变更与任务清单`，任务起点即该提交。
+- `2026-12-30` `S70-4`：阶段 4 实现完成，8 个任务提交：`f2b554c`（1.1 `lib/resume-export.ts` safeFilename/下载/MIME/computePixelRatio + 9 tests）、`5866f2f`（1.2 锁定 `html-to-image@2.3.86` 并实现 `captureResumePng`，10 tests）、`68bf280`（2.1 `/resumes` 用户中心：标题、账号信息卡、演示入口，header 登出移除）、`cd33ce4`（2.2 登录/注册默认 `/resumes` 与深链保留）、`11814bd`（3.1 `export-menu.tsx` 四项 Popover 菜单 + 编辑页四格式导出与离屏根）、`e9ff5cb`（3.2 删除 `export-panel.tsx`、去 `TabKey`/`LEGACY_TABS` 的 export、`?tab=export` 收起）、`ded2b65`（4.1 `demo-data.ts`/`demo-steps.ts` + 17 tests，纯函数不引 `apiClient`/存储）、`124c2bd`（4.2 `demo/page.tsx`/`demo-guide.tsx`/`demo-stage.tsx` 与 `globals.css` 高亮样式）。每任务先红后绿（能单测的先写测试）、lint/tsc 验证后提交；`npm run build` 输出 8 条静态路由含 `/demo`。
+- `2026-12-30` `S70-5`：阶段 5 完成。5.1 全量检查（提交 `b94d855`）：lint 0 错、tsc 0 错、build 8 路由、10 个测试文件通过（`plain-text-to-source` 历史 fixture 缺失）、`npm audit` 官方 registry 0 漏洞、`git diff 2ba6ec2 -- backend` 为空。5.2 隔离环境真实浏览器 QA（临时 PG 18.6 `127.0.0.1:55600` + uvicorn 8000 + `frontend/dist` 静态 3000，Edge Playwright `qa.py`）发现两缺陷并修复：`e3b6863`（375px 演示模态框原 `fixed inset-0` 被高亮引导卡遮挡 → `< lg` 舞台文档流内渲染、`lg:` 保留 fixed 居中）、`a3bd6b5`（未登录 `/resumes` 时 `CreditsBalance` 必然 401 → 无会话跳过请求），重跑 QA **381/381 通过 0 失败**（`99393aa`），覆盖登录落地与深链/用户中心 9 类操作/改密登出/模态框各 `?tab=`/四格式导出/只读导出/演示 18 步与零副作用/后端拦截离线走通/375px 无溢出。规格一致性检查：10/10 任务、20/20 需求、98/98 场景、9/9 设计决定，1 WARNING（演示场景步数描述差 1）以 `ac5bda3` 修正文字、3 SUGGESTION 校正文档措辞。独立只读代码审查（子 agent `ses_d3ae11357ffemSjK302dfS8trf`，范围 `2ba6ec2..ac5bda3` 13 提交/23 文件 +3421/-354）结论 **0 CRITICAL / 2 WARNING / 8 SUGGESTION**，全部逐条核实并修复于 `989f898`：W1 `?next=` 反斜杠/控制字符/编码绕过（`new URL` 可解析为外站）→ 抽取 `lib/safe-next.ts`（拒绝反斜杠/控制字符、解码后二次校验、origin 同源校验，失败回退 `/resumes`）+ `safe-next.test.ts` 4 tests；W2 演示模态框 `aria-modal="true"` 名不副实 → 移除（保留 `role="dialog"`/`aria-label`）；S1 `.txt` 标签统一「纯文本 (.txt)」；S2 登录/注册文案「登录你的账号/进入用户中心」；S3 PDF 打印 `try/catch/finally` 状态复位；S4 `waitForImages` 失败图片不再等满 3000ms；S5 `computePixelRatio` 新增 `MAX_CANVAS_AREA=16,000,000` 面积上限（11 tests）；S6 导出菜单 `ArrowDown/ArrowUp/Home/End` roving focus 与打开聚焦首项；S7 打印根 `createPortal` 挂 `document.body` 顶层 + `@media print` `body > *:not(.fluxcv-print-root) { display:none }`，用 Edge `page.pdf()` 实测修复前 5 页含 4 页空白、修复后 1 页 9 段项目内容完整且页面标题未混入，QA 打印断言改 `header getClientRects=0 && root visible`；S8 `DemoButton` 死代码清理。修复后复跑 lint/tsc/build、12 个测试文件（11 通过共 85 tests，1 历史失败）、QA 全量 **381/381**、`check_specs.py` `SPEC_SELF_CHECK_OK`；`verification.md` 补审查表、更新回归/QA/未覆盖/变更说明。
+- `2026-12-30` `S70-6`：阶段 6 完成。`sync_specs.py` 新建正式规格 `.viberigor/specs/demo-mode/spec.md`（8 需求/27 场景）并合并 7 份（`resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；两处旧场景按新行为有意改写：注册无 next 默认进用户中心、切换到快照入口），`check_specs.py` 输出 `SPEC_SELF_CHECK_OK`（`resume-editor` 既有「编辑模式优化（P0+P1）」历史遗留非规范块未触碰保持原样）。文档同步 `README.md`、`项目说明文档.md`、`architecture.md`（`backend/API.md` 后端零改动未需更新）。`verification.md` 交付节齐全（变更说明、PR 描述草稿 9 节、阶段 6 同步报告、交付状态）。提交 `6bb6269`（变更目录设计与规格增量标签同步）、`7167373`（正式规格 8 份）、`56f4fe0`（项目文档）。
+- `2026-12-30` `S70-7`：阶段 7 完成。写 `knowledge.md`（现象/根因/失败尝试/有效方案/验证证据/预防）；按 `vr-spec-archive` 核对目录 7 类文件齐全、`tasks.md` 10/10 勾选、正式规格 8 份已一致、归档目标不存在后 `git mv` 归档到 `.viberigor/changes/archive/2026-12-30-user-center-demo/`；按 `vr-test-baseline` 更新 `baseline.md`（基于 `56f4fe0`，前端等价检查在 `989f898` 实跑：8 路由、12 测试文件 11 通过共 85 tests、audit 0 漏洞、QA 381/381 与 `page.pdf()` 打印复核；后端零改动沿用 1814 passed/1 skipped；已知失败仅 `plain-text-to-source.test.ts` 历史 fixture 缺失）；更新执行记录并关闭执行段 70；`check-commit-msg.sh --range 2ba6ec2..HEAD` 退出 0。未推送/未开 PR/未合并/未发布（未获用户当次明确同意）。
 
 ### 本次小结（阶段 1）
 
@@ -2494,3 +2503,31 @@
 - 检查：自检脚本核对 8 份规格增量格式全部 OK（`# Spec Delta`、Purpose 仅新能力且 90 字符、需求说明 ≤500 字符、每需求 ≥1 场景含 WHEN/GIVEN+THEN、MODIFIED 标题与正式规格一致且原场景全部保留，仅两处随行为变化重命名）；`vr-task-breakdown` 核对验收条件与场景覆盖无缺口、依赖顺序无循环（3.1 合并未挂载的 `ExportMenu`，4.2 合并演示引导与舞台）。本阶段仅文档，未改业务代码/正式规格/未跑项目测试。
 - 未解决：阶段 3 门禁待用户确认规格变更与任务顺序；未推送/PR/合并/发布。
 - 下一阶段：用户确认后本地提交阶段 3 产物，进入阶段 4 建 `verification.md`（填任务起点提交）并按 `tasks.md` 逐项先写会失败的测试再实现、验证、提交；阶段 6 同步正式规格 Purpose 与 `README.md`/`项目说明文档.md`。
+
+### 本次小结（阶段 4：实现）
+
+- 产物：8 个任务提交 `f2b554c`/`5866f2f`/`68bf280`/`cd33ce4`/`11814bd`/`e9ff5cb`/`ded2b65`/`124c2bd`。新增 `lib/resume-export.ts`（+测试）、`lib/safe-next.ts`（+测试，审查期从 login/register 抽出）、`workspace/export-menu.tsx`、`app/demo/`（`page.tsx`/`demo-guide.tsx`/`demo-stage.tsx`/`demo-data.ts`/`demo-steps.ts`/`demo-steps.test.ts`）；修改 `resumes/page.tsx`（用户中心）、`login/page.tsx`/`register/page.tsx`（默认落地）、`workspace/resume-editor.tsx`（四格式导出与离屏根）、`workspace/page.tsx`（去导出页签）、`components/credits-balance.tsx`、`globals.css`、`package.json`/`package-lock.json`（`html-to-image@2.3.86`）；删除 `workspace/export-panel.tsx`。
+- 验证：每任务 lint/tsc 通过；纯函数测试 `node --experimental-strip-types` 直跑（`demo-data.ts`/`demo-steps.ts` 只用相对 `.ts` 导入与 `import type`，不引 `apiClient`/存储）；`npm run build` 输出 8 条静态路由含 `/demo`。
+- 未解决：浏览器端到端走查、规格一致性与独立审查在阶段 5 执行。
+- 下一阶段：阶段 5 六类验证、隔离环境真实浏览器 QA、规格一致性检查与独立只读代码审查。
+
+### 本次小结（阶段 5：回归、QA 与审查）
+
+- 产物：`verification.md` 补齐任务验证、规格一致性、回归验证、QA、验收条件（9/9）、未覆盖范围；QA 缺陷修复 `e3b6863`（375px 模态框遮挡）/`a3bd6b5`（余额 401 噪声）；规格一致性文档校正 `ac5bda3`；审查修复 `989f898`。
+- 验证：lint/tsc/build 通过（8 路由）；12 个纯函数测试文件 11 个通过共 85 tests（唯一失败为 `plain-text-to-source.test.ts` 历史 fixture 缺失，基线已记）；`npm audit` 官方 registry 0 漏洞；真实 Edge 浏览器 QA 最终 **381/381 通过 0 失败**（含修复后打印媒体 `getClientRects` 断言与「纯文本 (.txt)」标签）；真实 `page.pdf()` 打印根复核 1 页无空白页（修复前 5 页含 4 页空白）；规格一致性 10/10 任务、20/20 需求、98/98 场景、9/9 设计决定；独立只读审查 0 CRITICAL / 2 WARNING / 8 SUGGESTION 共 10 条全部逐条核实并修复，无残留。
+- 未解决：Firefox/Safari、真实打印机纸面输出、PNG 逐像素比对、真实读屏实读、375px 之外视口如实记入未覆盖范围。
+- 下一阶段：阶段 6 规格与文档同步。
+
+### 本次小结（阶段 6：规格同步与交付）
+
+- 产物：正式规格 8 份已同步（新建 `demo-mode` 8 需求/27 场景；合并 `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`）；`README.md`、`项目说明文档.md`、`architecture.md` 已同步；`verification.md` 交付节（变更说明、PR 描述草稿 9 节、阶段 6 同步报告、交付状态）。提交 `6bb6269`/`7167373`/`56f4fe0`。
+- 验证：`check_specs.py` 8 份正式规格全部 OK（`SPEC_SELF_CHECK_OK`；`resume-editor` 既有「编辑模式优化（P0+P1）」历史遗留非规范块未触碰保持原样）；后端零改动，`backend/API.md` 无需更新。
+- 未解决：推送/PR/合并/发布未做（未获用户当次明确同意）。
+- 下一阶段：阶段 7 写 `knowledge.md`、归档需求目录、更新 `baseline.md` 与执行记录。
+
+### 本次小结（阶段 7：归档与提交）
+
+- 产物：`knowledge.md`（`modules`/`tags`/`problem_type` 已填）；需求目录整体归档至 `.viberigor/changes/archive/2026-12-30-user-center-demo/`（`change.yaml`、`proposal.md`、`design.md`、`tasks.md`、`verification.md`、`knowledge.md`、`specs/` 8 份齐全）；`.viberigor/artifacts/project/context/baseline.md` 已更新（基于 `56f4fe0`，前端等价检查在 `989f898` 实跑）；执行段 70 步骤表、事件历史与各阶段小结已补齐并关闭。
+- 验证：`vr-spec-archive` 核对目录 7 类文件齐全、`tasks.md` 10/10 勾选、正式规格 8 份已一致、归档目标不存在后 `git mv`（原位置已不存在、目标文件齐全）；`vr-test-baseline` 更新记录检查计数与已知失败（仅 `plain-text-to-source.test.ts` 历史失败）；`check-commit-msg.sh --range 2ba6ec2..HEAD` 退出 0。
+- 未解决：推送/创建 PR/合并/发布未做（未获用户当次明确同意）；未覆盖项沿用归档 `verification.md`；范围外问题无新增。
+- 下一阶段：执行段 70 已关闭；待用户决定是否推送、创建 PR、合并或发布。
