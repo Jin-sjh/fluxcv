@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 71（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 活跃执行段：执行段 72（L3：经历点多表达——同一经历点并存多条按方向标注的表达，建议更新确认改并存，JD 二层按方向选表达 + 人工确认）；执行段 71 已关闭（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
 - 分支：main；当前 HEAD `534c577`（`fix(backend): sanitize JSONB codepoints and drop unused deps`），已推送至 `origin/main`（2026-12-30 用户当次同意后 `git push origin main`，范围 `a0e67cd..534c577`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
-- 当前需求及其目录：无活跃需求目录；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
+- 当前需求及其目录：`.viberigor/changes/point-expressions/`（阶段 1 进行中：`change.yaml` + `proposal.md` 已写，范围与 9 条验收条件预览已获用户 2026-12-30 口头批准，待写入确认后进阶段 2）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
 - 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；本地全部提交（含变更 A/B/C/D 与执行段 70）已于 2026-12-30 推送至 `origin/main`，未开 PR、未合并、未发布
-- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、目标主机生产备份恢复演练与 A 镜像回退演练未在本机验证（已纳入该提案）；后续开 PR/合并/发布仍需用户当次明确同意
+- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；point-expressions 阶段 1 预览已获口头批准，待写入确认（阶段小结门禁）；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、目标主机生产备份恢复演练与 A 镜像回退演练未在本机验证（已纳入该提案）；后续开 PR/合并/发布仍需用户当次明确同意
 - 最后更新时间：2026-12-30
 
 ## 安装结果
@@ -2550,3 +2550,20 @@
 - 验证：`test_db_jsonb_sanitization.py` + `test_resume_import_source.py` + `test_resume_import_extraction.py` + `test_deployment_config.py` 45 passed；全量后端测试 1818 passed、1 skipped（唯一 skip 为 Windows POSIX 权限位用例，沿用基线）；`pip_audit -r backend/requirements.txt` 无已知漏洞；`git diff --check` 无空白问题。
 - 未解决：A2/A3/A4/B3/B4/B5/B6/B7 按用户选择本轮不处理；A2 需提供可用上游 API 地址与密钥，A3/B5 与 B3/B4 已纳入 `.viberigor/changes/public-operation-readiness/proposal.md`，A4/B6/B7 为宿主/浏览器运维动作。
 - 下一阶段：执行段 71 已关闭；用户已于 2026-12-30 明确同意 `git push origin main`（`a0e67cd..534c577` 已推送）。未开 PR/未合并/未发布。
+
+## 执行段 72
+
+| 步骤 | 内容 | 所用 Skill | 产物 | 状态 | 验证证据 | 下一步 |
+|---|---|---|---|---|---|---|
+| S72-1 | 1. 阶段 1 需求澄清与提案：经历点多表达（确认更新改并存、按方向标注表达、JD 二层按方向选表达 + 人工确认、下游读默认表达） | vr-clarify、vr-spec-propose | `.viberigor/changes/point-expressions/change.yaml`、`proposal.md` | 进行中 | 澄清 Q1–Q5 已答（并存语义/方向维度/L3 选表达/内嵌界面/无替换分支）；`line` 消费者已核实（point_library、resume-structure、resume-selection、resume_snapshot、resume_export、resume_import、gap_fill）；提案预览已获用户 2026-12-30 口头批准；规格需求名已从 6 份正式规格核实 | 用户确认阶段小结 → 本地提交阶段 1 产物 → 阶段 2 设计 |
+
+### 事件历史
+
+- `2026-12-30` `S72-1`：用户提出"同一项目同一经历不同描述应可并存，打标签作为不同简历投递不同方向的表达选择"。澄清确定：单元是"一个点 + 多条表达"；新增自由文本方向标签维度（复用 tag-vocabulary 标签归一，软性参考方向集，不做受控词表）；确认更新只有并存语义（无替换分支）；JD 二层选描述由 LLM 按 JD 方向选表达 + 界面逐点切换 + 用户确认才进简历（human-in-the-loop）；点保留 status/source/version，版本与回滚机制独立不变。数据模型 `ExperiencePoint.expressions: PointExpression[]`（`id/line/tags/metric/direction/is_default/source/created_at`），每点恰好一条默认表达；存量点 JSONB 数据迁移为一条默认表达，无表结构变更。点库界面支持查看/设默认/编辑方向/删除（默认表达删除自动提升，最后一条不可删）。resume-structure 展示默认表达，快照/导出存所选表达，gap_fill 行成为表达。范围外：场景组装时的方向选择、替换分支、受控方向词表。写 `change.yaml`（`created: 2026-12-30`）与 `proposal.md`（Why / Classification L3 / What Changes 4 条 / Existing Behavior To Preserve / Acceptance Criteria 9 条 / Capabilities Modified 6 能力 / Impact）。
+
+### 本次小结（阶段 1）
+
+- 产物：`.viberigor/changes/point-expressions/change.yaml`、`.viberigor/changes/point-expressions/proposal.md`。
+- 验证：6 份受影响正式规格（`experience-point-library`/`resume-import`/`resume-selection`/`resume-structure`/`resume-snapshot`/`tag-vocabulary`）需求名已逐条核实；`line` 消费者清单已核实；提案对照 `public-operation-readiness/proposal.md` 与 `templates/proposal.md` 风格自检通过。
+- 未解决：阶段 1 门禁待用户确认范围与 9 条验收条件；`direction` 软性参考集与"最后一条表达不可删/删除默认自动提升"为假设（proposal 已写明），若用户异议则修订；未推送/PR/合并/发布。
+- 下一阶段：用户确认后本地提交阶段 1 产物，按 `.viberigor/workflow/engineering.md` 进入阶段 2 设计（`design.md`：数据模型与 JSONB 迁移顺序/幂等/回退、六个能力的接口与 prompt 契约、任务边界、兼容与回退路径）。
