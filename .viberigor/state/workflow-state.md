@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：无（执行段 69 已关闭：正式运营就绪需求已记录，用户要求“先记下之后再做”，阶段 1 门禁未确认；执行段 68 已关闭，路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `6814f48`（执行段 68 归档提交），阶段 1 需求记录随本次本地提交入库
-- 当前需求及其目录：`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
+- 活跃执行段：执行段 70（用户中心 + 演示模式 + 导出入口调整；阶段 1 提案 `proposal.md` 与 `change.yaml` 已写，阶段 1 门禁待用户确认）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD `58c20c2`（执行段 69 需求记录提交），执行段 70 阶段 1 产物尚未提交待用户确认后本地提交
+- 当前需求及其目录：`.viberigor/changes/user-center-demo/`（阶段 1 `change.yaml` + `proposal.md`，待用户确认范围与验收）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）
 - 正式规格：变更 D 阶段 6 已同步（新建 `.viberigor/specs/credits-billing/spec.md` 11 需求/45 场景；合并 `llm-management` 12/67、`api-access-control` 15/53、`data-storage` 8/38、`user-auth` 10/40、`account-governance` 8/37、`workspace-ai` 13/69、`resume-selection` 9/48、`gap-fill` 8/36、`resume-import` 22/118；自检 10 份全部 OK、无 TBD Purpose、无退役；同步报告见归档 `verification.md`）
 - 本任务起点提交与最近一次提交：阶段 1 起点 `6814f48`（需求记录提交见 `git log`）
 - 阻塞与所需输入：用户已要求暂缓，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、远程 GitHub Actions 首跑、目标主机生产备份恢复演练与 A 镜像回退演练未在本机/未推送验证（已纳入本提案）；变更 B/C/D 未推送、未开 PR，不得自动推送/PR/合并/发布
-- 最后更新时间：2026-12-29
+- 最后更新时间：2026-12-30
 
 ## 安装结果
 
@@ -2447,3 +2447,30 @@
 - 验证：本阶段仅文档规划与只读代码/规格调查，未改业务代码、未改正式规格、未跑测试。
 - 未解决：用户要求先记下之后再做，阶段 1 门禁未确认，需求已记录并暂停；以后启动时需确认范围与验收条件、收费运营是否纳入首个交付批次、旧共享管理令牌兼容窗口、具体法律文本与支付/邮件/监控服务选型；未推送/PR/合并/发布。
 - 下一阶段：暂停；以后启动时先确认阶段 1 范围与验收，再本地提交阶段 1 产物并进入阶段 2 写 `design.md` 和做 L4 独立工程评审。
+
+## 执行段 70
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务（用户中心 + 演示模式 + 工作区导出入口调整）
+- 目标与范围：把 `/resumes` 原地升级为「用户中心」（账号信息区 + 演示入口），登录/注册默认落地 `/resumes`；新增独立演示页 `/demo`（预置简历与用户人设、步骤引导 + 高亮指定控件、禁止自由修改、预设响应、零 AI/积分/真实数据消耗，覆盖核心流程 + AI 增强全部）；工作区顶部导出按钮改为 Markdown/纯文本/PDF/PNG 完整长图四项菜单（仅当前简历），移除功能区「导出」页签与 `ExportPanel`，`?tab=export` 按未知 tab 处理
+- 关联需求或任务编号、需求目录：`.viberigor/changes/user-center-demo/`
+- 任务等级（L0–L4）：L2（C3 跨多个前端页面与模块；R2 仅前端展示与交互，不改后端接口/数据结构/权限/生产数据）
+- 开始时间：2026-12-30
+- 结束时间：进行中（阶段 1 提案已写，阶段 1 门禁待用户确认）
+
+### 步骤表
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S70-1 | 1. 需求与分级 | 按用户口述需求（用户中心 + 演示使用入口 + 导出迁移与 PNG）逐项澄清范围、验收与保留行为，定级并写 `change.yaml` 与 `proposal.md`，输出阶段 1 小结待用户确认 | vr-clarify、vr-spec-propose | 已完成 | `.viberigor/changes/user-center-demo/change.yaml`（`created: 2026-12-30`）、`proposal.md`（L2，C3/R2；4 组 What Changes、6 组保留行为、9 条 AC；New `demo-mode`；Modified `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`）；阶段 1 门禁待用户确认 | 用户确认后本地提交阶段 1 产物并进入阶段 2 写 `design.md` |
+
+### 事件历史
+
+- `2026-12-30` `S70-1`：用户提出把「我的简历」扩展为用户中心、登录初次跳转到这里并提供「演示使用」进入预设演示模式；经逐项澄清确认：原地扩展 `/resumes`（路由不变，标题改「用户中心」，保留简历列表并新增账号信息区与演示入口，登录/注册默认跳转 `/resumes`、`?next=` 优先）；演示为独立前端页 `/demo`，内容全部预置（预置简历 + 用户人设），用户不能修改，只能按步骤引导高亮点击指定控件跟着走，覆盖核心流程 + AI 增强全部，不演示注册登录/修改密码/积分/账号管理；`/demo` 走 `SessionGate`，退出固定回 `/resumes`，演示内导出只显示预设菜单与结果。用户追加要求：工作区顶部「导出 .md」不能只有 md，把功能区导出迁移到这个按钮并去掉功能区导出页签；澄清确认顶部按钮改为「导出」下拉菜单，导出当前打开的简历：Markdown (.md)、纯文本 (.txt)、PDF（打印另存）、PNG（单张完整长图，A4 宽度高度随内容，纯前端生成），删除「功能」弹窗导出页签/`ExportPanel`，旧 `?tab=export` 按未知 tab 处理。只读核实：`frontend/src/app/resumes/page.tsx`、`resume-editor.tsx`（顶部单一 `导出 .md`，`handleExport` 只调 `format=markup`）、`workspace/page.tsx`（`LEGACY_TABS` 含 export、`TabsContent value="export"` 使用 `ExportPanel`、打印根节点在模态框内）、`export-panel.tsx`（每份快照 md/txt/pdf）、`login/page.tsx`/`register/page.tsx`（默认 `/workspace`、`safeNext`）、`session-gate.tsx`、相关正式规格 `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`。写出 `change.yaml` 与 `proposal.md`；未改业务代码、未改正式规格、未跑测试、未提交。
+- `2026-12-30` `S70-1` 澄清记录：用户连续确认 6 项选择（用户中心形态=原地扩展 `/resumes`；演示形态=独立演示页 `/demo`；演示数据=全部预置且不可修改、按指示点击；引导形式=步骤引导 + 高亮指定按钮；覆盖范围=核心流程 + AI 增强全部；导出交互=下拉菜单导出当前简历 + `?tab=export` 按未知处理 + 支持导出 PNG；PNG 形式=单张完整长图），并回复「ok」认可完整澄清结论清单。
+
+### 本次小结（阶段 1）
+
+- 产物：`.viberigor/changes/user-center-demo/change.yaml`、`proposal.md`（L2；4 组 What Changes；6 组 Existing Behavior To Preserve；9 条 AC；New `demo-mode`，Modified `resume-management`/`user-auth`/`resume-export`/`core-workspace`/`resume-library`/`resume-editor`/`workspace-ai`；Impact 覆盖前端页面/组件、PNG 渲染依赖可能新增、规格与文档、无后端/数据库/部署变更）。
+- 验证：本阶段仅只读调查与文档规划，未改业务代码、未改正式规格、未跑测试。
+- 未解决：阶段 1 门禁待用户确认提案；假设 `/demo` 走 `SessionGate`、退出回 `/resumes`、演示内导出只显示预设菜单与结果、PNG 渲染实现（是否引入前端依赖）留方案阶段定；未推送/PR/合并/发布。
+- 下一阶段：用户确认阶段 1 范围与验收后本地提交阶段 1 产物，进入阶段 2 写 `design.md`（含演示页步骤清单、预置数据来源、PNG 渲染方案、影响分析与回归范围）。
