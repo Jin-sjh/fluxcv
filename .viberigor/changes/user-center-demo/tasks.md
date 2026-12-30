@@ -2,7 +2,7 @@
 
 ## 1. 导出共享工具与 PNG 基础设施
 
-- [ ] 1.1 抽出共享导出纯函数与下载辅助并补单测
+- [x] 1.1 抽出共享导出纯函数与下载辅助并补单测
   - Files: `frontend/src/lib/resume-export.ts`（新建）、`frontend/src/lib/resume-export.test.ts`（新建）
   - Steps: 先写 `node:assert/strict` 风格测试覆盖：`safeFilename(title, resumeId)` 去掉 `\ / : * ? " < > |`、去首尾空白、保留中文标题、净化后为空回退 `resume-<resumeId>`；`.md`/`.txt`/`.png` 文件名与 MIME（`text/markdown;charset=utf-8`、`text/plain;charset=utf-8`、`image/png`）；`computePixelRatio(height, maxCanvasHeight)` 默认返回 2、`height * 2` 超过阈值时返回 1、短内容保持 2。再实现 `frontend/src/lib/resume-export.ts` 的纯函数与浏览器下载辅助 `downloadText`/`downloadBlob`（仅在调用时访问 DOM，供编辑页与后续导出复用），删除编辑页内联重复实现留到 3.2。运行测试与静态检查。
   - Verify: `cd frontend && node --experimental-strip-types src/lib/resume-export.test.ts` 全部 PASS；`npx tsc --noEmit`、`npm run lint` 通过
