@@ -51,7 +51,7 @@
 
 ## 5. 端到端检查
 
-- [ ] 5.1 静态检查、前端单测与构建完整执行一遍
+- [x] 5.1 静态检查、前端单测与构建完整执行一遍
   - Files: 无（仅运行命令；发现问题回到对应任务修复）
   - Steps: 在 `frontend` 依次运行 `npm run lint`、`npx tsc --noEmit`、全部 `node --experimental-strip-types src/**/*.test.ts`（含新增 `src/lib/resume-export.test.ts`、`src/app/demo/demo-steps.test.ts` 与既有 `api-base`、`ai-*`、`plain-text-to-source` 等，已知失败按基线区分）、`npm run build`、`npm audit --omit=dev --audit-level=high`；确认构建输出 8 条静态路由含 `/demo`、`frontend/dist` 不纳入提交、`git diff --stat backend` 为空。
   - Verify: 上述命令全部通过并记录输出；`git status --short` 无 `frontend/dist` 与临时文件；无后端、数据库或配置改动
