@@ -14,11 +14,11 @@
 
 ## 2. 用户中心与登录注册默认落地
 
-- [ ] 2.1 原地把 `/resumes` 升级为「用户中心」
+- [x] 2.1 原地把 `/resumes` 升级为「用户中心」
   - Files: `frontend/src/app/resumes/page.tsx`
   - Steps: 保留全部既有简历列表逻辑与场景（加载、空态、失败重试、刷新、新建、重命名、标记已投递、标记已淘汰、复制、删除确认、操作中禁用、错误提示、`SessionGate`）；页面标题改为「用户中心」，header 保留「返回编辑」、标题、简历数量与「新建简历」，移除 header 的 `LogoutButton`；按 D1 新增两栏卡片：账号信息卡（`getUser()?.username`、复用 `<CreditsBalance />`、`<ChangePasswordButton />`、`<LogoutButton />`）与「演示使用」卡（`<Link href="/demo">进入演示</Link>`）；「全部简历」卡片及其操作原样保留在其下方，窄屏纵向堆叠。
   - Verify: `cd frontend && npm run lint`、`npx tsc --noEmit`、`npm run build` 通过；临时 `next dev` 检查 `/resumes` 显示「用户中心」、用户名、积分余额（普通账号余额/演示账号免扣/失败重试）、修改密码弹窗与改密后回登录页、登出回登录页、「进入演示」跳 `/demo`、原列表全部操作保持，375px 无页面级横向溢出
-- [ ] 2.2 登录与注册无 `next` 时默认回到 `/resumes`
+- [x] 2.2 登录与注册无 `next` 时默认回到 `/resumes`
   - Files: `frontend/src/app/login/page.tsx`、`frontend/src/app/register/page.tsx`
   - Steps: 将两页的 `safeNext` 默认返回值、`readNextParam` 的无 `window` 回退值与 `next` 初始 state 从 `/workspace` 改为 `/resumes`；保留非法 `//evil` 与 `https://...` 回退 `/resumes`；把登录↔注册互跳条件从 `next === "/workspace"` 改为 `next === "/resumes"`，其它 `next` 原样编码携带；保留登录/注册成功保存会话、清除 `fluxcv_current_user`、错误内联与 429 保留输入逻辑。
   - Verify: `cd frontend && npm run lint`、`npx tsc --noEmit`、`npm run build` 通过；浏览器检查无 `next` 的登录与注册成功落 `/resumes` 并显示「用户中心」；`?next=/workspace%3Fresume_id%3Dxxx` 与 `?next=/demo` 登录/注册后回原深链；`?next=//evil` 回 `/resumes`；互跳链接保留 `next` 且无 `next` 时指向 `/register` 与 `/login`

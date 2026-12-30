@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api-client";
 import { getUser } from "@/lib/session";
+import { ChangePasswordButton } from "@/components/change-password";
+import { CreditsBalance } from "@/components/credits-balance";
 import { LogoutButton, SessionGate } from "@/components/session-gate";
 import {
   SCENARIO_LABELS,
@@ -65,6 +67,7 @@ export default function ResumesPage() {
 function ResumesContent() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<ResumeSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,8 +96,10 @@ function ResumesContent() {
   }, []);
 
   useEffect(() => {
-    const uid = getUser()?.userId ?? null;
+    const user = getUser();
+    const uid = user?.userId ?? null;
     setUserId(uid);
+    setUsername(user?.username ?? null);
     if (!uid) return; // SessionGate 会在无会话时跳登录，这里不发起请求
     void loadSnapshots(uid);
   }, [loadSnapshots]);
@@ -232,13 +237,12 @@ function ResumesContent() {
             返回编辑
           </Link>
           <span className="h-4 w-px shrink-0 bg-slate-200" aria-hidden />
-          <h1 className="truncate text-base font-semibold text-slate-900">我的简历</h1>
+          <h1 className="truncate text-base font-semibold text-slate-900">用户中心</h1>
           {!loading && !loadError && (
             <span className="shrink-0 text-xs text-slate-500">{snapshots.length} 份</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <LogoutButton />
           <Button
             type="button"
             size="sm"
@@ -277,6 +281,41 @@ function ResumesContent() {
             {actionError}
           </div>
         )}
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>账号信息</CardTitle>
+              <CardDescription>当前登录账号与积分余额。</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">用户名</p>
+                  <p className="break-all font-medium text-slate-900">{username ?? "—"}</p>
+                </div>
+                <CreditsBalance />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <ChangePasswordButton />
+                <LogoutButton />
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>演示使用</CardTitle>
+              <CardDescription>
+                使用预置数据跟随引导体验完整流程，不消耗积分、不调用真实 AI。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild size="sm" className="h-8 gap-1.5">
+                <Link href="/demo">进入演示</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>
