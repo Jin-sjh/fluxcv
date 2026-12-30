@@ -6,7 +6,7 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：执行段 71（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `a0e67cd`（`docs: add upgrade guide for Docker Compose deployment`；执行段 70 之后新增的文档提交），本地工作区有执行段 71 未提交改动
+- 分支：main；当前 HEAD `534c577`（`fix(backend): sanitize JSONB codepoints and drop unused deps`），已推送至 `origin/main`（2026-12-30 用户当次同意后 `git push origin main`，范围 `a0e67cd..534c577`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
 - 当前需求及其目录：无活跃需求目录；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
 - 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；本地全部提交（含变更 A/B/C/D 与执行段 70）已于 2026-12-30 推送至 `origin/main`，未开 PR、未合并、未发布
@@ -2548,5 +2548,5 @@
 
 - 产物：`backend/app/db/connection.py`、`backend/app/modules/resume_import/text_extraction.py`、`backend/requirements.txt`、`.gitignore`、`deploy/config.env.example`、`backend/tests/test_db_jsonb_sanitization.py`（新增）、`backend/tests/test_resume_import_source.py`、`backend/tests/test_resume_import_extraction.py`、`backend/tests/test_deployment_config.py`、`.viberigor/state/workflow-state.md`。
 - 验证：`test_db_jsonb_sanitization.py` + `test_resume_import_source.py` + `test_resume_import_extraction.py` + `test_deployment_config.py` 45 passed；全量后端测试 1818 passed、1 skipped（唯一 skip 为 Windows POSIX 权限位用例，沿用基线）；`pip_audit -r backend/requirements.txt` 无已知漏洞；`git diff --check` 无空白问题。
-- 未解决：A2/A3/A4/B3/B4/B5/B6/B7 按用户选择本轮不处理；A2 需提供可用上游 API 地址与密钥，A3/B5 与 B3/B4 已纳入 `.viberigor/changes/public-operation-readiness/proposal.md`，A4/B6/B7 为宿主/浏览器运维动作。未推送/未开 PR/未合并/未发布（未获当次明确同意）。
-- 下一阶段：执行段 71 关闭；等全量回归最终结果与用户后续决定。
+- 未解决：A2/A3/A4/B3/B4/B5/B6/B7 按用户选择本轮不处理；A2 需提供可用上游 API 地址与密钥，A3/B5 与 B3/B4 已纳入 `.viberigor/changes/public-operation-readiness/proposal.md`，A4/B6/B7 为宿主/浏览器运维动作。
+- 下一阶段：执行段 71 已关闭；用户已于 2026-12-30 明确同意 `git push origin main`（`a0e67cd..534c577` 已推送）。未开 PR/未合并/未发布。
