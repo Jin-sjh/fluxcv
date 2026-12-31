@@ -5,12 +5,12 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
-- 活跃执行段：执行段 72（L3：经历点多表达——同一经历点并存多条按方向标注的表达，建议更新确认改并存，JD 二层按方向选表达 + 人工确认）；执行段 71 已关闭（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `534c577`（`fix(backend): sanitize JSONB codepoints and drop unused deps`），已推送至 `origin/main`（2026-12-30 用户当次同意后 `git push origin main`，范围 `a0e67cd..534c577`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
-- 当前需求及其目录：`.viberigor/changes/point-expressions/`（阶段 1 进行中：`change.yaml` + `proposal.md` 已写，范围与 9 条验收条件预览已获用户 2026-12-30 口头批准，待写入确认后进阶段 2）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
+- 活跃执行段：执行段 72（L3：经历点多表达——同一经历点并存多条按方向标注的表达，建议更新确认改并存，JD 二层按方向选表达 + 人工确认；阶段 1、2 已完成，进行中：阶段 3 规格 delta 与任务清单）；执行段 71 已关闭（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
+- 分支：main；当前 HEAD `58241df`（`58241df` 为执行段 72 阶段 1 产物提交，未推送；此前 `534c577` 已推送至 `origin/main`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
+- 当前需求及其目录：`.viberigor/changes/point-expressions/`（阶段 1 已完成并提交 `58241df`；阶段 2 `design.md` 已完成、门禁 2026-12-31 确认，待提交；阶段 3 进行中：规格 delta + tasks.md）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
-- 本任务起点提交与最近一次提交：执行段 70 任务起点 `2ba6ec2`，最近一次提交为阶段 7 归档提交（见 `git log`）；本地全部提交（含变更 A/B/C/D 与执行段 70）已于 2026-12-30 推送至 `origin/main`，未开 PR、未合并、未发布
-- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；point-expressions 阶段 1 预览已获口头批准，待写入确认（阶段小结门禁）；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、目标主机生产备份恢复演练与 A 镜像回退演练未在本机验证（已纳入该提案）；后续开 PR/合并/发布仍需用户当次明确同意
+- 本任务起点提交与最近一次提交：执行段 72 任务起点 `534c577`（已推送），最近一次提交 `58241df`（阶段 1 产物，未推送）；阶段 2 `design.md` 已写完未提交
+- 阻塞与所需输入：用户已要求暂缓 public-operation-readiness，以后启动时再确认 `.viberigor/changes/public-operation-readiness/proposal.md` 的范围与 11 条验收条件；point-expressions 待用户确认阶段 2 设计门禁（design.md 已写完、工程评审 7 条已全部关闭）；无外部阻塞；真实 Docker/Compose/`postgres:18-alpine`、Caddy/ACME、目标主机生产备份恢复演练与 A 镜像回退演练未在本机验证（已纳入该提案）；后续开 PR/合并/发布仍需用户当次明确同意
 - 最后更新时间：2026-12-30
 
 ## 安装结果
@@ -2555,15 +2555,25 @@
 
 | 步骤 | 内容 | 所用 Skill | 产物 | 状态 | 验证证据 | 下一步 |
 |---|---|---|---|---|---|---|
-| S72-1 | 1. 阶段 1 需求澄清与提案：经历点多表达（确认更新改并存、按方向标注表达、JD 二层按方向选表达 + 人工确认、下游读默认表达） | vr-clarify、vr-spec-propose | `.viberigor/changes/point-expressions/change.yaml`、`proposal.md` | 进行中 | 澄清 Q1–Q5 已答（并存语义/方向维度/L3 选表达/内嵌界面/无替换分支）；`line` 消费者已核实（point_library、resume-structure、resume-selection、resume_snapshot、resume_export、resume_import、gap_fill）；提案预览已获用户 2026-12-30 口头批准；规格需求名已从 6 份正式规格核实 | 用户确认阶段小结 → 本地提交阶段 1 产物 → 阶段 2 设计 |
+| S72-1 | 1. 阶段 1 需求澄清与提案：经历点多表达（确认更新改并存、按方向标注表达、JD 二层按方向选表达 + 人工确认、下游读默认表达） | vr-clarify、vr-spec-propose | `.viberigor/changes/point-expressions/change.yaml`、`proposal.md` | 已完成 | 澄清 Q1–Q5 已答（并存语义/方向维度/L3 选表达/内嵌界面/无替换分支）；`line` 消费者已核实（point_library、resume-structure、resume-selection、resume_snapshot、resume_export、resume_import、gap_fill）；提案预览已获用户 2026-12-30 批准；规格需求名已从 6 份正式规格核实；提交 `58241df`（未推送） | 阶段 2 设计 |
+| S72-2 | 2. 阶段 2 设计：点表达数据模型、JSONB 迁移、六个能力契约、点库表达管理、二层选表达界面 | vr-spec-propose、vr-critique | `.viberigor/changes/point-expressions/design.md` | 已完成 | 事实核查完成（`service.py` L373 守卫、`matching.py` L159、`migrations.py` L16-229、`point_library/service.py` L370-583）；3 份归档 knowledge.md 已读；D1–D10 决策已写；工程评审（新上下文子代理）7 条意见（4 必须解决 + 2 建议解决 + 1 可以不管）全部对照代码核实并在 design.md 中关闭，复查通过；用户 2026-12-31 确认阶段 2 门禁；未推送 | 阶段 3 规格 delta 与任务清单 |
 
 ### 事件历史
 
-- `2026-12-30` `S72-1`：用户提出"同一项目同一经历不同描述应可并存，打标签作为不同简历投递不同方向的表达选择"。澄清确定：单元是"一个点 + 多条表达"；新增自由文本方向标签维度（复用 tag-vocabulary 标签归一，软性参考方向集，不做受控词表）；确认更新只有并存语义（无替换分支）；JD 二层选描述由 LLM 按 JD 方向选表达 + 界面逐点切换 + 用户确认才进简历（human-in-the-loop）；点保留 status/source/version，版本与回滚机制独立不变。数据模型 `ExperiencePoint.expressions: PointExpression[]`（`id/line/tags/metric/direction/is_default/source/created_at`），每点恰好一条默认表达；存量点 JSONB 数据迁移为一条默认表达，无表结构变更。点库界面支持查看/设默认/编辑方向/删除（默认表达删除自动提升，最后一条不可删）。resume-structure 展示默认表达，快照/导出存所选表达，gap_fill 行成为表达。范围外：场景组装时的方向选择、替换分支、受控方向词表。写 `change.yaml`（`created: 2026-12-30`）与 `proposal.md`（Why / Classification L3 / What Changes 4 条 / Existing Behavior To Preserve / Acceptance Criteria 9 条 / Capabilities Modified 6 能力 / Impact）。
+- `2026-12-30` `S72-1`：（阶段 1）用户提出"同一项目同一经历不同描述应可并存，打标签作为不同简历投递不同方向的表达选择"。澄清确定：单元是"一个点 + 多条表达"；新增自由文本方向标签维度（复用 tag-vocabulary 标签归一，软性参考方向集，不做受控词表）；确认更新只有并存语义（无替换分支）；JD 二层选描述由 LLM 按 JD 方向选表达 + 界面逐点切换 + 用户确认才进简历（human-in-the-loop）；点保留 status/source/version，版本与回滚机制独立不变。数据模型 `ExperiencePoint.expressions: PointExpression[]`（`id/line/tags/metric/direction/is_default/source/created_at`），每点恰好一条默认表达；存量点 JSONB 数据迁移为一条默认表达，无表结构变更。点库界面支持查看/设默认/编辑方向/删除（默认表达删除自动提升，最后一条不可删）。resume-structure 展示默认表达，快照/导出存所选表达，gap_fill 行成为表达。范围外：场景组装时的方向选择、替换分支、受控方向词表。写 `change.yaml`（`created: 2026-12-30`）与 `proposal.md`（Why / Classification L3 / What Changes 4 条 / Existing Behavior To Preserve / Acceptance Criteria 9 条 / Capabilities Modified 6 能力 / Impact）。用户 2026-12-30 确认阶段 1 门禁（范围 + 9 条验收条件），本地提交 `58241df`（3 文件，未推送）。
+- `2026-12-30` `S72-2`：（阶段 2）设计 `design.md`（D1–D10）。事实核查：`resume_import/service.py` L373 建议守卫、`matching.py` L159 `is_suggestable_point`、`point_library/service.py`（`update_point` L370-394 / `get_history` L458 / `rollback` L463+ / `resolve_pending_tag` L545-583）、`migrations.py`（`MIGRATIONS` L16-172 三元组解包、`apply_migrations` L186-229）、`db/ids.py`（仅用户 id 校验，无生成器）。工程评审（新上下文子代理）7 条：4 必须解决 + 2 建议解决 + 1 可以不管，全部对照代码核实后在 design.md 关闭并复查（grep 无旧措辞残留、D1–D6 重读连贯）：
+  - 必须解决①（D2）：建议守卫放宽为 `source ∈ {ai, ai_edited_by_human}`（`service.py` L373 与 `matching.py` L159），否则第二次建议/确认成死路；`_check_content_write` 只拦 actor=="ai"，人工 add_expression 不受影响。
+  - 必须解决②（D4）：`resolve_pending_tag` 的归一标签追加到**默认表达**的 tags（再刷新点级镜像），而非点级 `point.tags`。
+  - 必须解决③（D6）：`MIGRATIONS` 条目统一扩展为四元组并同步 L209 解包（否则启动即崩）；迁移函数 `python(connection)`、同建议锁事务、SQL 之后、`schema_migrations` 记录之前；id 生成放新助手 `app/db/point_expressions.py::synthesize_default_expression(line, tags, metric)`（uuid4/纯 dict/仅标准库，避免 import 环）。
+  - 必须解决④（D7）：`get_history` 输出跑同一形状检查/合成，历史点也带 `expressions`；形状判据用原始 dict 的 `"expressions" in h`；`update_point` 用 `model_fields_set` 判定，"同内容不产生版本"不成立，无需特判。
+  - 建议解决①：Impact Analysis 补 AC8 规格同步清单（6 规格 × 逐需求块）+ 可验证判据（MODIFIED 块标题完整 + 原有场景保留，只增不删）。
+  - 建议解决②（D10）：旧数据回退与 D7 合成统一指向 D6 共享助手，单一事实源。
+  - 可以不管：D8 脚本位置、D3 提升规则、D9 截断——核实无风险，保留原设计。
+  评审闭环后复查通过；用户 2026-12-31 确认阶段 2 门禁（D3 删除规则/D5 去重变宽/D9 5 条上限均确认）。
 
-### 本次小结（阶段 1）
+### 本次小结（阶段 2）
 
-- 产物：`.viberigor/changes/point-expressions/change.yaml`、`.viberigor/changes/point-expressions/proposal.md`。
-- 验证：6 份受影响正式规格（`experience-point-library`/`resume-import`/`resume-selection`/`resume-structure`/`resume-snapshot`/`tag-vocabulary`）需求名已逐条核实；`line` 消费者清单已核实；提案对照 `public-operation-readiness/proposal.md` 与 `templates/proposal.md` 风格自检通过。
-- 未解决：阶段 1 门禁待用户确认范围与 9 条验收条件；`direction` 软性参考集与"最后一条表达不可删/删除默认自动提升"为假设（proposal 已写明），若用户异议则修订；未推送/PR/合并/发布。
-- 下一阶段：用户确认后本地提交阶段 1 产物，按 `.viberigor/workflow/engineering.md` 进入阶段 2 设计（`design.md`：数据模型与 JSONB 迁移顺序/幂等/回退、六个能力的接口与 prompt 契约、任务边界、兼容与回退路径）。
+- 产物：`.viberigor/changes/point-expressions/design.md`（Context / Goals / Impact Analysis（含 AC8 6 规格同步清单）/ Decisions D1–D10 / Compatibility / Regression Scope / Rollback / Checkpoints CP1 迁移试跑·CP2 并存+表达管理·CP3 二层选表达闭环 / Risks / Open Questions）。
+- 验证：D2/D4/D6/D7 四处高风险点均给出目标行号与改法；评审 7 条全部关闭并有复查证据；`direction` 软性参考集与删除规则维持 proposal 假设。
+- 未解决：无（阶段 2 门禁已于 2026-12-31 确认）；未推送/PR/合并/发布。
+- 下一阶段：用户确认后本地提交 design.md，进入阶段 3——按 Impact Analysis 的 6 规格清单写规格 delta（MODIFIED 块从 `.viberigor/specs/<name>/spec.md` 完整拷贝原块）与 tasks.md（含 CP1/CP2/CP3 检查点分段）。
