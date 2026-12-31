@@ -2557,6 +2557,7 @@
 |---|---|---|---|---|---|---|
 | S72-1 | 1. 阶段 1 需求澄清与提案：经历点多表达（确认更新改并存、按方向标注表达、JD 二层按方向选表达 + 人工确认、下游读默认表达） | vr-clarify、vr-spec-propose | `.viberigor/changes/point-expressions/change.yaml`、`proposal.md` | 已完成 | 澄清 Q1–Q5 已答（并存语义/方向维度/L3 选表达/内嵌界面/无替换分支）；`line` 消费者已核实（point_library、resume-structure、resume-selection、resume_snapshot、resume_export、resume_import、gap_fill）；提案预览已获用户 2026-12-30 批准；规格需求名已从 6 份正式规格核实；提交 `58241df`（未推送） | 阶段 2 设计 |
 | S72-2 | 2. 阶段 2 设计：点表达数据模型、JSONB 迁移、六个能力契约、点库表达管理、二层选表达界面 | vr-spec-propose、vr-critique | `.viberigor/changes/point-expressions/design.md` | 已完成 | 事实核查完成（`service.py` L373 守卫、`matching.py` L159、`migrations.py` L16-229、`point_library/service.py` L370-583）；3 份归档 knowledge.md 已读；D1–D10 决策已写；工程评审（新上下文子代理）7 条意见（4 必须解决 + 2 建议解决 + 1 可以不管）全部对照代码核实并在 design.md 中关闭，复查通过；用户 2026-12-31 确认阶段 2 门禁；未推送 | 阶段 3 规格 delta 与任务清单 |
+| S72-3 | 3. 阶段 3 规格 delta 与任务清单：6 个能力规格 delta + tasks.md（CP1/CP2/CP3 + 端到端检查分段） | vr-spec-propose | `.viberigor/changes/point-expressions/specs/`（6 个 spec.md）、`tasks.md` | 待门禁批准 | 6 文件清单与 design L57-63、proposal AC8/Modified Capabilities 交叉核对无遗漏；MODIFIED 块标题与既有场景逐条保留已验证（resume-import 建议更新 7 场景、resume-selection 二层 9 场景、resume-structure 4 场景含补回"社招不显示校园经历"、resume-snapshot 4 场景、tag-vocabulary 3 场景、experience-point-library 各块）；tasks.md 14 任务、依赖无环、Verify 可执行；delta 1"回滚"块承载 D7 语义（design L57 清单未点名，依据 D7 决策与"回滚=整点全部表达"，判定合理） | 阶段 3 门禁批准后进入阶段 4（L3 按 CP 分段执行） |
 
 ### 事件历史
 
@@ -2570,6 +2571,16 @@
   - 建议解决②（D10）：旧数据回退与 D7 合成统一指向 D6 共享助手，单一事实源。
   - 可以不管：D8 脚本位置、D3 提升规则、D9 截断——核实无风险，保留原设计。
   评审闭环后复查通过；用户 2026-12-31 确认阶段 2 门禁（D3 删除规则/D5 去重变宽/D9 5 条上限均确认）。
+- `2026-12-31` `S72-3`：（阶段 3）写 6 个能力规格 delta（`specs/<能力>/spec.md`）与 `tasks.md`。
+  - delta 格式：头部 `# Spec Delta`；MODIFIED 整块复制需求块（标题不变、既有场景逐条保留、只增不删）；ADDED 用于新需求（experience-point-library 的"表达管理"）；不写 `## Purpose`（全为已有能力）。
+  - delta 1 experience-point-library：MODIFIED 新建经历点/人工优先的内容修改/版本与历史/回滚/删除仅限人工/持久化 + ADDED 表达管理。其中"回滚"块承载 D7 语义（design L57 清单未点名该块，依据 D7"回滚=整点全部表达"决策与"回滚到迁移前快照"的 Regression Scope 判定加入，已向用户说明差异及理由）。
+  - delta 2 resume-import：MODIFIED 建议更新（7 既有全保留 + 两次确认更新并存、建议方向写入新表达）/确认保存与写入点库（6+1）/现有点建议后台任务（8+1）。
+  - delta 3 resume-selection：MODIFIED 第二层选描述（9 既有 + 3 新增）/响应内容（4+1）。
+  - delta 4 resume-structure：MODIFIED 经历模块的内容（4 既有 + 1 新增）；核对时发现并补回漏掉的既有场景"社招不显示校园经历"（源 spec L60-62）。
+  - delta 5 resume-snapshot：MODIFIED 选择的校验（4+1，新增 `unknown_expression`）/冻结的内容（5+2）。
+  - delta 6 tag-vocabulary：MODIFIED 标签归一（3 既有 + 4 新增）。
+  - 6 文件清单与 design L57-63、proposal AC8/Modified Capabilities 交叉核对无遗漏。
+  - tasks.md：4 组 14 任务——CP1 数据迁移（1.1 助手 → 1.2 版本 4 迁移 → 1.3 演示副本试跑并向用户展示 → 1.4 回退脚本+演练）；CP2 并存语义与表达管理（2.1 模型 → 2.2 服务 → 2.3 端点 → 2.4 确认分支并存 + 2.5 去重扩任意表达 + 2.6 旧快照兼容并行 → 2.7 前端）；CP3 二层选表达闭环（3.1 prompt → 3.2 校验兜底 + expression_id → 3.3 响应形状 → 3.4 快照冻结 → 3.5 gap_fill/resume-structure 读默认 → 3.6 前端切换器）；末组 4.1 端到端走查 + CP3 验证。依赖无环；整项目回归未写入（阶段 5 的事）。
 
 ### 本次小结（阶段 2）
 
@@ -2577,3 +2588,13 @@
 - 验证：D2/D4/D6/D7 四处高风险点均给出目标行号与改法；评审 7 条全部关闭并有复查证据；`direction` 软性参考集与删除规则维持 proposal 假设。
 - 未解决：无（阶段 2 门禁已于 2026-12-31 确认）；未推送/PR/合并/发布。
 - 下一阶段：用户确认后本地提交 design.md，进入阶段 3——按 Impact Analysis 的 6 规格清单写规格 delta（MODIFIED 块从 `.viberigor/specs/<name>/spec.md` 完整拷贝原块）与 tasks.md（含 CP1/CP2/CP3 检查点分段）。
+
+### 本次小结（阶段 3）
+
+- 产物：`.viberigor/changes/point-expressions/specs/` 下 6 个 spec.md（experience-point-library、resume-import、resume-selection、resume-structure、resume-snapshot、tag-vocabulary）+ `tasks.md`（4 组 14 任务，CP1/CP2/CP3 + 端到端检查）。
+- 验证：6 文件清单与 design L57-63、proposal AC8/Modified Capabilities 交叉核对无遗漏；MODIFIED 块既有场景逐条保留（只增不删）已逐块验证；tasks.md 依赖无环、每条任务有 Files/Steps/Verify。
+- 与 design 清单的两处差异（均依据 design 决策，已向用户说明）：
+  1. delta 1 的"回滚"块承载 D7 语义，design L57 清单未点名该块——依据 D7 决策（回滚到旧快照须合成默认表达）与 Regression Scope"回滚到迁移前快照的合成路径必须有专门用例"判定加入。
+  2. delta 4 补回核对时漏掉的既有场景"社招不显示校园经历"（源 spec L60-62）。
+- 未解决：无；待用户阶段 3 门禁批准后本地提交（`specs/` 6 文件 + `tasks.md` + 本执行记录），进入阶段 4。
+- 阶段 4 要点（批准后）：L3 按 CP 分段确认；首个提交前记录任务起点提交；`verification.md` 用模板；CP1 执行到 1.3 需在演示数据副本试跑并**停下来向用户展示结果**后再继续。
