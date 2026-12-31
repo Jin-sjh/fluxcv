@@ -2,7 +2,7 @@
 
 ## 1. CP1 数据迁移（D6/D7/D8）
 
-- [ ] 1.1 低层助手 `synthesize_default_expression`
+- [x] 1.1 低层助手 `synthesize_default_expression`
   - Files: `backend/app/db/point_expressions.py`（新建）；`backend/tests/test_point_expressions_helper.py`（新建）
   - Steps: 写会失败的测试（旧形状点 dict → 合成一条 `is_default=True` 的默认表达，`id` 为 uuid4，`line/tags/metric` 取自旧字段，`expressions` 缺失才合成、已有则原样返回）→ 按 D1 形状实现 → 运行检查
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_point_expressions_helper.py`
