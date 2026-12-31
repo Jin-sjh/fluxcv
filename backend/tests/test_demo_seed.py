@@ -165,7 +165,7 @@ def test_seed_ignores_non_whitelisted_files_and_directories(tmp_path):
         if path.is_file()
     }
 
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     result = seed_demo_data(source)
 
     assert result["profiles_inserted"] == 1

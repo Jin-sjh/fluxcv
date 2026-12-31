@@ -995,7 +995,7 @@ def test_restore_db_backup_restore_round_trips_all_tables(tmp_path):
     with get_connection() as connection:
         source_snapshot = _snapshot_from_connection(connection)
     expected_counts = {table: 1 for table in SNAPSHOT_TABLES}
-    expected_counts["schema_migrations"] = 3
+    expected_counts["schema_migrations"] = 4
     expected_counts["accounts"] = 2
     expected_counts["credit_transactions"] = 3
     assert {

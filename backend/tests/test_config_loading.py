@@ -384,7 +384,10 @@ def test_refresh_signup_credits_applies_valid_ignores_invalid_and_restores_defau
         for record in caplog.records
     )
 
-    path.write_text("DEFAULT_MODEL=second\nFLUXCV_SIGNUP_CREDITS=0\n", encoding="utf-8")
+    # 注意：写入内容须与上一轮不同字节长度，否则在本机 Windows 文件系统上
+    # 快速连写可能 st_mtime_ns 不变，(path, mtime_ns, size) 签名相同会被
+    # refresh_settings_from_env_file 误判为"未变更"而短路返回 False。
+    path.write_text("DEFAULT_MODEL=second-model\nFLUXCV_SIGNUP_CREDITS=0\n", encoding="utf-8")
     assert app_config.refresh_settings_from_env_file() is True
     assert settings.FLUXCV_SIGNUP_CREDITS == 0
     assert os.environ["FLUXCV_SIGNUP_CREDITS"] == "0"

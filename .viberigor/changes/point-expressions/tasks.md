@@ -6,7 +6,7 @@
   - Files: `backend/app/db/point_expressions.py`（新建）；`backend/tests/test_point_expressions_helper.py`（新建）
   - Steps: 写会失败的测试（旧形状点 dict → 合成一条 `is_default=True` 的默认表达，`id` 为 uuid4，`line/tags/metric` 取自旧字段，`expressions` 缺失才合成、已有则原样返回）→ 按 D1 形状实现 → 运行检查
   - Verify: `cd backend && ./venv/Scripts/python -m pytest -q tests/test_point_expressions_helper.py`
-- [ ] 1.2 版本 4 迁移 + `MIGRATIONS` 四元组解包
+- [x] 1.2 版本 4 迁移 + `MIGRATIONS` 四元组解包
   - Files: `backend/app/db/migrations.py`；`backend/tests/test_migrations_v4.py`（新建）
   - Steps: 写会失败的测试（v4 幂等——执行两次结果一致、每点恰一条默认、旧字段镜像一致、`python -m app.db.migrate` 契约输出不变）→ `MIGRATIONS` 条目扩为 `(version, name, sql_statements, python_fn)`（`python_fn` 可空），循环解包同步扩展，旧 3 元组条目补 `None` → v4 的 `python_fn(connection)` 用 1.1 助手逐用户行、逐点补 `expressions`，旧键不删不改
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_migrations_v4.py`；`./venv/Scripts/python -m app.db.migrate` 输出与既有契约一致

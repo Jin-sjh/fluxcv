@@ -93,7 +93,7 @@ def _subprocess_env(tmp_path: Path, extra: dict = None) -> dict:
 
 
 def test_apply_migrations_creates_all_tables_and_records_version():
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         tables = {
             row["tablename"]
@@ -110,6 +110,7 @@ def test_apply_migrations_creates_all_tables_and_records_version():
             (1, "create_storage_tables"),
             (2, "account_governance"),
             (3, "credits_billing"),
+            (4, "point_expressions_v4"),
         ]
 
         constraints = {
@@ -332,12 +333,12 @@ def test_apply_migrations_creates_all_tables_and_records_version():
 
 
 def test_apply_migrations_is_idempotent():
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         applied_before = conn.execute(
             "SELECT version, applied_at FROM schema_migrations ORDER BY version"
         ).fetchall()
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         applied_after = conn.execute(
             "SELECT version, applied_at FROM schema_migrations ORDER BY version"
@@ -367,7 +368,7 @@ def test_apply_migrations_waits_for_advisory_lock():
         assert thread.is_alive(), "migration must wait for the advisory lock"
     thread.join(5)
     assert not thread.is_alive()
-    assert result == {"version": 3}
+    assert result == {"version": 4}
 
 
 def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
@@ -409,7 +410,7 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
         )
 
     monkeypatch.setattr(migrations, "MIGRATIONS", original)
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         account = conn.execute(
             "SELECT * FROM accounts WHERE user_id = 'user_legacy'"
@@ -447,7 +448,7 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-        assert versions == [1, 2, 3]
+        assert versions == [1, 2, 3, 4]
 
     login = TestClient(app).post(
         "/api/auth/login",
@@ -457,7 +458,7 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
     assert login.json()["user_id"] == "user_legacy_login"
     assert login.json()["username"] == "Legacy_Login"
 
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         versions = [
             row["version"]
@@ -465,7 +466,7 @@ def test_v1_database_upgrades_to_v2_preserving_existing_accounts(monkeypatch):
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-        assert versions == [1, 2, 3]
+        assert versions == [1, 2, 3, 4]
 
 
 def test_failed_account_governance_migration_rolls_back_cleanly(monkeypatch):
@@ -482,6 +483,7 @@ def test_failed_account_governance_migration_rolls_back_cleanly(monkeypatch):
                 "CREATE TABLE account_events (id bigserial PRIMARY KEY)",
                 "INSERT INTO missing_table_xyz (id) VALUES (1)",
             ],
+            None,
         )
     ]
     monkeypatch.setattr(migrations, "MIGRATIONS", broken_v2)
@@ -509,15 +511,16 @@ def test_failed_account_governance_migration_rolls_back_cleanly(monkeypatch):
 
 
 def test_failed_migration_rolls_back_new_tables_and_versions(monkeypatch):
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     broken = list(migrations.MIGRATIONS) + [
         (
-            4,
+            5,
             "broken_migration",
             [
                 "CREATE TABLE half_done (id integer PRIMARY KEY)",
                 "INSERT INTO missing_table_xyz (id) VALUES (1)",
             ],
+            None,
         )
     ]
     monkeypatch.setattr(migrations, "MIGRATIONS", broken)
@@ -535,7 +538,7 @@ def test_failed_migration_rolls_back_new_tables_and_versions(monkeypatch):
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-        assert versions == [1, 2, 3]
+        assert versions == [1, 2, 3, 4]
 
 
 def test_missing_database_url_fails_fast(monkeypatch):
@@ -601,12 +604,12 @@ def test_migrate_cli_reports_version_and_is_idempotent(tmp_path):
             timeout=20,
         )
         assert result.returncode == 0, result.stderr
-        assert result.stdout.strip() == "schema version: 3"
+        assert result.stdout.strip() == "schema version: 4"
         assert result.stderr == ""
     with get_connection() as conn:
         assert conn.execute(
             "SELECT count(*) AS count FROM schema_migrations"
-        ).fetchone()["count"] == 3
+        ).fetchone()["count"] == 4
 
 
 def test_migrate_cli_missing_url_fails_with_fixed_error(tmp_path):
@@ -691,7 +694,7 @@ def test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage(mon
         )
 
     monkeypatch.setattr(migrations, "MIGRATIONS", original)
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         account = conn.execute(
             "SELECT * FROM accounts WHERE user_id = 'user_legacy_v2'"
@@ -733,7 +736,7 @@ def test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage(mon
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-        assert versions == [1, 2, 3]
+        assert versions == [1, 2, 3, 4]
 
     monkeypatch.setattr(settings, "FLUXCV_SIGNUP_CREDITS", 250)
     assert credits.get_balance("user_legacy_v2_normal") == {
@@ -764,7 +767,7 @@ def test_v2_database_upgrades_to_v3_preserving_governance_business_and_usage(mon
             for row in transactions
         ] == [("user_legacy_v2_normal", "signup", 250, 250)]
 
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         assert conn.execute(
             "SELECT count(*) AS count FROM accounts"
@@ -797,6 +800,7 @@ def test_failed_credits_billing_migration_rolls_back_cleanly(monkeypatch):
                 "CREATE TABLE credit_transactions (id bigserial PRIMARY KEY)",
                 "INSERT INTO missing_table_xyz (id) VALUES (1)",
             ],
+            None,
         )
     ]
     monkeypatch.setattr(migrations, "MIGRATIONS", broken_v3)
@@ -819,7 +823,7 @@ def test_failed_credits_billing_migration_rolls_back_cleanly(monkeypatch):
 
 
 def test_credit_transaction_constraints_reject_invalid_rows():
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO accounts (username_lower, username, user_id, password_hash, created_at) "
@@ -870,7 +874,7 @@ def test_credit_transaction_constraints_reject_invalid_rows():
 
 
 def test_account_unique_constraints_reject_duplicate_keys():
-    assert apply_migrations() == 3
+    assert apply_migrations() == 4
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO accounts (username_lower, username, user_id, password_hash, created_at) "

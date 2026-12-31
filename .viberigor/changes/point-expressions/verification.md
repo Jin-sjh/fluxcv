@@ -9,6 +9,7 @@
 | 任务 | 运行的命令或检查 | 结果 | 备注 |
 |---|---|---|---|
 | 1.1 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_point_expressions_helper.py` | 4 passed（1.04s） | 首跑 `ModuleNotFoundError` 确认会失败；测试库为 55600 临时 PG 实例（`FLUXCV_TEST_DATABASE_URL` 指向之） |
+| 1.2 | `cd backend && ./venv/Scripts/python -m pytest -q tests/test_migrations_v4.py`；`./venv/Scripts/python -m app.db.migrate`；全量回归 `./venv/Scripts/python -m pytest -q`（后台，日志 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv-pytest-full-3.log`） | 定向 4 passed；migrate 输出 `schema version: 4`（契约不变）；全量 **1826 passed, 1 skipped**（485.92s） | 既有框架测试 5 文件硬编码 `== 3`/`[1,2,3]`/`schema version: 3` 已改 4 系，合成坏迁移补 4 元组第 4 位 `None`、版本号 4→5。首轮全量唯一失败 `test_config_loading.py::L388` 已定性为既有/环境失败：`config.py::_file_signature=(path, mtime_ns, size)`，循环末轮与 L387 连续同 size（45 字节）写入在本机 Windows 上 `st_mtime_ns` 不变致签名碰撞被误短路；诊断脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\cfgsig_diag.py` 连续 30 轮同 size 双写 27/30 碰撞；stash 掉全部未提交改动后隔离复跑仍失败，与 1.2 无关。修复：L387 写入 `DEFAULT_MODEL=second` → `DEFAULT_MODEL=second-model`（51 字节≠45），不改 app 行为；隔离两轮 12 passed，随后全量 0 failed |
 
 ## 规格一致性
 

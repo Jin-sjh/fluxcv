@@ -2,7 +2,8 @@
 
 import logging
 
-from app.db.connection import get_connection
+from app.db.connection import get_connection, jsonb
+from app.db.point_expressions import synthesize_default_expression
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +13,45 @@ MIGRATION_LOCK_KEY = 1719165814
 _MIGRATION_FAILED_MESSAGE = (
     "PostgreSQL migration failed; see server logs for details"
 )
+
+
+def _migrate_point_expressions(connection) -> None:
+    """版本 4：给存量点逐点补一条默认表达（D6）。
+
+    用共享助手 synthesize_default_expression 合成，source/created_at
+    覆盖为点自身的来源/创建时间；旧键（line/tags/metric）原样保留，
+    成为默认表达镜像。已有非空 expressions 的点整点跳过，重复执行幂等。
+    """
+    rows = connection.execute(
+        "SELECT user_id, data FROM point_libraries"
+    ).fetchall()
+    for row in rows:
+        data = row["data"]
+        points = data.get("points")
+        if not points:
+            continue
+        changed = False
+        for point in points.values():
+            if point.get("expressions"):
+                continue
+            expression = synthesize_default_expression(
+                point.get("line"),
+                point.get("tags") or [],
+                point.get("metric"),
+            )
+            # D6（design L103）：调用方按点来源/点创建时间覆盖助手默认值
+            if point.get("source"):
+                expression["source"] = point["source"]
+            if point.get("created_at"):
+                expression["created_at"] = point["created_at"]
+            point["expressions"] = [expression]
+            changed = True
+        if changed:
+            connection.execute(
+                "UPDATE point_libraries SET data = %s WHERE user_id = %s",
+                (jsonb(data), row["user_id"]),
+            )
+
 
 MIGRATIONS = [
     (
@@ -97,6 +137,7 @@ MIGRATIONS = [
             ON llm_usage_events (purpose)
             """,
         ],
+        None,
     ),
     (
         2,
@@ -125,6 +166,7 @@ MIGRATIONS = [
             ON account_events (created_at, id)
             """,
         ],
+        None,
     ),
     (
         3,
@@ -168,6 +210,13 @@ MIGRATIONS = [
             WHERE usage_event_id IS NOT NULL
             """,
         ],
+        None,
+    ),
+    (
+        4,
+        "point_expressions_v4",
+        [],
+        _migrate_point_expressions,
     ),
 ]
 
@@ -206,12 +255,14 @@ def apply_migrations() -> int:
                     "SELECT version FROM schema_migrations"
                 ).fetchall()
             }
-            for version, name, statements in MIGRATIONS:
+            for version, name, statements, python_fn in MIGRATIONS:
                 if version in applied:
                     continue
                 current_version = version
                 for statement in statements:
                     connection.execute(statement)
+                if python_fn is not None:
+                    python_fn(connection)
                 connection.execute(
                     "INSERT INTO schema_migrations (version, name) VALUES (%s, %s)",
                     (version, name),

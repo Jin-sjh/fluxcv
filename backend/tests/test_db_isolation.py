@@ -74,7 +74,7 @@ def test_previous_test_rows_are_truncated_and_migrations_remain():
                 "SELECT version FROM schema_migrations ORDER BY version"
             ).fetchall()
         ]
-    assert versions == [1, 2, 3]
+    assert versions == [1, 2, 3, 4]
 
 
 def test_resolver_ignores_production_database_url(monkeypatch):
