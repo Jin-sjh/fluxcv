@@ -39,7 +39,7 @@
 | 3.6 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 3.6 一轮） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | `types` 增 `SelectedAlternative`、`SelectedPoint.expression_id/direction/alternatives`、`SelectionItem.expressions?`；page.tsx 增 `selectedExpressions` state + `handleSelectedExpressionChange`（取消勾选清残留）+ `buildSelection` 透传非默认选择；point-row 表达展开区在勾选状态下渲染"本次简历使用的表达"切换器（默认 + 各备选带方向，只改本次选择不落点库）；jd-match-panel 建议卡渲染所选表达方向 + 表达切换器（本地对象即时切换预览，不动点库不动已有简历） |
 | 集成 | | | | |
 | 兼容性回归 | | | | |
-| 端到端 | | | | |
+| 端到端 | 走查脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\e2e_walkthrough_4_1.py`（临时库 fluxcv_test）+ 最终全量回归 | **E2E ALL PASS**：①AI 建点 v1/1 表达 → ②两次确认并存 v3/3 表达且默认不变 → ③二层选表达 m2 采纳（expression_id/line/direction 正确、alternatives=2）、`UNKNOWN_EXPRESSION` 回退默认+告警 → ④冻结所选表达（expression_id/line/direction 落快照）→ ⑤回滚 v2 恢复 2 表达、回滚 v1 恢复默认表达。最终全量回归 **1905 passed, 1 skipped**（724s，0 failed，较基线 1845 净增 60 个新测试） | 走查覆盖 proposal 主链路"resume-import 建议 → 两次确认并存 → 二层选表达+人工确认 → 冻结所选表达 → 导出渲染源一致"；演示数据渲染二层 prompt 通读（见性能与安全行）；真实 LLM Key 未试跑选择质量，不宣称选得准（AC 如实记录） | 无 | 无 |
 | 性能与安全 | 演示数据形状渲染二层 prompt 人工通读（`python -X utf8` 脚本输出）：候选表达块每点 ≤5 条、默认在前带（默认）标记、m 别名顺序稳定、［方向：…］渲染正确、DATA_BEGIN/DATA_END 恰各一个（边界无伪造）、system 明确 expression 只能填候选编号或 null | **通过**：prompt 人读无拼接问题；表达式选错面控制在 5 条内 | 无 | 无 |
 | 提交信息 | | | | |
 
