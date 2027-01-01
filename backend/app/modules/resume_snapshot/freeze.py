@@ -15,7 +15,7 @@ from app.models.resume_structure import EXPERIENCE_MODULES
 
 UNTITLED = "未命名简历"
 PROJECT_FIELDS = ("id", "name", "organization", "role", "time", "type")
-POINT_FIELDS = ("id", "line", "tags", "metric", "version")
+POINT_FIELDS = ("id", "line", "tags", "metric", "version", "expression_id", "direction")
 
 
 def default_title(company: str, position: str) -> str:
@@ -33,6 +33,36 @@ def _invalid(reason: str, **ids: str) -> ResumeSnapshotException:
 
 def _pick(source: dict, fields) -> dict:
     return {name: copy.deepcopy(source.get(name)) for name in fields}
+
+
+def _frozen_point(point: dict, expression_id: object) -> dict:
+    """D10：冻结一个点——内容取自所选表达；未选或所选表达不存在时读默认表达（点级镜像）。
+
+    新快照恒含 `expression_id`（所选表达 id 或 None=默认）；旧快照不含该键，读取方按 D6 合成回退。
+    """
+    from app.modules.resume_selection.prompts import expression_candidates
+
+    frozen = {name: copy.deepcopy(point.get(name)) for name in ("id", "version")}
+    exprs = expression_candidates(point)
+    chosen = None
+    if expression_id:
+        chosen = next((e for e in exprs if e.get("id") == expression_id), None)
+    if chosen is None:
+        chosen = next((e for e in exprs if e.get("is_default")), None)
+    if chosen is not None:
+        frozen["line"] = chosen.get("line") or point.get("line") or ""
+        frozen["tags"] = copy.deepcopy(chosen.get("tags") or [])
+        frozen["metric"] = chosen.get("metric")
+        frozen["direction"] = chosen.get("direction")
+        frozen["expression_id"] = chosen.get("id")
+    else:
+        # 旧形状点（无 expressions）：直接用点级镜像，expression_id 置 None
+        frozen["line"] = point.get("line") or ""
+        frozen["tags"] = copy.deepcopy(point.get("tags") or [])
+        frozen["metric"] = point.get("metric")
+        frozen["direction"] = None
+        frozen["expression_id"] = None
+    return frozen
 
 
 def freeze_selection(structure: ResumeStructure, selection: List[SelectionItem]) -> List[ResumeModule]:
@@ -76,9 +106,11 @@ def freeze_selection(structure: ResumeStructure, selection: List[SelectionItem])
 
     chosen: Dict[str, List[dict]] = {}
     for item in selection:
+        expressions = item.expressions or {}
         chosen.setdefault(project_module[item.project_id], []).append({
             "project": _pick(project_entry[item.project_id], PROJECT_FIELDS),
-            "points": [_pick(point_data[point_id], POINT_FIELDS) for point_id in item.point_ids],
+            "points": [_frozen_point(point_data[point_id], expressions.get(point_id))
+                       for point_id in item.point_ids],
         })
 
     modules: List[ResumeModule] = []
@@ -123,8 +155,11 @@ def refresh(snapshot_modules: List[ResumeModule], structure: ResumeStructure):
             for point in entry["points"]:
                 found = current_point.get(point["id"])
                 if found is not None and found[0] == project["id"]:
-                    for name in ("line", "tags", "metric", "version"):
-                        point[name] = copy.deepcopy(found[1].get(name))
+                    latest_point = found[1]
+                    # D10：同步按快照记录的所选表达（expression_id 为 None → 默认表达）
+                    synced = _frozen_point(latest_point, point.get("expression_id"))
+                    for name in ("line", "tags", "metric", "version", "direction", "expression_id"):
+                        point[name] = copy.deepcopy(synced.get(name))
                 else:
                     unsynced.append({
                         "point_id": point["id"], "project_id": project["id"], "line": point["line"],

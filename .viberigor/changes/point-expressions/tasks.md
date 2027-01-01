@@ -61,22 +61,22 @@
 
 ## 3. CP3 二层选表达闭环（D9/D10）
 
-- [ ] 3.1 二层 prompt 候选表达列表（D9）
+- [x] 3.1 二层 prompt 候选表达列表（D9）
   - Files: `backend/app/modules/resume_selection/prompts.py`；`backend/tests/`（resume-selection prompt 相关测试扩展）
   - Steps: 写会失败的测试（每入选点列出候选表达：默认在前、按 `created_at` 排序、每点 ≤5 条超出截断不报错；每条含稳定别名 + 方向 + `line/tags/metric` 摘要；渲染后 prompt 人读一遍记录）→ 实现
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume-selection 用例全绿）
   - Depends on: 2.1
-- [ ] 3.2 校验兜底 + `KeptPoint.expression_id`（D9/D10）
+- [x] 3.2 校验兜底 + `KeptPoint.expression_id`（D9/D10）
   - Files: `backend/app/modules/resume_selection/validation.py`、`llm.py`（输出模型）；`backend/tests/`（resume-selection 校验测试扩展）
   - Steps: 写会失败的测试（表达别名合法→采用该表达；别名缺失→回退默认；别名不属于该点→回退默认 + `UNKNOWN_EXPRESSION` 告警且告警文本限长；既有 `UNKNOWN_POINT`/`POINT_NOT_IN_PROJECT`/`DUPLICATE_POINT` 用例不回归）→ LLM 输出模型每点增宽松 `expression`（`Any`），`validate_points` 扩展、`KeptPoint` 增 `expression_id`
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume-selection 用例全绿）
   - Depends on: 3.1
-- [ ] 3.3 响应形状：所选表达 + `alternatives`（D9）
+- [x] 3.3 响应形状：所选表达 + `alternatives`（D9）
   - Files: `backend/app/modules/resume_selection/service.py`；`backend/tests/`（resume-selection 响应测试扩展）
   - Steps: 写会失败的测试（每入选点返回所选表达 `id/line/tags/metric/direction` + `alternatives`（该点其余表达带方向）；未选表达时读默认；LLM 整体失败沿用既有降级路径、每点表达退默认）→ 响应组装从所选表达取内容（替代 `k.ref.point` 直读）
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume-selection 用例全绿）
   - Depends on: 3.2
-- [ ] 3.4 快照冻结所选表达 + 旧选择读默认（D10）
+- [x] 3.4 快照冻结所选表达 + 旧选择读默认（D10）
   - Files: `backend/app/modules/resume_snapshot/freeze.py`；`backend/tests/`（resume_snapshot 测试扩展）
   - Steps: 写会失败的测试（新选择快照含所选表达内容 + `expression_id`；旧选择/旧简历无 `expression_id` → 经 `synthesize_default_expression` 读默认表达、内容可读；导出与快照一致）→ `POINT_FIELDS` 扩 `expression_id`，内容取自所选表达
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume_snapshot/resume_export 用例全绿）

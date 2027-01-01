@@ -4,7 +4,7 @@ Resume Snapshot Models
 """
 
 from datetime import datetime
-from typing import Any, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -68,6 +68,8 @@ class SelectionItem(BaseModel):
 
     project_id: str = Field(..., min_length=1, max_length=ID_MAX_CHARS)
     point_ids: List[str] = Field(..., min_length=1, max_length=MAX_POINTS_PER_PROJECT)
+    # D10：每点的所选表达（可缺省；未给的点读默认表达）
+    expressions: Optional[Dict[str, str]] = None
 
     @field_validator("point_ids")
     @classmethod

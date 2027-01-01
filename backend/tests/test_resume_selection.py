@@ -308,6 +308,84 @@ def test_prompt_points_shows_tags_and_metric_and_unique_aliases():
     assert "q1" in user and "q2" in user and user.count("q1") == 1
 
 
+# ------------------------------------------------- 3.1 candidate expressions (D9)
+
+def _cand_point_with_expressions(pt_id, project_id, line, expressions):
+    return {**_cand_point(pt_id, project_id, line), "expressions": expressions}
+
+
+def test_prompt_points_lists_expression_candidates_default_first():
+    """每点列候选表达：默认在前、其余按 created_at 排序，每条 m 别名 + 方向 + 摘要。"""
+    point = _cand_point_with_expressions("pt-1", "id-a", "默认写法", [
+        {"id": "ex1", "line": "默认写法", "tags": [], "metric": None, "direction": None,
+         "is_default": True, "source": "ai", "created_at": "2026-01-01T00:00:00Z"},
+        {"id": "ex3", "line": "后写的一条", "tags": [], "metric": None, "direction": "数据·算法",
+         "is_default": False, "source": "ai", "created_at": "2026-03-01T00:00:00Z"},
+        {"id": "ex2", "line": "早写的一条", "tags": [], "metric": None, "direction": "AI 应用",
+         "is_default": False, "source": "ai", "created_at": "2026-02-01T00:00:00Z"},
+    ])
+    structure = _structure(("internship_experience", "实习经历", [
+        _entry(_cand_project("id-a", "实习甲"), point)]))
+    selected = build_candidates(structure).projects
+    refs = number_points(selected)
+    _, user = _text(prompts.build_point_messages(_prompt_reqs(), selected, refs,
+                                                 get_templates()["campus_recruit"]))
+    assert "候选表达" in user
+    # 默认在前
+    assert user.index("m1 | 默认写法") < user.index("m2 | 早写的一条") < user.index("m3 | 后写的一条")
+    assert "［方向：AI 应用］" in user and "［方向：数据·算法］" in user
+    assert "（默认）" in user
+    # system 提示带 expression 字段说明
+    system, _ = _text(prompts.build_point_messages(_prompt_reqs(), selected, refs,
+                                                   get_templates()["campus_recruit"]))
+    assert '"expression"' in system
+
+
+def test_prompt_points_truncates_expression_candidates_at_five():
+    """每点最多 5 条候选表达；超出截断不报错，默认表达一定保留。"""
+    exprs = [
+        {"id": f"ex{i}", "line": f"表达{i}" + "长" * 60, "tags": [], "metric": None,
+         "direction": None, "is_default": i == 0, "source": "ai",
+         "created_at": f"2026-01-0{i + 1}T00:00:00Z"}
+        for i in range(8)
+    ]
+    point = _cand_point_with_expressions("pt-1", "id-a", "表达0" + "长" * 60, exprs)
+    structure = _structure(("internship_experience", "实习经历", [
+        _entry(_cand_project("id-a", "实习甲"), point)]))
+    selected = build_candidates(structure).projects
+    refs = number_points(selected)
+    _, user = _text(prompts.build_point_messages(_prompt_reqs(), selected, refs,
+                                                 get_templates()["campus_recruit"]))
+    assert "m5" in user and "m6" not in user
+    assert "（默认）" in user  # 默认（第一条）在保留列表里
+
+
+def test_prompt_points_single_expression_has_no_candidates_block():
+    """单表达点不出候选表达块（无选择必要）。"""
+    point = _cand_point_with_expressions("pt-1", "id-a", "唯一写法", [
+        {"id": "ex1", "line": "唯一写法", "tags": [], "metric": None, "direction": None,
+         "is_default": True, "source": "ai", "created_at": "2026-01-01T00:00:00Z"},
+    ])
+    structure = _structure(("internship_experience", "实习经历", [
+        _entry(_cand_project("id-a", "实习甲"), point)]))
+    selected = build_candidates(structure).projects
+    refs = number_points(selected)
+    _, user = _text(prompts.build_point_messages(_prompt_reqs(), selected, refs,
+                                                 get_templates()["campus_recruit"]))
+    assert "候选表达" not in user
+
+
+def test_prompt_points_legacy_point_without_expressions_still_works():
+    """旧形状点（无 expressions 键）不报错，不出候选块。"""
+    structure = _structure(("internship_experience", "实习经历", [
+        _entry(_cand_project("id-a", "实习甲"), _cand_point("pt-1", "id-a", "旧形状点"))]))
+    selected = build_candidates(structure).projects
+    refs = number_points(selected)
+    _, user = _text(prompts.build_point_messages(_prompt_reqs(), selected, refs,
+                                                 get_templates()["campus_recruit"]))
+    assert "候选表达" not in user and "旧形状点" in user
+
+
 @pytest.mark.parametrize("which", ["requirements", "projects", "points"])
 def test_prompt_system_messages_require_json_and_conservative_rules(which):
     cands = build_candidates(_sample_structure())
@@ -562,6 +640,113 @@ def test_layer2_missing_requirements_field_counts_as_empty():
 def test_layer2_reason_truncated():
     kept, _ = _run_l2([_group("p1", _qp("q1", reason="理" * 500))])
     assert len(kept["p1"][0].reason) == 300
+
+
+# ------------------------------------------------- 3.2 expression pick validation (D9)
+
+def _l2_expr_setup():
+    """q1 是带 3 条表达的多表达点；q2 是单表达点。"""
+    exprs = [
+        {"id": "ex1", "line": "默认写法", "tags": [], "metric": None, "direction": None,
+         "is_default": True, "source": "ai", "created_at": "2026-01-01T00:00:00Z"},
+        {"id": "ex2", "line": "早写的一条", "tags": [], "metric": None, "direction": "AI 应用",
+         "is_default": False, "source": "ai", "created_at": "2026-02-01T00:00:00Z"},
+        {"id": "ex3", "line": "后写的一条", "tags": [], "metric": None, "direction": "数据·算法",
+         "is_default": False, "source": "ai", "created_at": "2026-03-01T00:00:00Z"},
+    ]
+    cands = build_candidates(_structure(
+        ("internship_experience", "实习经历", [
+            _entry(_cand_project("id-b", "新实习", time="2024.06-2024.09"),
+                   _cand_point_with_expressions("pt-1", "id-b", "默认写法", exprs),
+                   _cand_point_with_expressions("pt-2", "id-b", "唯一写法", [exprs[0]])),
+        ]),
+    ))
+    picks = [(cands.by_alias("p1"), "选 p1")]
+    refs = number_points([cands.by_alias("p1")])  # q1 -> pt-1, q2 -> pt-2
+    reqs = [SelectionRequirement(id="R1", text="要求1")]
+    return cands, picks, refs, reqs
+
+
+def _run_l2_expr(raw):
+    _, picks, refs, reqs = _l2_expr_setup()
+    kept, warnings = validate_points(raw, picks, refs, reqs)
+    return kept, warnings
+
+
+def test_layer2_expression_alias_adopted():
+    kept, warnings = _run_l2_expr([_group("p1", {**_qp("q1"), "expression": "m2"})])
+    assert kept["p1"][0].expression_id == "ex2"
+    assert warnings == []
+
+
+def test_layer2_expression_missing_falls_back_to_default():
+    for raw_expr in (None, "", "  "):
+        kept, warnings = _run_l2_expr([_group("p1", {**_qp("q1"), "expression": raw_expr})])
+        assert kept["p1"][0].expression_id is None
+        assert [w for w in warnings if w.code == "UNKNOWN_EXPRESSION"] == []
+
+
+def test_layer2_expression_alias_not_in_candidates_falls_back_with_warning():
+    kept, warnings = _run_l2_expr([_group("p1", {**_qp("q1"), "expression": "m9"})])
+    assert kept["p1"][0].expression_id is None
+    codes = _codes(warnings)
+    assert "UNKNOWN_EXPRESSION" in codes
+    unknown = next(w for w in warnings if w.code == "UNKNOWN_EXPRESSION")
+    assert len(unknown.message) <= 200
+
+
+def test_layer2_expression_garbage_falls_back_with_warning():
+    kept, warnings = _run_l2_expr([_group("p1", {**_qp("q1"), "expression": {"id": "ex2"}})])
+    assert kept["p1"][0].expression_id is None
+    assert "UNKNOWN_EXPRESSION" in _codes(warnings)
+
+
+def test_layer2_expression_on_single_expression_point_warns_and_defaults():
+    kept, warnings = _run_l2_expr([_group("p1", {**_qp("q2"), "expression": "m1"})])
+    assert kept["p1"][0].expression_id is None
+    assert "UNKNOWN_EXPRESSION" in _codes(warnings)
+
+
+# ------------------------------------------------- 3.3 response shape (D9)
+
+def _l2_expr_response(raw):
+    _, picks, refs, reqs = _l2_expr_setup()
+    kept, warnings = validate_points(raw, picks, refs, reqs)
+    return assemble_response("u1", "campus_recruit", "request", reqs, picks, kept, [], warnings), warnings
+
+
+def test_response_point_content_from_selected_expression_with_alternatives():
+    """所选表达返回其内容 + alternatives（其余表达带方向）。"""
+    body, _ = _l2_expr_response([_group("p1", {**_qp("q1"), "expression": "m2"})])
+    point = body.modules[0].projects[0].points[0]
+    assert point.expression_id == "ex2"
+    assert point.line == "早写的一条"
+    assert point.direction == "AI 应用"
+    alt_ids = {a.id for a in point.alternatives}
+    assert alt_ids == {"ex1", "ex3"}
+    alt_dirs = {a.id: (a.direction, a.is_default) for a in point.alternatives}
+    assert alt_dirs["ex1"] == (None, True)
+    assert alt_dirs["ex3"] == ("数据·算法", False)
+
+
+def test_response_point_defaults_to_mirror_when_no_expression_picked():
+    body, _ = _l2_expr_response([_group("p1", _qp("q1"))])
+    point = body.modules[0].projects[0].points[0]
+    assert point.expression_id is None
+    assert point.line == "默认写法"
+    assert point.direction is None
+    alt_ids = {a.id for a in point.alternatives}
+    assert alt_ids == {"ex2", "ex3"}
+
+
+def test_response_llm_failure_points_fall_back_to_default():
+    """LLM 整体失败路径：kept 点全部无 expression_id → 内容退默认，alternatives 仍全量。"""
+    body, _ = _l2_expr_response([_group("p1", _qp("q1"), _qp("q2"))])
+    points = body.modules[0].projects[0].points
+    assert all(p.expression_id is None for p in points)
+    multi = next(p for p in points if p.id == "pt-1")
+    assert multi.line == "默认写法"
+    assert len(multi.alternatives) == 2
 
 
 def test_layer2_project_without_points_is_dropped_with_warning():
@@ -1015,8 +1200,10 @@ def test_route_success_response_has_every_field(auth_client, uid, monkeypatch):
                          "uncovered_requirements", "hints", "warnings"}
     assert body["user_id"] == uid and body["jd_requirements"][0] == {"id": "R1", "text": "要求甲"}
     point = body["modules"][0]["projects"][0]["points"][0]
-    assert set(point) == {"id", "line", "tags", "metric", "reason", "matched_requirements"}
+    assert set(point) == {"id", "line", "tags", "metric", "reason", "matched_requirements",
+                          "expression_id", "direction", "alternatives"}
     assert point["line"] == "清洗数据" and point["matched_requirements"] == ["R1"]
+    assert point["expression_id"] is None and point["direction"] is None and point["alternatives"] == []
     assert [r["id"] for r in body["uncovered_requirements"]] == ["R2", "R3"]
 
 

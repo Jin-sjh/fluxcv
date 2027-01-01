@@ -328,8 +328,70 @@ def test_freeze_keeps_only_selected_projects_and_points_with_five_fields():
     assert [e["project"]["id"] for e in internship] == ["p-a"]
     assert [p["id"] for p in internship[0]["points"]] == ["a2", "a1"]
     assert set(internship[0]["project"]) == {"id", "name", "organization", "role", "time", "type"}
-    assert set(internship[0]["points"][0]) == {"id", "line", "tags", "metric", "version"}
-    assert internship[0]["points"][0] == {"id": "a2", "line": "a2 的原文", "tags": ["数据分析"], "metric": None, "version": 3}
+    assert set(internship[0]["points"][0]) == {"id", "line", "tags", "metric", "version", "expression_id", "direction"}
+    assert internship[0]["points"][0] == {"id": "a2", "line": "a2 的原文", "tags": ["数据分析"], "metric": None, "version": 3,
+                                          "expression_id": None, "direction": None}
+
+
+# ------------------------------------------------- 3.4 freeze selected expression (D10)
+
+def _expr(pt_id, expr_id, line, is_default, created, direction=None):
+    return {"id": expr_id, "line": line, "tags": ["数据分析"], "metric": None, "direction": direction,
+            "is_default": is_default, "source": "ai", "created_at": created}
+
+
+def _structure_with_expressions():
+    point = {**_full_point("a1", "p-a", "默认写法", version=2),
+             "expressions": [
+                 _expr("a1", "ex1", "默认写法", True, "2026-01-01T00:00:00Z"),
+                 _expr("a1", "ex2", "备选写法", False, "2026-02-01T00:00:00Z", direction="AI 应用"),
+             ]}
+    entry = {**_full_entry("p-a", "公司甲", "internship", ["a1"]),
+             "points": [point]}
+    return ResumeStructure(user_id="u", scenario="campus_recruit", scenario_source="request", modules=[
+        ResumeModule(key="internship_experience", title="实习经历", content=[entry]),
+    ])
+
+
+def test_freeze_selected_expression_content_and_id():
+    structure = _structure_with_expressions()
+    sel = [SelectionItem(project_id="p-a", point_ids=["a1"],
+                         expressions={"a1": "ex2"})]
+    modules = freeze_selection(structure, sel)
+    point = modules[0].content[0]["points"][0]
+    assert point["expression_id"] == "ex2"
+    assert point["line"] == "备选写法"
+    assert point["direction"] == "AI 应用"
+
+
+def test_freeze_without_expression_selection_reads_default():
+    structure = _structure_with_expressions()
+    sel = [SelectionItem(project_id="p-a", point_ids=["a1"])]
+    modules = freeze_selection(structure, sel)
+    point = modules[0].content[0]["points"][0]
+    assert point["expression_id"] == "ex1"
+    assert point["line"] == "默认写法"
+    assert point["direction"] is None
+
+
+def test_freeze_unknown_expression_id_falls_back_to_default():
+    structure = _structure_with_expressions()
+    sel = [SelectionItem(project_id="p-a", point_ids=["a1"],
+                         expressions={"a1": "ex-nope"})]
+    modules = freeze_selection(structure, sel)
+    point = modules[0].content[0]["points"][0]
+    assert point["expression_id"] == "ex1"
+    assert point["line"] == "默认写法"
+
+
+def test_freeze_legacy_point_without_expressions_has_none_expression_id():
+    structure = _structure()
+    sel = [SelectionItem(project_id="p-a", point_ids=["a1"])]
+    modules = freeze_selection(structure, sel)
+    entry = _entries(modules, "internship_experience")
+    point = entry[0]["points"][0]
+    assert point["expression_id"] is None
+    assert point["line"] == "a1 的原文"
 
 
 def test_freeze_profile_modules_are_copied_and_modules_keep_structure_order():

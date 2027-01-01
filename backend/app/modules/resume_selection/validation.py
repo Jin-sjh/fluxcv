@@ -6,7 +6,7 @@ warnings 里说明。列表里的一个坏项不会让整个响应失败。
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -16,6 +16,7 @@ from app.models import (
     LLMProjectPick,
     LLMProjectPoints,
     ResumeSelection,
+    SelectedAlternative,
     SelectedPoint,
     SelectedProject,
     SelectedProjectEntry,
@@ -106,6 +107,7 @@ class KeptPoint:
     ref: PointRef
     reason: str
     matched: List[str]
+    expression_id: Optional[str] = None  # D9/D10：所选表达；None → 默认表达
 
 
 def _matched_requirements(raw: Any, valid_ids: set, alias: str, warnings: List[SelectionWarning]) -> List[str]:
@@ -119,6 +121,30 @@ def _matched_requirements(raw: Any, valid_ids: set, alias: str, warnings: List[S
         elif rid not in matched:
             matched.append(rid)
     return matched
+
+
+def _picked_expression(raw: Any, ref: PointRef, alias: str, warnings: List[SelectionWarning]) -> Optional[str]:
+    """D9：校验 LLM 给的表达别名（m1…mN 对应候选顺序）。
+
+    合法 → 返回该表达 id；缺失/None/空白 → None（默认表达）；
+    不属于该点的候选 → None + UNKNOWN_EXPRESSION 告警。
+    """
+    from app.modules.resume_selection.prompts import MAX_EXPRESSIONS_PER_POINT, expression_candidates
+
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    exprs = expression_candidates(ref.point)
+    if len(exprs) <= 1:
+        if isinstance(raw, str) and raw.strip():
+            warnings.append(warn("UNKNOWN_EXPRESSION", f"点 {alias} 给了表达编号 {raw!r} 但该点没有多个候选表达，已回退默认"))
+        return None
+    text = raw.strip() if isinstance(raw, str) else None
+    if text is not None and text.startswith("m") and text[1:].isdigit():
+        index = int(text[1:])
+        if 1 <= index <= min(len(exprs), MAX_EXPRESSIONS_PER_POINT):
+            return exprs[index - 1]["id"]
+    warnings.append(warn("UNKNOWN_EXPRESSION", f"点 {alias} 的表达编号 {raw!r} 不在该点候选里，已回退默认"))
+    return None
 
 
 def validate_points(raw_projects: List[Any], picks: List[Tuple[CandidateProject, str]],
@@ -171,6 +197,7 @@ def validate_points(raw_projects: List[Any], picks: List[Tuple[CandidateProject,
             seen_points.add(ref.alias)
             kept.setdefault(group.project, []).append(KeptPoint(
                 ref=ref, reason=reason,
+                expression_id=_picked_expression(pick.expression, ref, ref.alias, warnings),
                 matched=_matched_requirements(pick.requirements, valid_ids, ref.alias, warnings)))
 
     for project, _ in picks:
@@ -192,7 +219,10 @@ def assemble_response(user_id: str, scenario: str, scenario_source: str,
                       kept: Dict[str, List[KeptPoint]], hints: List[str],
                       warnings: List[SelectionWarning]) -> ResumeSelection:
     """内容取自点库（候选），LLM 只贡献选了谁、顺序、理由和对应的要求。
-    picks 已经是候选顺序（模板顺序、时间倒序），模块按首次出现的顺序排，没有入选项目的模块不出现。"""
+    picks 已经是候选顺序（模板顺序、时间倒序），模块按首次出现的顺序排，没有入选项目的模块不出现。
+    D9：每点内容取自所选表达（未选时默认表达 = 点级镜像）；alternatives 为该点其余表达。"""
+    from app.modules.resume_selection.prompts import expression_candidates
+
     modules: Dict[str, SelectionModule] = {}
     for project, reason in picks:
         points = kept.get(project.alias)
@@ -201,15 +231,42 @@ def assemble_response(user_id: str, scenario: str, scenario_source: str,
         module = modules.setdefault(project.module_key, SelectionModule(
             key=project.module_key, title=project.module_title))
         info = project.project
+        entries = []
+        for k in points:
+            exprs = expression_candidates(k.ref.point)
+            chosen = None
+            if k.expression_id is not None:
+                chosen = next((e for e in exprs if e.get("id") == k.expression_id), None)
+            if chosen is not None:
+                line = chosen.get("line") or k.ref.point.get("line") or ""
+                tags = list(chosen.get("tags") or [])
+                metric = chosen.get("metric")
+                direction = chosen.get("direction")
+            else:
+                # 未选或所选 id 无效 → 默认表达 = 点级镜像（D1）
+                chosen = next((e for e in exprs if e.get("is_default")), None)
+                line = k.ref.point.get("line") or ""
+                tags = list(k.ref.point.get("tags") or [])
+                metric = k.ref.point.get("metric")
+                direction = None
+            alternatives = [
+                SelectedAlternative(
+                    id=e.get("id") or "", line=e.get("line") or "",
+                    direction=e.get("direction"), is_default=bool(e.get("is_default")),
+                )
+                for e in exprs if e.get("id") != (chosen or {}).get("id")
+            ]
+            entries.append(SelectedPoint(
+                id=k.ref.point["id"], line=line, tags=tags, metric=metric,
+                reason=k.reason, matched_requirements=k.matched,
+                expression_id=k.expression_id, direction=direction,
+                alternatives=alternatives))
         module.projects.append(SelectedProjectEntry(
             project=SelectedProject(
                 id=info["id"], name=info["name"], organization=info.get("organization", ""),
                 role=info.get("role", ""), time=info.get("time", ""), type=info["type"]),
             reason=reason,
-            points=[SelectedPoint(
-                id=k.ref.point["id"], line=k.ref.point["line"], tags=list(k.ref.point.get("tags") or []),
-                metric=k.ref.point.get("metric"), reason=k.reason, matched_requirements=k.matched)
-                for k in points],
+            points=entries,
         ))
     return ResumeSelection(
         user_id=user_id, scenario=scenario, scenario_source=scenario_source,

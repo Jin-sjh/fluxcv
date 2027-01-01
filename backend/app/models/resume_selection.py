@@ -46,6 +46,13 @@ class SelectedProject(BaseModel):
     type: ProjectType
 
 
+class SelectedAlternative(BaseModel):
+    id: str
+    line: str
+    direction: Optional[str] = None
+    is_default: bool = False
+
+
 class SelectedPoint(BaseModel):
     id: str
     line: str
@@ -53,6 +60,10 @@ class SelectedPoint(BaseModel):
     metric: Optional[str] = None
     reason: str
     matched_requirements: List[str] = Field(default_factory=list)
+    # D9：所选表达（默认表达时为 None）与该点其余表达（带方向），供界面切换
+    expression_id: Optional[str] = None
+    direction: Optional[str] = None
+    alternatives: List[SelectedAlternative] = Field(default_factory=list)
 
 
 class SelectedProjectEntry(BaseModel):
@@ -107,6 +118,7 @@ class LLMProjectPick(BaseModel):
 
 class LLMPointPick(BaseModel):
     point: str
+    expression: Any = None  # D9：宽松声明，由校验函数兜底；缺失/None → 默认表达
     reason: str
     requirements: Any = Field(default_factory=list)  # 不是列表时按空处理，由校验函数负责
 
