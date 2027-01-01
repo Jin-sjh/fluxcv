@@ -11,7 +11,7 @@
   - Steps: 写会失败的测试（v4 幂等——执行两次结果一致、每点恰一条默认、旧字段镜像一致、`python -m app.db.migrate` 契约输出不变）→ `MIGRATIONS` 条目扩为 `(version, name, sql_statements, python_fn)`（`python_fn` 可空），循环解包同步扩展，旧 3 元组条目补 `None` → v4 的 `python_fn(connection)` 用 1.1 助手逐用户行、逐点补 `expressions`，旧键不删不改
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_migrations_v4.py`；`./venv/Scripts/python -m app.db.migrate` 输出与既有契约一致
   - Depends on: 1.1
-- [ ] 1.3 CP1 演示副本试跑并向用户展示结果
+- [x] 1.3 CP1 演示副本试跑并向用户展示结果
   - Files: 无（在 `backend/data` 演示数据副本上操作）
   - Steps: 副本上执行版本 4 → 人工核对：点数不变、每点恰一条默认、旧字段镜像一致 → 向用户展示试跑结果，等 CP1 确认后再继续
   - Verify: 试跑核对清单三项全部通过且用户确认（记入 verification.md）
