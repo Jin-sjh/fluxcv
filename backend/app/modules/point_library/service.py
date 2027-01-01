@@ -699,6 +699,13 @@ class PointLibraryService:
             payload["expressions"] = target_raw["snapshot"]["expressions"]
         else:
             payload["expressions"] = None  # 经模型校验器按 D6 合成默认表达
+        # 既有契约：回滚仍归一历史标签——默认表达 tags 覆写为归一后的 content["tags"]，
+        # 待归位记录照常写入（D1：点级镜像由校验器从默认表达派生，二者保持一致）。
+        if payload["expressions"]:
+            for e in payload["expressions"]:
+                if e.get("is_default"):
+                    e["tags"] = content["tags"]
+                    break
         updated = ExperiencePoint(**payload)
         self._record(data, updated, "human", "rollback")
         set_point_pending(data, point_id, pending)

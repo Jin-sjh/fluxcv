@@ -6,7 +6,7 @@
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目；Trae（入口 `.trae/rules/viberigor.md`）+ opencode（入口 `AGENTS.md`）
 - 活跃执行段：执行段 72（L3：经历点多表达——同一经历点并存多条按方向标注的表达，建议更新确认改并存，JD 二层按方向选表达 + 人工确认；阶段 1、2、3 已完成，阶段 4 进行中：CP1 段（1.1–1.4）完成，待用户确认后推进 CP2）；执行段 71 已关闭（L1 修复：导入简历原文 `\u0000` 致 JSONB 写库 500 + 未用后端依赖清理 + 公网覆盖配置归位）；执行段 70 已关闭：用户中心 + 演示模式 + 导出入口调整阶段 1–7 全部完成，需求目录已归档 `.viberigor/changes/archive/2026-12-30-user-center-demo/`）；执行段 69 已关闭（正式运营就绪需求已记录，用户要求“先记下之后再做”）；执行段 68 已关闭（路线 A/B/C/D 四个变更已归档）
-- 分支：main；当前 HEAD `f2f3e5b`（执行段 72 阶段 4：1.1–1.4 + 2.1–2.6 已完成提交；全量回归 1875 passed, 1 skipped；`58241df`/`92af199`/`b291b17`/`f291de2`/`120f184`/`d8d8243`/`9611053`/`d09795f`/`1b727e8`/`f2f3e5b` 均未推送；此前 `534c577` 已推送至 `origin/main`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
+- 分支：main；当前 HEAD `6392779`（执行段 72 阶段 4：1.1–1.4 + 2.1–2.7 + 3.1–3.6 已完成提交；最终全量回归运行中；`58241df`…`6392779` 均未推送；此前 `534c577` 已推送至 `origin/main`）；`origin` 为 `git@github.com:Jin-sjh/fluxcv.git`
 - 当前需求及其目录：`.viberigor/changes/point-expressions/`（阶段 1 提交 `58241df`；阶段 2 提交 `92af199`；阶段 3 提交 `b291b17`；阶段 4 进行中：CP1 段任务 1.1–1.4 全部完成，段末等用户确认后推进 CP2）；`.viberigor/changes/public-operation-readiness/`（已记录 `change.yaml` + `proposal.md`，待以后再做，阶段 1 范围与验收未确认，未实现）；最近完成的变更归档在 `.viberigor/changes/archive/2026-12-30-user-center-demo/`
 - 正式规格：执行段 70 阶段 6 已同步（新建 `.viberigor/specs/demo-mode/spec.md` 8 需求/27 场景；合并 `resume-management` 7/29、`user-auth` 10/45、`resume-export` 9/35、`core-workspace` 6/21、`resume-library` 14/55、`resume-editor` 16/68、`workspace-ai` 13/69；自检 8 份全部 `SPEC_SELF_CHECK_OK`）；变更 D 阶段 6 同步（`credits-billing` 11/45 + 9 个能力合并）见归档 `verification.md`
 - 本任务起点提交与最近一次提交：执行段 72 任务起点 `534c577`（已推送），最近一次提交 `58241df`（阶段 1 产物，未推送）；阶段 2 `design.md` 已写完未提交
@@ -2601,3 +2601,11 @@
   2. delta 4 补回核对时漏掉的既有场景"社招不显示校园经历"（源 spec L60-62）。
 - 未解决：无；待用户阶段 3 门禁批准后本地提交（`specs/` 6 文件 + `tasks.md` + 本执行记录），进入阶段 4。
 - 阶段 4 要点（批准后）：L3 按 CP 分段确认；首个提交前记录任务起点提交；`verification.md` 用模板；CP1 执行到 1.3 需在演示数据副本试跑并**停下来向用户展示结果**后再继续。
+
+### 执行段 72 · 阶段 4 CP2/CP3 段（2.1–3.6）小结（阶段 4 进行中）
+
+- 提交链：2.1 1b727e8 → 2.2–2.6 2f3e5b → 2.7 9273c7 → 3.5 2a3be5d → 3.1–3.4 4844bfd → 3.6 6392779（均本地未推送）。
+- 2.2 服务四方法（add/set_default/set_direction/delete_expression）+ 守卫顺序 + 21 用例；2.3 表达管理端点 + GET /directions + 10 用例；2.4 commit updates 改 add_expression 并存写入 + direction 透传 + is_suggestable_point 放宽 ai_edited_by_human；2.5 _point_line_keys 去重扩展任一表达；2.6 rollback/get_history 旧形状快照经 D6 助手兼容；2.7 前端表达管理 UI + 建议方向展示。
+- 3.1 二层 prompt 候选表达块（默认在前 ≤5 条 m 别名+方向）；3.2 LLMPointPick.expression 宽松声明 + UNKNOWN_EXPRESSION 回退告警 + KeptPoint.expression_id；3.3 SelectedPoint 增 expression_id/direction/alternatives（SelectedAlternative）；3.4 SelectionItem.expressions + freeze._frozen_point 冻结所选表达、refresh 按 expression_id 同步；3.5 下游默认表达读取验证；3.6 前端表达切换器（点库本次选择 + JD 匹配预览，只改本次选择）。
+- 验证：全量回归一次 1875 passed, 1 skipped（818s，含 2.2+2.3）；定向 82 passed（2.4–2.6）、158 passed（resume_selection 全量）、135 passed（snapshot+export）、前端 tsc/eslint/build 两轮全过；CP3 prompt 通读通过（截断/默认标记/方向/边界清洗）。
+- 待办：最终全量回归（后台运行中，覆盖 2.4–3.6 全部改动）；任务 4.1 端到端走查；阶段 5/6/7。

@@ -17,7 +17,7 @@
 | 2.3 | 定向（含 2.2 回归）：`./venv/Scripts/python -m pytest -q tests/test_point_expression_api.py tests/test_point_expression_management.py`；全量回归 `./venv/Scripts/python -m pytest -q`（后台，**1875 passed, 1 skipped**，818s，0 failed，较 2.1 基线 1845 净增 30 个新测试——该运行含 2.2+2.3 全部改动） | API 10 个新用例全绿 | 端点：`POST /{uid}/{pid}/expressions`（追加）、`PATCH .../expressions/{expr_id}`（`is_default`/`direction`，`model_fields_set` 区分未提交）、`DELETE .../expressions/{expr_id}`、`GET /directions`（软参考方向集常量，注册于第 0 位不会被 `/{user_id}` 捕获）。均 `ensure_own_identity` + `actor="human"`。测试文件 `test_point_expression_api.py`（新建） |
 | 2.4 | 定向：`./venv/Scripts/python -m pytest -q tests/test_resume_import_updates.py tests/test_resume_import_suggestion_tasks.py`（合跑 82 passed 见 2.6 行） | 确认语义改写测试全绿：追加非默认表达、默认不变、两次确认并存 3 表达、direction 写入/缺省 None、conflict/ineligible 保留、`ai_edited_by_human` 资格放行（commit 守卫 + 建议任务两端） | 实现（D2）：`models/resume_import.py` `SuggestedUpdateNew`/`ImportUpdateDecision` 增可空 `direction`；`matching.py::eligible_suggested_update` 透传 `direction`（clean_text 清洗）、`is_suggestable_point` 放宽 `source ∈ {ai, ai_edited_by_human}`；`service.py` commit updates 分支从 `update_point`（覆盖）改为 `svc.add_expression(..., "human")`（line 缺省取点现值、tags 缺省取点现值、metric 直传），守卫 `pt.source in {ai, ai_edited_by_human}`，line 清洗失败 → `invalid_input`；`prompts.py` 建议系统提示增 `direction` 字段说明与软参考方向集。`PointUpdate` import 移除 |
 | 2.5 | 定向：`./venv/Scripts/python -m pytest -q tests/test_resume_import_dedup_any_expression.py`（合跑 82 passed） | 5 个新用例全绿：import/suggested 两路径分别验证命中默认表达、命中非默认表达、都不命中新建 | 实现（D5）：`service.py` 新增模块级 `_point_line_keys(stored)`（点级 line + 全部表达 line 的 `line_key` 集合），`add_suggested_points`/`add_import_points` 去重键从 `(project_id, line_key(点.line))` 扩为 `(project_id, k for k in _point_line_keys(p))` |
-| 2.6 | 定向：`./venv/Scripts/python -m pytest -q tests/test_rollback_legacy_snapshot.py`（合跑 82 passed） | 3 个新用例全绿：旧形状快照回滚合成恰一条默认、`get_history` 旧快照合成恒含 expressions、新形状快照回滚恢复全部表达 | 实现（D7）：`rollback` 改从**原始 dict** 取 `target_raw`，`"expressions" in snapshot_raw` → 直接采用快照全部表达；无键 → `payload["expressions"]=None` 交模型校验器经 D6 助手合成；删除旧"按 `_CONTENT_FIELDS` 只刷默认表达内容"的 expr_update 逻辑。`get_history` 构造 `PointVersion` 前对无 `expressions` 键的原始快照合成默认表达（`synthesize_default_expression` import 自 `app.db.point_expressions`） |
+| 2.6 | 定向：`./venv/Scripts/python -m pytest -q tests/test_rollback_legacy_snapshot.py`（合跑 82 passed）；回归 `tests/test_tag_library_writes.py tests/test_rollback_legacy_snapshot.py tests/test_point_expression_management.py tests/test_point_library.py` 95 passed | 3 个新用例全绿：旧形状快照回滚合成恰一条默认、`get_history` 旧快照合成恒含 expressions、新形状快照回滚恢复全部表达；修复一次回归：最终全量首跑 `test_rollback_normalizes_historic_tags` 失败（历史契约要求回滚归一历史标签），修复为快照表达采用后仍把默认表达 `tags` 覆写为归一后的 `content["tags"]`（D1 镜像一致），修复后 95 passed | 实现（D7）：`rollback` 改从**原始 dict** 取 `target_raw`，`"expressions" in snapshot_raw` → 直接采用快照全部表达；无键 → `payload["expressions"]=None` 交模型校验器经 D6 助手合成；默认表达 tags 归一覆写；删除旧"按 `_CONTENT_FIELDS` 只刷默认表达内容"的 expr_update 逻辑。`get_history` 构造 `PointVersion` 前对无 `expressions` 键的原始快照合成默认表达（`synthesize_default_expression` import 自 `app.db.point_expressions`） |
 
 ## 规格一致性
 
@@ -40,7 +40,7 @@
 | 集成 | | | | |
 | 兼容性回归 | | | | |
 | 端到端 | | | | |
-| 性能与安全 | | | | |
+| 性能与安全 | 演示数据形状渲染二层 prompt 人工通读（`python -X utf8` 脚本输出）：候选表达块每点 ≤5 条、默认在前带（默认）标记、m 别名顺序稳定、［方向：…］渲染正确、DATA_BEGIN/DATA_END 恰各一个（边界无伪造）、system 明确 expression 只能填候选编号或 null | **通过**：prompt 人读无拼接问题；表达式选错面控制在 5 条内 | 无 | 无 |
 | 提交信息 | | | | |
 
 没有运行的类别写明原因。
