@@ -74,6 +74,7 @@ from .resume_structure import (
 )
 from .point import (
     Project,
+    PointExpression,
     ExperiencePoint,
     PointVersion,
     ProjectCreate,
@@ -87,6 +88,7 @@ from .point import (
 __all__ = [
     # Point library
     "Project",
+    "PointExpression",
     "ExperiencePoint",
     "PointVersion",
     "ProjectCreate",

@@ -88,7 +88,11 @@ def test_rollback_normalizes_historic_tags(svc, uid, project):
     point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事", tags=["Python"]))
     svc.update_point(uid, point.id, PointUpdate(tags=["数据分析"]))
     data = _file(uid)
-    data["history"][point.id][0]["snapshot"]["tags"] = ["区块链", "Python"]
+    hist = data["history"][point.id][0]["snapshot"]
+    for expr in hist["expressions"]:
+        if expr["is_default"]:
+            expr["tags"] = ["区块链", "Python"]
+    hist["tags"] = ["区块链", "Python"]
     Database.save_point_library(uid, data)
     rolled = svc.rollback(uid, point.id, RollbackRequest(version=1))
     assert rolled.tags == ["Python"]

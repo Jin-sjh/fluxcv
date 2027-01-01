@@ -367,6 +367,21 @@ class PointLibraryService:
     def _source_after_human_write(point: ExperiencePoint) -> str:
         return "ai_edited_by_human" if point.source == "ai" else point.source
 
+    def _human_tag_edit(self, point: ExperiencePoint, tags: List[str]) -> ExperiencePoint:
+        """人工改写标签：先把新标签同步到默认表达式，再走 ExperiencePoint(**payload) 标准重建，
+        由镜像校验器回写点级 line/tags/metric（model_copy 不会触发校验器，不能直接用）。"""
+        payload = point.model_dump()
+        for expr in payload["expressions"]:
+            if expr["is_default"]:
+                expr["tags"] = tags
+                break
+        payload["tags"] = tags
+        payload["source"] = self._source_after_human_write(point)
+        payload["version"] = point.version + 1
+        payload["updated_by"] = "human"
+        payload["updated_at"] = _now()
+        return ExperiencePoint(**payload)
+
     def update_point(self, user_id: str, point_id: str, request: PointUpdate) -> ExperiencePoint:
         data = self._load(user_id)
         point = self._get(data, point_id)
@@ -390,13 +405,23 @@ class PointLibraryService:
         if "tags" in changes:
             changes["tags"], pending = self._normalize(data, changes["tags"])
         source = self._source_after_human_write(point) if request.actor == "human" else point.source
-        updated = point.model_copy(update={
+        payload = point.model_dump(mode="json")
+        payload.update({
             **changes,
             "source": source,
             "version": point.version + 1,
             "updated_by": request.actor,
             "updated_at": _now(),
         })
+        # D1：点级 line/tags/metric 的修改 = 修改默认表达。
+        # 同步默认表达后经 ExperiencePoint 校验器重建，保证镜像一致（model_copy 不跑校验器）。
+        expr_changes = {k: changes[k] for k in ("line", "tags", "metric") if k in changes}
+        if expr_changes:
+            payload["expressions"] = [
+                {**e, **expr_changes, "source": source} if e.get("is_default") else e
+                for e in payload.get("expressions") or []
+            ]
+        updated = ExperiencePoint(**payload)
         self._record(data, updated, request.actor, "update")
         if pending is not None:
             set_point_pending(data, point_id, pending)
@@ -482,13 +507,23 @@ class PointLibraryService:
         self._require_project(data, target.snapshot.project_id)
         content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
         content["tags"], pending = self._normalize(data, content["tags"])
-        updated = point.model_copy(update={
+        source = self._source_after_human_write(point)
+        payload = point.model_dump(mode="json")
+        payload.update({
             **content,
-            "source": self._source_after_human_write(point),
+            "source": source,
             "version": point.version + 1,
             "updated_by": "human",
             "updated_at": _now(),
         })
+        # D1：点级 line/tags/metric 是默认表达的镜像，回滚 = 把默认表达内容改回快照值。
+        # 经 ExperiencePoint 校验器重建，保证镜像一致（model_copy 不跑校验器）。
+        expr_update = {k: content[k] for k in ("line", "tags", "metric")}
+        payload["expressions"] = [
+            {**e, **expr_update, "source": source} if e.get("is_default") else e
+            for e in payload.get("expressions") or []
+        ]
+        updated = ExperiencePoint(**payload)
         self._record(data, updated, "human", "rollback")
         set_point_pending(data, point_id, pending)
         self._save(user_id, data)
@@ -570,13 +605,7 @@ class PointLibraryService:
             point = ExperiencePoint(**stored)
             if point.status == "archived" or resolved in point.tags:
                 continue
-            updated = point.model_copy(update={
-                "tags": [*point.tags, resolved],
-                "source": self._source_after_human_write(point),
-                "version": point.version + 1,
-                "updated_by": "human",
-                "updated_at": _now(),
-            })
+            updated = self._human_tag_edit(point, [*point.tags, resolved])
             self._record(data, updated, "human", "tag_resolve")
         del data["pending_tags"][key]
         self._save(user_id, data)
@@ -614,13 +643,7 @@ class PointLibraryService:
                 raws_by_point.setdefault(point_id, []).append(entry["raw"])
         for change in plan["mapped"]:
             point = ExperiencePoint(**data["points"][change["point_id"]])
-            updated = point.model_copy(update={
-                "tags": change["to"],
-                "source": self._source_after_human_write(point),
-                "version": point.version + 1,
-                "updated_by": "human",
-                "updated_at": _now(),
-            })
+            updated = self._human_tag_edit(point, change["to"])
             self._record(data, updated, "human", "tag_migration")
             set_point_pending(data, point.id, raws_by_point.get(point.id, []))
         self._save(user_id, data)

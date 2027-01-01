@@ -126,8 +126,16 @@ def _legacy_point(svc, uid, project, tags):
     """用不做归一的方式写入带有旧标签的点（模拟归一规则上线前的数据）。版本 1 的历史快照同步改成旧标签。"""
     point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事"))
     data = Database.load_point_library(uid)
-    data["points"][point.id]["tags"] = list(tags)
-    data["history"][point.id][0]["snapshot"]["tags"] = list(tags)
+    entry = data["points"][point.id]
+    entry["tags"] = list(tags)
+    for expr in entry["expressions"]:
+        if expr["is_default"]:
+            expr["tags"] = list(tags)
+    hist = data["history"][point.id][0]["snapshot"]
+    hist["tags"] = list(tags)
+    for expr in hist["expressions"]:
+        if expr["is_default"]:
+            expr["tags"] = list(tags)
     Database.save_point_library(uid, data)
     return point.id
 
@@ -175,6 +183,19 @@ def test_confirm_writes_backup_then_migrates(auth_client, svc, uid, project):
     assert history[-1].snapshot.tags == ["数据分析"]
     assert history[0].snapshot.tags == ["区块链", "数据驱动"]
     assert auth_client.get(f"/api/tags/{uid}").json()["pending"] == [{"raw": "区块链", "point_count": 1}]
+
+
+def test_confirm_migration_keeps_default_expression_in_sync(auth_client, svc, uid, project):
+    """D1/D4：默认表达是 source of truth，迁移确认后默认表达的 tags 必须与点级 tags 和最新历史快照一致。"""
+    point_id = _legacy_point(svc, uid, project, ["区块链", "数据驱动"])
+    fp = auth_client.post(f"/api/tags/{uid}/migration/preview").json()["fingerprint"]
+    response = auth_client.post(f"/api/tags/{uid}/migration/confirm", json={"fingerprint": fp})
+    assert response.status_code == 200, response.text
+    migrated = svc.get_point(uid, point_id)
+    assert migrated.tags == ["数据分析"]
+    defaults = [e for e in migrated.expressions if e.is_default]
+    assert len(defaults) == 1
+    assert defaults[0].tags == ["数据分析"]
 
 
 def test_confirm_with_no_changes_writes_nothing(auth_client, svc, uid, project):

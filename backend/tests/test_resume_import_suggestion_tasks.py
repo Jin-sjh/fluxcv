@@ -439,8 +439,12 @@ class TestAnalyzeSuggestedUpdatesService:
 
         async def fake_structured(purpose, response_model, messages, **kwargs):
             data = Database.load_point_library("u_latest_ver")
-            data["points"][ai_point.id]["line"] = "运行期间已改"
-            data["points"][ai_point.id]["version"] = ai_point.version + 1
+            point_data = data["points"][ai_point.id]
+            for expr in point_data["expressions"]:
+                if expr["is_default"]:
+                    expr["line"] = "运行期间已改"
+            point_data["line"] = "运行期间已改"
+            point_data["version"] = ai_point.version + 1
             Database.save_point_library("u_latest_ver", data)
             return LLMResumeImportSuggestions(suggested_updates=[
                 {"point_id": ai_point.id, "new_line": "新描述", "new_tags": None, "new_metric": None},

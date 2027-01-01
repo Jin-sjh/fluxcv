@@ -186,3 +186,15 @@ def test_resolve_skips_deleted_point(auth_client, svc, uid, project):
     assert svc.get_point(uid, point.id).tags == ["Python"]
     assert svc.get_point(uid, other.id).tags == ["Python"]
     assert _state(auth_client, uid)["pending"] == []
+
+
+def test_resolve_keeps_default_expression_in_sync(auth_client, svc, uid, project):
+    """D1/D4：默认表达是 source of truth，待归位标签处理后默认表达的 tags 必须与点级 tags 一致。"""
+    point = svc.create_point(uid, PointCreate(project_id=project, line="做一件事", tags=["区块链"]))
+    response = auth_client.post(f"/api/tags/{uid}/pending/{quote('区块链')}/resolve", json={"target": "Python"})
+    assert response.status_code == 200, response.text
+    updated = svc.get_point(uid, point.id)
+    assert updated.tags == ["Python"]
+    defaults = [e for e in updated.expressions if e.is_default]
+    assert len(defaults) == 1
+    assert defaults[0].tags == ["Python"]

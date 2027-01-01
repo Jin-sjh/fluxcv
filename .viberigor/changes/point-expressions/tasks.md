@@ -24,7 +24,7 @@
 
 ## 2. CP2 并存语义与表达管理（D1/D2/D3/D4/D5）
 
-- [ ] 2.1 点模型：`PointExpression` + `ExperiencePoint.expressions` + 默认镜像校验
+- [x] 2.1 点模型：`PointExpression` + `ExperiencePoint.expressions` + 默认镜像校验
   - Files: `backend/app/models/point.py`；`backend/tests/test_point_model_expressions.py`（新建）
   - Steps: 写会失败的测试（恰一条默认不变量、点级 `line/tags/metric` 由默认表达派生、`PointCreate` 语义=建唯一默认表达、`PointUpdate` 语义=改默认表达）→ 按 D1 实现 `PointExpression` 与 `model_validator`
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_point_model_expressions.py`
