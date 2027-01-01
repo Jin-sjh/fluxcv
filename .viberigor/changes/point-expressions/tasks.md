@@ -16,7 +16,7 @@
   - Steps: 副本上执行版本 4 → 人工核对：点数不变、每点恰一条默认、旧字段镜像一致 → 向用户展示试跑结果，等 CP1 确认后再继续
   - Verify: 试跑核对清单三项全部通过且用户确认（记入 verification.md）
   - Depends on: 1.2
-- [ ] 1.4 回退脚本 `downgrade_point_expressions`（D8）+ 演练
+- [x] 1.4 回退脚本 `downgrade_point_expressions`（D8）+ 演练
   - Files: `backend/app/db/downgrade_point_expressions.py`（新建）；`backend/tests/test_downgrade_point_expressions.py`（新建）
   - Steps: 写会失败的测试（折叠默认表达回旧字段、非默认表达入 `dropped_expressions`、幂等——重复执行不二次折叠）→ 实现 → 在临时库按 postgres-storage 演练方法跑"备份（含 `.sha256`）→ 折叠 → 恢复到空库 → 逐行比对"，负例（重复执行）也跑
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_downgrade_point_expressions.py`；演练结果记入 verification.md
