@@ -1,8 +1,9 @@
 """
-Resume import: commit suggested-update write tests (task 2.5)
+Resume import: commit suggested-update write tests (task 2.4, D2 并存语义)
 
-confirm=false does not write; confirm=true uses update_point with expected_version;
-conflict/ineligible go to failed_items.
+confirm=false does not write; confirm=true appends a non-default expression via
+add_expression (default and other expressions unchanged); conflict/ineligible go
+to failed_items.
 """
 
 import pytest
@@ -59,7 +60,8 @@ class TestCommitUpdates:
         assert svc.get_point(uid, pt.id).version == pt.version
         assert point_library_row(uid) == before
 
-    def test_confirm_true_updates_and_version_history(self, auth_client, uid):
+    def test_confirm_true_appends_expression_keeps_default(self, auth_client, uid):
+        """D2：确认更新追加非默认表达；默认表达与其他内容不变。"""
         rid = _snapshot(auth_client, uid)
         svc = PointLibraryService()
         pt = _ai_point(svc, uid)
@@ -71,26 +73,72 @@ class TestCommitUpdates:
         updated = resp.json()["updated_points"]
         assert len(updated) == 1
         assert updated[0]["id"] == pt.id
-        assert updated[0]["line"] == "新描述"
+        # 追加了一条非默认表达
+        assert len(updated[0]["expressions"]) == 2
+        added = [e for e in updated[0]["expressions"] if not e["is_default"]]
+        assert len(added) == 1
+        assert added[0]["line"] == "新描述"
+        assert added[0]["source"] == "ai"
+        assert added[0]["tags"] == ["Python"]
+        # 默认表达内容不变（点级镜像仍是原默认）
+        assert updated[0]["line"] == "原描述"
         assert updated[0]["version"] == pt.version + 1
         assert updated[0]["source"] == "ai_edited_by_human"
         assert len(svc.get_history(uid, pt.id)) == 2
         data = point_library_row(uid)["data"]
-        assert data["points"][pt.id]["line"] == "新描述"
-        assert data["points"][pt.id]["version"] == pt.version + 1
+        stored = data["points"][pt.id]
+        assert stored["version"] == pt.version + 1
+        assert len(stored["expressions"]) == 2
+        assert [e for e in stored["expressions"] if e["is_default"]][0]["line"] == "原描述"
         assert len(data["history"][pt.id]) == 2
 
-    def test_metric_null_clears(self, auth_client, uid):
+    def test_confirm_twice_keeps_both_expressions(self, auth_client, uid):
+        """AC2：两次确认更新产生两条并存表达。"""
         rid = _snapshot(auth_client, uid)
         svc = PointLibraryService()
-        pt = _ai_point(svc, uid, metric="30%")
+        pt = _ai_point(svc, uid, source="ai")
+        resp1 = auth_client.post(
+            URL_TEMPLATE.format(uid=uid),
+            json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True, line="第一版新描述")]},
+        )
+        assert resp1.status_code == 200, resp1.text
+        # 第二次：source 已是 ai_edited_by_human，建议资格放宽后确认仍成功
+        pt2 = svc.get_point(uid, pt.id)
+        resp2 = auth_client.post(
+            URL_TEMPLATE.format(uid=uid),
+            json={"resume_id": rid, "updates": [_update_decision(pt2, confirm=True, line="第二版新描述")]},
+        )
+        assert resp2.status_code == 200, resp2.text
+        updated = resp2.json()["updated_points"]
+        assert len(updated) == 1
+        assert len(updated[0]["expressions"]) == 3
+        assert updated[0]["version"] == pt.version + 2
+        defaults = [e for e in updated[0]["expressions"] if e["is_default"]]
+        assert len(defaults) == 1 and defaults[0]["line"] == "原描述"
+
+    def test_direction_written_to_new_expression(self, auth_client, uid):
+        rid = _snapshot(auth_client, uid)
+        svc = PointLibraryService()
+        pt = _ai_point(svc, uid)
         resp = auth_client.post(
             URL_TEMPLATE.format(uid=uid),
-            json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True, line=None, tags=None, metric=None)]},
+            json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True, line="新描述", direction="AI 应用")]},
+        )
+        assert resp.status_code == 200, resp.text
+        added = [e for e in resp.json()["updated_points"][0]["expressions"] if not e["is_default"]][0]
+        assert added["direction"] == "AI 应用"
+
+    def test_direction_without_direction_field_is_none(self, auth_client, uid):
+        rid = _snapshot(auth_client, uid)
+        svc = PointLibraryService()
+        pt = _ai_point(svc, uid)
+        resp = auth_client.post(
+            URL_TEMPLATE.format(uid=uid),
+            json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True, line="新描述")]},
         )
         assert resp.status_code == 200
-        assert resp.json()["updated_points"][0]["metric"] is None
-        assert svc.get_point(uid, pt.id).metric is None
+        added = [e for e in resp.json()["updated_points"][0]["expressions"] if not e["is_default"]][0]
+        assert added["direction"] is None
 
     def test_version_conflict_fails(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
@@ -124,6 +172,18 @@ class TestCommitUpdates:
         assert resp.json()["failed_items"][0]["reason"] == "ineligible"
         assert point_library_row(uid) == before
 
+    def test_ai_edited_by_human_is_eligible(self, auth_client, uid):
+        """D2：ai_edited_by_human 点仍在建议资格内（此处只验 commit 守卫）。"""
+        rid = _snapshot(auth_client, uid)
+        svc = PointLibraryService()
+        pt = _ai_point(svc, uid, source="ai_edited_by_human")
+        resp = auth_client.post(
+            URL_TEMPLATE.format(uid=uid),
+            json={"resume_id": rid, "updates": [_update_decision(pt, confirm=True, line="新描述")]},
+        )
+        assert resp.status_code == 200, resp.text
+        assert len(resp.json()["updated_points"]) == 1
+
     def test_missing_point_fails_ineligible(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)
         resp = auth_client.post(
@@ -156,7 +216,8 @@ class TestCommitUpdates:
         assert len(body["updated_points"]) == 1
         assert len(body["failed_items"]) == 1
         assert body["failed_items"][0]["reason"] == "conflict"
-        assert svc.get_point(uid, pt.id).line == "更新的描述"
+        assert svc.get_point(uid, pt.id).line == "原描述"  # 默认不变
+        assert len(svc.get_point(uid, pt.id).expressions) == 2  # 表达已追加
 
     def test_invalid_updates_structure_returns_422(self, auth_client, uid):
         rid = _snapshot(auth_client, uid)

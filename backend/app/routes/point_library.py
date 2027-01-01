@@ -10,6 +10,7 @@ Project routes are registered before `/{user_id}/{point_id}` so "projects" is ne
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 from app.models import (
     ExperiencePoint,
@@ -28,6 +29,29 @@ from app.security import ensure_own_identity, require_current_user
 
 router = APIRouter()
 service = PointLibraryService()
+
+# D4：软参考方向集——只供建议渲染，不参与校验、不强制
+REFERENCE_DIRECTIONS = ["AI 应用", "大模型·LLM", "前端·Web", "AI Infra", "后端·全栈", "数据·算法"]
+
+
+class ExpressionAddRequest(BaseModel):
+    """追加一条非默认表达（共存，不替换）"""
+    line: Optional[str] = None
+    tags: List[str] = []
+    metric: Optional[str] = None
+    direction: Optional[str] = None
+
+
+class ExpressionPatchRequest(BaseModel):
+    """设默认 / 改方向（二选一或同时提交）"""
+    is_default: Optional[bool] = None
+    direction: Optional[str] = None
+
+
+@router.get("/directions")
+async def reference_directions():
+    """软参考方向集（只读常量；不参与校验）"""
+    return {"directions": list(REFERENCE_DIRECTIONS)}
 
 
 # ---------------------------------------------------------------- projects
@@ -105,6 +129,13 @@ async def delete_point(user_id: str, point_id: str, identity: dict = Depends(req
     return {"success": True}
 
 
+@router.delete("/{user_id}/{point_id}/expressions/{expression_id}", response_model=ExperiencePoint)
+async def delete_expression(user_id: str, point_id: str, expression_id: str, identity: dict = Depends(require_current_user)):
+    """删除一条表达（仅剩一条时拒绝：LAST_EXPRESSION）"""
+    ensure_own_identity(user_id, identity)
+    return service.delete_expression(user_id, point_id, expression_id, "human")
+
+
 @router.post("/{user_id}/{point_id}/status", response_model=ExperiencePoint)
 async def change_status(user_id: str, point_id: str, request: StatusChange, identity: dict = Depends(require_current_user)):
     """状态变更：confirm / lock / unlock / archive / restore"""
@@ -124,3 +155,24 @@ async def rollback(user_id: str, point_id: str, request: RollbackRequest, identi
     """回滚到指定历史版本"""
     ensure_own_identity(user_id, identity)
     return service.rollback(user_id, point_id, request)
+
+
+# ---------------------------------------------------------------- expressions
+
+@router.post("/{user_id}/{point_id}/expressions", response_model=ExperiencePoint)
+async def add_expression(user_id: str, point_id: str, request: ExpressionAddRequest, identity: dict = Depends(require_current_user)):
+    """为点追加一条非默认表达（共存，不替换）"""
+    ensure_own_identity(user_id, identity)
+    return service.add_expression(user_id, point_id, request.model_dump(), "human")
+
+
+@router.patch("/{user_id}/{point_id}/expressions/{expression_id}", response_model=ExperiencePoint)
+async def patch_expression(user_id: str, point_id: str, expression_id: str, request: ExpressionPatchRequest, identity: dict = Depends(require_current_user)):
+    """设默认（is_default）或改方向（direction）"""
+    ensure_own_identity(user_id, identity)
+    if request.is_default:
+        return service.set_default_expression(user_id, point_id, expression_id, "human")
+    if request.model_fields_set & {"direction"}:
+        return service.set_expression_direction(user_id, point_id, expression_id, request.direction, "human")
+    from fastapi import HTTPException
+    raise HTTPException(status_code=422, detail="Nothing to change: provide is_default or direction")

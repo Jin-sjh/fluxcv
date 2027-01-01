@@ -457,6 +457,32 @@ class TestAnalyzeSuggestedUpdatesService:
         assert result[0].new.line == "新描述"
         assert result[0].expected_version == ai_point.version + 1
 
+    def test_ai_edited_by_human_point_is_suggestable(self, monkeypatch):
+        """D2：首次确认更新后（source=ai_edited_by_human）第二次建议仍可达。"""
+        svc = PointLibraryService()
+        project = svc.create_project("u_aibh", ProjectCreate(name="项目乙", type="project"))
+        pt = svc.create_point(
+            "u_aibh",
+            PointCreate(project_id=project.id, line="旧描述", tags=["Python"], metric="10%", actor="ai"),
+        )
+        data = Database.load_point_library("u_aibh")
+        data["points"][pt.id]["source"] = "ai_edited_by_human"
+        Database.save_point_library("u_aibh", data)
+
+        captured = {}
+
+        async def fake_structured(purpose, response_model, messages, **kwargs):
+            captured["user_id"] = kwargs.get("user_id")
+            return LLMResumeImportSuggestions(suggested_updates=[
+                {"point_id": pt.id, "new_line": "新描述", "new_tags": None, "new_metric": None},
+            ])
+
+        monkeypatch.setattr(llm_gateway, "structured", fake_structured)
+        result = asyncio.run(import_service.analyze_suggested_updates("u_aibh", "原文"))
+        assert len(result) == 1
+        assert result[0].point_id == pt.id
+        assert result[0].old.line == "旧描述"
+
     def test_no_eligible_points_skips_llm(self, monkeypatch):
         svc = PointLibraryService()
         project = svc.create_project("u_none", ProjectCreate(name="项目甲", type="project"))

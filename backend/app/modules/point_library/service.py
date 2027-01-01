@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 
 from app.database import Database
+from app.db.point_expressions import synthesize_default_expression
 from app.exceptions import PointLibraryException
 from app.modules.tag_vocabulary.migration import build_plan, fingerprint
 from app.modules.tag_vocabulary.normalize import canonicalize, normalize_tags
@@ -109,6 +110,15 @@ def _protected(point_id: str, reason: str) -> PointLibraryException:
         status_code=409,
         details={"point_id": point_id, "reason": reason},
     )
+
+
+def _point_line_keys(stored: dict) -> set:
+    """D5：一个点的全部表达 line_key 集合（任一表达命中即同一现有点）。"""
+    keys = {line_key(stored.get("line") or "")}
+    for expr in stored.get("expressions") or []:
+        if isinstance(expr, dict) and expr.get("line"):
+            keys.add(line_key(expr["line"]))
+    return keys
 
 
 class PointLibraryService:
@@ -282,7 +292,7 @@ class PointLibraryService:
         if not requests:
             return [], []
         data = self._load(user_id)
-        seen = {(p["project_id"], line_key(p["line"])) for p in data["points"].values()}
+        seen = {(p["project_id"], k) for p in data["points"].values() for k in _point_line_keys(p)}
         created: List[ExperiencePoint] = []
         skipped: List[str] = []
         for request in requests:
@@ -312,7 +322,7 @@ class PointLibraryService:
             return [], []
         data = self._load(user_id)
         self._require_project(data, project_id)
-        seen = {(p["project_id"], line_key(p["line"])) for p in data["points"].values()}
+        seen = {(p["project_id"], k) for p in data["points"].values() for k in _point_line_keys(p)}
         created: List[ExperiencePoint] = []
         skipped: List[str] = []
         for item in items:
@@ -438,6 +448,153 @@ class PointLibraryService:
         drop_point_pending(data, point_id)
         self._save(user_id, data)
 
+    # ------------------------------------------------------------ expressions
+
+    def _locked_guard(self, point: ExperiencePoint) -> None:
+        """表达式管理对 locked/archived 一律拒绝（人机同规），独立于 _check_content_write。"""
+        if point.status == "archived":
+            raise PointLibraryException(
+                message=f"Point {point.id} is archived",
+                code="POINT_LOCKED",
+                status_code=409,
+                details={"point_id": point.id, "reason": "archived"},
+            )
+        if point.status == "locked":
+            raise PointLibraryException(
+                message=f"Point {point.id} is locked",
+                code="POINT_LOCKED",
+                status_code=409,
+                details={"point_id": point.id, "reason": "locked"},
+            )
+
+    def _rebuild_point(self, data: dict, point: ExperiencePoint, expressions: list, actor: str, action: str) -> ExperiencePoint:
+        """用新的表达式列表经 ExperiencePoint 校验器重建点（镜像由校验器派生），记历史。"""
+        payload = point.model_dump(mode="json")
+        payload["expressions"] = expressions
+        if actor == "human":
+            payload["source"] = self._source_after_human_write(point)
+        payload["version"] = point.version + 1
+        payload["updated_by"] = actor
+        payload["updated_at"] = _now()
+        updated = ExperiencePoint(**payload)
+        self._record(data, updated, actor, action)
+        return updated
+
+    def add_expression(self, user_id: str, point_id: str, expression: dict, actor: str) -> ExperiencePoint:
+        """追加一条非默认表达（共存，永不替换）；version+1 并记含全部表达的历史快照。
+
+        AI 可加（suggestable 点）；human 来源的点由 AI 加 → POINT_PROTECTED；
+        locked/archived（含 human actor）→ POINT_LOCKED。
+        """
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        if actor == "ai":
+            # 与 _check_content_write 同规：human 来源的点 AI 不可写
+            if point.source != "ai":
+                raise _protected(point.id, "human_source")
+            if point.status not in ("draft", "confirmed", "suggested"):
+                raise _protected(point.id, point.status)
+        self._locked_guard(point)
+        source = expression.get("source") or "ai"
+        if source not in ("ai", "ai_edited_by_human"):
+            raise _protected(point.id, "human_source")
+        now = _now()
+        expr = {
+            "id": expression.get("id") or _new_id(),
+            "line": expression.get("line") or point.line,
+            "tags": list(expression.get("tags") or []),
+            "metric": expression.get("metric"),
+            "direction": expression.get("direction"),
+            "is_default": False,
+            "source": source,
+            "created_at": expression.get("created_at") or now,
+        }
+        pending_raw: Optional[str] = None
+        if expr["direction"] is not None:
+            resolved = canonicalize(expr["direction"], get_vocabulary(), custom_tags(data))
+            if resolved is None:
+                pending_raw = expr["direction"]  # D4：词表外方向进待归位
+            else:
+                expr["direction"] = resolved
+        current = point.expressions or []
+        updated = self._rebuild_point(data, point, [*current, expr], actor, "add")
+        if pending_raw is not None:
+            existing = [
+                entry["raw"]
+                for key, entry in data.get("pending_tags", {}).items()
+                if point_id in entry.get("point_ids", [])
+            ]
+            set_point_pending(data, point_id, [*existing, pending_raw])
+        self._save(user_id, data)
+        return updated
+
+    def set_default_expression(self, user_id: str, point_id: str, expression_id: str, actor: str) -> ExperiencePoint:
+        """切换默认表达（点级 line/tags/metric 镜像随之换）；对已是默认者也 version+1 记历史。"""
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        self._locked_guard(point)
+        expressions = [dict(e) for e in (point.expressions or [])]
+        target = next((e for e in expressions if e["id"] == expression_id), None)
+        if target is None:
+            raise _not_found("expression", expression_id)
+        for e in expressions:
+            e["is_default"] = e["id"] == expression_id
+        updated = self._rebuild_point(data, point, expressions, actor, "set_default")
+        self._save(user_id, data)
+        return updated
+
+    def set_expression_direction(self, user_id: str, point_id: str, expression_id: str, direction: str, actor: str) -> ExperiencePoint:
+        """为一条表达设置方向：词表内直接写；词表外方向进该点的待归位清单（D4）。"""
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        self._locked_guard(point)
+        expressions = [dict(e) for e in (point.expressions or [])]
+        target = next((e for e in expressions if e["id"] == expression_id), None)
+        if target is None:
+            raise _not_found("expression", expression_id)
+        resolved = canonicalize(direction, get_vocabulary(), custom_tags(data)) if direction is not None else None
+        if resolved is not None:
+            target["direction"] = resolved
+        elif direction is not None:
+            target["direction"] = direction  # D4：词表外方向保留原文，进待归位
+        updated = self._rebuild_point(data, point, expressions, actor, "set_direction")
+        if resolved is None and direction is not None:
+            existing = [
+                entry["raw"]
+                for key, entry in data.get("pending_tags", {}).items()
+                if point_id in entry.get("point_ids", [])
+            ]
+            set_point_pending(data, point_id, [*existing, direction])
+        self._save(user_id, data)
+        return updated
+
+    def delete_expression(self, user_id: str, point_id: str, expression_id: str, actor: str) -> ExperiencePoint:
+        """删除一条表达（仅经点库表达式管理）；AI 删除 → POINT_PROTECTED 先于 LAST_EXPRESSION。"""
+        data = self._load(user_id)
+        point = self._get(data, point_id)
+        self._locked_guard(point)
+        if actor != "human":
+            raise _protected(point.id, "ai_not_allowed")
+        expressions = [dict(e) for e in (point.expressions or [])]
+        target = next((e for e in expressions if e["id"] == expression_id), None)
+        if target is None:
+            raise _not_found("expression", expression_id)
+        if len(expressions) == 1:
+            raise PointLibraryException(
+                message=f"Point {point.id} keeps at least one expression",
+                code="LAST_EXPRESSION",
+                status_code=409,
+                details={"point_id": point.id},
+            )
+        expressions = [e for e in expressions if e["id"] != expression_id]
+        if target["is_default"]:
+            # 提升新默认：created_at 最早，相同则 id 最小；点级镜像随校验器派生
+            promote = min(expressions, key=lambda e: (_created_at_key(e), e["id"]))
+            promote["is_default"] = True
+        updated = self._rebuild_point(data, point, expressions, actor, "delete_expression")
+        self._save(user_id, data)
+        return updated
+
     # ------------------------------------------------------------ status, history, rollback
 
     # action -> (allowed start statuses, resulting status); restore uses archived_from instead
@@ -481,9 +638,28 @@ class PointLibraryService:
         return updated
 
     def get_history(self, user_id: str, point_id: str) -> List[PointVersion]:
+        """历史版本列表；旧形状快照（无 `expressions` 键）读取时按 D6 合成默认表达（D7）。"""
         data = self._load(user_id)
         self._get(data, point_id)
-        return [PointVersion(**h) for h in data["history"].get(point_id, [])]
+        out: List[PointVersion] = []
+        for h in data["history"].get(point_id, []):
+            snapshot_raw = h.get("snapshot") or {}
+            if isinstance(snapshot_raw, dict) and "expressions" not in snapshot_raw:
+                h = {
+                    **h,
+                    "snapshot": {
+                        **snapshot_raw,
+                        "expressions": [
+                            synthesize_default_expression(
+                                snapshot_raw.get("line"),
+                                snapshot_raw.get("tags") or [],
+                                snapshot_raw.get("metric"),
+                            )
+                        ],
+                    },
+                }
+            out.append(PointVersion(**h))
+        return out
 
     def rollback(self, user_id: str, point_id: str, request: RollbackRequest) -> ExperiencePoint:
         data = self._load(user_id)
@@ -493,17 +669,18 @@ class PointLibraryService:
         self._check_version(point, request.expected_version)
         if point.status == "archived":
             raise _protected(point.id, "archived")
-        target = next(
-            (PointVersion(**h) for h in data["history"].get(point_id, []) if h["version"] == request.version),
+        target_raw = next(
+            (h for h in data["history"].get(point_id, []) if h.get("version") == request.version),
             None,
         )
-        if target is None:
+        if target_raw is None:
             raise PointLibraryException(
                 message=f"Point {point_id} has no version {request.version}",
                 code="VERSION_NOT_FOUND",
                 status_code=404,
                 details={"point_id": point_id, "version": request.version},
             )
+        target = PointVersion(**target_raw)
         self._require_project(data, target.snapshot.project_id)
         content = {field: getattr(target.snapshot, field) for field in _CONTENT_FIELDS}
         content["tags"], pending = self._normalize(data, content["tags"])
@@ -516,13 +693,12 @@ class PointLibraryService:
             "updated_by": "human",
             "updated_at": _now(),
         })
-        # D1：点级 line/tags/metric 是默认表达的镜像，回滚 = 把默认表达内容改回快照值。
-        # 经 ExperiencePoint 校验器重建，保证镜像一致（model_copy 不跑校验器）。
-        expr_update = {k: content[k] for k in ("line", "tags", "metric")}
-        payload["expressions"] = [
-            {**e, **expr_update, "source": source} if e.get("is_default") else e
-            for e in payload.get("expressions") or []
-        ]
+        # D7：回滚按原始快照形状分流——含 `expressions` 键的快照直接采用全部表达；
+        # 旧形状快照（无 `expressions` 键）经 D6 助手合成唯一默认表达。
+        if "expressions" in (target_raw.get("snapshot") or {}):
+            payload["expressions"] = target_raw["snapshot"]["expressions"]
+        else:
+            payload["expressions"] = None  # 经模型校验器按 D6 合成默认表达
         updated = ExperiencePoint(**payload)
         self._record(data, updated, "human", "rollback")
         set_point_pending(data, point_id, pending)

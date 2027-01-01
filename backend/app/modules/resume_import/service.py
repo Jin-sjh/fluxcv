@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from app.exceptions import FluxCVException, ResumeImportException
 from app.models.base import ScenarioKey
-from app.models.point import PointCreate, PointUpdate, ProjectCreate
+from app.models.point import PointCreate, ProjectCreate
 from app.models.resume_import import (
     IMPORT_EXTRACT_MAX_CHARS,
     IMPORT_LINE_MAX_CHARS,
@@ -364,13 +364,14 @@ async def commit(user_id: str, request: ImportCommitRequest) -> ImportCommitResu
             ))
 
     # Updates branch: re-check eligibility and expected_version before writing
+    # D2：确认更新 = 向目标点追加一条非默认表达（原默认与其他表达不变，不提供覆盖路径）
     _, current_points = svc.snapshot(user_id)
     point_by_id = {p.id: p for p in current_points}
     for upd in request.updates:
         if not upd.confirm:
             continue
         pt = point_by_id.get(upd.point_id)
-        if pt is None or pt.source != "ai" or pt.status not in {"draft", "suggested", "confirmed"}:
+        if pt is None or pt.source not in ("ai", "ai_edited_by_human") or pt.status not in {"draft", "suggested", "confirmed"}:
             result.failed_items.append(ImportFailedItem(
                 point_id=upd.point_id, reason="ineligible",
                 message="目标点不存在或不可更新",
@@ -382,14 +383,24 @@ async def commit(user_id: str, request: ImportCommitRequest) -> ImportCommitResu
                 message="点版本已变化，请刷新后重试",
             ))
             continue
-        payload = {}
-        for field in ("line", "tags", "metric"):
-            if getattr(upd, field) is not None or field == "metric":
-                payload[field] = getattr(upd, field)
+        line = upd.line if upd.line is not None else pt.line
+        if cleaning.clean_line(line) is None:
+            result.failed_items.append(ImportFailedItem(
+                point_id=upd.point_id, reason="invalid_input",
+                message="点内容不能为空或超过 2000 字",
+            ))
+            continue
         try:
-            updated = svc.update_point(
-                user_id, upd.point_id,
-                PointUpdate(actor="human", expected_version=upd.expected_version, **payload),
+            updated = svc.add_expression(
+                user_id,
+                upd.point_id,
+                {
+                    "line": line,
+                    "tags": upd.tags if upd.tags is not None else pt.tags,
+                    "metric": upd.metric,
+                    "direction": upd.direction,
+                },
+                "human",
             )
             result.updated_points.append(updated)
             point_by_id[updated.id] = updated

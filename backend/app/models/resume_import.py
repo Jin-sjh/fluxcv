@@ -187,6 +187,7 @@ class SuggestedUpdateNew(BaseModel):
     line: Optional[str] = None
     tags: Optional[List[str]] = None
     metric: Optional[str] = None
+    direction: Optional[str] = None
 
 
 class SuggestedUpdate(BaseModel):
@@ -271,7 +272,7 @@ class ImportProjectDecision(BaseModel):
 
 
 class ImportUpdateDecision(BaseModel):
-    """Suggested-update decision in commit (task 2.5 fills write logic)."""
+    """Suggested-update decision in commit."""
 
     model_config = {"extra": "forbid"}
 
@@ -281,6 +282,7 @@ class ImportUpdateDecision(BaseModel):
     line: Optional[str] = None
     tags: Optional[List[str]] = None
     metric: Optional[str] = None
+    direction: Optional[str] = None
 
 
 class ImportCommitRequest(BaseModel):

@@ -28,27 +28,27 @@
   - Files: `backend/app/models/point.py`；`backend/tests/test_point_model_expressions.py`（新建）
   - Steps: 写会失败的测试（恰一条默认不变量、点级 `line/tags/metric` 由默认表达派生、`PointCreate` 语义=建唯一默认表达、`PointUpdate` 语义=改默认表达）→ 按 D1 实现 `PointExpression` 与 `model_validator`
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_point_model_expressions.py`
-- [ ] 2.2 点库服务：`add_expression` + 设默认/改方向/删除（D2/D3/D4）
+- [x] 2.2 点库服务：`add_expression` + 设默认/改方向/删除（D2/D3/D4）
   - Files: `backend/app/modules/point_library/service.py`；`backend/tests/test_point_expression_management.py`（新建）
   - Steps: 写会失败的测试（`add_expression`：非默认、`source="ai"`、方向经归一、version+1、历史快照含全部表达；`set_default`/`set_direction`：version+1+历史；删除：`LAST_EXPRESSION` 守卫、删默认按 `created_at` 最早提升、平局 id 字典序）→ 实现
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_point_expression_management.py`
   - Depends on: 2.1
-- [ ] 2.3 表达管理端点 + 软参考方向集只读端点（D3/D4）
+- [x] 2.3 表达管理端点 + 软参考方向集只读端点（D3/D4）
   - Files: `backend/app/routes/point_library.py`；`backend/tests/test_point_expression_api.py`（新建）
   - Steps: 写会失败的测试（`PATCH/DELETE /points/{id}/expressions/{expr_id}`、最后一条表达拒绝（`LAST_EXPRESSION`）、方向归一：词表内规范化/词表外走待归位-自定义不静默丢、软参考集只读端点返回固定六项且不参与校验、GET 点详情含 `expressions` 且旧字段仍在）→ 实现
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_point_expression_api.py`
   - Depends on: 2.2
-- [ ] 2.4 resume-import 确认分支：并存写入 + 守卫放宽（D2）
+- [x] 2.4 resume-import 确认分支：并存写入 + 守卫放宽（D2）
   - Files: `backend/app/modules/resume_import/service.py`；`backend/app/modules/resume_import/matching.py`；`backend/tests/test_resume_import_suggestion_update.py`（或既有对应测试文件扩展）
   - Steps: 写会失败的测试（建议项含可空 `direction`、确认新增非默认表达且默认与其他表达不变、点 source 由 `ai` 变 `ai_edited_by_human` 后第二次建议与确认仍成功、`is_suggestable_point` 对 `ai_edited_by_human` 放行、冲突/ineligible 原语义保留）→ 确认分支改调 `add_expression`，守卫放宽 `source ∈ {ai, ai_edited_by_human}`
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume-import 相关用例全绿，无既有用例失败）
   - Depends on: 2.2
-- [ ] 2.5 去重匹配扩展到任意表达（D5）
+- [x] 2.5 去重匹配扩展到任意表达（D5）
   - Files: `backend/app/modules/point_library/service.py`（去重键处）；`backend/tests/test_resume_import_dedup_any_expression.py`（新建或扩展）
   - Steps: 写会失败的测试（新描述命中默认表达 `line_key`→同一现有点、命中非默认表达→同一现有点、都不命中→新建路径）→ 匹配键从 `(project_id, line_key(点.line))` 扩为与点任一表达 `line` 的 `line_key` 相等
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_resume_import_dedup_any_expression.py`
   - Depends on: 2.2
-- [ ] 2.6 `rollback`/`get_history` 兼容旧形状快照（D7）
+- [x] 2.6 `rollback`/`get_history` 兼容旧形状快照（D7）
   - Files: `backend/app/modules/point_library/service.py`；`backend/tests/test_rollback_legacy_snapshot.py`（新建）
   - Steps: 写会失败的测试（回滚到只含 `line/tags/metric` 的旧快照：经 `synthesize_default_expression` 合成后内容一致、恰一条默认；`get_history` 对旧形状快照可读）→ 按 `"expressions" in 原始 dict` 判定分流
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_rollback_legacy_snapshot.py`

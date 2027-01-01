@@ -156,8 +156,11 @@ _ELIGIBLE_STATUSES = {"draft", "suggested", "confirmed"}
 
 
 def is_suggestable_point(point: ExperiencePoint) -> bool:
-    """Whether a point can receive suggested updates (source ai, eligible status)."""
-    return point.source == "ai" and point.status in _ELIGIBLE_STATUSES
+    """Whether a point can receive suggested updates (ai or ai_edited_by_human source, eligible status).
+
+    D2：首次确认更新后 source 由 ai 变为 ai_edited_by_human；不放宽会让第二次建议成为死路。
+    """
+    return point.source in ("ai", "ai_edited_by_human") and point.status in _ELIGIBLE_STATUSES
 
 
 def eligible_suggested_update(
@@ -176,6 +179,7 @@ def eligible_suggested_update(
     new_line = cleaning.clean_line(candidate.get("new_line")) if candidate.get("new_line") is not None else None
     new_tags = cleaning.clean_tags(candidate.get("new_tags")) if candidate.get("new_tags") is not None else None
     new_metric = cleaning.clean_metric(candidate.get("new_metric")) if candidate.get("new_metric") is not None else None
+    new_direction = cleaning.clean_text(candidate.get("direction")) if candidate.get("direction") is not None else None
 
     new_fields: Dict[str, Any] = {}
     if new_line is not None and new_line != point.line:
@@ -184,6 +188,8 @@ def eligible_suggested_update(
         new_fields["tags"] = new_tags
     if new_metric is not None and new_metric != point.metric:
         new_fields["metric"] = new_metric
+    if new_direction:
+        new_fields["direction"] = new_direction
     if not new_fields:
         return None
 
