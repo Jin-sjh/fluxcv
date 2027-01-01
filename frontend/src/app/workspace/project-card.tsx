@@ -34,6 +34,8 @@ interface ProjectCardProps {
   onCheckedChange: (pointId: string, checked: boolean) => void;
   onChanged: () => Promise<void> | void;
   onShowHistory: (point: ExperiencePoint) => void;
+  selectedExpressions?: Record<string, string>;
+  onSelectedExpressionChange?: (pointId: string, expressionId: string | null) => void;
 }
 
 export function ProjectCard({
@@ -47,6 +49,8 @@ export function ProjectCard({
   onCheckedChange,
   onChanged,
   onShowHistory,
+  selectedExpressions,
+  onSelectedExpressionChange,
 }: ProjectCardProps) {
   const [editingProject, setEditingProject] = useState(false);
   const [projectForm, setProjectForm] = useState({
@@ -355,6 +359,8 @@ export function ProjectCard({
                   onCheckedChange={onCheckedChange}
                   onChanged={onChanged}
                   onShowHistory={onShowHistory}
+                  selectedExpressionId={selectedExpressions?.[point.id]}
+                  onSelectedExpressionChange={onSelectedExpressionChange}
                 />
               ))}
             </ul>

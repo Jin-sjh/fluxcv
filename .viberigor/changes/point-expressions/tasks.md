@@ -86,7 +86,7 @@
   - Steps: 写会失败的测试（两处读取均取默认表达 `line/tags/metric`；点级旧字段仍可用、不回归）→ 读取路径显式走默认表达（经点级镜像即可，确认无路径直接读点级字段以外来源）
   - Verify: `./venv/Scripts/python -m pytest -q tests`（gap_fill/resume_structure 用例全绿）
   - Depends on: 2.1
-- [ ] 3.6 前端：JD 选点界面表达切换器 + 确认闭环（D10）
+- [x] 3.6 前端：JD 选点界面表达切换器 + 确认闭环（D10）
   - Files: `frontend/src/app/` resume 选择面板相关组件
   - Steps: 每点表达切换器（当前选中 + 其余带方向标签）→ 切换只改本次选择（`expression_id`）、预览即时反映、不落点库不动已有简历 → 确认后才进简历（未确认的 LLM 选择不落简历）→ 跑前端检查
   - Verify: `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`；按 D10 场景手动走查一遍并记录

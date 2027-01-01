@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { APIError, apiClient } from "@/lib/api-client";
-import type { ResumeSelectionResponse, ScenarioKey } from "@/types";
+import type { ResumeSelectionResponse, ScenarioKey, SelectedAlternative } from "@/types";
 import { aiErrorMessage } from "./ai-errors";
 import { errorMessage } from "./errors";
 
@@ -80,6 +80,49 @@ function collectRecommendedPointIds(result: ResumeSelectionResponse): string[] {
   return ids;
 }
 
+interface ExpressionSwitcherProps {
+  point: NonNullable<ResumeSelectionResponse["modules"]>[number]["projects"][number]["points"][number];
+  onSwitch: (pointId: string, expressionId: string | null, alternativeId: string) => void;
+}
+
+/** D10：建议卡上的表达切换器——切换即时反映预览，只改本次选择，不落点库。 */
+function ExpressionSwitcher({ point, onSwitch }: ExpressionSwitcherProps) {
+  const alternatives = point.alternatives ?? [];
+  if (alternatives.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+      <span className="text-xs text-slate-500">表达切换：</span>
+      <button
+        type="button"
+        className={`rounded px-1.5 py-0.5 text-xs ring-1 ${
+          point.expression_id == null || point.expression_id === undefined
+            ? "bg-blue-600 text-white ring-blue-600"
+            : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"
+        }`}
+        onClick={() => onSwitch(point.id, null, alternatives[0].id)}
+      >
+        {point.line.slice(0, 18)}
+      </button>
+      {alternatives.map((alt) => (
+        <button
+          key={alt.id}
+          type="button"
+          className={`rounded px-1.5 py-0.5 text-xs ring-1 ${
+            point.expression_id === alt.id
+              ? "bg-blue-600 text-white ring-blue-600"
+              : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"
+          }`}
+          onClick={() => onSwitch(point.id, alt.id, alternatives[0].id)}
+        >
+          {alt.line.slice(0, 18)}
+          {alt.direction ? `［${alt.direction}］` : ""}
+          {alt.is_default ? "（默认）" : ""}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function JdMatchPanel({
   userId,
   onBringInRecommendedPoints,
@@ -95,6 +138,44 @@ export function JdMatchPanel({
   const [bringMessage, setBringMessage] = useState<string | null>(null);
   const [bringingIn, setBringingIn] = useState(false);
   const lastPrefillNonce = useRef<number | null>(null);
+
+  // D10：表达切换只改本次匹配结果对象（本地预览），不落点库不动已有简历
+  const handleExpressionSwitch = (pointId: string, expressionId: string | null) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      const next = structuredClone(prev);
+      for (const group of next.modules) {
+        for (const entry of group.projects) {
+          for (const point of entry.points) {
+            if (point.id !== pointId) continue;
+            const current: SelectedAlternative = {
+              id: point.expression_id ?? "",
+              line: point.line,
+              direction: point.direction ?? null,
+              is_default: false,
+            };
+            const target =
+              expressionId === null
+                ? (point.alternatives ?? []).find((alt) => alt.is_default) ?? null
+                : (point.alternatives ?? []).find((alt) => alt.id === expressionId) ?? null;
+            if (!target) return next;
+            point.line = target.line;
+            point.direction = target.direction ?? null;
+            point.expression_id = target.is_default ? null : target.id;
+            const remaining = (point.alternatives ?? []).filter((alt) => alt.id !== target.id);
+            // 当前所选（若非默认切回）回进 alternatives，保持"正文之外的表达都在 alternatives"
+            const currentIsDefault =
+              expressionId === null || current.id === "";
+            if (!currentIsDefault && current.id) {
+              remaining.push(current);
+            }
+            point.alternatives = remaining;
+          }
+        }
+      }
+      return next;
+    });
+  };
 
   const runMatch = useCallback(
     async (text: string, scenarioValue: string) => {
@@ -360,7 +441,15 @@ export function JdMatchPanel({
                       <ul className="space-y-2">
                         {entry.points.map((point) => (
                           <li key={point.id} className="rounded border border-slate-200 bg-slate-50/50 p-2 text-sm">
-                            <div>{point.line}</div>
+                            <div>
+                              {point.line}
+                              {point.direction && (
+                                <span className="ml-2 rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700">
+                                  方向：{point.direction}
+                                </span>
+                              )}
+                            </div>
+                            <ExpressionSwitcher point={point} onSwitch={handleExpressionSwitch} />
                             <div className="mt-1 flex flex-wrap items-center gap-1">
                               {point.tags.map((tag) => (
                                 <Badge key={tag} variant="outline">

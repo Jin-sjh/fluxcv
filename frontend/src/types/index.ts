@@ -170,6 +170,8 @@ export interface JDInput {
 export interface SelectionItem {
   project_id: string;
   point_ids: string[];
+  /** D10：每点的所选表达（只传非默认选择；未给的点读默认表达） */
+  expressions?: Record<string, string>;
 }
 
 export interface ResumeCreateRequest {
@@ -385,6 +387,13 @@ export interface SelectedProject {
   type: ProjectType;
 }
 
+export interface SelectedAlternative {
+  id: string;
+  line: string;
+  direction?: string | null;
+  is_default: boolean;
+}
+
 export interface SelectedPoint {
   id: string;
   line: string;
@@ -392,6 +401,9 @@ export interface SelectedPoint {
   metric?: string | null;
   reason: string;
   matched_requirements: string[];
+  expression_id?: string | null;
+  direction?: string | null;
+  alternatives?: SelectedAlternative[];
 }
 
 export interface SelectedProjectEntry {

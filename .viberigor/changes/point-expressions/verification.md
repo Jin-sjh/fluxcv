@@ -29,13 +29,14 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 2.7） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | 无 | 无 |
-| 单元 | 2.2–2.6 定向命令见"任务验证"表；全量回归 `./venv/Scripts/python -m pytest -q` | **1875 passed, 1 skipped**（818s，0 failed；含 2.2+2.3；较 2.1 基线 1845 净增 30）2.4–2.6 改动另经定向 82 passed 覆盖，最终状态由 CP3 后的全量回归复核 | 无 | 无 |
+| 静态检查 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 2.7 与 3.6 各跑一轮） | 两轮三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | 无 | 无 |
+| 单元 | 2.2–2.6 定向命令见"任务验证"表；全量回归 `./venv/Scripts/python -m pytest -q` | **1875 passed, 1 skipped**（818s，0 failed；含 2.2+2.3；较 2.1 基线 1845 净增 30）2.4–2.6 改动另经定向 82 passed 覆盖 | 无 | 无 |
 | 3.5 | 定向：`./venv/Scripts/python -m pytest -q tests/test_downstream_default_expression.py` | 2 passed：设默认切换后 gap_fill `_existing_points` 上下文与 resume-structure `_experience_entries` 经历模块均读出新默认表达内容（line/tags/metric 一致），expressions 事实源保留 | D1 语义验证：点级字段即默认表达镜像（模型校验器无条件派生），两处下游直接读点级镜像即读默认表达，无直读点级字段以外来源的路径；种子经 `set_default_expression` 切换后断言下游反映新默认 |
 | 3.1 | 定向：`./venv/Scripts/python -m pytest -q tests/test_resume_selection.py` | **158 passed**（3.1–3.3 全部在内；新增 4 个候选表达 prompt 用例） | 实现（D9）：`prompts.py` 增 `MAX_EXPRESSIONS_PER_POINT=5`、`expression_candidates(point)`（默认在前、其余按 created_at 排序、截断 5 条）、`_expr_summary`；`build_point_messages` 每个多表达点渲染"候选表达"块（m1…mN 别名 + ［方向：…］+ （默认）标记 + 摘要），system 提示增 expression 字段说明与"只能填该点候选编号或 null"；旧形状/单表达点不出块 |
 | 3.2 | 定向：同 3.1 合跑 | 5 个新校验用例全绿：m 别名合法采用、缺失/空白回退默认不告警、越界/垃圾回退 + `UNKNOWN_EXPRESSION` 告警（限长 ≤200）、单表达点给别名告警回退 | 实现（D9/D10）：`LLMPointPick` 增宽松 `expression: Any = None`；`KeptPoint` 增 `expression_id: Optional[str] = None`；`_picked_expression` 校验（m 前缀数字、范围对齐候选列表） |
 | 3.3 | 定向：同 3.1 合跑；`test_route_success_response_has_every_field` 断言集扩展 | 3 个新响应形状用例全绿：所选表达内容（line/direction）+ alternatives（其余表达带方向与默认标记）；未选 → 点级镜像 + alternatives 全量；LLM 失败路径每点退默认 | 实现（D9）：`SelectedPoint` 增 `expression_id`/`direction`/`alternatives`，新增 `SelectedAlternative`（id/line/direction/is_default）；`assemble_response` 内容取所选表达、未选/无效回退默认（点级镜像），alternatives 排除所选表达；修复：未选时 alternatives 需排除默认表达本身 |
 | 3.4 | 定向：`./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py tests/test_resume_export.py` | **135 passed**（4 个新冻结用例 + 既有全绿，`test_freeze_keeps_only_selected_projects_and_points_with_five_fields` 断言集扩展 7 字段） | 实现（D10）：`SelectionItem` 增可缺省 `expressions: Dict[point_id, expression_id]`；`freeze.py` 新增 `_frozen_point`（所选表达内容 + `expression_id` 恒落新快照；未选/未知 id/旧形状点 → 默认表达、`expression_id=None`）；`refresh` 按快照记录的 `expression_id` 同步最新内容；`POINT_FIELDS` 语义由 `_frozen_point` 承接（新键 `expression_id`/`direction`）；旧快照无该键 → 导出渲染冻结原文不变，读取回退由 D6 助手承担 |
+| 3.6 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 3.6 一轮） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | `types` 增 `SelectedAlternative`、`SelectedPoint.expression_id/direction/alternatives`、`SelectionItem.expressions?`；page.tsx 增 `selectedExpressions` state + `handleSelectedExpressionChange`（取消勾选清残留）+ `buildSelection` 透传非默认选择；point-row 表达展开区在勾选状态下渲染"本次简历使用的表达"切换器（默认 + 各备选带方向，只改本次选择不落点库）；jd-match-panel 建议卡渲染所选表达方向 + 表达切换器（本地对象即时切换预览，不动点库不动已有简历） |
 | 集成 | | | | |
 | 兼容性回归 | | | | |
 | 端到端 | | | | |

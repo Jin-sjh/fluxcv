@@ -59,6 +59,9 @@ interface LibraryPanelProps {
   anchor: LibraryAnchor;
   anchorNonce: number;
   importState: ResumeImportState;
+  /** D10：本次选择的所选表达（point_id → expression_id）与切换回调 */
+  selectedExpressions?: Record<string, string>;
+  onSelectedExpressionChange?: (pointId: string, expressionId: string | null) => void;
 }
 
 export function LibraryPanel({
@@ -88,6 +91,8 @@ export function LibraryPanel({
   anchor,
   anchorNonce,
   importState,
+  selectedExpressions,
+  onSelectedExpressionChange,
 }: LibraryPanelProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [expandedProjectIds, setExpandedProjectIds] = useState<string[]>([]);
@@ -507,6 +512,8 @@ export function LibraryPanel({
                 onCheckedChange={onCheckedChange}
                 onChanged={onLibraryChange}
                 onShowHistory={openHistory}
+                selectedExpressions={selectedExpressions}
+                onSelectedExpressionChange={onSelectedExpressionChange}
               />
             ))}
             {points.some(
@@ -528,6 +535,8 @@ export function LibraryPanel({
                         onCheckedChange={onCheckedChange}
                         onChanged={onLibraryChange}
                         onShowHistory={openHistory}
+                        selectedExpressionId={selectedExpressions?.[point.id]}
+                        onSelectedExpressionChange={onSelectedExpressionChange}
                       />
                     ))}
                 </ul>

@@ -77,17 +77,27 @@ function anchorFor(value: TabKey): LibraryAnchor {
   return null;
 }
 
-function buildSelection(points: ExperiencePoint[]): SelectionItem[] {
-  const grouped = new Map<string, string[]>();
+function buildSelection(
+  points: ExperiencePoint[],
+  expressions: Record<string, string> = {},
+): SelectionItem[] {
+  const grouped = new Map<string, { pointIds: string[]; exprs: Record<string, string> }>();
   for (const point of points) {
-    const existing = grouped.get(point.project_id);
-    if (existing) {
-      existing.push(point.id);
-    } else {
-      grouped.set(point.project_id, [point.id]);
+    let entry = grouped.get(point.project_id);
+    if (!entry) {
+      entry = { pointIds: [], exprs: {} };
+      grouped.set(point.project_id, entry);
     }
+    entry.pointIds.push(point.id);
+    // 只传非默认的显式选择；默认/未选走后端默认表达
+    const chosen = expressions[point.id];
+    if (chosen) entry.exprs[point.id] = chosen;
   }
-  return Array.from(grouped, ([project_id, point_ids]) => ({ project_id, point_ids }));
+  return Array.from(grouped, ([project_id, { pointIds, exprs }]) => ({
+    project_id,
+    point_ids: pointIds,
+    ...(Object.keys(exprs).length > 0 ? { expressions: exprs } : {}),
+  }));
 }
 
 // 同一个用户同时只允许一个「打开或创建草稿」的解析，避免 StrictMode 双挂载或连点重试时建出两份空白草稿。
@@ -141,6 +151,8 @@ function WorkspaceContent() {
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [selectedPointIds, setSelectedPointIds] = useState<string[]>([]);
+  // D10：每点的所选表达（point_id → expression_id）；null/缺省 = 默认表达。只影响本次选择，不落点库。
+  const [selectedExpressions, setSelectedExpressions] = useState<Record<string, string>>({});
   const [snapshots, setSnapshots] = useState<ResumeSummary[]>([]);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -322,6 +334,27 @@ function WorkspaceContent() {
       if (checked) return prev.includes(pointId) ? prev : [...prev, pointId];
       return prev.filter((id) => id !== pointId);
     });
+    // 取消勾选时同时清掉该点的表达选择，避免残留到下次勾选
+    if (!checked) {
+      setSelectedExpressions((prev) => {
+        if (!(pointId in prev)) return prev;
+        const next = { ...prev };
+        delete next[pointId];
+        return next;
+      });
+    }
+  }, []);
+
+  const handleSelectedExpressionChange = useCallback((pointId: string, expressionId: string | null) => {
+    setSelectedExpressions((prev) => {
+      if (expressionId === null) {
+        if (!(pointId in prev)) return prev;
+        const next = { ...prev };
+        delete next[pointId];
+        return next;
+      }
+      return { ...prev, [pointId]: expressionId };
+    });
   }, []);
 
   const pruneSelected = useCallback((existingIds: Set<string>) => {
@@ -365,7 +398,7 @@ function WorkspaceContent() {
   const selectedPoints = points.filter(
     (point) => selectedPointIds.includes(point.id) && isSelectablePoint(point)
   );
-  const selection = buildSelection(selectedPoints);
+  const selection = buildSelection(selectedPoints, selectedExpressions);
 
   const importState = useResumeImport(userId, {
     aiAvailable,
@@ -625,6 +658,8 @@ function WorkspaceContent() {
                           anchor={anchorFor(effectiveTab)}
                           anchorNonce={anchorNonce}
                           importState={importState}
+                          selectedExpressions={selectedExpressions}
+                          onSelectedExpressionChange={handleSelectedExpressionChange}
                         />
                       ) : (
                         <Card>

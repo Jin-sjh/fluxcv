@@ -29,6 +29,9 @@ interface PointRowProps {
   onCheckedChange: (pointId: string, checked: boolean) => void;
   onChanged: () => Promise<void> | void;
   onShowHistory: (point: ExperiencePoint) => void;
+  /** D10：本次选择的所选表达（point_id → expression_id；缺省 = 默认表达），切换只影响本次选择 */
+  selectedExpressionId?: string;
+  onSelectedExpressionChange?: (pointId: string, expressionId: string | null) => void;
 }
 
 function sameTags(a: string[], b: string[]): boolean {
@@ -42,6 +45,8 @@ export function PointRow({
   onCheckedChange,
   onChanged,
   onShowHistory,
+  selectedExpressionId,
+  onSelectedExpressionChange,
 }: PointRowProps) {
   const [editing, setEditing] = useState(false);
   const [line, setLine] = useState(point.line);
@@ -301,8 +306,43 @@ export function PointRow({
         </Button>
       </div>
       {showExpressions && (
-        <div className="pl-7">
+        <div className="pl-7 space-y-2">
           <ExpressionManager userId={userId} point={point} onChanged={onChanged} />
+          {checked && onSelectedExpressionChange && (point.expressions?.length ?? 0) > 1 && (
+            <div className="border-t border-slate-200 pt-2">
+              <p className="text-xs font-medium text-slate-600">本次简历使用的表达（只影响这次选择，不改点库默认）</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  className={`rounded px-2 py-1 text-xs ring-1 ${
+                    !selectedExpressionId
+                      ? "bg-blue-600 text-white ring-blue-600"
+                      : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"
+                  }`}
+                  onClick={() => onSelectedExpressionChange(point.id, null)}
+                >
+                  默认
+                </button>
+                {(point.expressions ?? [])
+                  .filter((expr) => !expr.is_default)
+                  .map((expr) => (
+                    <button
+                      key={expr.id}
+                      type="button"
+                      className={`rounded px-2 py-1 text-xs ring-1 ${
+                        selectedExpressionId === expr.id
+                          ? "bg-blue-600 text-white ring-blue-600"
+                          : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"
+                      }`}
+                      onClick={() => onSelectedExpressionChange(point.id, expr.id)}
+                    >
+                      {expr.line.slice(0, 24)}
+                      {expr.direction ? `［${expr.direction}］` : ""}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </li>
