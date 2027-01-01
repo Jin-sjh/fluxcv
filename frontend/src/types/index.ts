@@ -109,6 +109,17 @@ export interface ProjectCreate {
   type?: ProjectType;
 }
 
+export interface PointExpression {
+  id: string;
+  line: string;
+  tags: string[];
+  metric?: string | null;
+  direction?: string | null;
+  is_default: boolean;
+  source: PointSource;
+  created_at: string;
+}
+
 export interface ExperiencePoint {
   id: string;
   project_id: string;
@@ -122,6 +133,19 @@ export interface ExperiencePoint {
   created_at: string;
   updated_at: string;
   archived_from?: PointStatus | null;
+  expressions?: PointExpression[] | null;
+}
+
+export interface ExpressionAddRequest {
+  line?: string | null;
+  tags?: string[];
+  metric?: string | null;
+  direction?: string | null;
+}
+
+export interface ExpressionPatchRequest {
+  is_default?: boolean;
+  direction?: string | null;
 }
 
 export interface PointCreate {
@@ -545,6 +569,7 @@ export interface SuggestedUpdateNew {
   line?: string | null;
   tags?: string[] | null;
   metric?: string | null;
+  direction?: string | null;
 }
 
 export interface SuggestedUpdate {
@@ -643,6 +668,7 @@ export interface ImportUpdateDecision {
   line?: string | null;
   tags?: string[] | null;
   metric?: string | null;
+  direction?: string | null;
 }
 
 export interface ImportCommitRequest {

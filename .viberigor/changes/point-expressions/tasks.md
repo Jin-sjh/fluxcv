@@ -53,7 +53,7 @@
   - Steps: 写会失败的测试（回滚到只含 `line/tags/metric` 的旧快照：经 `synthesize_default_expression` 合成后内容一致、恰一条默认；`get_history` 对旧形状快照可读）→ 按 `"expressions" in 原始 dict` 判定分流
   - Verify: `./venv/Scripts/python -m pytest -q tests/test_rollback_legacy_snapshot.py`
   - Depends on: 2.1, 1.1
-- [ ] 2.7 前端：点库表达管理 + 建议项方向展示
+- [x] 2.7 前端：点库表达管理 + 建议项方向展示
   - Files: `frontend/src/app/workspace/` 点库界面相关组件；resume-import 面板（建议项方向展示与可后补）
   - Steps: 界面列出该点全部表达（默认标记、方向、来源）→ 设默认/改方向/删除操作接 2.3 端点，最后一条删除被界面拒绝 → 建议更新项展示可空方向并可后补 → 跑前端检查
   - Verify: `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`；按 2.3 场景手动走查一遍并记录

@@ -17,6 +17,7 @@ import {
   STATUS_ACTION_LABELS,
   STATUS_LABELS,
 } from "./library-shared";
+import { ExpressionManager } from "./expression-manager";
 
 const MAX_LINE = 2000;
 const MAX_METRIC = 100;
@@ -49,6 +50,7 @@ export function PointRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showExpressions, setShowExpressions] = useState(false);
 
   const selectable = isSelectablePoint(point);
 
@@ -263,6 +265,16 @@ export function PointRow({
           <Pencil className="h-3.5 w-3.5" aria-hidden />
           编辑
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 gap-1 px-2 text-xs text-slate-600"
+          onClick={() => setShowExpressions((v) => !v)}
+          disabled={busy}
+        >
+          表达{point.expressions && point.expressions.length > 1 ? `（${point.expressions.length}）` : ""}
+        </Button>
         {statusActionsFor(point).map((action) => (
           <Button
             key={action}
@@ -288,6 +300,11 @@ export function PointRow({
           历史
         </Button>
       </div>
+      {showExpressions && (
+        <div className="pl-7">
+          <ExpressionManager userId={userId} point={point} onChanged={onChanged} />
+        </div>
+      )}
     </li>
   );
 }

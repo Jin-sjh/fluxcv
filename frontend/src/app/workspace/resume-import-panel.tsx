@@ -843,7 +843,9 @@ export function ResumeImportPanel({
                         新：{upd.new.line ?? upd.old.line}
                         {upd.new.tags != null && `；标签：${upd.new.tags.join(", ")}`}
                         {upd.new.metric !== undefined && `；量化：${upd.new.metric ?? "清空"}`}
+                        {upd.new.direction && `；方向：${upd.new.direction}`}
                       </p>
+                      <p className="text-xs text-muted-foreground">确认后将作为一条新表达并存，不覆盖原描述</p>
                     </div>
                   ))}
                 {state.suggestionStatus === "succeeded" &&

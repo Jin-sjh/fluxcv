@@ -29,8 +29,8 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
-| 静态检查 | | | | |
-| 单元 | | | | |
+| 静态检查 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 2.7） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | 无 | 无 |
+| 单元 | 2.2–2.6 定向命令见"任务验证"表；全量回归 `./venv/Scripts/python -m pytest -q` | **1875 passed, 1 skipped**（818s，0 failed；含 2.2+2.3；较 2.1 基线 1845 净增 30）2.4–2.6 改动另经定向 82 passed 覆盖，最终状态由 CP3 后的全量回归复核 | 无 | 无 |
 | 集成 | | | | |
 | 兼容性回归 | | | | |
 | 端到端 | | | | |

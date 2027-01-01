@@ -10,6 +10,8 @@ import type {
   ExperiencePoint,
   ExperienceStructureRequest,
   ExperienceStructureResponse,
+  ExpressionAddRequest,
+  ExpressionPatchRequest,
   ExportFormat,
   GapAnswerRequest,
   GapAnswerResponse,
@@ -391,6 +393,35 @@ export const apiClient = {
         body: JSON.stringify(data),
       }
     ),
+
+  addExpression: (userId: string, pointId: string, data: ExpressionAddRequest) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/expressions`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  patchExpression: (userId: string, pointId: string, expressionId: string, data: ExpressionPatchRequest) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/expressions/${encodeURIComponent(expressionId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  deleteExpression: (userId: string, pointId: string, expressionId: string) =>
+    request<ExperiencePoint>(
+      `/api/points/${encodeURIComponent(userId)}/${encodeURIComponent(pointId)}/expressions/${encodeURIComponent(expressionId)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+
+  getReferenceDirections: () =>
+    request<{ directions: string[] }>("/api/points/directions"),
 
   selectPointsByJd: (userId: string, data: ResumeSelectionRequest) =>
     runBillable(() =>

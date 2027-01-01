@@ -515,6 +515,7 @@ export function useResumeImport(userId: string | null, options: UseResumeImportO
             line: upd.new.line ?? null,
             tags: upd.new.tags ?? null,
             metric: upd.new.metric ?? null,
+            direction: upd.new.direction ?? null,
           });
         }
       }
