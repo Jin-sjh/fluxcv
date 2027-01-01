@@ -31,6 +31,7 @@
 |---|---|---|---|---|
 | 静态检查 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 2.7） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | 无 | 无 |
 | 单元 | 2.2–2.6 定向命令见"任务验证"表；全量回归 `./venv/Scripts/python -m pytest -q` | **1875 passed, 1 skipped**（818s，0 failed；含 2.2+2.3；较 2.1 基线 1845 净增 30）2.4–2.6 改动另经定向 82 passed 覆盖，最终状态由 CP3 后的全量回归复核 | 无 | 无 |
+| 3.5 | 定向：`./venv/Scripts/python -m pytest -q tests/test_downstream_default_expression.py` | 2 passed：设默认切换后 gap_fill `_existing_points` 上下文与 resume-structure `_experience_entries` 经历模块均读出新默认表达内容（line/tags/metric 一致），expressions 事实源保留 | D1 语义验证：点级字段即默认表达镜像（模型校验器无条件派生），两处下游直接读点级镜像即读默认表达，无直读点级字段以外来源的路径；种子经 `set_default_expression` 切换后断言下游反映新默认 |
 | 集成 | | | | |
 | 兼容性回归 | | | | |
 | 端到端 | | | | |

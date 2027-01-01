@@ -81,7 +81,7 @@
   - Steps: 写会失败的测试（新选择快照含所选表达内容 + `expression_id`；旧选择/旧简历无 `expression_id` → 经 `synthesize_default_expression` 读默认表达、内容可读；导出与快照一致）→ `POINT_FIELDS` 扩 `expression_id`，内容取自所选表达
   - Verify: `./venv/Scripts/python -m pytest -q tests`（resume_snapshot/resume_export 用例全绿）
   - Depends on: 3.3
-- [ ] 3.5 gap_fill 草稿 / resume-structure 经历模块读默认表达（D10/AC7）
+- [x] 3.5 gap_fill 草稿 / resume-structure 经历模块读默认表达（D10/AC7）
   - Files: `backend/app/modules/gap_fill/`、`backend/app/modules/resume_structure/service.py`；`backend/tests/`（对应测试扩展）
   - Steps: 写会失败的测试（两处读取均取默认表达 `line/tags/metric`；点级旧字段仍可用、不回归）→ 读取路径显式走默认表达（经点级镜像即可，确认无路径直接读点级字段以外来源）
   - Verify: `./venv/Scripts/python -m pytest -q tests`（gap_fill/resume_structure 用例全绿）
