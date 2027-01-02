@@ -43,7 +43,7 @@ class ExpressionAddRequest(BaseModel):
 
 
 class ExpressionPatchRequest(BaseModel):
-    """设默认 / 改方向（二选一或同时提交）"""
+    """设默认 / 改方向：二者互斥，`is_default` 为真时优先（本次请求忽略 direction）"""
     is_default: Optional[bool] = None
     direction: Optional[str] = None
 

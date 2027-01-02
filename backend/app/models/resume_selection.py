@@ -49,6 +49,8 @@ class SelectedProject(BaseModel):
 class SelectedAlternative(BaseModel):
     id: str
     line: str
+    tags: List[str] = Field(default_factory=list)
+    metric: Optional[str] = None
     direction: Optional[str] = None
     is_default: bool = False
 

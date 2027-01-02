@@ -21,7 +21,7 @@ def _seed_point_with_expression(svc, uid, default_line="AI 应用写法", extra_
         PointCreate(project_id=project.id, line=default_line, tags=["Python"], metric="10%", actor="ai"),
     )
     if extra_line:
-        svc.add_expression(uid, pt.id, {"line": extra_line, "tags": ["Go"], "metric": "60%"}, "ai")
+        svc.add_expression(uid, pt.id, {"line": extra_line, "tags": ["数据分析"], "metric": "60%"}, "ai")
     return project, svc.get_point(uid, pt.id)
 
 

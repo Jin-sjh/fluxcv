@@ -112,9 +112,12 @@ def test_add_expression_appends_non_default_and_bumps_version(svc, uid):
     assert len(added) == 1
     added = added[0]
     assert added.line == "后端·全栈"
-    assert added.tags == ["Go"]
+    # tags 经标签归一："Go" 不在词表 → 不保存到表达上、进待归位
+    assert added.tags == []
     assert added.metric == "60%"
     assert added.direction == IN_VOCAB_DIRECTION
+    pending = svc._load(uid)["pending_tags"]
+    assert "Go" in {entry["raw"] for entry in pending.values()}
     assert added.source == "ai"
     default = [e for e in updated.expressions if e.is_default]
     assert len(default) == 1
@@ -131,11 +134,12 @@ def test_add_expression_in_vocab_direction_stays_clean(svc, uid):
     updated = svc.add_expression(
         uid,
         "pt1",
-        {"line": "后端·全栈", "tags": ["Go"], "metric": "60%", "direction": IN_VOCAB_DIRECTION},
+        {"line": "后端·全栈", "tags": ["数据分析"], "metric": "60%", "direction": IN_VOCAB_DIRECTION},
         "ai",
     )
     added = [e for e in updated.expressions if not e.is_default][0]
     assert added.direction == IN_VOCAB_DIRECTION
+    assert added.tags == ["数据分析"]
     assert svc._load(uid)["pending_tags"] == {}
 
 
@@ -148,6 +152,7 @@ def test_add_expression_out_of_vocab_direction_goes_pending(svc, uid):
         "ai",
     )
     added = [e for e in updated.expressions if not e.is_default][0]
+    # 方向是自由标签、不要求命中词表即可写入：词表外保留原文到表达上 + 进待归位（AC4）
     assert added.direction == OUT_OF_VOCAB_DIRECTION
     pending = svc._load(uid)["pending_tags"]
     assert OUT_OF_VOCAB_DIRECTION in {entry["raw"] for entry in pending.values()}
@@ -231,6 +236,7 @@ def test_set_expression_direction_updates_and_bumps_version(svc, uid):
 def test_set_expression_direction_out_of_vocab_goes_pending(svc, uid):
     _seed(svc, uid)
     updated = svc.set_expression_direction(uid, "pt1", "ex1", OUT_OF_VOCAB_DIRECTION, "human")
+    # 词表外方向保留原文到表达上（AC4：不要求命中词表即可写入）+ 进待归位
     assert updated.expressions[0].direction == OUT_OF_VOCAB_DIRECTION
     pending = svc._load(uid)["pending_tags"]
     assert OUT_OF_VOCAB_DIRECTION in {entry["raw"] for entry in pending.values()}

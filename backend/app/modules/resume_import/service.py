@@ -399,6 +399,7 @@ async def commit(user_id: str, request: ImportCommitRequest) -> ImportCommitResu
                     "tags": upd.tags if upd.tags is not None else pt.tags,
                     "metric": upd.metric,
                     "direction": upd.direction,
+                    "source": "ai",
                 },
                 "human",
             )

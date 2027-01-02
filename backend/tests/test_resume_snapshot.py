@@ -374,14 +374,33 @@ def test_freeze_without_expression_selection_reads_default():
     assert point["direction"] is None
 
 
-def test_freeze_unknown_expression_id_falls_back_to_default():
+def test_freeze_unknown_expression_id_rejected():
+    """delta：expression_id 给出时 MUST 是该点的表达之一，否则按无效选择处理。"""
     structure = _structure_with_expressions()
     sel = [SelectionItem(project_id="p-a", point_ids=["a1"],
                          expressions={"a1": "ex-nope"})]
+    with pytest.raises(ResumeSnapshotException) as info:
+        freeze_selection(structure, sel)
+    exc = info.value
+    assert (exc.status_code, exc.code) == (400, "INVALID_SELECTION")
+    assert exc.details["reason"] == "unknown_expression"
+
+
+def test_freeze_expression_beyond_prompt_candidate_limit_is_kept():
+    """冻结按全量 expressions 查找：第 6+ 条表达（prompt 候选截断之外）不被静默回退。"""
+    exprs = [_expr("a1", f"ex{i}", f"表达{i}", i == 0, f"2026-01-0{i + 1}T00:00:00Z")
+             for i in range(8)]
+    point = {**_full_point("a1", "p-a", "表达0", version=2), "expressions": exprs}
+    entry = {**_full_entry("p-a", "公司甲", "internship", ["a1"]), "points": [point]}
+    structure = ResumeStructure(user_id="u", scenario="campus_recruit", scenario_source="request", modules=[
+        ResumeModule(key="internship_experience", title="实习经历", content=[entry]),
+    ])
+    sel = [SelectionItem(project_id="p-a", point_ids=["a1"],
+                         expressions={"a1": "ex6"})]
     modules = freeze_selection(structure, sel)
-    point = modules[0].content[0]["points"][0]
-    assert point["expression_id"] == "ex1"
-    assert point["line"] == "默认写法"
+    point_frozen = modules[0].content[0]["points"][0]
+    assert point_frozen["expression_id"] == "ex6"
+    assert point_frozen["line"] == "表达6"
 
 
 def test_freeze_legacy_point_without_expressions_has_none_expression_id():

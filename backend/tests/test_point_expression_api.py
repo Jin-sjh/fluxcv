@@ -71,6 +71,8 @@ def test_api_add_expression(auth_client, uid):
     added = [e for e in updated["expressions"] if not e["is_default"]][0]
     assert added["line"] == "后端·全栈写法"
     assert added["direction"] == "后端·全栈"
+    # 人工经 API 追加：表达 source 按点来源派生（human 点 → human），不冒充 AI
+    assert added["source"] == "human"
     assert updated["version"] == version + 1
 
 
@@ -120,10 +122,12 @@ def test_api_set_direction_out_of_vocab_goes_pending(auth_client, uid):
     project = _project(auth_client, uid)
     point = _point(auth_client, uid, project["id"])
     ex1 = _expr_id(point)
-    _ok(auth_client.patch(
+    updated = _ok(auth_client.patch(
         f"{BASE}/{uid}/{point['id']}/expressions/{ex1}",
         json={"direction": "一个词表里不存在的方向"},
     ))
+    # 词表外方向保留原文到表达上（AC4）+ 进待归位
+    assert updated["expressions"][0]["direction"] == "一个词表里不存在的方向"
     pending = Database.load_point_library(uid)["pending_tags"]
     assert "一个词表里不存在的方向" in {entry["raw"] for entry in pending.values()}
 

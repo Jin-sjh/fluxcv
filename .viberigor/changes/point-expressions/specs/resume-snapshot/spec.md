@@ -42,7 +42,7 @@
 
 #### Scenario: 不含内部字段
 - **WHEN** 读取快照
-- **THEN** 点里没有 `status`、`source` 等字段，只有 `id`、`line`、`tags`、`metric`、`version`
+- **THEN** 点里没有 `status`、`source` 等内部字段，只有 `id`、`line`、`tags`、`metric`、`version` 与所选表达信息（`expression_id`、`direction`）
 
 #### Scenario: 源码随快照保存
 - **WHEN** 草稿保存源码后读取快照

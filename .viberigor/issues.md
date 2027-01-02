@@ -272,3 +272,15 @@
 - 预期：校验逻辑剥离 GNU coreutils 的 \ 转义前缀（或改用 sha256sum -b/按 POSIX 路径传参），Windows 绝对路径与 POSIX 路径行为一致
 - 影响：仅在 DUMP 路径含反斜杠（Windows 绝对路径）时误拒恢复，脚本安全侧失败（false negative 偏保守方向）；按文档用相对路径或 Git Bash POSIX 路径调用不受影响
 - 范围外原因：属既有工具脚本的健壮性缺口，与本变更（point-expressions 回退脚本 + 演练）无关；演练已按相对路径调用完成闭环
+
+## I-024 后端：resume-import 抽取预览的 match_point 仍只按点级 line 去重，与 D5 任一表达去重口径不一致
+
+- 状态：待处理；严重程度：低
+- 发现于：2027-01-02，执行段 72 阶段 5 规格一致性检查
+- 位置：ackend/app/modules/resume_import/matching.py::match_point（L119-152，
+orm(pt.line) 单键比对）
+- 现象：D5 的去重扩展（任一表达 line_key 命中即同一现有点）只落在写入守卫 dd_import_points/dd_suggested_points（_point_line_keys）；抽取预览的 duplicate/possible_duplicate 标注仍只比对点级 line。新描述命中某点非默认表达时，预览标 
+one（看起来会新建），但 commit 实际跳过（不新建）——预览标注与最终结果可能不一致
+- 预期：match_point 的精确匹配分支同样按点的任一表达 line_key 比对，使预览标注与写入守卫口径一致
+- 影响：仅预览提示层面；commit 兜底不产生重复点，无数据损坏；相似度匹配（possible_duplicate）分支不受影响
+- 范围外原因：本变更 delta 未修改抽取/预览需求（tasks 2.5 只点名去重键写入守卫处），修复属 resume-import 预览体验的后续任务

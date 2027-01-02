@@ -390,6 +390,8 @@ export interface SelectedProject {
 export interface SelectedAlternative {
   id: string;
   line: string;
+  tags?: string[];
+  metric?: string | null;
   direction?: string | null;
   is_default: boolean;
 }

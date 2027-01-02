@@ -38,12 +38,11 @@ def _pick(source: dict, fields) -> dict:
 def _frozen_point(point: dict, expression_id: object) -> dict:
     """D10：冻结一个点——内容取自所选表达；未选或所选表达不存在时读默认表达（点级镜像）。
 
-    新快照恒含 `expression_id`（所选表达 id 或 None=默认）；旧快照不含该键，读取方按 D6 合成回退。
+    在**全量** expressions 里按 id 查找（不走 prompt 候选的 5 条截断——用户可选任意表达，
+    截断只影响 LLM 候选块）。新快照恒含 `expression_id`（所选表达 id 或 None=默认）。
     """
-    from app.modules.resume_selection.prompts import expression_candidates
-
     frozen = {name: copy.deepcopy(point.get(name)) for name in ("id", "version")}
-    exprs = expression_candidates(point)
+    exprs = [e for e in point.get("expressions") or [] if isinstance(e, dict)]
     chosen = None
     if expression_id:
         chosen = next((e for e in exprs if e.get("id") == expression_id), None)
@@ -103,6 +102,12 @@ def freeze_selection(structure: ResumeStructure, selection: List[SelectionItem])
                 raise _invalid("unknown_point", project_id=item.project_id, point_id=point_id)
             if point_owner[point_id] != item.project_id:
                 raise _invalid("point_not_in_project", project_id=item.project_id, point_id=point_id)
+            # D10：expression_id 给出时 MUST 是该点的表达之一，否则按无效选择处理
+            wanted = (item.expressions or {}).get(point_id)
+            if wanted:
+                known = {e.get("id") for e in point_data[point_id].get("expressions") or [] if isinstance(e, dict)}
+                if wanted not in known:
+                    raise _invalid("unknown_expression", project_id=item.project_id, point_id=point_id)
 
     chosen: Dict[str, List[dict]] = {}
     for item in selection:

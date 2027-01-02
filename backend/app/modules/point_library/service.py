@@ -45,6 +45,22 @@ def line_key(line: str) -> str:
     return " ".join(line.casefold().split())
 
 
+def _clean_expression_line(value: object) -> Optional[str]:
+    """折叠表达描述：空白为空或超过 2000 字返回 None（与 resume-import clean_line 同限）。"""
+    text = " ".join(str(value if value is not None else "").split())
+    if not text or len(text) > 2000:
+        return None
+    return text
+
+
+def _clean_expression_metric(value: object) -> Optional[str]:
+    """折叠量化结果：空白为空或超过 100 字返回 None。"""
+    text = " ".join(str(value if value is not None else "").split())
+    if not text or len(text) > 100:
+        return None
+    return text
+
+
 _last_now: Optional[datetime] = None
 
 
@@ -483,48 +499,63 @@ class PointLibraryService:
     def add_expression(self, user_id: str, point_id: str, expression: dict, actor: str) -> ExperiencePoint:
         """追加一条非默认表达（共存，永不替换）；version+1 并记含全部表达的历史快照。
 
-        AI 可加（suggestable 点）；human 来源的点由 AI 加 → POINT_PROTECTED；
-        locked/archived（含 human actor）→ POINT_LOCKED。
+        守卫（顺序）：point 404 → POINT_LOCKED（locked/archived 人机同规）→
+        AI 写 human 来源点 → POINT_PROTECTED。
+        表达内容来源：resume-import 确认更新传入 source="ai"（AI 内容、人工确认触发）；
+        点库人工入口（HTTP）不传 source，按 actor 派生。tags 经标签归一、line/metric
+        经清洗；词表外方向不保存到表达上、记入待归位清单。
         """
         data = self._load(user_id)
         point = self._get(data, point_id)
+        self._locked_guard(point)
         if actor == "ai":
             # 与 _check_content_write 同规：human 来源的点 AI 不可写
             if point.source != "ai":
                 raise _protected(point.id, "human_source")
             if point.status not in ("draft", "confirmed", "suggested"):
                 raise _protected(point.id, point.status)
-        self._locked_guard(point)
-        source = expression.get("source") or "ai"
-        if source not in ("ai", "ai_edited_by_human"):
+        source = expression.get("source") or ("ai" if actor == "ai" else point.source)
+        if source not in ("ai", "ai_edited_by_human", "human"):
             raise _protected(point.id, "human_source")
         now = _now()
+        line = expression.get("line") or point.line
+        cleaned_line = _clean_expression_line(line)
+        if cleaned_line is None:
+            raise PointLibraryException(
+                message="Expression line must not be blank or exceed 2000 characters",
+                code="INVALID_EXPRESSION",
+                status_code=422,
+                details={"point_id": point.id},
+            )
+        tags = list(expression.get("tags") or [])
+        kept_tags, pending_tags = normalize_tags(tags, get_vocabulary(), custom_tags(data))
+        metric = expression.get("metric")
+        cleaned_metric = _clean_expression_metric(metric) if metric is not None else None
         expr = {
             "id": expression.get("id") or _new_id(),
-            "line": expression.get("line") or point.line,
-            "tags": list(expression.get("tags") or []),
-            "metric": expression.get("metric"),
+            "line": cleaned_line,
+            "tags": kept_tags,
+            "metric": cleaned_metric,
             "direction": expression.get("direction"),
             "is_default": False,
             "source": source,
             "created_at": expression.get("created_at") or now,
         }
+        if pending_tags:
+            self._register_point_pending(data, point_id, pending_tags)
         pending_raw: Optional[str] = None
         if expr["direction"] is not None:
             resolved = canonicalize(expr["direction"], get_vocabulary(), custom_tags(data))
             if resolved is None:
-                pending_raw = expr["direction"]  # D4：词表外方向进待归位
+                # D4 / AC4：方向是自由标签、不要求命中词表即可写入——词表外保留原文
+                # 到表达上，同时记入待归位清单（MUST NOT 静默丢弃）
+                pending_raw = expr["direction"]
             else:
                 expr["direction"] = resolved
         current = point.expressions or []
         updated = self._rebuild_point(data, point, [*current, expr], actor, "add")
         if pending_raw is not None:
-            existing = [
-                entry["raw"]
-                for key, entry in data.get("pending_tags", {}).items()
-                if point_id in entry.get("point_ids", [])
-            ]
-            set_point_pending(data, point_id, [*existing, pending_raw])
+            self._register_point_pending(data, point_id, [pending_raw])
         self._save(user_id, data)
         return updated
 
@@ -544,7 +575,7 @@ class PointLibraryService:
         return updated
 
     def set_expression_direction(self, user_id: str, point_id: str, expression_id: str, direction: str, actor: str) -> ExperiencePoint:
-        """为一条表达设置方向：词表内直接写；词表外方向进该点的待归位清单（D4）。"""
+        """为一条表达设置方向：词表内取规范化写法；词表外保留原文到表达上并记入待归位清单（MUST NOT 静默丢弃）。"""
         data = self._load(user_id)
         point = self._get(data, point_id)
         self._locked_guard(point)
@@ -555,18 +586,27 @@ class PointLibraryService:
         resolved = canonicalize(direction, get_vocabulary(), custom_tags(data)) if direction is not None else None
         if resolved is not None:
             target["direction"] = resolved
-        elif direction is not None:
-            target["direction"] = direction  # D4：词表外方向保留原文，进待归位
+        else:
+            # D4 / AC4：词表外方向保留原文（不要求命中词表即可写入），进待归位
+            target["direction"] = direction
         updated = self._rebuild_point(data, point, expressions, actor, "set_direction")
         if resolved is None and direction is not None:
-            existing = [
-                entry["raw"]
-                for key, entry in data.get("pending_tags", {}).items()
-                if point_id in entry.get("point_ids", [])
-            ]
-            set_point_pending(data, point_id, [*existing, direction])
+            self._register_point_pending(data, point_id, [direction])
         self._save(user_id, data)
         return updated
+
+    def _register_point_pending(self, data: dict, point_id: str, raws: List[str]) -> None:
+        """把新的待归位原文并入该点现有待归位记录（按原文去重，不静默丢弃）。"""
+        existing = [
+            entry["raw"]
+            for entry in data.get("pending_tags", {}).values()
+            if point_id in entry.get("point_ids", [])
+        ]
+        merged = list(existing)
+        for raw in raws:
+            if raw not in merged:
+                merged.append(raw)
+        set_point_pending(data, point_id, merged)
 
     def delete_expression(self, user_id: str, point_id: str, expression_id: str, actor: str) -> ExperiencePoint:
         """删除一条表达（仅经点库表达式管理）；AI 删除 → POINT_PROTECTED 先于 LAST_EXPRESSION。"""
@@ -645,18 +685,19 @@ class PointLibraryService:
         for h in data["history"].get(point_id, []):
             snapshot_raw = h.get("snapshot") or {}
             if isinstance(snapshot_raw, dict) and "expressions" not in snapshot_raw:
+                # 旧形状快照（无 `expressions` 键）：按 D6 助手合成默认表达，
+                # direction 为空、source 取该点来源（快照的 source 即当时点来源）
+                synthesized = synthesize_default_expression(
+                    snapshot_raw.get("line"),
+                    snapshot_raw.get("tags") or [],
+                    snapshot_raw.get("metric"),
+                )
+                synthesized["source"] = snapshot_raw.get("source") or "human"
+                if snapshot_raw.get("created_at"):
+                    synthesized["created_at"] = snapshot_raw["created_at"]
                 h = {
                     **h,
-                    "snapshot": {
-                        **snapshot_raw,
-                        "expressions": [
-                            synthesize_default_expression(
-                                snapshot_raw.get("line"),
-                                snapshot_raw.get("tags") or [],
-                                snapshot_raw.get("metric"),
-                            )
-                        ],
-                    },
+                    "snapshot": {**snapshot_raw, "expressions": [synthesized]},
                 }
             out.append(PointVersion(**h))
         return out

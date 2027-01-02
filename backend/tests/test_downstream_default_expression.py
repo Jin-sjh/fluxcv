@@ -24,7 +24,7 @@ def _seed_two_expressions(svc, uid):
         PointCreate(project_id=project.id, line="默认写法", tags=["Python"], metric="10%", actor="ai"),
     )
     svc.add_expression(uid, pt.id, {"line": "备选写法", "tags": ["Go"], "metric": "60%"}, "ai")
-    # 切换默认到备选
+    # 切换默认到备选（tags "Go" 不在词表 → 该表达 tags 为空、Go 进 pending，不影响断言维度）
     exprs = svc.get_point(uid, pt.id).expressions
     other = next(e for e in exprs if not e.is_default)
     svc.set_default_expression(uid, pt.id, other.id, "human")
@@ -54,7 +54,8 @@ def test_resume_structure_reads_default_expression(svc, uid):
     points = module_points[0]["points"]
     assert len(points) == 1
     assert points[0]["line"] == "备选写法"
-    assert points[0]["tags"] == ["Go"]
+    # "Go" 不在词表 → 该表达 tags 为空、Go 进待归位
+    assert points[0]["tags"] == []
     assert points[0]["metric"] == "60%"
     # expressions 事实源仍在（含两条，is_default 已切换）
     assert len(points[0]["expressions"]) == 2

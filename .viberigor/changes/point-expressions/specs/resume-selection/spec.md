@@ -54,7 +54,7 @@
 - **THEN** q1 采用其默认表达，`warnings` 包含 `UNKNOWN_EXPRESSION`，告警文本被限长
 
 ### Requirement: 响应内容
-响应 SHALL 包含 `user_id`、`scenario`、`scenario_source`、`jd_requirements`、`modules`、`uncovered_requirements`、`hints` 和 `warnings`。`modules` 只含经历模块，按模板的模块顺序排列，没有入选项目的模块不出现；每个入选项目带它在点库里的名称、组织、角色、时间和类型、理由，以及入选的点（点库里的 id，以及所选表达的表达 id、描述、标签、量化结果与方向，加理由和对应的要求编号；该点其余表达作为 `alternatives` 附出，带各自的 id 与方向，供界面切换）。响应里的项目和点的内容 MUST 取自点库，不取自 LLM 的输出。命中理由 MUST 截断到 300 个字符。`hints` 和 `warnings` 里是机器可读的码和说明。
+响应 SHALL 包含 `user_id`、`scenario`、`scenario_source`、`jd_requirements`、`modules`、`uncovered_requirements`、`hints` 和 `warnings`。`modules` 只含经历模块，按模板的模块顺序排列，没有入选项目的模块不出现；每个入选项目带它在点库里的名称、组织、角色、时间和类型、理由，以及入选的点（点库里的 id，以及所选表达的表达 id、描述、标签、量化结果与方向，加理由和对应的要求编号；该点其余表达作为 `alternatives` 附出，带各自的 id、描述、标签、量化结果、方向与默认标记，供界面切换）。响应里的项目和点的内容 MUST 取自点库，不取自 LLM 的输出。命中理由 MUST 截断到 300 个字符。`hints` 和 `warnings` 里是机器可读的码和说明。
 
 #### Scenario: 内容取自点库
 - **WHEN** LLM 在理由里写了一段与点库不同的描述

@@ -220,8 +220,8 @@ def assemble_response(user_id: str, scenario: str, scenario_source: str,
                       warnings: List[SelectionWarning]) -> ResumeSelection:
     """内容取自点库（候选），LLM 只贡献选了谁、顺序、理由和对应的要求。
     picks 已经是候选顺序（模板顺序、时间倒序），模块按首次出现的顺序排，没有入选项目的模块不出现。
-    D9：每点内容取自所选表达（未选时默认表达 = 点级镜像）；alternatives 为该点其余表达。"""
-    from app.modules.resume_selection.prompts import expression_candidates
+    D9：每点内容取自所选表达（未选时默认表达 = 点级镜像）；alternatives 为该点其余表达。
+    alternatives 展示走 prompt 候选（≤5 条截断）；chosen 查找走全量 expressions。"""
 
     modules: Dict[str, SelectionModule] = {}
     for project, reason in picks:
@@ -233,7 +233,8 @@ def assemble_response(user_id: str, scenario: str, scenario_source: str,
         info = project.project
         entries = []
         for k in points:
-            exprs = expression_candidates(k.ref.point)
+            # 全量 expressions 按 id 查找（不走 prompt 候选截断——用户可选任意表达）
+            exprs = [e for e in k.ref.point.get("expressions") or [] if isinstance(e, dict)]
             chosen = None
             if k.expression_id is not None:
                 chosen = next((e for e in exprs if e.get("id") == k.expression_id), None)
@@ -252,6 +253,7 @@ def assemble_response(user_id: str, scenario: str, scenario_source: str,
             alternatives = [
                 SelectedAlternative(
                     id=e.get("id") or "", line=e.get("line") or "",
+                    tags=list(e.get("tags") or []), metric=e.get("metric"),
                     direction=e.get("direction"), is_default=bool(e.get("is_default")),
                 )
                 for e in exprs if e.get("id") != (chosen or {}).get("id")

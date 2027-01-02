@@ -127,6 +127,11 @@ class ExperiencePoint(BaseModel):
         if len(defaults) != 1:
             raise ValueError("point must have exactly one default expression")
         default = defaults[0]
+        # 表达列表按 created_at 排序（平局按 id 字典序），与规格一致（幂等：已排序时不变）
+        self.expressions = sorted(
+            self.expressions,
+            key=lambda e: (e.created_at, e.id),
+        )
         # 点级 line/tags/metric 是默认表达镜像，无条件从（已校验的）默认表达派生
         self.line = default.line
         self.tags = list(default.tags)

@@ -151,6 +151,8 @@ export function JdMatchPanel({
             const current: SelectedAlternative = {
               id: point.expression_id ?? "",
               line: point.line,
+              tags: point.tags,
+              metric: point.metric ?? null,
               direction: point.direction ?? null,
               is_default: false,
             };
@@ -160,6 +162,8 @@ export function JdMatchPanel({
                 : (point.alternatives ?? []).find((alt) => alt.id === expressionId) ?? null;
             if (!target) return next;
             point.line = target.line;
+            point.tags = target.tags ?? [];
+            point.metric = target.metric ?? null;
             point.direction = target.direction ?? null;
             point.expression_id = target.is_default ? null : target.id;
             const remaining = (point.alternatives ?? []).filter((alt) => alt.id !== target.id);

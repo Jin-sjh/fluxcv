@@ -57,6 +57,8 @@ def test_get_history_synthesizes_legacy_snapshots(svc, uid):
     assert len(v1.snapshot.expressions) == 1
     assert v1.snapshot.expressions[0].is_default is True
     assert v1.snapshot.expressions[0].line == "旧描述"
+    # 合成表达 source 取该点来源（delta：source 取该点来源）
+    assert v1.snapshot.expressions[0].source == v1.snapshot.source
     v2 = next(h for h in history if h.version == 2)
     assert len(v2.snapshot.expressions) == 1
 
@@ -74,3 +76,28 @@ def test_rollback_to_new_snapshot_keeps_all_expressions(svc, uid):
     # v2 快照含 2 条表达，回滚后全部恢复
     assert len(updated.expressions) == 2
     assert {e.line for e in updated.expressions} == {"v1描述", "v1补充"}
+
+
+def test_rollback_normalizes_default_expression_tags(svc, uid):
+    """历史契约：回滚采用快照表达后仍归一历史标签（默认表达 tags 覆写为归一值）。"""
+    project = svc.create_project("u_rb_norm", ProjectCreate(name="项目C"))
+    pt = svc.create_point(
+        "u_rb_norm",
+        PointCreate(project_id="".join([]) or project.id, line="初版", tags=["Python"], actor="ai"),
+    )
+    svc.update_point("u_rb_norm", pt.id, PointUpdate(tags=["数据分析"]))
+    from app.database import Database
+    data = Database.load_point_library("u_rb_norm")
+    for entry in data["history"][pt.id]:
+        if entry["version"] == 1:
+            for expr in entry["snapshot"]["expressions"]:
+                if expr["is_default"]:
+                    expr["tags"] = ["区块链", "Python"]
+            entry["snapshot"]["tags"] = ["区块链", "Python"]
+    Database.save_point_library("u_rb_norm", data)
+    rolled = svc.rollback("u_rb_norm", pt.id, RollbackRequest(version=1, actor="human"))
+    assert rolled.tags == ["Python"]
+    assert any(
+        entry["raw"] == "区块链" and pt.id in entry["point_ids"]
+        for entry in svc._load("u_rb_norm")["pending_tags"].values()
+    )
