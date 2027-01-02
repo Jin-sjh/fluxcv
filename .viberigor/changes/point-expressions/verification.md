@@ -39,7 +39,7 @@
 | S5 | match_point 抽取预览仍单键比对 | **范围外问题 I-024**（`.viberigor/issues.md`）：commit 写入守卫兜底不产生重复点，仅预览标注不一致，属后续任务 |
 | W6（阶段 6 同步时发现） | tag-vocabulary delta 场景「方向按同一规则归一」要求方向 `" ai 应用 "` 归一为规范写法 `"AI 应用"`、自定义标签 `"Agent 开发"` 保持原名；原实现只按标签词表/自定义归一，软参考方向集项（均不在标签词表）不入规范且落进待归位，`" ai 应用 "` 保留原样 | **实现问题，已修**：`REFERENCE_DIRECTIONS` 常量移入 `point_library/service.py`（routes 引用），新增 `_normalize_direction`：依次匹配软参考方向集（空白折叠/大小写不敏感 → 规范写法）、标签词表/别名、用户自定义标签，都不命中保留原文（trim）并进待归位；`add_expression` 与 `set_expression_direction` 共用；补测试 `test_direction_normalizes_reference_and_custom_forms` 覆盖指称场景（`" ai 应用 "`→`"AI 应用"`、自定义标签原名、`" 前端·web "`→`"前端·Web"`、无多余待归位）；docstring 同步更新 |
 
-结论：2 项 CRITICAL 修复 + 2 项实现级 WARNING 修复 + 4 项 delta 措辞修订（均不改决定）+ 1 项范围外记录；**规格一致性通过**。
+结论：2 项 CRITICAL 修复 + 实现级 WARNING 修复（W4、W6 及代码审查的清洗/source/沿用修复）+ 4 项 delta 措辞修订（均不改决定）+ 1 项范围外记录；**规格一致性通过**。
 
 ## 回归验证
 
@@ -56,8 +56,9 @@
 | 3.4 | 定向：`./venv/Scripts/python -m pytest -q tests/test_resume_snapshot.py tests/test_resume_export.py` | **135 passed**（4 个新冻结用例 + 既有全绿，`test_freeze_keeps_only_selected_projects_and_points_with_five_fields` 断言集扩展 7 字段） | 实现（D10）：`SelectionItem` 增可缺省 `expressions: Dict[point_id, expression_id]`；`freeze.py` 新增 `_frozen_point`（所选表达内容 + `expression_id` 恒落新快照；未选/未知 id/旧形状点 → 默认表达、`expression_id=None`）；`refresh` 按快照记录的 `expression_id` 同步最新内容；`POINT_FIELDS` 语义由 `_frozen_point` 承接（新键 `expression_id`/`direction`）；旧快照无该键 → 导出渲染冻结原文不变，读取回退由 D6 助手承担 |
 | 3.6 | `cd frontend && npx tsc --noEmit && npx eslint . && npm run build`（Task 3.6 一轮） | 三项全过：tsc 0 错、eslint 0 错、`Compiled successfully` | `types` 增 `SelectedAlternative`、`SelectedPoint.expression_id/direction/alternatives`、`SelectionItem.expressions?`；page.tsx 增 `selectedExpressions` state + `handleSelectedExpressionChange`（取消勾选清残留）+ `buildSelection` 透传非默认选择；point-row 表达展开区在勾选状态下渲染"本次简历使用的表达"切换器（默认 + 各备选带方向，只改本次选择不落点库）；jd-match-panel 建议卡渲染所选表达方向 + 表达切换器（本地对象即时切换预览，不动点库不动已有简历） |
 | 阶段 5 修复轮 | 定向：`./venv/Scripts/python -m pytest -q tests/test_point_expression_management.py tests/test_point_expression_api.py tests/test_resume_import_updates.py tests/test_resume_import_dedup_any_expression.py tests/test_rollback_legacy_snapshot.py tests/test_downstream_default_expression.py tests/test_resume_snapshot.py tests/test_resume_export.py tests/test_tag_library_writes.py tests/test_point_library.py tests/test_resume_selection.py`；前端 `npx tsc --noEmit && npx eslint . && npm run build`（W4/alternatives/切换修复后） | 定向 **419 passed**；前端三项全过（SelectedAlternative 增 tags/metric 后） | 修复内容见"规格一致性"与"审查"两表：C1 快照 unknown_expression 校验、C2 get_history 合成 source、W4 tags 归一 + line/metric 清洗、review-C 冻结全量查找、review-W human source 派生、review-W 切换同步 tags/metric、pending 去重、模型校验器统一排序、docstring/签名对齐；delta 措辞修订（W1/W2/W5/S2，均不改决定）；I-024 记范围外 |
-| 集成 | | | | |
-| 兼容性回归 | | | | |
+| 阶段 6 同步发现 W6 修复轮 | 定向：`./venv/Scripts/python -m pytest -q tests/test_point_expression_management.py tests/test_point_expression_api.py tests/test_resume_import_updates.py tests/test_resume_snapshot.py tests/test_resume_selection.py tests/test_rollback_legacy_snapshot.py` | **320 passed** | 方向归一补软参考方向集匹配（`_normalize_direction`）+ 自定义标签保持原名；新增 `test_direction_normalizes_reference_and_custom_forms`；见"规格一致性" W6 行 |
+| 集成 | 端到端走查脚本（同端到端行） + 阶段 5/6 定向集成测试（import commit + 点库服务 + 快照 + 导出 + 回滚） | **通过**：E2E ALL PASS（5 步主链路）；定向 320 passed 覆盖 import/点库/快照/选择/回滚集成路径 | 无 | 无 |
+| 兼容性回归 | 全量回归 `./venv/Scripts/python -m pytest -q`（含既有 1845 基线用例）；`tests/test_rollback_legacy_snapshot.py`、`tests/test_downgrade_point_expressions.py`、`tests/test_migrations_v4.py` | 见"端到端"行最终全量结果（0 failed，含既有基线全部通过）；旧形状快照合成/回滚与 v4 迁移/回退脚本用例全绿 | 无 | 无 |
 | 端到端 | 走查脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\e2e_walkthrough_4_1.py`（临时库 fluxcv_test）+ 最终全量回归 | **E2E ALL PASS**：①AI 建点 v1/1 表达 → ②两次确认并存 v3/3 表达且默认不变 → ③二层选表达 m2 采纳（expression_id/line/direction 正确、alternatives=2）、`UNKNOWN_EXPRESSION` 回退默认+告警 → ④冻结所选表达（expression_id/line/direction 落快照）→ ⑤回滚 v2 恢复 2 表达、回滚 v1 恢复默认表达。最终全量回归 **1905 passed, 1 skipped**（724s，0 failed，较基线 1845 净增 60 个新测试） | 走查覆盖 proposal 主链路"resume-import 建议 → 两次确认并存 → 二层选表达+人工确认 → 冻结所选表达 → 导出渲染源一致"；演示数据渲染二层 prompt 通读（见性能与安全行）；真实 LLM Key 未试跑选择质量，不宣称选得准（AC 如实记录） | 无 | 无 |
 | 性能与安全 | 演示数据形状渲染二层 prompt 人工通读（`python -X utf8` 脚本输出）：候选表达块每点 ≤5 条、默认在前带（默认）标记、m 别名顺序稳定、［方向：…］渲染正确、DATA_BEGIN/DATA_END 恰各一个（边界无伪造）、system 明确 expression 只能填候选编号或 null | **通过**：prompt 人读无拼接问题；表达式选错面控制在 5 条内 | 无 | 无 |
 | 提交信息 | `D:\Git\bin\sh.exe tools/check-commit-msg.sh --range 534c577..HEAD` | **COMMIT_MSG_OK**（任务起点 `534c577` 之后 16 条提交全部符合 `<type>[(scope)]: <description>` 格式） | 无 | 无 |
@@ -100,9 +101,9 @@
 | AC1 模型与迁移 | 迁移测试 `tests/test_migrations_v4.py` 4 passed（1.2）；副本试跑点数不变/恰一条默认/镜像一致（1.3）；回退演练幂等（1.4）；最终全量 1905 passed 含迁移测试 | 通过 |
 | AC2 并存语义 | `test_resume_import_updates.py::test_confirm_true_appends_expression_keeps_default` + `test_confirm_twice_keeps_both_expressions`（3 表达、默认不变、版本 +2、历史快照含当时全部表达）；E2E 走查第 2 步 | 通过 |
 | AC3 表达管理 | 服务层 `tests/test_point_expression_management.py` 21 passed（删默认提升 created_at 最早/平局 id、LAST_EXPRESSION、POINT_LOCKED、POINT_PROTECTED）；API 层 `test_point_expression_api.py` 10 passed（含 `test_api_delete_last_expression_rejected`）；前端 expression-manager.tsx 删除守卫（`expressions.length <= 1` 拦截） | 通过 |
-| AC4 方向标注 | `test_resume_import_updates.py::test_direction_written_to_new_expression`/`test_direction_without_direction_field_is_none`；词表外进 pending：`test_add_expression_out_of_vocab_direction_goes_pending`、`test_api_set_direction_out_of_vocab_goes_pending`；软参考集 `test_direction_vocabulary_readonly_endpoint` + 前端快捷词 | 通过 |
+| AC4 方向标注 | `test_resume_import_updates.py::test_direction_written_to_new_expression`/`test_direction_without_direction_field_is_none`；词表外进 pending：`test_add_expression_out_of_vocab_direction_goes_pending`、`test_api_set_direction_out_of_vocab_goes_pending`；归一（软参考规范写法/自定义原名/词表内别名）：`test_direction_normalizes_reference_and_custom_forms`；软参考集 `test_direction_vocabulary_readonly_endpoint` + 前端快捷词 | 通过 |
 | AC5 JD 选表达 | `test_resume_selection.py` 158 passed：候选表达块（默认在前/截断 5）、`UNKNOWN_EXPRESSION` 回退+告警限长、LLM 失败退默认、响应 alternatives；E2E 走查第 3 步 | 通过 |
-| AC6 人工确认闭环 | 前端切换器只改 `selectedExpressions`（不落点库）；冻结 `test_freeze_selected_expression_content_and_id`、未选读默认 `test_freeze_without_expression_selection_reads_default`、未知 id 回退 `test_freeze_unknown_expression_id_falls_back_to_default`；导出渲染冻结内容（resume_export 既有用例全绿） | 通过 |
+| AC6 人工确认闭环 | 前端切换器只改 `selectedExpressions`（不落点库）；冻结 `test_freeze_selected_expression_content_and_id`、未选读默认 `test_freeze_without_expression_selection_reads_default`、非法 id 拒绝 `test_freeze_unknown_expression_id_rejected`（400 `INVALID_SELECTION` reason `unknown_expression`）、第 6+ 条表达 `test_freeze_expression_beyond_prompt_candidate_limit_is_kept`；导出渲染冻结内容（resume_export 既有用例全绿） | 通过 |
 | AC7 下游一致 | `test_downstream_default_expression.py` 2 passed（gap_fill + resume_structure 读新默认）；点级镜像由模型校验器强制；E2E 无非默认表达泄露路径 | 通过 |
 | AC8 规格同步 | 阶段 6 执行（specs delta 已在阶段 3 产出，正式规格合并待阶段 6） | 待阶段 6 |
 | AC9 质量门禁 | 后端 pytest **1905 passed, 1 skipped**；前端 tsc/eslint/build 两轮全过；`check-commit-msg.sh --range 534c577..HEAD` **COMMIT_MSG_OK**；告警回显限长 ≤200（`test_layer2_expression_alias_not_in_candidates_falls_back_with_warning`）；无密钥/连接串进响应或日志（走查脚本输出仅含测试数据） | 通过（AC8 外） |
@@ -116,14 +117,35 @@
 
 ## 交付
 
-变更说明：待阶段 6 填写。
+### 变更说明（面向使用者）
+
+- **点-表达式**：一个经历点现在可持有多条表达（`line/tags/metric` + 可空方向标签 `direction`），恰好一条为默认表达；点级 `line/tags/metric` 是默认表达镜像，读取时由模型强制派生。点库界面可查看全部表达、设默认、改方向、删除表达（删默认自动提升 `created_at` 最早的一条；最后一条不可删，返回 409 `LAST_EXPRESSION`；锁定/归档点返回 409 `POINT_LOCKED`；AI 删除表达返回 409 `POINT_PROTECTED`）。每次表达管理变更 version+1 并记录含全部表达的历史快照，可回滚恢复整点全部表达。
+- **方向标签**：方向是自由文本，写入时经标签归一：软参考方向集（`AI 应用`/`大模型·LLM`/`前端·Web`/`AI Infra`/`后端·全栈`/`数据·算法`）与词表/别名取规范写法，用户自定义标签保持原名；都不命中时保留原文并记入待归位清单（不静默丢弃）。`GET /api/point-library/directions` 只读暴露软参考集供界面提示。
+- **导入确认更新（resume-import）**：确认建议更新不再覆盖原点描述，而是向目标点追加一条非默认表达（内容来源 `ai`，方向取 AI 建议）；原默认与其他表达不变。首次确认后点来源变为 `ai_edited_by_human`，后续仍可继续收建议并确认并存（两次确认 → 原默认 + 2 条非默认表达）。去重匹配扩展为任一表达描述归一后相同即视为同一点（不新建重复点）。接口新增可空 `direction` 字段。
+- **JD 选表达与快照**：二层选描述时 LLM 可为每个入选点在候选表达（每点最多前 5 条，默认在前）中选择一条；别名非法/越界回退默认表达并记 `UNKNOWN_EXPRESSION` 告警。响应每点带 `expression_id`/`direction`/`alternatives`（含 line/tags/metric/direction/is_default）。保存快照时按所选表达冻结内容并记录 `expression_id`/`direction`，非法 `expression_id` 返回 400 `INVALID_SELECTION`（`details.reason=unknown_expression`）。经历模块、gap_fill 上下文读默认表达；导出渲染冻结内容。
+- **升级注意**：启动时自动执行数据库迁移 v4，为存量无 `expressions` 的点补一条默认表达（不删旧字段，无表结构变更）；迁移前请先备份数据库，回退脚本为 `python -m app.db.downgrade_point_expressions`（见 design D8）。旧快照（无 `expressions` 键）读取/回滚按旧 `line/tags/metric` 合成默认表达兼容。API 变更均为增量字段/端点，旧调用方不受影响。前端与后端需一同升级以使用表达管理界面与切换器。
+
+### 规格同步报告（阶段 6）
+
+按 vr-spec-sync 合并 6 个能力规格变更进 `.viberigor/specs/`，逐份自检通过（无变更标题残留、需求均有 SHALL/MUST、场景含 WHEN/GIVEN 与 THEN、无重名需求、修改块既有场景全部保留、未涉及内容与顺序不变）：
+
+- `experience-point-library`：**合并** — 修改需求：新建经历点、人工优先的内容修改、版本与历史、回滚、删除仅限人工、持久化；新增需求：表达管理（ADDED）。
+- `resume-import`：**合并** — 修改需求：建议更新、确认保存与写入点库、现有点建议后台任务。同步前发现 delta 的「确认保存与写入点库」漏抄 4 个既有场景（逐项非法进入失败项、请求结构非法整体拒绝、空提交无操作、resume_id 非本人或不存在），经用户同意补齐 delta 后整块同步。
+- `resume-selection`：**合并** — 修改需求：第二层选描述、响应内容。
+- `resume-snapshot`：**合并** — 修改需求：选择的校验、冻结的内容。
+- `resume-structure`：**合并** — 修改需求：经历模块的内容。
+- `tag-vocabulary`：**合并** — 修改需求：标签归一。
+
+门禁前需用户处理项：无（无阻塞能力、无 TBD Purpose、无退役能力）。未改动 Purpose（已有能力自身 Purpose 为准）。
+
+### 交付状态
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
-| 发布 | | |
-| 发布后验证 | | |
+| 正式规格已同步 | 已完成 | 6 个能力合并进 `.viberigor/specs/`（本提交）；同步报告见上节 |
+| PR | 未做 | 未获用户当次明确同意；本地提交未推送（仅起点 `534c577` 及之前已在 `origin/main`） |
+| 合并 | 未做 | 同上 |
+| 发布 | 未做 | 未请求 |
+| 发布后验证 | 未做 | 未发布 |
 
-本任务记下的范围外问题：无（待阶段 4/5 期间更新）。
+本任务记下的范围外问题：`I-024`（resume-import 抽取预览 `match_point` 仍按点级 line 单键去重，与 D5 任一表达去重口径不一致，仅预览标注层面不影响写入）已写入 `.viberigor/issues.md` 待处理；未提交问题跟踪系统（本任务未推送，待用户逐条决定提交/暂缓/放弃）。

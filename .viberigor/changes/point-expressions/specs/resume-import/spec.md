@@ -68,6 +68,22 @@
 - **WHEN** 新建项目已创建但响应丢失，重试提交名称、组织、角色、时间归一后全等的同一项目
 - **THEN** 复用现有项目（`reused_existing=true`），不重复创建项目
 
+#### Scenario: 逐项非法进入失败项
+- **WHEN** 请求结构合法但某项名称空白、描述空或超 2000、标签超限、量化超 100、超过项目或点数上限、并入缺少 `existing_project_id`
+- **THEN** 该项进入 `failed_items` 原因 `invalid_input`，其他项照常处理
+
+#### Scenario: 请求结构非法整体拒绝
+- **WHEN** 请求体 `action` 不在枚举、`type` 不是六种、字段缺失或多余、字段类型错误
+- **THEN** 返回 422 `INVALID_IMPORT_INPUT` 固定中文，不回显输入值，整个 `commit` 不执行
+
+#### Scenario: 空提交无操作
+- **WHEN** `projects` 与 `updates` 均为空
+- **THEN** 返回 200 空结果且不写任何数据库记录
+
+#### Scenario: resume_id 非本人或不存在
+- **WHEN** `resume_id` 不存在或不属于当前用户
+- **THEN** 返回 404 `RESUME_NOT_FOUND` 且不写入点库
+
 #### Scenario: 确认建议更新以追加表达写入
 - **WHEN** 确认的建议更新项通过守卫（点来源为 `ai` 或 `ai_edited_by_human`、状态非 `locked`/`archived`、版本匹配）
 - **THEN** 目标点新增一条非默认表达、版本 +1 并记录含全部表达的历史，点默认表达内容与其他既有表达不变
