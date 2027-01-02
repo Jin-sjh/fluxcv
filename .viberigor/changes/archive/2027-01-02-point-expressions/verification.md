@@ -144,7 +144,8 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | 6 个能力合并进 `.viberigor/specs/`（本提交）；同步报告见上节 |
-| PR | 未做 | 未获用户当次明确同意；本地提交未推送（仅起点 `534c577` 及之前已在 `origin/main`） |
+| 推送 | 已完成 | 2027-01-02 用户明确同意后执行 `git push origin main`：`3a4aedb..97e8da0` 已推送至 `origin/main`；远程 CI run `53248527857`（push 事件）三个 job 全部 success（backend 含 PostgreSQL service 全量 pytest、frontend tsc/lint/build/audit、commit-messages） |
+| PR | 未做 | 未获用户当次明确同意（push 同意不含开 PR） |
 | 合并 | 未做 | 同上 |
 | 发布 | 未做 | 未请求 |
 | 发布后验证 | 未做 | 未发布 |
