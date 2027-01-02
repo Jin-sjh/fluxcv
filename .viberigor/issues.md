@@ -264,18 +264,19 @@
 
 ## I-023 工具：restore-db.sh 传入含反斜杠的路径（Windows 绝对路径）时误报 checksum mismatch
 
-- 状态：待处理
+- 状态：暂缓（用户 2027-01-02 阶段 6 决定留到下一个任务的阶段 6 再决定提交/放弃）
 - 严重程度：低
 - 发现于：2027-01-01，执行段 72 任务 1.4 回退演练（	ools/restore-db.sh 恢复步骤）
 - 位置：	ools/restore-db.sh checksum 校验段（sha256_hex 直接取 sha256sum <file> | awk '{print }'）
-- 现象：DUMP 传 Windows 绝对路径（如 D:\Code\...\fluxcv-db-....dump）时，GNU sha256sum 因文件名含反斜杠在输出行首加 \ 转义前缀，实际算出的 hash 变成 \3aa0b7c5...，与 .sha256 文件里的 3aa0b7c5... 比较失败，脚本报 estore-db: checksum mismatch 并退出；改用相对路径（ackups/....dump）后校验通过、恢复成功
+- 现象：DUMP 传 Windows 绝对路径（如 D:\Code\...\fluxcv-db-....dump）时，GNU sha256sum 因文件名含反斜杠在输出行首加 \ 转义前缀，实际算出的 hash 变成 \3aa0b7c5...，与 .sha256 文件里的 3aa0b7c5... 比较失败，脚本报 
+estore-db: checksum mismatch 并退出；改用相对路径（ackups/....dump）后校验通过、恢复成功
 - 预期：校验逻辑剥离 GNU coreutils 的 \ 转义前缀（或改用 sha256sum -b/按 POSIX 路径传参），Windows 绝对路径与 POSIX 路径行为一致
 - 影响：仅在 DUMP 路径含反斜杠（Windows 绝对路径）时误拒恢复，脚本安全侧失败（false negative 偏保守方向）；按文档用相对路径或 Git Bash POSIX 路径调用不受影响
 - 范围外原因：属既有工具脚本的健壮性缺口，与本变更（point-expressions 回退脚本 + 演练）无关；演练已按相对路径调用完成闭环
 
 ## I-024 后端：resume-import 抽取预览的 match_point 仍只按点级 line 去重，与 D5 任一表达去重口径不一致
 
-- 状态：待处理；严重程度：低
+- 状态：暂缓（用户 2027-01-02 阶段 6 决定留到下一个任务的阶段 6 再决定提交/放弃）；严重程度：低
 - 发现于：2027-01-02，执行段 72 阶段 5 规格一致性检查
 - 位置：ackend/app/modules/resume_import/matching.py::match_point（L119-152，
 orm(pt.line) 单键比对）
