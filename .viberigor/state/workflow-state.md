@@ -2622,3 +2622,18 @@
 - 阶段 7：`knowledge.md` 写好（modules/tags/problem_type 已填）；核对 6 能力正式规格一致性 `ALL_CONSISTENT`、tasks 18 勾选 0 未勾、文件齐全；`git mv` 归档到 `.viberigor/changes/archive/2027-01-02-point-expressions/`；更新 `baseline.md`（基于提交 `653e516`）与本执行记录。
 - 未解决/待用户决定：推送已完成（2027-01-02 用户同意，`3a4aedb..d0fce69`，CI `53248527857`/`53249180707` success）；PR、合并、发布均未做（需用户当次明确同意）；范围外问题 I-023、I-024 经用户逐条决定**均暂缓**（留到下一个任务阶段 6）；`public-operation-readiness` 保持暂停未合并范围。
 - 最终全量回归（阶段 6 同步后 HEAD `653e516`，含 W6 修复）：**1908 passed, 1 skipped**（609.56s，0 failed；日志 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\fluxcv_pytest_final_seg72c.log`）。期间服务器两次重启致后台全量中断（一次停在 33%，一次跑至结束但 shell 状态被取消；PG 55600 临时实例重启后已重新拉起），最终以完整日志结果为准；上一轮 `ba39def` 后的偶发失败 `test_backup_db_scripts.py::test_restore_db_rejects_non_empty_target_and_keeps_existing_data` 单文件连跑 3 次通过且最终全量通过，定性环境/时序性偶发。
+
+## 执行段 73
+
+| 步骤 | 内容 | 所用 Skill | 产物 | 状态 | 验证证据 | 下一步 |
+|---|---|---|---|---|---|---|
+| S73-1 | 1. 复现简历编辑页“不能增删改”：草稿快照编辑模式删除条目无效果、模块与基本信息/技能删除按钮 hover 不显示 | vr-debug | 浏览器复现脚本、根因定位 | 已完成 | 静态托管控 `frontend/dist` + Edge（Playwright）mock 接口打开 `/workspace?resume_id=r1`：文本修改与保存按钮状态正常；`添加条目` 1→2 正常；确认删除条目后条目数仍为 2（空回调）；hover 模块后 `删除模块` 按钮 `opacity` 仍为 0（`SectionCard` 缺 `group`，基本信息/技能行同缺 `group`）；`更多操作` 与 `删除模块` 重复绑定删除且无撤销提示 | 最小修复 |
+| S73-2 | 2. 最小修复 + 浏览器回归验证 + 前后端检查 | vr-debug、vr-implement、vr-verify-done | `frontend/src/components/resume-form-editor.tsx`、`frontend/src/app/workspace/resume-editor.tsx` | 已完成 | 修复：`EntryCard` 删除条目接入 `onRemoveEntry` 与确认；`SectionCard` 使用 `group/section`，基本信息字段行与技能芯片补 `group`；移除与删除重复的“更多操作”；`ResumeEditor` 增加删除后顶部“已删除，可撤销”提示（10 秒自动消失，撤销恢复删除前 `doc`）。验证：`npm run lint`、`npx tsc --noEmit`、`npm run build` 全通过；浏览器脚本 30 项检查全 PASS（改字段/标题、加信息项/条目/模块/技能、hover 显示删除/移动按钮、删除条目/模块/技能/信息项、撤销恢复条目与模块、移动模块、保存 PUT 且源码含修改、保存后保存按钮禁用）；`git diff --check` 无空白问题 | 本地提交；不推送/不开 PR/不发布（未获授权） |
+
+### 本次小结（L1）
+
+- 定级：L1（局部前端交互缺陷，局限于简历编辑页，不涉及接口与数据结构）。
+- 根因与修复：`EntryCard` 删除条目按钮回调为空实现（注释占位）；`SectionCard` 与基本信息/技能行使用 `group-hover` 但缺少 `group` 父级，导致悬停操作按钮始终 `opacity-0`；删除确认文案承诺的顶部“已删除，可撤销”提示未实现；`SectionCard` 的“更多操作”按钮重复绑定删除。已按最小改动修复：补 `group`/`group/section`、接通条目删除与撤销恢复、补顶部撤销提示、移除重复的“更多操作”按钮。
+- 产物与验证：`frontend/src/components/resume-form-editor.tsx`、`frontend/src/app/workspace/resume-editor.tsx`；`cd frontend && npm run lint`、`npx tsc --noEmit`、`npm run build` 全部通过；浏览器回归脚本 `C:\Users\ThinkPad\AppData\Local\Temp\opencode\verify_editor_fix.py` 30 项全 PASS；`git diff --check` 无空白问题。
+- 未解决：无。原截图页面为草稿快照编辑页（`/workspace?resume_id=...`），只读提示不会出现；本次未改 API 契约与数据结构。
+- 下一阶段：执行段 73 关闭；本地提交，未推送/未开 PR/未合并/未发布。

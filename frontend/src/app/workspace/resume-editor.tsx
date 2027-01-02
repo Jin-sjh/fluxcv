@@ -272,6 +272,7 @@ export function ResumeEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [undoDoc, setUndoDoc] = useState<ResumeDocument | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
@@ -319,6 +320,7 @@ export function ResumeEditor({
     setLoadError(null);
     setSaveError(null);
     setSaveMessage(null);
+    setUndoDoc(null);
     setExportError(null);
     setExportMessage(null);
     setScenarioError(null);
@@ -397,6 +399,24 @@ export function ResumeEditor({
     setSaveMessage(null);
     setSaveError(null);
   };
+
+  const handleDeleteDoc = (nextDoc: ResumeDocument) => {
+    if (readOnly) return;
+    setUndoDoc(doc);
+    handleDocChange(nextDoc);
+  };
+
+  const handleUndoDelete = () => {
+    if (!undoDoc) return;
+    handleDocChange(undoDoc);
+    setUndoDoc(null);
+  };
+
+  useEffect(() => {
+    if (!undoDoc) return;
+    const timer = window.setTimeout(() => setUndoDoc(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [undoDoc]);
 
   const handleLoadReference = () => {
     if (readOnly) return;
@@ -661,8 +681,25 @@ export function ResumeEditor({
         </div>
       </header>
 
-      {(readOnly || saveError || exportError || exportMessage) && (
+      {(readOnly || undoDoc || saveError || exportError || exportMessage) && (
         <div className="shrink-0 space-y-2 px-4 pt-3">
+          {undoDoc && !readOnly && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-elevated px-3 py-2 text-sm text-slate-700"
+            >
+              <span>已删除，可撤销</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleUndoDelete}
+                className="h-7 px-2.5 text-xs"
+              >
+                撤销
+              </Button>
+            </div>
+          )}
           {readOnly && (
             <div
               role="status"
@@ -799,6 +836,7 @@ export function ResumeEditor({
               ref={formEditorRef}
               doc={doc}
               onChange={handleDocChange}
+              onDeleteDocument={handleDeleteDoc}
               readOnly={readOnly}
               collapsedSections={collapsedSections}
               onToggleCollapse={toggleCollapse}

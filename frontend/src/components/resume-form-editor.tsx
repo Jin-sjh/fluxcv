@@ -14,7 +14,6 @@ import {
   Copy,
   GraduationCap,
   ImagePlus,
-  MoreHorizontal,
   Plus,
   Scissors,
   Trash2,
@@ -524,7 +523,7 @@ function BasicInfoSection({
           {doc.basicFields.map((field, index) => (
             <div
               key={index}
-              className="flex items-center gap-1 rounded-md bg-hairline-soft px-2.5 py-1.5"
+              className="flex items-center gap-1 rounded-md bg-hairline-soft px-2.5 py-1.5 group"
             >
               <Input
                 value={field.label}
@@ -632,7 +631,7 @@ function TagsEditor({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {entry.fields.map((field, index) => (
-          <div key={index} className="flex items-center gap-1">
+          <div key={index} className="flex items-center gap-1 group">
             <span
               className="rounded-[3px] border border-link/40 bg-link-soft/60 px-1.5 py-0.5 text-[11px] font-medium text-link truncate max-w-[200px]"
               title={field.value}
@@ -930,12 +929,14 @@ function EntryCard({
   entry,
   entryIndex,
   onChange,
+  onRemoveEntry,
   readOnly,
 }: {
   sectionKey: string;
   entry: ResumeEntry;
   entryIndex: number;
   onChange: (entry: ResumeEntry) => void;
+  onRemoveEntry: () => void;
   readOnly: boolean;
 }) {
   const template = entryFieldTemplate(sectionKey);
@@ -964,6 +965,21 @@ function EntryCard({
     onChange({ ...entry, blocks });
   };
 
+  const removeEntry = () => {
+    const hasContent =
+      entry.fields.some((field) => field.value.trim() !== "") ||
+      entry.blocks.some((block) => block.text.trim() !== "");
+    if (
+      hasContent &&
+      !window.confirm(
+        `确定删除条目“${summary || `条目 ${entryIndex + 1}`}”吗？删除后可在顶部提示中撤销。`
+      )
+    ) {
+      return;
+    }
+    onRemoveEntry();
+  };
+
   return (
     <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 group">
       <div className="flex items-center justify-between gap-2">
@@ -976,15 +992,7 @@ function EntryCard({
           size="sm"
           disabled={readOnly}
           aria-label="删除条目"
-          onClick={() => {
-            if (
-              window.confirm(
-                `确定删除条目“${summary || `条目 ${entryIndex + 1}`}”吗？删除后可在顶部提示中撤销。`
-              )
-            ) {
-              // 实际删除由父组件通过 onRemoveEntry 处理；此处仅占位。
-            }
-          }}
+          onClick={removeEntry}
           className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 h-7 px-2 text-xs text-red-600 hover:text-red-700 transition-opacity"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -1229,6 +1237,7 @@ function SectionCard({
   sectionIndex,
   sectionKey,
   onSectionChange,
+  onRemoveEntry,
   onRemoveSection,
   onMoveSection,
   readOnly,
@@ -1239,6 +1248,7 @@ function SectionCard({
   sectionIndex: number;
   sectionKey: string;
   onSectionChange: (updater: (section: ResumeSection) => ResumeSection) => void;
+  onRemoveEntry: (entryIndex: number) => void;
   onRemoveSection: (index: number) => void;
   onMoveSection: (index: number, delta: number) => void;
   readOnly: boolean;
@@ -1266,7 +1276,7 @@ function SectionCard({
   return (
     <div
       data-resume-section="true"
-      className={`space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-level-1 ${
+      className={`group/section space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-level-1 ${
         collapsed ? "border-transparent" : ""
       }`}
     >
@@ -1315,7 +1325,7 @@ function SectionCard({
               size="icon"
               aria-label="上移模块"
               onClick={() => onMoveSection(sectionIndex, -1)}
-              className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+              className="h-8 w-8 shrink-0 opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 transition-opacity"
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </Button>
@@ -1327,7 +1337,7 @@ function SectionCard({
               size="icon"
               aria-label="下移模块"
               onClick={() => onMoveSection(sectionIndex, 1)}
-              className="h-8 w-8 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+              className="h-8 w-8 shrink-0 opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 transition-opacity"
             >
               <ArrowDown className="h-3.5 w-3.5" />
             </Button>
@@ -1337,20 +1347,9 @@ function SectionCard({
             variant="ghost"
             size="icon"
             disabled={readOnly}
-            aria-label="更多操作"
-            onClick={removeWithConfirm}
-            className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 h-8 w-8 text-slate-400 hover:text-red-600 transition-opacity"
-          >
-            <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            disabled={readOnly}
             aria-label="删除模块"
             onClick={removeWithConfirm}
-            className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 h-8 w-8 text-red-600 hover:text-red-700 transition-opacity"
+            className="shrink-0 opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 h-8 w-8 text-red-600 hover:text-red-700 transition-opacity"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -1429,6 +1428,7 @@ function SectionCard({
                       entries: current.entries.map((e, i) => (i === entryIndex ? nextEntry : e)),
                     }))
                   }
+                  onRemoveEntry={() => onRemoveEntry(entryIndex)}
                   readOnly={readOnly}
                 />
               ))}
@@ -1443,6 +1443,8 @@ function SectionCard({
 interface ResumeFormEditorProps {
   doc: ResumeDocument;
   onChange: (next: ResumeDocument) => void;
+  /** 删除条目或模块时回调，父组件据此提供撤销提示 */
+  onDeleteDocument?: (next: ResumeDocument) => void;
   readOnly: boolean;
   /** 外部管理的折叠区段索引集合，供大纲导航联动 */
   collapsedSections: Set<number>;
@@ -1454,7 +1456,10 @@ export interface ResumeFormEditorHandle {
 }
 
 export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEditorProps>(
-  function ResumeFormEditor({ doc, onChange, readOnly, collapsedSections, onToggleCollapse }, ref) {
+  function ResumeFormEditor(
+    { doc, onChange, onDeleteDocument, readOnly, collapsedSections, onToggleCollapse },
+    ref
+  ) {
     const modulesRef = useRef<HTMLElement>(null);
     const scrollToLastRef = useRef(false);
 
@@ -1485,12 +1490,28 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
       // 折叠状态由父组件在接收新 sections 后自行重映射
     };
 
+    const emitDelete = (next: ResumeDocument) => {
+      if (onDeleteDocument) onDeleteDocument(next);
+      else onChange(next);
+    };
+
     const removeSection = (index: number) => {
-      onChange({
+      emitDelete({
         ...doc,
         sections: doc.sections.filter((_, i) => i !== index),
       });
       // 折叠状态由父组件在接收新 sections 后自行重映射
+    };
+
+    const removeEntry = (sectionIndex: number, entryIndex: number) => {
+      emitDelete({
+        ...doc,
+        sections: doc.sections.map((section, i) =>
+          i === sectionIndex
+            ? { ...section, entries: section.entries.filter((_, j) => j !== entryIndex) }
+            : section
+        ),
+      });
     };
 
     const appendModule = (module: QuickModule) => {
@@ -1553,6 +1574,7 @@ export const ResumeFormEditor = forwardRef<ResumeFormEditorHandle, ResumeFormEdi
                   sectionIndex={sectionIndex}
                   sectionKey={section.key}
                   onSectionChange={(updater) => updateSection(sectionIndex, updater)}
+                  onRemoveEntry={(entryIndex) => removeEntry(sectionIndex, entryIndex)}
                   onRemoveSection={removeSection}
                   onMoveSection={moveSection}
                   readOnly={readOnly}
