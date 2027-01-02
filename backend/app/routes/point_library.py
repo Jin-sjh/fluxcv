@@ -25,13 +25,11 @@ from app.models import (
 )
 from app.models.point import Actor, PointStatus
 from app.modules.point_library import PointLibraryService
+from app.modules.point_library.service import REFERENCE_DIRECTIONS
 from app.security import ensure_own_identity, require_current_user
 
 router = APIRouter()
 service = PointLibraryService()
-
-# D4：软参考方向集——只供建议渲染，不参与校验、不强制
-REFERENCE_DIRECTIONS = ["AI 应用", "大模型·LLM", "前端·Web", "AI Infra", "后端·全栈", "数据·算法"]
 
 
 class ExpressionAddRequest(BaseModel):

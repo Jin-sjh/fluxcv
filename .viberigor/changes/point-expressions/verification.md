@@ -37,6 +37,7 @@
 | S3 | PATCH 端点 docstring 与行为不符 | **已修**：docstring 改为"互斥、is_default 优先" |
 | S4 | 表达列表无显式 created_at 排序 | **已修**：ExperiencePoint 校验器统一按 `(created_at, id)` 排序（幂等，所有读路径一致） |
 | S5 | match_point 抽取预览仍单键比对 | **范围外问题 I-024**（`.viberigor/issues.md`）：commit 写入守卫兜底不产生重复点，仅预览标注不一致，属后续任务 |
+| W6（阶段 6 同步时发现） | tag-vocabulary delta 场景「方向按同一规则归一」要求方向 `" ai 应用 "` 归一为规范写法 `"AI 应用"`、自定义标签 `"Agent 开发"` 保持原名；原实现只按标签词表/自定义归一，软参考方向集项（均不在标签词表）不入规范且落进待归位，`" ai 应用 "` 保留原样 | **实现问题，已修**：`REFERENCE_DIRECTIONS` 常量移入 `point_library/service.py`（routes 引用），新增 `_normalize_direction`：依次匹配软参考方向集（空白折叠/大小写不敏感 → 规范写法）、标签词表/别名、用户自定义标签，都不命中保留原文（trim）并进待归位；`add_expression` 与 `set_expression_direction` 共用；补测试 `test_direction_normalizes_reference_and_custom_forms` 覆盖指称场景（`" ai 应用 "`→`"AI 应用"`、自定义标签原名、`" 前端·web "`→`"前端·Web"`、无多余待归位）；docstring 同步更新 |
 
 结论：2 项 CRITICAL 修复 + 2 项实现级 WARNING 修复 + 4 项 delta 措辞修订（均不改决定）+ 1 项范围外记录；**规格一致性通过**。
 

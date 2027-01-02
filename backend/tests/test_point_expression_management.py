@@ -158,6 +158,36 @@ def test_add_expression_out_of_vocab_direction_goes_pending(svc, uid):
     assert OUT_OF_VOCAB_DIRECTION in {entry["raw"] for entry in pending.values()}
 
 
+def test_direction_normalizes_reference_and_custom_forms(svc, uid):
+    """delta 场景「方向按同一规则归一」：软参考方向取规范写法；自定义标签保持原名；均不进待归位。"""
+    _seed(svc, uid)
+    data = svc._load(uid)
+    data["custom_tags"] = {"Agent 开发": "ai"}
+    svc._save(uid, data)
+
+    updated = svc.add_expression(
+        uid,
+        "pt1",
+        {"line": "后端·全栈", "tags": ["数据分析"], "metric": "60%", "direction": " ai 应用 "},
+        "ai",
+    )
+    added = [e for e in updated.expressions if not e.is_default][0]
+    assert added.direction == "AI 应用"
+
+    updated = svc.add_expression(
+        uid,
+        "pt1",
+        {"line": "Agent 开发写法", "tags": ["数据分析"], "metric": "60%", "direction": "Agent 开发"},
+        "ai",
+    )
+    added = [e for e in updated.expressions if not e.is_default and e.line == "Agent 开发写法"][0]
+    assert added.direction == "Agent 开发"
+
+    updated = svc.set_expression_direction(uid, "pt1", "ex1", " 前端·web ", "human")
+    assert updated.expressions[0].direction == "前端·Web"
+    assert svc._load(uid)["pending_tags"] == {}
+
+
 def test_add_expression_rejects_unknown_point(svc, uid):
     err = _error(lambda: svc.add_expression(uid, "nope", {"line": "x", "tags": [], "metric": "1", "direction": None}, "ai"))
     assert (err.status_code, err.code) == (404, "POINT_NOT_FOUND")

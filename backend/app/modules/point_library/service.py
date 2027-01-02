@@ -36,6 +36,9 @@ from app.models import (
 
 SCHEMA_VERSION = 1
 
+# D4：软参考方向集——只供建议渲染，不参与校验、不强制；归一命中时取此规范写法
+REFERENCE_DIRECTIONS = ["AI 应用", "大模型·LLM", "前端·Web", "AI Infra", "后端·全栈", "数据·算法"]
+
 # Content fields a write may change; status, source and version follow the rules below.
 _CONTENT_FIELDS = ("project_id", "line", "tags", "metric")
 
@@ -59,6 +62,27 @@ def _clean_expression_metric(value: object) -> Optional[str]:
     if not text or len(text) > 100:
         return None
     return text
+
+
+def _normalize_direction(direction: Optional[str], data: dict) -> Tuple[Optional[str], Optional[str]]:
+    """方向归一（D4）：返回 (保存到表达上的值, 需记入待归位的原文或 None)。
+
+    依次匹配软参考方向集（规范化写法，非强制）、标签词表/别名、用户自定义标签；
+    都不命中时保留原文并记入待归位（MUST NOT 静默丢弃）。
+    """
+    if direction is None:
+        return None, None
+    text = " ".join(str(direction).split())
+    if not text:
+        return None, None
+    key = normalize_key(text)
+    for reference in REFERENCE_DIRECTIONS:
+        if normalize_key(reference) == key:
+            return reference, None
+    resolved = canonicalize(text, get_vocabulary(), custom_tags(data))
+    if resolved is not None:
+        return resolved, None
+    return text, text
 
 
 _last_now: Optional[datetime] = None
@@ -503,7 +527,7 @@ class PointLibraryService:
         AI 写 human 来源点 → POINT_PROTECTED。
         表达内容来源：resume-import 确认更新传入 source="ai"（AI 内容、人工确认触发）；
         点库人工入口（HTTP）不传 source，按 actor 派生。tags 经标签归一、line/metric
-        经清洗；词表外方向不保存到表达上、记入待归位清单。
+        经清洗；方向经归一（软参考/词表内取规范写法，词表外保留原文并记入待归位清单）。
         """
         data = self._load(user_id)
         point = self._get(data, point_id)
@@ -531,27 +555,20 @@ class PointLibraryService:
         kept_tags, pending_tags = normalize_tags(tags, get_vocabulary(), custom_tags(data))
         metric = expression.get("metric")
         cleaned_metric = _clean_expression_metric(metric) if metric is not None else None
+        stored_direction, pending_direction = _normalize_direction(expression.get("direction"), data)
         expr = {
             "id": expression.get("id") or _new_id(),
             "line": cleaned_line,
             "tags": kept_tags,
             "metric": cleaned_metric,
-            "direction": expression.get("direction"),
+            "direction": stored_direction,
             "is_default": False,
             "source": source,
             "created_at": expression.get("created_at") or now,
         }
         if pending_tags:
             self._register_point_pending(data, point_id, pending_tags)
-        pending_raw: Optional[str] = None
-        if expr["direction"] is not None:
-            resolved = canonicalize(expr["direction"], get_vocabulary(), custom_tags(data))
-            if resolved is None:
-                # D4 / AC4：方向是自由标签、不要求命中词表即可写入——词表外保留原文
-                # 到表达上，同时记入待归位清单（MUST NOT 静默丢弃）
-                pending_raw = expr["direction"]
-            else:
-                expr["direction"] = resolved
+        pending_raw = pending_direction
         current = point.expressions or []
         updated = self._rebuild_point(data, point, [*current, expr], actor, "add")
         if pending_raw is not None:
@@ -583,15 +600,11 @@ class PointLibraryService:
         target = next((e for e in expressions if e["id"] == expression_id), None)
         if target is None:
             raise _not_found("expression", expression_id)
-        resolved = canonicalize(direction, get_vocabulary(), custom_tags(data)) if direction is not None else None
-        if resolved is not None:
-            target["direction"] = resolved
-        else:
-            # D4 / AC4：词表外方向保留原文（不要求命中词表即可写入），进待归位
-            target["direction"] = direction
+        stored_direction, pending_direction = _normalize_direction(direction, data)
+        target["direction"] = stored_direction
         updated = self._rebuild_point(data, point, expressions, actor, "set_direction")
-        if resolved is None and direction is not None:
-            self._register_point_pending(data, point_id, [direction])
+        if pending_direction is not None:
+            self._register_point_pending(data, point_id, [pending_direction])
         self._save(user_id, data)
         return updated
 
